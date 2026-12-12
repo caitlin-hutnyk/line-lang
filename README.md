@@ -10,9 +10,7 @@ each line how often fights get there and how often someone dies, and lists every
 
 ![A singles line in VS Code: numbers above every case, and the infoview with the open situations and the options for each](docs/images/editor-open-spots.webp)
 
-On the left, each case has its numbers above it: how many fights reach it, the death chance, and what comes next. On the right, the
-**infoview** shows the totals and every open situation, with what each possible click there leads to. You can also run the checker
-from a terminal ([below](#from-a-terminal)), but the editor is where the language is pleasant to use.
+You can also run the checker from a terminal ([below](#from-a-terminal)).
 
 ## Contents
 
@@ -65,53 +63,19 @@ code --install-extension tool/line-vscode/line-vscode-0.2.36.vsix
 
 ### 2. Open an example
 
-1. Reload the editor window once: **Cmd/Ctrl+Shift+P**, then "Developer: Reload Window".
-2. Open the `line-lang` folder (**File → Open Folder...**). The extension finds the checker by looking for this folder, so keep your
-   lines anywhere inside it.
-3. Open `examples/youtube/smallant-wattson/wattson.line`. The infoview opens beside it, and the first check starts. It takes about a
-   minute the first time (the checker's server warms up), then a second or two after each edit.
+Reload the editor window (**Cmd/Ctrl+Shift+P**, "Developer: Reload Window"), open the `line-lang` folder, and open
+`examples/youtube/smallant-wattson/wattson.line`. The first check takes about a minute while the checker warms up; after that, each
+save takes a second or two. Keep your own lines anywhere inside the `line-lang` folder.
 
-### 3. Read what it tells you
+![How you get here: the route into an open situation, turn by turn](docs/images/editor-how-you-get-here.webp)
 
-- **Above every case:** how many fights reach it, how often something dies there, what the AI clicks, and what comes next
-  (`next: 49.4% → switch Drapion · 49.4% → Hammer Arm`). A case that can never run, or that matches somewhere it can't act, gets a
-  squiggle saying which case to move.
-- **The totals:** unplanned death, win, unplanned steer (spots no case covers) and too rare to follow. The status bar shows the same
-  numbers.
-- **Open situations**, biggest first. Each one shows the board (HP, status, stat stages), the AI's picks there and every legal click
-  with its death odds and where it leads. **Fill** writes the one you pick into the file as a new case.
-- **How you get here** replays the likeliest route into a spot, turn by turn, with the rolls that matter:
+![A doubles line](docs/images/editor-doubles.webp)
 
-![How you get here: the route into an open situation, turn by turn, with the AI's picks and the damage rolls](docs/images/editor-how-you-get-here.webp)
+### 3. Write your own line
 
-- **Deaths** come with how they happen: the hits taken, the crit, the turn. There's also a clickable fight tree and a table of every case.
-- **Double battles** work the same way. Their numbers come from thousands of sampled fights instead of the exact tree:
-
-![A doubles line: each case with the AI's joint picks above it, and the cases table](docs/images/editor-doubles.webp)
-
-**Check** reruns the checker. **Final** reruns it with tighter odds: use it before you trust a final number.
-
-### 4. Write your own line
-
-1. **Your box.** Export it from the game as Showdown text (one mon per block, the way Showdown's importer writes it) and save it as
-   `box.txt` in a folder of your own inside `line-lang`, e.g. `lines/box.txt`.
-2. **A new file**, `lines/roxanne.line`, with the header:
-   ```
-   trainer: Leader Roxanne
-   box: box.txt
-   party: Breloom, Hariyama, Eldegoss, Monferno, Mightyena, Crawdaunt
-   ```
-   Completion offers trainer names, your box mons and their moves, the trainer's foes, items and conditions as you type. `./dex find roxanne`
-   lists trainers in a terminal if you'd rather search there.
-3. **Save.** The infoview shows the first open situation: your lead against theirs on turn 1. Pick a click with **Fill**, or write the case
-   yourself:
-   ```
-   Breloom vs Bisharp -> Mach Punch
-   ```
-4. **Repeat** until unplanned steer is 0, then press **Final**.
-
-The [tutorial](docs/tutorial.md) walks through a whole fight like this, and the [syntax guide](docs/syntax.md) has every kind of case:
-matchup blocks, conditions on HP, status, stages and PP, `if` lines, phases, doubles, gauntlets.
+Export your box from the game as Showdown text into `box.txt`, start a `.line` file with a `trainer:`, `box:` and `party:` header, and
+save. Then keep covering the biggest open situation until there are none left. The [tutorial](docs/tutorial.md) walks through a whole
+fight, and the [syntax guide](docs/syntax.md) covers the language.
 
 ### From a terminal
 
