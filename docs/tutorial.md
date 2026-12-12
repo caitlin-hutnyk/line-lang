@@ -12,6 +12,8 @@ You build a line in a loop:
 
 Only the new situations get simulated each time, so every round takes a few seconds.
 
+The easiest way to follow along is in VS Code or Cursor with the extension (see [Get started](../README.md#get-started)). Open each step's file and the infoview shows the same report as the terminal output below. `--try` is the **Fill** button on an open situation, and saving the file reruns the check. The terminal commands are shown here so you can see the exact output.
+
 ## Step 1: the header
 
 Start with a header and no cases at all:

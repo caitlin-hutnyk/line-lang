@@ -2,54 +2,34 @@
 
 **A small language for writing Pokémon Run & Bun battle plans, and a checker that tells you exactly how safe they are.**
 
-You write a fight as a list of situations and what you do in each one:
+You write a fight as a list of situations and what you do in each one. As you type, the checker plays the fight on a Run & Bun
+simulator (R&B moves, abilities, items, trainer sets and the R&B AI) through **every AI choice and every roll**. It shows next to
+each line how often fights get there and how often someone dies, and lists every spot your plan doesn't cover yet, biggest first.
 
-```
-trainer: Leader Brawly
-box: box.txt
-party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Luxio
+**Line is meant to be written in VS Code or Cursor**, with the extension that ships in this repository:
 
-Masquerain vs Kubfu full -> Gust
-Masquerain vs Kubfu if foe spe +0 -> Scary Face
-Masquerain vs Kubfu -> Gust
-Masquerain vs Lopunny full -> Quick Attack
-```
+![A singles line in VS Code: numbers above every case, and the infoview with the open situations and the options for each](docs/images/editor-open-spots.webp)
 
-The checker plays the fight on a Run & Bun simulator (R&B moves, abilities, items, trainer sets and the R&B AI) through **every AI choice
-and every roll**, and reports:
-
-```
-  6  Masquerain vs Kubfu full -> Gust                                100.0%
-  7  Masquerain vs Kubfu if foe spe +0 -> Scary Face                  93.8%  death 0.094%
-  8  Masquerain vs Kubfu -> Gust                                      93.6%  death 0.18%
-
-UNPLANNED STEERS (no case covers this, or the case that matches can't act):
-   93.5%  g1  ERROR Masquerain 1-46 vs Lopunny full   turn 2-4
-          party: Masquerain 1-46, Ponyta full, Timburr full, Qwilfish full, Grotle full, Luxio full
-    6.1%  g2  ERROR Masquerain full vs Hitmontop full   turn 2
-```
-
-How often each case is reached, how often someone dies there and to what, what the AI clicks, and every spot your plan doesn't
-cover yet, biggest first. Add a case, save, repeat. When nothing is left uncovered you have a complete line with an exact death risk.
-
-It comes with a **VS Code / Cursor extension**: colours, completion for your box and the trainer's party, errors inline, the
-checker's numbers above every case, and a side panel with the open spots, the likeliest deaths and a fight tree.
+On the left, each case has its numbers above it: how many fights reach it, the death chance, and what comes next. On the right, the
+**infoview** shows the totals and every open situation, with what each possible click there leads to. You can also run the checker
+from a terminal ([below](#from-a-terminal)), but the editor is where the language is pleasant to use.
 
 ## Contents
 
-- [Get started](#get-started): install, check your first line, install the editor extension
+- [Get started](#get-started): install, open an example, write your own line
 - [Examples](examples/): lines from YouTube runs (SmallAnt, Moxi, pChal), checked and priced
 - [Tutorial](docs/tutorial.md): build a line from scratch, one step at a time
 - [Syntax guide](docs/syntax.md): the whole language, with examples
-- [Commands](docs/commands.md): `prove`, `--try`, `--final`, `--tree`, `card`, `dex`
-- [Editor](docs/editor.md): what the extension does
+- [Editor](docs/editor.md): everything the extension shows, its settings and commands
+- [Commands](docs/commands.md): the same checker from a terminal (`prove`, `--try`, `--final`, `card`, `dex`)
 - Reference: [checker](docs/reference/checker.md) and [editor](docs/reference/editor.md) in full detail, [design notes](docs/design/), the [fast engine](engine/README.md)
 
 ## Get started
 
-You need **git** and **macOS** or **Windows**. Setup downloads everything else (its own Node, the packages) into this folder.
+You need **git**, **macOS or Windows**, and **[VS Code](https://code.visualstudio.com/) or [Cursor](https://cursor.com/)**. Setup downloads
+everything else (its own Node, the packages) into the repository folder.
 
-### 1. Clone and set up
+### 1. Install
 
 macOS (Terminal):
 
@@ -65,48 +45,88 @@ cd line-lang
 ./setup
 ```
 
-Windows: clone the repo the same way, then double-click `setup.cmd` in the `line-lang` folder (or run `./setup` in Git Bash).
+Windows: clone the repository the same way, then double-click `setup.cmd` in the `line-lang` folder, or run `./setup` in Git Bash.
 
-`./setup` is safe to re-run. It:
+`./setup` takes a few minutes the first time (it downloads under 100 MB on macOS, and about 250 MB on Windows, which also gets a compiler). It's safe to re-run. It:
 
-- puts Node 22 into `tools/node` (checksum-checked),
-- installs the checker's packages,
-- builds the optional **fast engine** (a C++ port of the simulator that makes checks several times faster; on macOS it needs the
-  Xcode command line tools: `xcode-select --install`). If it can't build, the checker still works, just slower, with the same answers,
-- builds the **editor extension** and installs it into Cursor, or VS Code if there is no Cursor (`./setup --editor code` picks VS Code),
-- adds git hooks, so `git pull` rebuilds whatever a pull changed.
+- builds the **editor extension** and installs it into Cursor, or into VS Code if there is no Cursor (`./setup --editor code` picks VS Code),
+- puts Node 22 into `tools/node` (checksum-checked) and installs the checker's packages,
+- builds the optional **fast engine**, a C++ port of the simulator that makes checks several times faster. On macOS it needs the Xcode
+  command line tools (`xcode-select --install`). If it can't build, the checker still works with the same answers, just slower,
+- adds git hooks, so a `git pull` rebuilds whatever it changed.
 
-The first run downloads under 100 MB on macOS (about 250 MB on Windows, which also gets a compiler) and takes a few minutes.
-
-### 2. Check a line
-
-```bash
-tool/checker/prove examples/youtube/smallant-wattson/wattson.line
-```
-
-The first check starts a background server (it stays warm for 30 minutes, so later checks of the same fight are fast).
-
-### 3. Use the editor
-
-Reload the editor window once (**Cmd/Ctrl+Shift+P**, "Developer: Reload Window"), then open the `line-lang` folder and any `.line`
-file. Saving runs the checker. **Cmd/Ctrl+Shift+P**, "Line: Open Infoview" opens the side panel.
-
-If setup couldn't find your editor, install the extension by hand: Extensions view, `...` menu, **Install from VSIX...**, and pick
-`tool/line-vscode/line-vscode-<version>.vsix`. Or from a terminal:
+If setup couldn't find your editor, install the extension by hand: download `line-vscode-<version>.vsix` from the
+[latest release](https://github.com/caitlin-hutnyk/line-lang/releases/latest) (setup also builds it into `tool/line-vscode/`), then in
+the editor open the Extensions view, the `...` menu, **Install from VSIX...**. Or from a terminal:
 
 ```bash
 code --install-extension tool/line-vscode/line-vscode-0.2.36.vsix
 ```
 
-### 4. Write your own
+### 2. Open an example
 
-1. Export your box from the game as a Showdown text file (one mon per block, as Showdown's importer writes it) and save it as
-   `box.txt` in a folder of your own, e.g. `lines/box.txt`.
-2. Find the trainer's name: `./dex find roxanne` lists matching trainers, `./dex trainer "Leader Roxanne"` shows the party.
-3. Start a file `lines/roxanne.line` with the three header lines and save it. The checker shows the first spot to plan.
+1. Reload the editor window once: **Cmd/Ctrl+Shift+P**, then "Developer: Reload Window".
+2. Open the `line-lang` folder (**File → Open Folder...**). The extension finds the checker by looking for this folder, so keep your
+   lines anywhere inside it.
+3. Open `examples/youtube/smallant-wattson/wattson.line`. The infoview opens beside it, and the first check starts. It takes about a
+   minute the first time (the checker's server warms up), then a second or two after each edit.
 
-The [tutorial](docs/tutorial.md) walks through this. Lines can live anywhere inside this folder; a relative `box:` path is looked
-up next to the line file first, then in the folders above it.
+### 3. Read what it tells you
+
+- **Above every case:** how many fights reach it, how often something dies there, what the AI clicks, and what comes next
+  (`next: 49.4% → switch Drapion · 49.4% → Hammer Arm`). A case that can never run, or that matches somewhere it can't act, gets a
+  squiggle saying which case to move.
+- **The totals:** unplanned death, win, unplanned steer (spots no case covers) and too rare to follow. The status bar shows the same
+  numbers.
+- **Open situations**, biggest first. Each one shows the board (HP, status, stat stages), the AI's picks there and every legal click
+  with its death odds and where it leads. **Fill** writes the one you pick into the file as a new case.
+- **How you get here** replays the likeliest route into a spot, turn by turn, with the rolls that matter:
+
+![How you get here: the route into an open situation, turn by turn, with the AI's picks and the damage rolls](docs/images/editor-how-you-get-here.webp)
+
+- **Deaths** come with how they happen: the hits taken, the crit, the turn. There's also a clickable fight tree and a table of every case.
+- **Double battles** work the same way. Their numbers come from thousands of sampled fights instead of the exact tree:
+
+![A doubles line: each case with the AI's joint picks above it, and the cases table](docs/images/editor-doubles.webp)
+
+**Check** reruns the checker. **Final** reruns it with tighter odds: use it before you trust a final number.
+
+### 4. Write your own line
+
+1. **Your box.** Export it from the game as Showdown text (one mon per block, the way Showdown's importer writes it) and save it as
+   `box.txt` in a folder of your own inside `line-lang`, e.g. `lines/box.txt`.
+2. **A new file**, `lines/roxanne.line`, with the header:
+   ```
+   trainer: Leader Roxanne
+   box: box.txt
+   party: Breloom, Hariyama, Eldegoss, Monferno, Mightyena, Crawdaunt
+   ```
+   Completion offers trainer names, your box mons and their moves, the trainer's foes, items and conditions as you type. `./dex find roxanne`
+   lists trainers in a terminal if you'd rather search there.
+3. **Save.** The infoview shows the first open situation: your lead against theirs on turn 1. Pick a click with **Fill**, or write the case
+   yourself:
+   ```
+   Breloom vs Bisharp -> Mach Punch
+   ```
+4. **Repeat** until unplanned steer is 0, then press **Final**.
+
+The [tutorial](docs/tutorial.md) walks through a whole fight like this, and the [syntax guide](docs/syntax.md) has every kind of case:
+matchup blocks, conditions on HP, status, stages and PP, `if` lines, phases, doubles, gauntlets.
+
+### From a terminal
+
+Everything the editor shows comes from one command, which you can also run yourself:
+
+```bash
+tool/checker/prove examples/youtube/smallant-wattson/wattson.line
+```
+
+```bash
+tool/checker/prove examples/youtube/smallant-wattson/wattson.line --try
+```
+
+`--try` lists every legal click at the biggest open spot, with what each leads to (the editor's Fill). See [commands](docs/commands.md)
+for the rest, including `card`, which turns a finished line into a card to play from.
 
 ## Examples
 

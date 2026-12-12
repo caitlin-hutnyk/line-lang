@@ -1,6 +1,8 @@
 # The editor extension (VS Code and Cursor)
 
-The extension runs the checker as you type, so the numbers and open spots stay next to your line. It's modelled on Lean 4's infoview.
+The extension is the main way to write Line. It runs the checker as you type, so the numbers and open spots stay next to your line. It's modelled on Lean 4's infoview.
+
+![A line in VS Code with the infoview beside it](images/editor-open-spots.webp)
 
 ## Install
 
@@ -33,6 +35,9 @@ code --install-extension tool/line-vscode/line-vscode-0.2.36.vsix      # or: cur
   - deaths by mon, each cause with a one-line story of how it happens (the rolls, the hits taken)
   - a clickable fight tree from turn 1
   - a table of all cases. Click a row to jump to that line.
+- **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
+
+  ![How you get here](images/editor-how-you-get-here.webp)
 - **Fill.** On an open spot, this lists every legal click with its death and KO odds, the same as `--try`. It inserts the one you pick as a new case.
 - **Completion** for your box mons and their moves, the trainer's foes, trainer names, items and condition words.
 - **Auto-party.** Typing a box mon on your side of a case adds it to the `party:` line, while the party has fewer than six.
