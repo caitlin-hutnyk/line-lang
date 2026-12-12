@@ -13,6 +13,9 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+// package install scripts (the extension's @vscode/vsce-sign runs `node ./src/postinstall.js`) look node up on PATH: on a machine with no
+// Node of its own that has to find the Node running this script (tools/node), so its folder goes first on PATH for every child process
+process.env.PATH = path.dirname(process.execPath) + path.delimiter + (process.env.PATH || '');
 const TOOL = path.join(ROOT, 'tool'), EXTENSION = path.join(TOOL, 'line-vscode'), TOOLS = path.join(ROOT, 'tools');
 const EXTENSION_RECORD = path.join(TOOLS, '.line-extension.json');
 const SAMPLE_PLAN = path.join(ROOT, 'tool', 'checker', 'plans', 'brawly2.line');
