@@ -1044,3 +1044,19 @@ test('send-in: the text report says the same, from the send tag and the fainted 
   assert.ok(messages.includes('0.68% of fights: Togedemaru fainted vs Lopunny 29-52 (Lopunny atk -1): pick who comes in (Togedemaru fainted vs Lopunny -> send <mon>)'));
   assert.ok(messages.every(message => !(/fainted vs/.test(message) && message.includes('no case covers it'))));
 });
+
+test('completion: the edit header, step by step', () => {
+  const top = completeWith('', completionData);
+  assert.ok(top.items.some(item => item.label === 'edit:' && /learns Earthquake over Bulldoze/.test(item.documentation)));
+  const mon = completeWith('edit: ', completionData);
+  assert.deepEqual([mon.context.kind, mon.items.map(item => item.label)], ['edit-mon', ['Togedemaru', 'Masquerain']]);
+  const second = completeWith('edit: Togedemaru level 40, Ma', completionData);
+  assert.deepEqual([second.context.kind, second.context.partial, second.context.start], ['edit-mon', 'Ma', 'edit: Togedemaru level 40, '.length]);
+  const verb = completeWith('edit: Togedemaru ', completionData);
+  assert.equal(verb.context.kind, 'edit-verb');
+  assert.deepEqual(verb.items.map(item => item.label), ['level', 'learns', 'moves', 'evolves into', 'ability', 'nature']);
+  assert.deepEqual(completeWith('edit: Togedemaru learns Iron Head ', completionData).items.map(item => item.label), ['over']);
+  const forgets = completeWith('edit: Togedemaru learns Iron Head over ', completionData);
+  assert.deepEqual([forgets.context.kind, forgets.items.map(item => item.label)], ['edit-move', ['Fake Out', 'Spark', 'Nuzzle']]);
+  assert.equal(completeWith('edit: Togedemaru learns Iron Head over Sp', completionData).context.partial, 'Sp');
+});

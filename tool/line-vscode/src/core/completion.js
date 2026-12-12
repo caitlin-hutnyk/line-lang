@@ -32,6 +32,9 @@ const Kind = Object.freeze({
   SaveMove: 'save-move',
   SaveFor: 'save-for',
   SaveFoe: 'save-foe',
+  EditMon: 'edit-mon',
+  EditVerb: 'edit-verb',
+  EditMove: 'edit-move',
   Action: 'action',
   SwitchTarget: 'switch-target',
   PivotWord: 'pivot-word',
@@ -104,6 +107,7 @@ const headerKeyDocs = {
   start: 'Starting HP and status: `Mon 214, Mon 124:brn`.',
   sacks: 'Planned deaths: shown, but not counted as risk.',
   save: 'Keep PP of a move back for foes still to come: `save: Togedemaru Fake Out for Combusken, Poliwhirl` keeps one PP per listed foe that is still alive. `<move> spare` in a condition is what is left beyond it.',
+  edit: 'Change party mons for this fight without touching the box: `edit: Torterra level 40, Torterra learns Earthquake over Bulldoze`. Also `<mon> moves A / B / C / D`, `<mon> evolves into X`, `<mon> ability X`, `<mon> nature X`.',
   turns: 'Turns per fight the checker follows, 1 to 200 (default 40). A fight still going after that is counted as "still going".',
   live: 'Start from a live board (same flags as the stepper).'
 };
@@ -180,6 +184,20 @@ const saveContext = (prefix, valueStart, value, data) => {
   return { kind: Kind.SaveMove, partial: move, start: prefix.length - move.length, mon };
 };
 
+/** `edit: <party mon> <change>, <party mon> <change>`: the mon, then what changes, then (after `learns X over`) the move it replaces. */
+const editContext = (prefix, valueStart, data) => {
+  const piece = lastPiece(prefix, valueStart, ',');
+  const written = piece.partial;
+  const mon = monAtStart(written, data);
+  if (!mon) return { kind: Kind.EditMon, partial: written, start: piece.start };
+  const rest = written.slice(mon.length + 1);
+  const over = /^\s*learns\s+.+?\s+over\s+(.*)$/i.exec(rest);
+  if (over) return { kind: Kind.EditMove, partial: over[1], start: prefix.length - over[1].length, mon };
+  if (/^\s*\S*$/.test(rest)) return { kind: Kind.EditVerb, partial: rest.trim(), start: prefix.length - rest.trim().length, mon };
+  if (/^\s*learns\s+\S.*\s$/i.test(rest)) return { kind: Kind.EditVerb, partial: '', start: prefix.length, mon, afterLearn: true };
+  return { kind: Kind.None };
+};
+
 const headerContext = (match, data) => {
   const [, indent, written, colon, value] = match;
   // Line is case-insensitive: TRAINER: and Party: are headers too
@@ -189,6 +207,7 @@ const headerContext = (match, data) => {
 
   if (key === 'live' || key === 'turns') return { kind: Kind.None };
   if (key === 'save') return saveContext(prefix, valueStart, value, data);
+  if (key === 'edit') return editContext(prefix, valueStart, data);
   if (key === 'trainer') return { kind: Kind.TrainerName, partial: value, start: valueStart };
   if (key === 'box') return { kind: Kind.BoxPath, partial: value, start: valueStart };
 
@@ -317,7 +336,7 @@ const completionContext = (lineText, character, data = {}) => {
   if (/^\s*live\s*:/i.test(prefix)) return { kind: Kind.None };
   if (stripComment(prefix) !== prefix) return { kind: Kind.None };
 
-  const header = /^(\s*)(trainer|box|party|start|sacks|save|turns|live)(\s*:\s*)(.*)$/i.exec(prefix);
+  const header = /^(\s*)(trainer|box|party|start|sacks|save|turns|edit|live)(\s*:\s*)(.*)$/i.exec(prefix);
   if (header) return headerContext(header, data);
 
   const lineStart = /^(\s*)([A-Za-z]*)$/.exec(prefix);
@@ -507,6 +526,22 @@ const completionItems = (context, data = {}) => {
     case Kind.SaveMove: {
       const mon = boxMonFor(context.mon, data);
       return (mon ? mon.moves : []).map(move => item(move, ItemKind.Move, { detail: `${mon.species} move`, insertText: `${move} `, retrigger: true }));
+    }
+    case Kind.EditMon:
+      return uniqueBy(ours, name => toId(name)).map(name => ({ ...monItem(name, 'party mon'), insertText: `${name} `, retrigger: true }));
+    case Kind.EditVerb:
+      if (context.afterLearn) return [item('over', ItemKind.Keyword, { insertText: 'over ', retrigger: true, detail: 'the move it replaces' })];
+      return [
+        item('level', ItemKind.Keyword, { insertText: 'level ', detail: 'edit: <mon> level 40' }),
+        item('learns', ItemKind.Keyword, { insertText: 'learns ', detail: 'edit: <mon> learns Earthquake over Bulldoze' }),
+        item('moves', ItemKind.Keyword, { insertText: 'moves ', detail: 'edit: <mon> moves A / B / C / D (the whole set)' }),
+        item('evolves into', ItemKind.Keyword, { insertText: 'evolves into ', detail: 'edit: <mon> evolves into Krookodile' }),
+        item('ability', ItemKind.Keyword, { insertText: 'ability ', detail: 'edit: <mon> ability Shell Armor' }),
+        item('nature', ItemKind.Keyword, { insertText: 'nature ', detail: 'edit: <mon> nature Adamant' })
+      ];
+    case Kind.EditMove: {
+      const mon = boxMonFor(context.mon, data);
+      return (mon ? mon.moves : []).map(move => item(move, ItemKind.Move, { detail: `${mon.species} move it forgets` }));
     }
     case Kind.SaveFor:
       return [item('for', ItemKind.Keyword, { insertText: 'for ', retrigger: true, detail: 'save: <mon> <move> for <foe>, <foe>' })];

@@ -75,6 +75,9 @@
           "include": "#header-turns"
         },
         {
+          "include": "#header-edit"
+        },
+        {
           "include": "#header-live"
         }
       ]
@@ -778,6 +781,39 @@
       "patterns": [
         {
           "include": "#case-fragment"
+        }
+      ]
+    },
+    "header-edit": {
+      "begin": "(?i:^\\s*(edit)\\s*(:))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "(?i:\\b(level|lvl|learns|over|moves|evolves\\s+into|ability|nature)\\b)",
+          "name": "keyword.operator.edit.line"
+        },
+        {
+          "match": "(?i:\\b\\d+\\b)",
+          "name": "constant.numeric.level.line"
+        },
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:/)",
+          "name": "punctuation.separator.slash.line"
         }
       ]
     }

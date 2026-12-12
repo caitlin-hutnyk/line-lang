@@ -127,7 +127,7 @@ function endsOf(text, party) {
 //     vs Perrserker full + Meowstic full
 //     -> Fake Out > Perrserker
 //      | First Impression > Meowstic
-const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|plan|ends|risk):/i, OPEN_TAIL = /(->|\||>|\+|,|\bvs|\bif|\band)$/i, LEAD = /^(->|\||>|\+|,|vs\b|and\b)/i;
+const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|edit|plan|ends|risk):/i, OPEN_TAIL = /(->|\||>|\+|,|\bvs|\bif|\band)$/i, LEAD = /^(->|\||>|\+|,|vs\b|and\b)/i;
 const codeOf = raw => (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, ''));
 const indentOf = raw => /^[ \t]*/.exec(raw)[0].replace(/\t/g, '    ').length;
 function continues(stmt, next) {   // stmt: the statement so far (trimmed code), next: the next line's trimmed code; the caller checked next is deeper
@@ -186,6 +186,8 @@ function parse(text) {
     if ((m = /^save:\s*(.+?)\s+for\s+(.+)$/i.exec(s))) { (plan.saveRaw = plan.saveRaw || []).push({text: m[1].trim(), foes: m[2].split(/,|\s+and\s+/i).map(x => x.trim()).filter(Boolean), line: k + 1, at}); return; }
     if (/^save:/i.test(s)) { plan.errors.push(at + 'save: wants <mon> <move> for <foe>, <foe> (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); return; }
     if ((m = /^turns:\s*(.*)$/i.exec(s))) { const n = +m[1]; if (Number.isInteger(n) && n >= 1 && n <= 200) plan.horizon = n; else plan.errors.push(at + 'turns: wants a whole number of turns from 1 to 200 (default 40)'); return; }
+    if ((m = /^edit:\s*(.*)$/i.exec(s))) { if (plan.fights && plan.fights.length > 1) return err('edit: goes above the second trainer: line (a gauntlet is one party all the way)');
+      if (!m[1].trim()) return err('edit: wants changes to party mons: edit: Torterra level 40, Torterra learns Earthquake over Bulldoze'); (plan.editRaw = plan.editRaw || []).push({text: m[1], line: k + 1, at}); return; }
     if ((m = /^(trainer|box|party|start|sacks|live):\s*(.*)$/i.exec(s))) { const L = m[2].split(/,(?![^{]*\})/).map(x => x.trim()).filter(Boolean); m[1] = m[1].toLowerCase();
       if (m[1] !== 'trainer' && plan.fights && plan.fights.length > 1) return err(`${m[1]}: goes above the second trainer: line (a gauntlet is one party all the way: no healing or swaps between its fights)`);
       if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) plan.trainer = m[2]; else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
@@ -235,6 +237,7 @@ function parse(text) {
   plan.saves = []; for (const r of plan.saveRaw || []) { const nm = (plan.party || []).map(p => String(p).split('@')[0].trim()).filter(Boolean).sort((a, b) => b.length - a.length).find(n => r.text.toLowerCase().startsWith(n.toLowerCase() + ' '));
     if (!nm) { plan.errors.push(r.at + 'save: starts with a party mon, then its move (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); continue; } const mv = r.text.slice(nm.length).trim(); plan.saves.push({mon: nm, move: mv, pp: id(mv), foes: r.foes, line: r.line}); }
   delete plan.saveRaw;
+  applyEdits(plan);
   const sh = shadowed(plan); plan.shadowed = sh.concat(saveSpends(plan)); plan.selfSwitch = selfSwitch(plan, sh);
   return plan;
 }
@@ -341,6 +344,29 @@ function trustRows(plan) { const R = new Map(); for (const c of plan.cases || []
 function trustText(plan, pc) { const T = trustRows(plan); if (!T.length) return []; const tot = T.reduce((a, r) => a + r.death, 0);
   return [`TRUSTED (not checked): ${pc(tot)} of fights die inside trust blocks, by your own risk numbers (already in the death total above)`,
     ...T.map(r => `  trust ${r.name} (line ${r.line}): entered ${pc(Math.min(1, r.entered))} of fights${r.entered > 1.02 ? ` (x${r.entered.toFixed(1)} per fight)` : ''}, your risk ${pc(r.risk)}${r.risk === 0 ? ' (0%: really?)' : ''}; from ${r.from.map(f => 'line ' + f.line).join(', ')}`)]; }
+// edit: <mon> level 40, <mon> learns Earthquake over Bulldoze, <mon> learns Earthquake (fewer than 4 moves), <mon> moves A / B / C / D,
+// <mon> evolves into Krookodile, <mon> ability Shell Armor, <mon> nature Adamant: the box as it will be for this fight (a level-up, a move
+// tutor or TM, a Rare Candy evolution), without editing the box file. Several edit: lines and several changes per line (commas) are fine.
+// Each change becomes a party mod on that mon ({lvl=40,learn=Earthquake>Bulldoze}: sim.js playerSets, which checks the moves against the box).
+const EDIT_FORMS = 'write <mon> level 40, <mon> learns Earthquake over Bulldoze, <mon> moves A / B / C / D, <mon> evolves into Krookodile, <mon> ability Shell Armor or <mon> nature Adamant';
+function applyEdits(plan) {
+  plan.edits = []; const party = plan.party || [], name = p => String(p).replace(/\{.*?\}/g, '').split('@')[0].trim();
+  for (const r of plan.editRaw || []) for (const item of r.text.split(',').map(x => x.trim()).filter(Boolean)) {
+    const i = party.map((p, j) => [name(p), j]).filter(([n]) => n && (item.toLowerCase() === n.toLowerCase() || item.toLowerCase().startsWith(n.toLowerCase() + ' '))).sort((a, b) => b[0].length - a[0].length)[0];
+    if (!i) { plan.errors.push(r.at + `edit: "${item}" doesn't start with a party mon (${EDIT_FORMS})`); continue; }
+    const rest = item.slice(i[0].length).trim(); let m, mod = null;
+    if ((m = /^(?:level|lvl|lv\.?)\s*(\d+)$/i.exec(rest))) mod = +m[1] >= 1 && +m[1] <= 100 ? 'lvl=' + +m[1] : null;
+    else if ((m = /^learns\s+(.+?)\s+over\s+(.+)$/i.exec(rest))) mod = `learn=${m[1].trim()}>${m[2].trim()}`;
+    else if ((m = /^learns\s+(.+)$/i.exec(rest))) mod = 'learn=' + m[1].trim();
+    else if ((m = /^moves\s+(.+)$/i.exec(rest))) { const mv = m[1].split('/').map(x => x.trim()).filter(Boolean); mod = mv.length >= 1 && mv.length <= 4 ? 'moves=' + mv.join('/') : null; }
+    else if ((m = /^evolves\s+into\s+(.+)$/i.exec(rest))) mod = 'species=' + m[1].trim();
+    else if ((m = /^(ability|nature)\s+(.+)$/i.exec(rest))) mod = `${m[1].toLowerCase()}=${m[2].trim()}`;
+    if (!mod) { plan.errors.push(r.at + `edit: "${item}": ${/^(level|lvl|lv)/i.test(rest) ? 'a level is a whole number from 1 to 100' : /^moves/i.test(rest) ? 'moves takes 1 to 4 moves split by /' : EDIT_FORMS}`); continue; }
+    const p = String(party[i[1]]); party[i[1]] = /\{[^}]*\}/.test(p) ? p.replace(/\{([^}]*)\}/, (_, b) => `{${b}${b.trim() ? ',' : ''}${mod}}`) : p + `{${mod}}`;
+    plan.edits.push({mon: i[0], text: rest, line: r.line});
+  }
+  delete plan.editRaw;
+}
 // A plan's file paths (box:, the owned-items list) are found from the plan's own folder: that folder, then each folder above it, then the
 // checkout root. So "box: box.txt" works next to the plan, and "box: tool/checker/plans/early_box.txt" still works from a plan inside play/. LINE_PLAN_DIR (set by
 // the editor, which checks a copy of the file in a temp folder) names the plan's real folder.

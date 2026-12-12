@@ -6,7 +6,7 @@
  * rest and collapses nothing, and the report prints each case with its whitespace collapsed.
  */
 
-const HEADER_KEYS = ['trainer', 'box', 'party', 'start', 'sacks', 'save', 'turns', 'live'];
+const HEADER_KEYS = ['trainer', 'box', 'party', 'start', 'sacks', 'save', 'turns', 'edit', 'live'];
 
 /** Everything the checker looks at on this line: the text before a `#` comment (a `live:` line keeps its `#`; on a `trainer:` line `#<digit>` is part of the name: Team Aqua Grunt Museum #1). */
 const stripComment = line => (/^\s*live:/i.test(line) ? line : line.replace(/^\s*trainer\s*:/i.test(line) ? /#(?!\d).*/ : /#.*/, ''));
@@ -234,6 +234,50 @@ const savesFromLines = lines => {
   return saves;
 };
 
+/**
+ * The `edit:` lines, read the way the checker reads them (tool/checker/line.js applyEdits): comma-separated changes, each starting with a
+ * party mon: `<mon> level 40`, `<mon> learns Earthquake over Bulldoze`, `<mon> learns Earthquake`, `<mon> moves A / B / C / D`.
+ * @returns {{mon: string, level?: number, learn?: string, over?: string, moves?: string[], line: number}[]}  line: 0-based
+ */
+const editsFromLines = lines => {
+  const party = partyNamesFromLines(lines).sort((left, right) => right.length - left.length);
+  const edits = [];
+  logicalLines(lines).forEach((line, index) => {
+    const match = /^\s*edit\s*:\s*(.*)$/i.exec(stripComment(line));
+    if (!match) return;
+    for (const piece of match[1].split(',').map(part => part.trim()).filter(Boolean)) {
+      const mon = party.find(name => piece.toLowerCase().startsWith(`${name.toLowerCase()} `));
+      if (!mon) continue;
+      const rest = piece.slice(mon.length).trim();
+      let found;
+      if ((found = /^(?:level|lvl|lv\.?)\s*(\d+)$/i.exec(rest))) edits.push({ mon, level: +found[1], line: index });
+      else if ((found = /^learns\s+(.+?)\s+over\s+(.+)$/i.exec(rest))) edits.push({ mon, learn: found[1].trim(), over: found[2].trim(), line: index });
+      else if ((found = /^learns\s+(.+)$/i.exec(rest))) edits.push({ mon, learn: found[1].trim(), line: index });
+      else if ((found = /^moves\s+(.+)$/i.exec(rest))) edits.push({ mon, moves: found[1].split('/').map(move => move.trim()).filter(Boolean), line: index });
+    }
+  });
+  return edits;
+};
+
+/** The box mons as this plan's `edit:` lines leave them (levels and moves), for completion: copies, the box itself is untouched. */
+const applyEditsToBox = (boxMons, lines) => {
+  const edits = editsFromLines(lines);
+  if (!edits.length) return boxMons;
+  const id = text => String(text).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return boxMons.map(mon => {
+    const mine = edits.filter(edit => id(edit.mon) === id(mon.handle) || id(edit.mon) === id(mon.species));
+    if (!mine.length) return mon;
+    const next = { ...mon, moves: [...(mon.moves || [])] };
+    for (const edit of mine) {
+      if (edit.level) next.level = edit.level;
+      if (edit.moves) next.moves = edit.moves.slice();
+      if (edit.learn && edit.over) next.moves = next.moves.map(move => (id(move) === id(edit.over) ? edit.learn : move));
+      else if (edit.learn && next.moves.length < 4) next.moves.push(edit.learn);
+    }
+    return next;
+  });
+};
+
 /** The trainer named on the `trainer:` line, or ''. */
 const trainerFromLines = lines => headerValue(lines, 'trainer');
 
@@ -262,6 +306,8 @@ const headerValue = (lines, key) => {
 
 module.exports = {
   HEADER_KEYS,
+  editsFromLines,
+  applyEditsToBox,
   statements,
   logicalLines,
   continues,

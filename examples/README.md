@@ -31,6 +31,7 @@ Short files, each showing one part of the language on a real fight:
 |---|---|
 | [blocks-and-phases.line](features/blocks-and-phases.line) | matchup blocks, `if` lines, last-turn events (`Combusken came in`), a `def` phase |
 | [save-and-pp.line](features/save-and-pp.line) | `save:` to keep PP back, `Fake Out spare`, `Fake Out left`, `no Stomping Tantrum left` |
+| [edit.line](features/edit.line) | `edit:` to plan for a level-up and a taught move without touching the box |
 | [trust.line](features/trust.line) | a `trust` block: skip a matchup by stating how it ends and its risk |
 | [gauntlet.line](features/gauntlet.line) | two fights back to back with no healing in between (the Winstrates) |
 

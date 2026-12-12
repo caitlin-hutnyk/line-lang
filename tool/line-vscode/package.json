@@ -2,7 +2,7 @@
   "name": "line-vscode",
   "displayName": "Line (Run & Bun)",
   "description": "Language support and a live infoview for Run & Bun .line battle plans: syntax, completion, checker diagnostics, per-case numbers, and one-click fill for uncovered situations.",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "publisher": "rnb",
   "private": true,
   "license": "MIT",

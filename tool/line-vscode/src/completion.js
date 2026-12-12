@@ -3,7 +3,7 @@
 const path = require('node:path');
 const vscode = require('vscode');
 const { completionContext, completionItems, Kind, ItemKind } = require('./core/completion');
-const { partyNamesFromLines, trainersFromLines, trainerAt, boxPathFromLines, inheritedOurNames, helpersFromLines, savesFromLines, statementPrefix } = require('./core/lines');
+const { partyNamesFromLines, trainersFromLines, trainerAt, boxPathFromLines, inheritedOurNames, helpersFromLines, savesFromLines, statementPrefix, applyEditsToBox } = require('./core/lines');
 const { splitLines } = require('./core/viewmodel');
 const { appendToParty, boxMonsOutsideParty } = require('./core/party');
 
@@ -42,7 +42,8 @@ class LineCompletion {
     const lines = splitLines(document.getText());
     // a line that continues a statement (Line statements can run over several lines) is completed as the whole statement so far
     const { text: lineText, shift } = statementPrefix(lines, position.line);
-    const boxMons = root ? this.data.boxMons(root, boxPathFromLines(lines), path.dirname(document.uri.fsPath)) : [];
+    // the box as this plan's edit: lines leave it (a level-up, a taught move), so moves complete the way the checker will play them
+    const boxMons = root ? applyEditsToBox(this.data.boxMons(root, boxPathFromLines(lines), path.dirname(document.uri.fsPath)), lines) : [];
     // the foes of the fight the cursor is in (a gauntlet has a trainer: line per fight)
     const foes = root ? await this.data.foes(root, trainerAt(lines, position.line)) : [];
     const data = { boxMons, foes, partyNames: partyNamesFromLines(lines), inheritedOur: inheritedOurNames(lines, position.line), helpers: helpersFromLines(lines), saves: savesFromLines(lines) };

@@ -354,3 +354,13 @@ test('statements over several lines: every piece is coloured like the same piece
   assert.equal(scope(18, 'Togedemaru'), 'entity.name.type.mon.line', 'the next statement starts fresh');
   assert.equal(scope(18, 'switch'), 'keyword.control.switch.line');
 });
+
+test('the edit: header', async () => {
+  const grammar = await loadGrammar();
+  const list = tokens(grammar, 'edit: Torterra level 40, Torterra learns Earthquake over Bulldoze # prep');
+  assert.equal(scopeOf(list, 'edit'), 'keyword.other.header-key.line');
+  assert.equal(scopeOf(list, 'learns'), 'keyword.operator.edit.line');
+  assert.equal(scopeOf(list, 'over'), 'keyword.operator.edit.line');
+  assert.equal(scopeOf(list, '40'), 'constant.numeric.level.line');
+  assert.equal(scopeOf(list, '# prep'), 'comment.line.number-sign.line');
+});

@@ -25,7 +25,7 @@ const indentOf = line => {
 
 const codeOf = line => stripComment(line).trim();
 
-const HEADER_OR_BLOCK = /^(?:trainer|box|party|start|sacks|save|turns|live|def)\b/i;
+const HEADER_OR_BLOCK = /^(?:trainer|box|party|start|sacks|save|turns|edit|live|def)\b/i;
 
 /**
  * The mons of a full case, without HP and conditions: "Paras vs Combusken if Combusken slp -> x" -> {ours: 'paras', foes: 'combusken'}.

@@ -36,7 +36,7 @@ npm run install-editor        # builds line-vscode-<version>.vsix and installs i
 
 Use `npm run install-editor -- code` for VS Code. Then reload the window: **Cmd/Ctrl+Shift+P, "Developer: Reload Window"**.
 
-To install a ready-made file instead: `cursor --install-extension line-vscode-0.2.36.vsix`.
+To install a ready-made file instead: `cursor --install-extension line-vscode-0.2.37.vsix`.
 
 ## The report first, the branch tree after it
 

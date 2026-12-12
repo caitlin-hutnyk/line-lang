@@ -56,12 +56,20 @@ function playerSets(specs, realBox) {
     // multi-word move names survive (moves=Ice Punch/Thunder Punch)
     const mods = {}; spec = spec.replace(/\{([^}]*)\}/g, (_, body) => { for (const kv of body.split(/[,;]\s*|\s+(?=\w+=)/).map(x => x.trim()).filter(Boolean)) {
       const i = kv.indexOf('='), k = kv.slice(0, i), v = i < 0 ? undefined : kv.slice(i + 1);
-      if (!/^(lvl|ability|moves|nature|species)$/.test(k) || v === undefined) throw new Error(`party mod "${kv}" not supported (lvl= ability= moves=A/B nature= species=)`); mods[k] = v; } return ''; });
+      if (!/^(lvl|ability|moves|nature|species|learn)$/.test(k) || v === undefined) throw new Error(`party mod "${kv}" not supported (lvl= ability= moves=A/B nature= species= learn=New>Old)`);
+      if (k === 'learn') (mods.learn = mods.learn || []).push(v); else mods[k] = v; } return ''; });
     const [h, item] = spec.split('@').map(x => (x || '').trim());
     const s = Object.values(box).find(b => toID(b.handle) === toID(h) || toID(b.species) === toID(h));
     if (!s) throw new Error(`${h} not in box`);
+    // learn=New>Old (the edit: header's "learns New over Old"): New takes Old's slot; learn=New with fewer than 4 moves adds it at the end
+    const moves = mods.moves ? mods.moves.split('/').map(x => x.trim()) : s.moves.slice();
+    for (const l of mods.learn || []) { const [nw, old] = l.split('>').map(x => x.trim()), mv = gen.moves.get(toID(nw));
+      if (!mv) throw new Error(`${s.handle}: ${nw} is not a move`);
+      if (old) { const i = moves.findIndex(x => toID(x) === toID(old)); if (i < 0) throw new Error(`${s.handle} does not know ${old} (its moves: ${moves.join(', ')})`); moves[i] = mv.name; }
+      else if (moves.length < 4) moves.push(mv.name); else throw new Error(`${s.handle} already knows 4 moves: say which one ${mv.name} replaces (${s.handle} learns ${mv.name} over <move>)`); }
+    if (mods.lvl && !(+mods.lvl >= 1 && +mods.lvl <= 100)) throw new Error(`${s.handle}: level ${mods.lvl} is not a level from 1 to 100`);
     return {species: mods.species || s.species, level: mods.lvl ? +mods.lvl : s.level, ability: mods.ability || s.ability, item: item || '', nature: mods.nature || s.nature || 'Hardy',
-      ivs: Object.assign({}, IV31, s.ivs || {}), evs: EV0, moves: mods.moves ? mods.moves.split('/') : s.moves.slice(), gender: genderFor(mods.species || s.species, s.gender), handle: s.handle};
+      ivs: Object.assign({}, IV31, s.ivs || {}), evs: EV0, moves, gender: genderFor(mods.species || s.species, s.gender), handle: s.handle};
   });
 }
 

@@ -22,6 +22,8 @@ const {
   helpersFromLines,
   partyNamesFromLines,
   savesFromLines,
+  editsFromLines,
+  applyEditsToBox,
   inheritedOurNames,
   trainerFromLines,
   boxPathFromLines
@@ -319,4 +321,17 @@ test('completion: after an HP word in capitals the next word is offered, as afte
   }
   assert.equal(kindOfContext('Togedemaru FULL '), 'after-our-hp');
   assert.equal(kindOfContext('Togedemaru vs Hitmontop FULL '), 'after-foe-hp');
+});
+
+test('edit: lines, read like the checker reads them, and the box they leave for completion', () => {
+  const plan = ['trainer: Leader Wattson', 'party: Torterra, Togedemaru@Rawst Berry', 'edit: Torterra level 40, Torterra learns Earthquake over Seed Bomb,', '  Togedemaru learns Iron Head, Pikachu level 3'];
+  assert.deepEqual(editsFromLines(plan), [
+    { mon: 'Torterra', level: 40, line: 2 },
+    { mon: 'Torterra', learn: 'Earthquake', over: 'Seed Bomb', line: 2 },
+    { mon: 'Togedemaru', learn: 'Iron Head', line: 2 }
+  ]);
+  const box = [{ handle: 'Torterra', species: 'Torterra', level: 36, moves: ['Seed Bomb', 'Synthesis'] }, { handle: 'Togedemaru', species: 'Togedemaru', level: 35, moves: ['Zing Zap', 'Fake Out'] }];
+  const edited = applyEditsToBox(box, plan);
+  assert.deepEqual(edited.map(mon => [mon.level, mon.moves]), [[40, ['Earthquake', 'Synthesis']], [35, ['Zing Zap', 'Fake Out', 'Iron Head']]]);
+  assert.deepEqual(box[0].moves, ['Seed Bomb', 'Synthesis'], 'the box itself is untouched');
 });

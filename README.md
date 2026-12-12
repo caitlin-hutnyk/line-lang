@@ -58,7 +58,7 @@ If setup couldn't find your editor, install the extension by hand: download `lin
 the editor open the Extensions view, the `...` menu, **Install from VSIX...**. Or from a terminal:
 
 ```bash
-code --install-extension tool/line-vscode/line-vscode-0.2.36.vsix
+code --install-extension tool/line-vscode/line-vscode-0.2.37.vsix
 ```
 
 ### 2. Open an example
