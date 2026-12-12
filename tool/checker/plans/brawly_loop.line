@@ -1,0 +1,42 @@
+# Frozen copy of Caitlin's Brawly line (2026-11-27) for test.js: its Togedemaru/Masquerain pivot loop vs Lopunny has outcomes tied on dice and HP box.
+# Brawly pair line. Every save re-runs the checker in the "Line checker" terminal tab.
+# Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
+#        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.
+# HP:    full | any | 40 | 20-45 | 30+ | fainted
+# Conds: <mon> fainted|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk +1 (exact stage; !0 = anything else),
+#        <mon|me|foe> confused|substitute|no item, first turn, not first turn. Negate with no/not (not me confused).
+# Brawly: Kubfu leads; Lopunny, Combusken, Hitmontop, Poliwhirl, Scraggy come in by the switch AI and the Eject Button.
+
+trainer: Leader Brawly
+box: tool/checker/plans/brawly_loop_box.txt
+party: Masquerain@Oran Berry, Fletchinder@Cheri Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Timburr@Oran Berry
+sacks: Buizel
+
+Masquerain vs Kubfu -> Gust
+  if Masquerain vs Combusken full -> early_combusken
+Masquerain vs Lopunny full -> switch Togedemaru
+Togedemaru vs Lopunny if first turn -> Fake out
+Togedemaru vs Combusken -> switch Buizel
+Buizel vs Combusken -> Aqua Jet
+Buizel fainted vs Combusken -> send Fletchinder
+Fletchinder vs Combusken -> Aerial Ace
+Fletchinder fainted vs Combusken -> steer
+Fletchinder vs Lopunny -> switch Togedemaru
+Togedemaru 12+ vs Lopunny -> switch Masquerain
+Masquerain vs Lopunny 0-6 -> Quick Attack
+Masquerain vs Lopunny 7-11 -> Bubble Beam
+Masquerain vs Lopunny 12+ -> switch Togedemaru
+
+def early_combusken:
+  Masquerain vs Combusken -> steer
+
+# def early_poliwhirl:
+#   Masquerain vs Poliwhirl -> switch Togedemaru
+#     if Togedemaru frz -> steer
+#   Togedemaru vs Poliwhirl if first turn -> Fake out
+#   Togedemaru vs Poliwhirl -> Spark
+#   Togedemaru vs Hitmontop -> switch Masquerain
+#   Masquerain vs Hitmontop -> switch Togedemaru
+#   Togedemaru vs Hitmontop if first turn -> Fake out
+#   Togedemaru vs Hitmontop 0-24 -> switch Fletchinder
+#   Fletchinder vs Hitmontop -> Aerial Ace

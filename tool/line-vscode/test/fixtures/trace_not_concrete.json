@@ -1,0 +1,140 @@
+{
+ "note": "A trace the checker could not reproduce with concrete dice (concrete: false): real output for her plan at 15:10, with the names of that fight.",
+ "names": [
+  "Masquerain",
+  "Fletchinder",
+  "Togedemaru",
+  "Buizel",
+  "Grotle",
+  "Timburr",
+  "Kubfu",
+  "Lopunny",
+  "Combusken",
+  "Hitmontop",
+  "Poliwhirl",
+  "Scraggy"
+ ],
+ "ours": 6,
+ "trace": {
+  "cause": "Masquerain: Hitmontop Pursuit, step 14 (Masquerain in)",
+  "p": 0.011882396615544917,
+  "mon": "Masquerain",
+  "summary": "",
+  "events": [],
+  "concrete": false,
+  "steps": [
+   {
+    "node": "n1",
+    "edge": "e1",
+    "step": 1,
+    "turn": 1,
+    "case": 13,
+    "text": "66 vs 60: Kubfu Mega Punch 17-21; Masquerain Gust 32-38"
+   },
+   {
+    "node": "n2",
+    "edge": "e8",
+    "step": 2,
+    "turn": 2,
+    "case": 13,
+    "text": "35-49 vs 22-28: Kubfu Mega Punch 17-21; Masquerain Oran Berry +10; Masquerain Gust 32-38; Kubfu faints; Lopunny comes in"
+   },
+   {
+    "node": "n9",
+    "edge": "e48",
+    "step": 3,
+    "turn": 3,
+    "case": 15,
+    "text": "14-42 vs 59: Masquerain Quick Attack 6-8 [Lopunny Eject Button]; Poliwhirl comes in"
+   },
+   {
+    "node": "n22",
+    "edge": "e112",
+    "step": 4,
+    "turn": 4,
+    "case": 26,
+    "text": "14-32 vs 59: Togedemaru comes in; Poliwhirl Ice Beam 5-7"
+   },
+   {
+    "node": "n28",
+    "edge": "e154",
+    "step": 5,
+    "turn": 5,
+    "case": 28,
+    "text": "50-55 vs 59: Togedemaru Fake Out 11-14; Poliwhirl flinches"
+   },
+   {
+    "node": "n38",
+    "edge": "e157",
+    "step": 6,
+    "turn": 6,
+    "case": 29,
+    "text": "50-55 vs 38-48: Togedemaru Spark 54-66; Poliwhirl faints; Hitmontop comes in"
+   },
+   {
+    "node": "n44",
+    "edge": "e169",
+    "step": 7,
+    "turn": 7,
+    "case": 30,
+    "text": "50-55 vs 56: Masquerain comes in; Hitmontop atk -1; Hitmontop Fake Out 11-13"
+   },
+   {
+    "node": "n52",
+    "edge": "e184",
+    "step": 8,
+    "turn": 8,
+    "case": 31,
+    "text": "1-21 vs 56: Togedemaru comes in; Hitmontop Rock Slide 6-8"
+   },
+   {
+    "node": "n62",
+    "edge": "e200",
+    "step": 9,
+    "turn": 9,
+    "case": 30,
+    "text": "35-49 vs 56: Masquerain comes in; Hitmontop atk -1; Hitmontop Mach Punch 3-4"
+   },
+   {
+    "node": "n70",
+    "edge": "e206",
+    "step": 10,
+    "turn": 10,
+    "case": 31,
+    "text": "6-18 vs 56: Togedemaru comes in; Hitmontop Rock Slide 5-6"
+   },
+   {
+    "node": "n76",
+    "edge": "e219",
+    "step": 11,
+    "turn": 11,
+    "case": 30,
+    "text": "31-44 vs 56: Masquerain comes in; Hitmontop atk -1; Hitmontop Mach Punch 2-3"
+   },
+   {
+    "node": "n80",
+    "edge": "e225",
+    "step": 12,
+    "turn": 12,
+    "case": 31,
+    "text": "1-16 vs 56: Togedemaru comes in; Hitmontop Rock Slide 4-5"
+   },
+   {
+    "node": "n89",
+    "edge": "e244",
+    "step": 13,
+    "turn": 13,
+    "case": 30,
+    "text": "31-40 vs 56: Masquerain comes in; Hitmontop atk -1; Hitmontop Mach Punch 2"
+   },
+   {
+    "node": "n95",
+    "edge": "e251",
+    "step": 14,
+    "turn": 14,
+    "case": 31,
+    "text": "1-14 vs 56: Hitmontop Pursuit 8; Masquerain faints; Togedemaru comes in"
+   }
+  ]
+ }
+}

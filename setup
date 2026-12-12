@@ -1,0 +1,42 @@
+#!/bin/sh
+# One-step setup for the Line checker and its Cursor/VS Code extension on this device: macOS, or Windows in Git Bash (setup.cmd does
+# the same from a plain Windows prompt). Puts the pinned Node into tools/node when there is no Node 22+ there, then runs
+# tool/setup/setup.js: the checker's packages, the fast engine, the editor extension, and git hooks that redo all of it after a pull.
+# Safe to re-run. Options: see tool/setup/setup.js (--verify checks a plan with and without the engine).
+set -e
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+PINS="$ROOT/tool/setup/pins.txt"
+
+find_node() {
+  for n in "$ROOT/tools/node/bin/node" "$ROOT/tools/node/node.exe" "$ROOT/tools/node/bin/node.exe"; do
+    if [ -f "$n" ] && "$n" -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null; then echo "$n"; return 0; fi
+  done
+  return 1
+}
+sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
+pin() { awk -v key="$1" -v field="$2" '$1 == key { print $field }' "$PINS"; }
+
+NODE="$(find_node || true)"
+if [ -z "$NODE" ]; then
+  case "$(uname -s)" in
+    Darwin) if [ "$(uname -m)" = arm64 ]; then KEY=darwin-arm64; else KEY=darwin-x64; fi ;;
+    MINGW*|MSYS*|CYGWIN*) KEY=win-x64 ;;
+    *) echo "setup: this works on macOS and Windows" >&2; exit 1 ;;
+  esac
+  VERSION="$(pin version 2)"; FILE="$(pin "$KEY" 2)"; SUM="$(pin "$KEY" 3)"
+  DOWNLOADS="$ROOT/tools/.download"; mkdir -p "$DOWNLOADS"
+  echo "setup: downloading Node $VERSION ($FILE)..."
+  curl -fL --retry 3 -o "$DOWNLOADS/$FILE.part" "https://nodejs.org/dist/v$VERSION/$FILE"
+  if [ "$(sha256 "$DOWNLOADS/$FILE.part")" != "$SUM" ]; then rm -f "$DOWNLOADS/$FILE.part"; echo "setup: checksum mismatch for $FILE" >&2; exit 1; fi
+  mv "$DOWNLOADS/$FILE.part" "$DOWNLOADS/$FILE"
+  rm -rf "$DOWNLOADS/unpack"; mkdir -p "$DOWNLOADS/unpack"
+  case "$KEY" in
+    win-x64) "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "$(cygpath -w "$DOWNLOADS/$FILE")" -C "$(cygpath -w "$DOWNLOADS/unpack")" ;;
+    *) tar -xzf "$DOWNLOADS/$FILE" -C "$DOWNLOADS/unpack" ;;
+  esac
+  if [ -e "$ROOT/tools/node" ] || [ -L "$ROOT/tools/node" ]; then mv "$ROOT/tools/node" "$ROOT/tools/node.old-$(date +%Y%m%d%H%M%S)"; fi
+  mv "$DOWNLOADS/unpack/node-v$VERSION-$KEY" "$ROOT/tools/node"
+  rm -rf "$DOWNLOADS/unpack" "$DOWNLOADS/$FILE"
+  NODE="$(find_node)" || { echo "setup: Node did not install into tools/node" >&2; exit 1; }
+fi
+exec "$NODE" "$ROOT/tool/setup/setup.js" "$@"

@@ -1,0 +1,75 @@
+# Engine test copy of Caitlin's roxanne.line (claude-docs/line-10x/bench, 2026-11-28), box copied next to it. This branch's checker
+# predates two Line changes, so two edits with the same decisions: (1) the last case is "else steer" (the newer Line has no else line);
+# (2) "U-turn to X" (newer: the pivot names its send) is "U-turn", plus a send case "Togedemaru 1+ vs <foe> [conditions] -> send X" at the top
+# (older: the switch request after a pivot is decided by the first matching send case; at the top, so no later steer case takes it; 1+ keeps
+# a fainted Togedemaru an unplanned steer, as in the original).
+
+# Leader Roxanne (Rustboro Gym), singles, cap 25. Box: attempt 8 at Lv25 (box.txt next to this file).
+# Gym rules: no pre-damage or pre-status (full heal right before her).
+#
+# Roxanne, lead first:
+#   Bisharp Lv23 @Focus Sash, Defiant (any stat drop gives it +2 Atk): Iron Head, Knock Off (takes items), Brick Break, Grass Knot
+#   Zygarde-10% Lv23 @Soft Sand, 71 Spe (outspeeds the whole box): Thousand Arrows, Dragon Claw, Extreme Speed (priority), Skitter Smack
+#   Aurorus Lv24 @Lum Berry, Refrigerate (Body Slam turns Ice): Body Slam, Power Gem, Discharge, Earth Power
+#   Carracosta Lv24 @Rindo Berry, Solid Rock: Razor Shell, Ancient Power, Aqua Jet (priority), Zen Headbutt
+#   Lunatone Lv25 @Weakness Policy: Stored Power, Ancient Power, Icy Wind, Hypnosis
+#   Solrock Lv25 @Lum Berry: Rock Slide, Psycho Cut, Stomping Tantrum, Morning Sun
+#
+# Line, quick reference:
+#   Mon HP vs Foe HP if cond and cond -> Move | switch Mon | send Mon | steer | helper     (first match wins: narrow cases above wide ones)
+#   steer = a planned steer (you decide there by hand). A spot no case matches is an unplanned steer: there is no else line.
+#   send = after our mon faints (or our pivot); switch = instead of a move. HP: full | 40 | 20-45 | 30+ | fainted
+#   Conds (join with , or and): <mon> dead|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk -1,
+#     first turn, not first turn, <mon|me|foe> confused|substitute|no item, <move> left, <move> 2+ left, no <move> left,
+#     <move> spare (with save:), last-turn events: flinched, me crit, foe crit, <mon> ate <item>, <mon> came in, <mon> fainted
+#   Indented `if ...` lines under a case = what to do on branches out of that case; `def name:` = a phase, called with -> name
+#   Headers: trainer:, box:, party: (six, with @items), sacks:, turns: 40 (default), save: <mon> <move> for <foe>, <foe>
+
+trainer: Leader Roxanne
+box: engine/test/roxanne_box.txt
+party: Breloom@Oran Berry, Hitmontop@Cheri Berry, Huntail@Oran Berry, Togedemaru@Chesto Berry, Octillery@Oran Berry, Linoone-Galar@Oran Berry
+
+# the pivot sends (see the header)
+Togedemaru 1+ vs Solrock if Linoone-Galar alive -> send Linoone-Galar
+Togedemaru 1+ vs Solrock -> send Octillery
+Togedemaru 1+ vs Lunatone 0-38 -> send Octillery
+
+# Bisharp
+Breloom vs Bisharp -> Mach Punch
+
+# Aurorus
+Breloom vs Aurorus full -> switch Hitmontop
+Hitmontop vs Aurorus full -> Rolling Kick
+Huntail vs Aurorus full -> switch Breloom
+
+# Solrock
+Hitmontop vs Solrock full -> switch Togedemaru
+Togedemaru vs Solrock if first turn -> Fake Out
+Togedemaru vs Solrock if Linoone-Galar alive -> U-turn
+Togedemaru vs Solrock -> U-turn
+Linoone-Galar vs Solrock -> Night Slash
+Linoone-Galar fainted vs Solrock -> send Togedemaru
+
+# Zygarde
+Breloom vs Zygarde-10% full -> switch Huntail
+Linoone-Galar vs Zygarde-10% full -> switch Breloom
+Hitmontop vs Zygarde-10% full -> switch Breloom
+Octillery vs Zygarde-10% -> switch Breloom
+Huntail vs Zygarde-10% -> Ice Fang
+Huntail fainted vs Zygarde-10% -> steer
+
+# Lunatone
+any vs Lunatone if foe atk +1 -> steer
+Huntail vs Lunatone full -> switch Togedemaru
+Togedemaru vs Lunatone if first turn -> Fake Out
+Togedemaru vs Lunatone 0-38 -> U-turn
+Togedemaru vs Lunatone -> Spark
+
+# Carracosta
+Togedemaru vs Carracosta full -> switch Octillery
+Linoone-Galar vs Carracosta -> switch Octillery
+Huntail vs Carracosta full -> switch Breloom
+Breloom vs Carracosta -> switch Octillery
+Octillery vs Carracosta -> Octazooka
+
+else steer

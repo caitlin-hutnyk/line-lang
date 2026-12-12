@@ -1,0 +1,149 @@
+Hitmontop (M)
+Ability: Intimidate
+Level: 25
+Rash Nature
+IVs: 31 HP / 7 Atk / 5 Def / 30 SpA / 7 SpD / 24 Spe
+- Feint
+- Helping Hand
+- Fake Out
+- Rolling Kick
+
+Fletchinder (F)
+Ability: Flame Body
+Level: 25
+Gentle Nature
+IVs: 5 HP / 5 Atk / 11 Def / 24 SpA / 12 SpD / 9 Spe
+- Tackle
+- Roost
+- Quick Attack
+- Aerial Ace
+
+Flaaffy (F)
+Ability: Static
+Level: 25
+Modest Nature
+IVs: 30 HP / 14 Atk / 28 Def / 6 SpA / 6 SpD / 0 Spe
+- Shock Wave
+- Thunder Wave
+- Growl
+- Cotton Spore
+
+Sealeo (F)
+Ability: Oblivious
+Level: 25
+Mild Nature
+IVs: 30 HP / 13 Atk / 30 Def / 16 SpA / 27 SpD / 9 Spe
+- Charm
+- Brine
+- Aurora Beam
+- Rollout
+
+Litleo (F)
+Ability: Unnerve
+Level: 25
+Quirky Nature
+IVs: 1 HP / 8 Atk / 28 Def / 20 SpA / 17 SpD / 20 Spe
+- Noble Roar
+- Incinerate
+- Echoed Voice
+- Headbutt
+
+Roselia (M)
+Ability: Poison Point
+Level: 25
+Impish Nature
+IVs: 26 HP / 17 Atk / 13 Def / 10 SpA / 19 SpD / 22 Spe
+- Magical Leaf
+- Sludge
+- Worry Seed
+- Grass Whistle
+
+Octillery (F)
+Ability: Suction Cups
+Level: 25
+Brave Nature
+IVs: 26 HP / 14 Atk / 4 Def / 9 SpA / 25 SpD / 2 Spe
+- Bubble Beam
+- Octazooka
+- Psybeam
+- Aurora Beam
+
+Parasect (M)
+Ability: Effect Spore
+Level: 25
+Brave Nature
+IVs: 11 HP / 24 Atk / 18 Def / 16 SpA / 12 SpD / 0 Spe
+- Giga Drain
+- Stun Spore
+- Spore
+- Bug Bite
+
+Linoone-Galar (M)
+Ability: Gluttony
+Level: 25
+Naive Nature
+IVs: 10 HP / 2 Atk / 12 Def / 18 SpA / 22 SpD / 3 Spe
+- Night Slash
+- Baby-Doll Eyes
+- Rock Smash
+- Snarl
+
+Breloom (F)
+Ability: Poison Heal
+Level: 25
+Careful Nature
+IVs: 29 HP / 6 Atk / 12 Def / 13 SpA / 14 SpD / 10 Spe
+- Mach Punch
+- Stun Spore
+- Worry Seed
+- Mega Drain
+
+Drednaw (F)
+Ability: Strong Jaw
+Level: 25
+Adamant Nature
+IVs: 10 HP / 12 Atk / 11 Def / 9 SpA / 19 SpD / 23 Spe
+- Headbutt
+- Razor Shell
+- Bite
+- Ice Fang
+
+Huntail (M)
+Ability: Swift Swim
+Level: 25
+Naive Nature
+IVs: 12 HP / 5 Atk / 23 Def / 9 SpA / 22 SpD / 30 Spe
+- Ice Fang
+- Razor Shell
+- Brine
+- Bite
+
+Buizel (F)
+Ability: Water Veil
+Level: 25
+Brave Nature
+IVs: 21 HP / 5 Atk / 6 Def / 3 SpA / 11 SpD / 21 Spe
+- Aqua Jet
+- Water Pulse
+- Fake Out
+- Brick Break
+
+Togedemaru (F)
+Ability: Iron Barbs
+Level: 25
+Jolly Nature
+IVs: 10 HP / 18 Atk / 30 Def / 11 SpA / 18 SpD / 12 Spe
+- Fake Out
+- Eerie Impulse
+- U-turn
+- Spark
+
+Gurdurr (M)
+Ability: Sheer Force
+Level: 25
+Relaxed Nature
+IVs: 8 HP / 23 Atk / 25 Def / 5 SpA / 24 SpD / 23 Spe
+- Wake-Up Slap
+- Rock Throw
+- Low Kick
+- Bide

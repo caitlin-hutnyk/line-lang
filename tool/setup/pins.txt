@@ -1,0 +1,10 @@
+# Pinned downloads for ./setup and setup.cmd (tool/setup/setup.js, engine/js/build.js): key, file, SHA-256.
+# Bump the node lines together, from https://nodejs.org/dist/v<version>/SHASUMS256.txt. The engine rebuilds when this file changes.
+version 22.20.0
+darwin-arm64 node-v22.20.0-darwin-arm64.tar.gz cc04a76a09f79290194c0646f48fec40354d88969bec467789a5d55dd097f949
+darwin-x64 node-v22.20.0-darwin-x64.tar.gz 00df9c5df3e4ec6848c26b70fb47bf96492f342f4bed6b17f12d99b3a45eeecc
+win-x64 node-v22.20.0-win-x64.zip bb819d6eb8f5bfda294bbc83a7e4ec6539da67c4233d54b0d655b9248b15e29d
+headers node-v22.20.0-headers.tar.gz 22ba4692576442821f70156219752835a920e9ea2c0113a50fd9ebecb0ea6bbd
+win-x64-lib win-x64/node.lib f9d314af772d5d4d9c0f6bd483fa204240fb9c962f874d46334b95e59900575e
+# The Windows compiler (https://github.com/mstorsjo/llvm-mingw): clang with libc++, the C++ library macOS uses too.
+llvm-mingw https://github.com/mstorsjo/llvm-mingw/releases/download/20261104/llvm-mingw-20261104-ucrt-x86_64.zip 552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f

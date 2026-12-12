@@ -1,0 +1,180 @@
+// Internal declarations shared by the engine's translation units.
+#pragma once
+#include "battle.h"
+
+namespace rnb {
+
+// A Showdown relay variable: undefined / null / false / true / number / object (an id or pointer, always truthy, never "modified").
+struct Relay {
+  enum K : uint8_t { UNDEF, NUL, FALSE_, TRUE_, NUM, OBJ, STR } k = UNDEF;   // STR: Showdown's NOT_FAIL ('', falsy; a string in combineResults)
+  double n = 0; void* p = nullptr;
+  static Relay undef() { return {}; }
+  static Relay nul() { Relay r; r.k = NUL; return r; }
+  static Relay f() { Relay r; r.k = FALSE_; return r; }
+  static Relay t() { Relay r; r.k = TRUE_; return r; }
+  static Relay b(bool x) { return x ? t() : f(); }
+  static Relay num(double x) { Relay r; r.k = NUM; r.n = x; return r; }
+  static Relay obj(double id, void* ptr = nullptr) { Relay r; r.k = OBJ; r.n = id; r.p = ptr; return r; }
+  static Relay notFail() { Relay r; r.k = STR; return r; }
+  bool isUndef() const { return k == UNDEF; }
+  bool truthy() const { switch (k) { case TRUE_: case OBJ: return true; case NUM: return n != 0 && n == n; default: return false; } }
+  bool isNum() const { return k == NUM; }
+};
+
+enum Ev : uint8_t {
+  E_BeforeMove, E_MoveAborted, E_AfterMove, E_ModifyType, E_ModifyMove, E_TryMove, E_UseMoveMessage, E_Try, E_PrepareHit, E_TryHit,
+  E_TryPrimaryHit, E_Invulnerability, E_Immunity, E_NegateImmunity, E_ModifyAccuracy, E_Accuracy, E_ModifyBoost, E_BasePower, E_ModifyCritRatio,
+  E_CriticalHit, E_ModifyAtk, E_ModifyDef, E_ModifySpA, E_ModifySpD, E_ModifySpe, E_ModifyDamage, E_WeatherModifyDamage, E_ModifySTAB,
+  E_Effectiveness, E_Damage, E_DamagingHit, E_AfterHit, E_Hit, E_AfterMoveSecondary, E_AfterMoveSecondarySelf, E_ModifySecondaries,
+  E_TryAddVolatile, E_Start, E_Restart, E_End, E_SetStatus, E_AfterSetStatus, E_ChangeBoost, E_TryBoost, E_AfterEachBoost, E_AfterBoost,
+  E_Heal, E_TryHeal, E_Update, E_Residual, E_SwitchIn, E_BeforeSwitchIn, E_BeforeSwitchOut, E_SwitchOut, E_DragOut, E_Faint, E_BeforeFaint,
+  E_AfterFaint, E_Flinch, E_TrapPokemon, E_MaybeTrapPokemon, E_DisableMove, E_LockMove, E_SemiLockMove, E_DeductPP, E_FractionalPriority,
+  E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
+  E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
+  E_TryImmunity, E_SetAbility, E_StallMove, E_COUNT };
+enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
+const char* evName(Ev e);
+constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
+
+struct HCtx {   // what a Showdown handler sees: args, this.effect, this.effectState (+ effectState.target = holder), this.event
+  Relay relay; bool hasRelay = false;
+  int target = -1, source = -1; EffRef srcEff; int holder = -1; EffState* st = nullptr; Ev ev = E_COUNT;
+  const char* typeArg = nullptr;   // Effectiveness: the type name (source arg)
+};
+using HFn = Relay (*)(Battle& b, HCtx& c);
+struct HEntry { Ev ev; Pre pre; HFn fn; bool isConst; Relay constVal; bool hasOrder; double order, priority, subOrder; };
+// registry
+void registerHandlers();   // effects.cpp
+void reg(EffKind k, uint16_t id, Ev ev, Pre pre, HFn fn);
+void regConst(EffKind k, uint16_t id, Ev ev, Pre pre, Relay v);
+void regUnreached(EffKind k, uint16_t id, const char* cbName);   // callback exists in the dex but cannot be reached by this engine's paths
+const std::vector<HEntry>* handlersOf(EffRef e);
+bool isImplemented(EffRef e, const std::string& cbName);   // capability check
+std::string effKey(EffRef e);
+std::string effName(EffRef e);
+
+// ---------------- events (events.cpp)
+Relay runEvent(Battle& b, Ev e, int target, int source, EffRef srcEff, Relay relay, bool onEffect = false, bool fastExit = false, const char* typeArg = nullptr);
+void runEventArr(Battle& b, Ev e, const int* targets, int n, int source, EffRef srcEff, Relay* relays, bool hasRelay);
+Relay singleEvent(Battle& b, Ev e, EffRef eff, EffState* st, int target, int source, EffRef srcEff, Relay relay, HFn custom = nullptr, const HEntry* customEntry = nullptr,
+                  const char* typeArg = nullptr);
+bool hasHandler(EffRef e, Ev ev, Pre pre);   // is a handler registered for (effect, event, prefix)?
+void eachEvent(Battle& b, Ev e);
+void fieldEvent(Battle& b, Ev e, const int* targets, int ntargets);
+double numEvent(Battle& b, Ev e, int target, int source, EffRef srcEff, double v, bool onEffect = false);
+template <class T, class Cmp> inline void speedSort(Battle& b, T* list, int n, Cmp cmp) {
+  if (n < 2) return;
+  int sorted = 0; int next[32];
+  while (sorted + 1 < n) {
+    int nn = 1; next[0] = sorted;
+    for (int i = sorted + 1; i < n; i++) {
+      int delta = cmp(list[next[0]], list[i]);
+      if (delta < 0) continue;
+      if (delta > 0) { nn = 1; next[0] = i; }
+      if (delta == 0) next[nn++] = i;
+    }
+    for (int i = 0; i < nn; i++) { int index = next[i]; if (index != sorted + i) std::swap(list[sorted + i], list[index]); }
+    if (nn > 1) {   // prng.shuffle(list, sorted, sorted + nn)
+      int start = sorted, end = sorted + nn;
+      while (start < end - 1) { int ni = b.random(start, end); if (start != ni) std::swap(list[start], list[ni]); start++; }
+    }
+    sorted += nn;
+  }
+}
+EffState* stateOf(Battle& b, int holder, EffRef e);
+EffRef curEffect(Battle& b);
+
+// ---------------- pokemon (mons.cpp)
+bool isNoneType(int t);
+bool hasType(const Battle& b, int r, int type);
+int getTypes(const Battle& b, int r, uint8_t* out);
+bool ignoringAbility(const Battle& b, int r);
+bool ignoringItem(const Battle& b, int r);
+bool hasAbility(const Battle& b, int r, AbilityId a);
+bool hasItem(const Battle& b, int r, ItemId it);
+int getStatSpe(Battle& b, int r);   // R&B getStat('spe')
+int getActionSpeed(Battle& b, int r);
+void updateSpeed(Battle& b);
+int calculateStat(Battle& b, int r, int stat, int boost, int statUser);
+int getWeight(Battle& b, int r);
+int monDamage(Battle& b, int r, double d, int source, EffRef eff);   // Pokemon.damage (+ R&B wrapper)
+int monHeal(Battle& b, int r, double d);
+int pokemonFaint(Battle& b, int r, int source, EffRef eff);         // Pokemon.faint (+ R&B wrappers)
+Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ignoreImm, bool srcGiven, bool effGiven);
+Relay trySetStatus(Battle& b, int r, CondId st, int source, EffRef srcEff);
+bool cureStatus(Battle& b, int r, bool silent = false);
+bool clearStatus(Battle& b, int r);
+Relay addVolatile(Battle& b, int r, Vid v, int source = -1, EffRef srcEff = {}, bool srcGiven = false, bool effGiven = false);
+bool removeVolatile(Battle& b, int r, Vid v);
+EffState* getVol(Battle& b, int r, Vid v);
+bool hasVol(const Battle& b, int r, Vid v);
+void deleteVol(Battle& b, int r, Vid v);   // `delete pokemon.volatiles[x]` (no End event)
+bool protectUseMove(MoveId m);              // sim.js e2e E-04: a move whose use counts toward protectUses
+bool romAiDecision(Battle& b, const uint8_t* romEff);   // rnbmod romAiProbe + sim.js romProtectUses at an AI move decision (mons.cpp)
+bool itemHasCb(ItemId it, const char* cb);
+void computeMoveSupport();
+bool moveSupported(MoveId m);
+void holdBerries(Battle& b);
+int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
+bool hasDamageCallback(MoveId id);
+bool eatItem(Battle& b, int r, bool force = false, int source = -1, EffRef srcEff = {});
+bool useItem(Battle& b, int r, int source = -1, EffRef srcEff = {});
+ItemId takeItem(Battle& b, int r, int source);
+bool runImmunityType(Battle& b, int r, int type, bool message, int8_t ignoreImmunity = -1, uint32_t ignoreTypes = 0);   // Pokemon.runImmunity
+bool runStatusImmunity(Battle& b, int r, const char* type, bool message);
+int runEffectiveness(Battle& b, int r, const ActiveMove& move);
+int typeEffectiveness(int atkType, int defType);   // -1/0/1, 9 = immune handled separately
+bool typeImmune(int atkType, int defType);
+bool statusTypeImmune(Battle& b, int r, const char* what);
+void clearVolatile(Battle& b, int r, bool includeSwitchFlags = true);
+Boosts getCappedBoost(Battle& b, int r, const Boosts& in);
+int boostBy(Battle& b, int r, const Boosts& bo);
+Relay battleBoost(Battle& b, const Boosts& boost, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven);
+int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out);   // one target
+Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bool instafaint = false, bool tgtGiven = true, bool srcGiven = true, bool effGiven = true);
+Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven = true, bool srcGiven = true, bool effGiven = true, bool drainStr = false);
+bool checkMoveMakesContact(Battle& b, uint64_t flags, int attacker, int defender);
+int isGrounded(Battle& b, int r, bool negateImmunity = false);   // 1 true, 0 false, -1 null (Levitate)
+int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {});   // Pokemon.setAbility: -1 false, else the old ability id
+int getLocOf(const Battle& b, int user, int target);
+int getAtLoc(const Battle& b, int user, int loc);
+bool isAdjacent(const Battle& b, int a, int c);
+int canSwitch(const Battle& b, int s);
+bool foePokemonLeft(const Battle& b, int s);
+void getMoveRequestData(Battle& b, int r, bool* trapped, std::vector<int>* moveSlots, MoveId* locked);
+MoveId getLockedMove(Battle& b, int r);
+void fillMoveRequest(Battle& b, int s);   // side.reqLocked / reqSlot / reqTrapped from getMoveRequestData
+
+// ---------------- moves (moves.cpp)
+void runMove(Battle& b, MoveId move, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove);
+bool useMove(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);
+Relay tryMoveHitBide(Battle& b, int target, int pokemon, int fixedDamage);
+int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut);
+int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove& move, bool suppress, int forceRoll, int* randBase = nullptr);   // randBase: the damage the randomizer is given
+void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target);
+void clearActiveMove(Battle& b, bool failed);
+ActiveMove makeActiveMove(MoveId id);
+int getRandomTarget(Battle& b, int pokemon, Tgt t);
+int getTarget(Battle& b, int pokemon, MoveId move, int targetLoc, int originalTarget);
+bool sheerForceEligible(const ActiveMove& m);
+
+// ---------------- flow (flow.cpp)
+void addToQueue(Battle& b, Action a);   // queue.addChoice (resolveAction)
+void insertChoice(Battle& b, Action a, bool midTurn = false);
+void queueSort(Battle& b);
+bool cancelAction(Battle& b, int pokemon);
+bool cancelMove(Battle& b, int pokemon);
+int willMove(Battle& b, int pokemon);   // index or -1
+void getActionSpeedA(Battle& b, Action& a);
+void turnLoop(Battle& b);
+bool runAction(Battle& b, Action a);
+void endTurn(Battle& b);
+void makeRequest(Battle& b, ReqState t);
+bool faintMessages(Battle& b, bool lastFirst = false, bool forceCheck = false, bool checkWin = true);
+bool checkWin(Battle& b, int faintSide);
+void checkFainted(Battle& b);
+Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag);   // returns TRUE_/FALSE_/OBJ(1)='pursuitfaint'
+void runSwitch(Battle& b, int pokemon);
+int comparePriorityA(const Action& a, const Action& c);
+void addLog(Battle& b, const char* what, int mon = -1, const char* extra = nullptr);
+}  // namespace rnb

@@ -1,0 +1,24 @@
+  6  Torterra vs Donphan full -> Earthquake                          100.0%
+  7  Torterra vs Donphan -> Seed Bomb                               100.000%
+  9  Torterra 90+ vs Gallade full -> Earthquake                     100.000%
+ 11  Torterra vs Gallade -> switch Masquerain                         94.7%
+ 12  Masquerain vs Gallade -> Air Slash                                x1.1  death 1.4%
+ 14  Masquerain vs Purugly -> switch Arcanine-Hisui                   93.2%
+ 15  Arcanine-Hisui vs Purugly -> switch Conkeldurr                   93.2%
+ 16  Conkeldurr vs Purugly -> Hammer Arm                              93.2%  death <0.001%
+  -  unplanned steer (no case acts)                                    6.7%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+    5.3%  g1  ERROR Torterra 19-38 vs Purugly full  [me psn]   turn 4
+          party: Torterra 19-38, Honchkrow full, Masquerain full, Arcanine-Hisui full, Conkeldurr full
+    1.4%  g2  ERROR Masquerain fainted vs Gallade 10-64  [send]   turn 6
+          party: Torterra 19-34, Honchkrow full, Masquerain fainted, Arcanine-Hisui full, Conkeldurr full
+
+unplanned death 1.4% (in what the cases cover)   win 93.3%   planned steer 0%   unplanned steer 6.7%   too rare to follow 0.071%   COVERAGE ERRORS 2
+  Masquerain     1.4%
+  Conkeldurr     <0.001%
+     1.2%  Masquerain: Gallade Zen Headbutt, step 5 (Masquerain in)
+    0.24%  Masquerain: Gallade Zen Headbutt (crit), step 5 (Masquerain in)
+  <0.001%  Conkeldurr: Purugly Double-Edge (crit), step 8 (Conkeldurr in)
+  <0.001%  Conkeldurr: Purugly Double-Edge (crit), step 9 (Conkeldurr in)
+3050 runs, 0/40 reused, 1.96 s

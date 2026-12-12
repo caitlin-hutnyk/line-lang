@@ -1,0 +1,30 @@
+# Brawly pair line. Every save re-runs the checker in the "Line checker" terminal tab.
+# Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
+#        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.
+# HP:    full | any | 40 | 20-45 | 30+ | fainted
+# Conds: <mon> dead|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk +1 (exact stage; !0 = anything else),
+#        <mon|me|foe> confused|substitute|no item, first turn, not first turn. Negate with no/not (not me confused).
+# Brawly: Kubfu leads; Lopunny, Combusken, Hitmontop, Poliwhirl, Scraggy come in by the switch AI and the Eject Button.
+
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Fletchinder@Oran Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Timburr@Oran Berry
+
+Masquerain vs Kubfu -> Gust
+  if Masquerain fainted vs Kubfu -> steer
+  if Masquerain vs Lopunny -> Quick Attack
+  if Masquerain vs Combusken -> steer
+  if Masquerain vs Poliwhirl -> early_poliwhirl
+
+else steer
+
+def early_combusken:
+  any vs combusken -> steer
+
+
+def early_poliwhirl:
+  Masquerain vs Poliwhirl -> switch Togedemaru
+  Togedemaru vs Poliwhirl if first turn -> Fake out
+  Togedemaru vs Poliwhirl -> Spark
+
+

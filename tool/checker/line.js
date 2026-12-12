@@ -1,0 +1,362 @@
+// .line files: a battle line as a case statement. Explicit situation -> action. A spot no case covers is an unplanned steer (an open goal);
+// -> steer on a case is a planned steer (on purpose). Both still count as coverage errors at 0.1% of fights or more (no STOPs on cards).
+//   trainer: Aqua Admin Matt Aqua Hideout      box: box/x.txt      party: A, B@Item      start: B 214, A 124:brn      sacks: B
+//   Araquanid full vs Mamoswine full                  -> Sticky Web
+//   Araquanid 1-169 vs Mamoswine if web, Kingdra alive -> Liquidation     (HP is optional: no HP = any HP, fainted too)
+//   Kingdra fainted vs Kartana 4-190                  -> send Pyroar        (send = after a faint / pivot; switch = instead of a move)
+//   any vs Kartana -> steer                           (any = any mon in that slot; -> steer = a planned steer: still a coverage error at 0.1%+)
+//   Togedemaru vs Combusken:                          (matchup block: each indented line is "[if] [conditions] -> action" for that matchup)
+//     first turn -> Fake Out
+//     -> Spark
+//   Masquerain vs Kubfu -> Gust                       (the main line: flat, one case per step, top to bottom)
+//     if me 1-21 -> switch Grotle                     (if: a divergence, indented once under the step it leaves from; only on branches that came
+//     if flinched -> Gust                              out of that case, tried before the top-level cases; with no "vs" it keeps the step's matchup)
+//     if Lopunny came in -> lopunny_phase             (-> name: a multi-turn branch goes to a def, a phase; its cases decide from here on)
+//     then Grotle vs Kubfu -> Razor Leaf              (then = if; then: opens a block of several)
+//   def lopunny_phase:                                (a phase: flat cases like a main line, at the left margin wherever a case can go;
+//     Masquerain vs Lopunny -> switch Togedemaru        it can hand on to the next phase with -> name)
+//     Togedemaru vs Lopunny if first turn -> Fake Out
+//   Torterra vs Kingdra -> trust kingdra_grind         (a trust block: "trust me, this works"; the checker does NOT play the inside. At the call it
+//   trust kingdra_grind:                                rolls risk: (our mon dies there, the fight is not followed past it), else applies ends: (that foe
+//     plan: Growl to -2, Synthesis under ~half          faints; our HP becomes one of up to 4 points over the range; status, exact stages "me def -1",
+//     ends: Kingdra fainted, Torterra 60+, Torterra no item     "<mon> no item", "Synthesis 0 left", "no foe reflect" as written; anything unstated
+//     risk: 0.1%                                          stays as it was) and goes on: the AI's send-in, then the cases. Singles. docs/design/line_trust.md)
+// if lines don't nest: an if / then directly under another if / then is a PLAN ERROR (hand that branch to a def); under any other case it is fine.
+// Doubles: name both sides (any order); one action per our mon in the order written; '-' = nothing to choose in that slot; none = an empty slot:
+//   Medicham full + Golisopod full vs Perrserker full + Meowstic full -> Fake Out > Perrserker | First Impression > Meowstic
+// HP: full | any | 120 | 100-169 | 100+ | fainted, or nothing.  Conditions: web, no web, rocks, no rocks, first turn, not first turn, <mon> fainted|alive|brn|par|psn|tox|slp|frz|healthy, <mon> <HP>,
+// me/foe in place of a name works too, and me/foe <stat> +1 (exact stage; any other stage with !: me spe !0).
+// Any status can be negated (Heracross not brn, not me slp). <mon> fainted in a condition is a state (down now); there is no "dead" any more, and a
+// send-in is written "Octillery fainted vs Carracosta -> send Hitmonlee", never "Octillery vs Carracosta if Octillery fainted -> ..." (a PLAN ERROR).
+// Field: sun, rain, sand, hail, <electric|grassy|misty|psychic> terrain, trick room, <our|foe> tailwind|reflect|light screen|aurora veil|safeguard (no ... = not up).
+// <mon|me|foe> confused | substitute | no item (item gone or used up).
+// [<our mon>] <Protect-like move> ready: that move is certain to work if clicked now (PP left, not disabled, no Protect streak): "Spiky Shield ready",
+// "not Protect ready" (it worked last turn, so it can fail now). Doubles: the mon of the case that knows it, or named: "Carracosta Protect ready".
+// Events of the step that led to this decision (the last turn only): flinched (our mon), <mon> flinched, me crit / foe crit (that side landed a crit),
+// <mon> ate [<item>] (ate or used up its item: Kubfu ate Iapapa), <mon> came in (sent or switched in). Negate with not (not flinched).
+// An if line keeps the parent's matchup, except that a mon in a "came in" event takes its side's slot and the parent's foe named fainted frees the foe slot.
+// First matching case wins.
+'use strict';
+const PIVOTS = new Set(['uturn', 'voltswitch', 'flipturn', 'partingshot', 'teleport', 'batonpass', 'shedtail', 'chillyreception']);   // moves that switch the user out ("<move> to <mon>")
+const id = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, ''), ST = ['brn', 'par', 'psn', 'tox', 'slp', 'frz'];
+const FIELD = new Set(['sun', 'rain', 'sand', 'hail', 'electric terrain', 'grassy terrain', 'misty terrain', 'psychic terrain', 'trick room', ...['our', 'foe'].flatMap(s => ['tailwind', 'reflect', 'light screen', 'aurora veil', 'safeguard'].map(q => s + ' ' + q))]);
+const ANYHP = [0, 1e9];   // no HP written: any HP, fainted included ("any" = any HP above 0)
+function range(t) { let m; t = String(t).toLowerCase(); if (t === 'full') return ['full']; if (t === 'any') return [1, 1e9]; if (t === 'fainted') return [0, 0]; if ((m = /^(\d+)-(\d+)$/.exec(t))) return [+m[1], +m[2]]; if ((m = /^(\d+)\+$/.exec(t))) return [+m[1], 1e9]; if (/^\d+$/.test(t)) return [+t, +t]; return null; }
+// "Masquerain 40+ + Paras" -> [{n, r, hp}]; hp = the HP as written ('' = none); n '*' = any mon (an if line whose foe fainted)
+const side = t => t.split(/\s+\+\s+/).map(q => { q = q.trim(); if (q.toLowerCase() === 'none') return {n: 'none', r: [0, 0], hp: ''}; const y = /^(.+?)\s+(\S+)$/.exec(q), w = n => (n.toLowerCase() === 'any' ? '*' : n); if (y && range(y[2])) return {n: w(y[1]), r: range(y[2]), hp: y[2]}; return q && !/\s(vs|if)\s/i.test(' ' + q + ' ') ? {n: w(q), r: ANYHP.slice(), hp: ''} : null; });
+const sideText = L => L.map(q => (q.n === '*' ? 'any' : q.n) + (q.hp ? ' ' + q.hp : '')).join(' + ');
+// an event of the last turn: {ev: f flinched | c crit | a ate/used up its item | i came in | k fainted, n: mon|me|foe, side (crit), item}
+const meFoe = n => (/^(me|foe)$/i.test(n) ? n.toLowerCase() : n);   // me / foe in any case
+function evParse(z) { let y;
+  if (/^flinched$/i.test(z)) return {ev: 'f', n: 'me'}; if ((y = /^(me|foe) crit$/i.exec(z))) return {ev: 'c', side: y[1].toLowerCase()};
+  if ((y = /^(.+) flinched$/i.exec(z))) return {ev: 'f', n: meFoe(y[1])}; if ((y = /^(.+?) ate(?: (.+))?$/i.exec(z))) return {ev: 'a', n: meFoe(y[1]), item: y[2] ? id(y[2]) : ''};
+  if ((y = /^(.+) came in$/i.exec(z))) return {ev: 'i', n: meFoe(y[1])}; return null; }
+// did you mean: an unknown condition's likely rewrites, only those that parse (user, 2026-12-03: "Torterra def -1" said only "unknown condition")
+// stages: a mon's name -> me/foe by the case's sides, stat words (defense, sp atk, speed ...), "def-1"; status words (burned, badly poisoned ...); typos
+const STAT = {atk: 'atk', attack: 'atk', def: 'def', defense: 'def', defence: 'def', spa: 'spa', spatk: 'spa', spattack: 'spa', specialattack: 'spa', satk: 'spa',
+  spd: 'spd', spdef: 'spd', spdefense: 'spd', spdefence: 'spd', specialdefense: 'spd', specialdefence: 'spd', sdef: 'spd', spe: 'spe', speed: 'spe'};
+const STATUS = {burn: 'brn', burned: 'brn', burnt: 'brn', paralyzed: 'par', paralysed: 'par', paralysis: 'par', para: 'par', paralyze: 'par',
+  poison: 'psn', poisoned: 'psn', toxic: 'tox', toxiced: 'tox', badlypoisoned: 'tox', sleep: 'slp', asleep: 'slp', sleeping: 'slp', frozen: 'frz', freeze: 'frz',
+  none: 'healthy', nostatus: 'healthy', fine: 'healthy'};
+const PROTECTS = /(protect|detect|endure|kingsshield|spikyshield|banefulbunker|obstruct|silktrap|burningbulwark)$/;   // the moves that share the streak, for did-you-mean (the checker asks the dex)
+const KEYWORDS = ['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn', 'flinched', 'me crit', 'foe crit', ...FIELD];
+const lev = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+function suggestCond(x, c) { const out = [], t = x.trim().replace(/\s+/g, ' '); let y;
+  const sideOf = n => { const k = id(n); if (/^(me|foe)$/i.test(n)) return [n.toLowerCase()]; if ((c.our || []).some(q => id(q.n) === k)) return ['me']; if ((c.foes || []).some(q => id(q.n) === k)) return ['foe']; return ['me', 'foe']; };
+  // stages: [subject] stat value, the value maybe glued on ("def-1")
+  if ((y = /^(?:(.+?) )?([a-z][a-z. ]*?) ?(!?[+-]?\d)$/i.exec(t)) && STAT[id(y[2])]) {
+    const stat = STAT[id(y[2])]; let subj = y[1] ? sideOf(y[1]) : ['me', 'foe'];
+    if (y[1] && /^(our|my)$/i.test(y[1])) subj = ['me']; if (y[1] && /^(their|the foe|foe's)$/i.test(y[1])) subj = ['foe'];
+    for (const s of subj) out.push(`${s} ${stat} ${y[3]}`); }
+  // status: [no/not] subject word ("Kingdra badly poisoned", "foe burned")
+  if ((y = /^(not |no )?(.+?) (badly poisoned|[a-z]+)$/i.exec(t)) && STATUS[id(y[3])]) out.push(`${y[1] || ''}${y[2]} ${STATUS[id(y[3])]}`);
+  // a side's field effect written without its side ("no light screen"): both sides, the negation kept (user, 2026-12-05)
+  const ng = /^(no |not )/i.exec(t), neg = ng ? ng[0].toLowerCase() : '', bare = t.slice(neg.length);
+  if (/^(tailwind|reflect|light screen|aurora veil|safeguard)$/i.test(bare)) for (const s of ['our', 'foe']) out.push(`${neg}${s} ${bare.toLowerCase()}`);
+  // a typo in a fixed word ("frist turn", "trick rom", "no trick rom": the negation kept)
+  // "used Spiky Shield last turn", "Protect guaranteed": whether the next one is certain is `ready`
+  if ((y = /^(not |no )?(?:(.+?) )?(used) (.+?)(?: last turn)?$/i.exec(t) || /^(not |no )?()(.+?) (guaranteed|safe|up|available|works)$/i.exec(t))) { const us = /^used$/i.test(y[3]), mv = us ? y[4] : y[3];
+    if (PROTECTS.test(id(mv)) && !/^(foe|the foe)$/i.test(y[2] || '') && !(y[2] && (c.foes || []).some(q => id(q.n) === id(y[2])))) out.push(`${us !== !!y[1] ? 'not ' : ''}${y[2] && !/^me$/i.test(y[2]) ? y[2] + ' ' : ''}${mv} ready`); }
+  const best = KEYWORDS.map(k => [k, lev(bare.toLowerCase(), k)]).filter(([k, d]) => d > 0 && d <= Math.max(1, Math.floor(k.length / 4))).sort((a, b) => a[1] - b[1]);
+  if (best.length) out.push(/^(no|not) /.test(best[0][0]) ? best[0][0] : neg + best[0][0]);
+  return [...new Set(out)].filter(s => s.toLowerCase() !== t.toLowerCase() && !conds(s, {conds: [], mons: [], our: c.our, foes: c.foes}, true)); }
+const unknownCond = (x, c) => { const s = suggestCond(x, c); return `unknown condition "${x}"` + (s.length ? `: did you mean ${s.map(q => `"${q}"`).join(' or ')}?` : ''); };
+// conditions "web, Kingdra alive, me 1-20, not flinched" onto case c; returns an error text or ''
+function conds(str, c, noSuggest) {
+  for (const x of (str || '').split(/,|\s+and\s+/i).map(y => y.trim()).filter(Boolean)) { let y; const xl = x.toLowerCase();   // conditions: 'a, b' or 'a and b' (no mon, move or item name has ' and ')
+    const ng = /^(not|no) (.+)$/i.exec(x), neg = ng && evParse(ng[2]), ev = neg || evParse(x);   // "not flinched" is a negation, not a mon called "not"
+    if (ev) { if (neg) ev.not = true; c.conds.push(ev); c.events = true; continue; }
+    if (['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn'].includes(xl)) c.conds.push({f: xl});
+    else if (FIELD.has(xl.replace(/^no(t)? /, ''))) c.conds.push({fx: xl.replace(/^no(t)? /, ''), not: /^no/.test(xl)});
+    else if ((y = /^(no |not )?(.+?)( not| no)? (confused|substitute|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
+    else if ((y = /^(me|foe) (atk|def|spa|spd|spe) (!?)([+-]?\d)$/i.exec(x))) c.conds.push({b: y[2].toLowerCase(), who: y[1].toLowerCase(), not: !!y[3], v: +y[4]});
+    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign({pp: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
+    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? spare$/i.exec(x))) c.conds.push(Object.assign({spare: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP beyond what save: keeps back for foes still to come
+    else if ((y = /^(no |not )?(.+?) ready$/i.exec(x))) {   // a Protect-like move that is certain to work now; a mon of the case can be named before it
+      const on = c.our.map(q => q.n).filter(n => n !== '*' && n !== 'none' && y[2].toLowerCase().startsWith(n.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0], mv = (on ? y[2].slice(on.length) : y[2].replace(/^me /i, '')).trim();
+      c.conds.push(Object.assign({rd: id(mv), move: mv}, on ? {on} : {}, y[1] ? {not: true} : {})); }
+    else if ((y = /^(.+) dead$/i.exec(x))) return "dead isn't part of Line any more: write \"" + y[1] + ' fainted\"';
+    else if ((y = /^(no |not )?(.+?) (fainted|alive)$/i.exec(x))) c.mons.push({n: meFoe(y[2]), r: (y[3].toLowerCase() === 'fainted') !== !!y[1] ? [0, 0] : [1, 1e9]});   // <mon> fainted: down now, at any later decision; "not <mon> fainted" = alive
+    else if ((y = /^(not |no )?(.+?)( not| no)? (\S+)$/i.exec(x)) && (ST.includes(y[4].toLowerCase()) || y[4].toLowerCase() === 'healthy')) c.conds.push(Object.assign({n: meFoe(y[2]), s: y[4].toLowerCase() === 'healthy' ? '' : y[4].toLowerCase()}, y[1] || y[3] ? {not: true} : {}));
+    else if ((y = /^(.+) (\S+)$/.exec(x)) && range(y[2])) c.mons.push({n: meFoe(y[1]), r: range(y[2])}); else return noSuggest ? 'unknown' : unknownCond(x, c); }
+  return ''; }
+// a trust block's ends: line -> what the checker sets when the block ends (tool/checker/trust.js applies it); {err} when it can't
+// v1: the foe in now faints; our mon's HP range, status, stages (exact), no item, PP left (n left / no X left), field effects that are gone (no ...)
+function endsOf(text, party) {
+  const c = {conds: [], mons: []}, e = conds(text, c); if (e) return {err: e}; const ours = n => n === 'me' || party.some(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')) === id(n));
+  const out = {hp: null, mon: null, fainted: null, boosts: {}, status: undefined, noItem: false, pp: {}, clear: []};
+  for (const m of c.mons) { const dead = m.r[0] === 0 && m.r[1] === 0;
+    if (dead) { if (ours(m.n)) return {err: `${m.n} fainted: a trust block ends with the foe fainted (put a death in risk:)`}; if (out.fainted) return {err: 'one foe faints in a trust block'}; out.fainted = m.n; continue; }
+    if (!ours(m.n)) return {err: `${m.n} ${m.r.join('-')}: only our mon's HP can be set (the foe faints)`}; if (out.hp) return {err: 'one HP range for our mon'}; out.hp = m.r; out.mon = m.n; }
+  if (!out.fainted) return {err: 'say which foe faints (Kingdra fainted)'};
+  for (const x of c.conds) {
+    if (x.b) { if (x.who !== 'me' || x.not) return {err: 'stages: our mon, an exact stage (me def -1)'}; out.boosts[x.b] = x.v; }
+    else if (x.s !== undefined) { if (x.not || !ours(x.n)) return {err: 'status: our mon, as it is at the end (Torterra brn, me healthy)'}; out.status = x.s; }
+    else if (x.mk) { if (x.mk !== 'no item' || x.not || !ours(x.n)) return {err: `${x.n} ${x.mk}: only "<our mon> no item" (an item used up)`}; out.noItem = true; }
+    else if (x.pp) { if (x.r) out.pp[x.pp] = x.r[0]; else if (x.not) out.pp[x.pp] = 0; else return {err: `${x.move} left: say how many (${x.move} 0 left, ${x.move} 2 left)`}; }
+    else if (x.fx) { if (!x.not) return {err: `${x.fx}: trust blocks can only end a field effect (no ${x.fx})`}; out.clear.push(x.fx); }
+    else return {err: `${text}: not something a trust block can set (HP, status, stages, no item, PP left, no <field effect>)`}; }
+  return out; }
+// Statements over several lines (user, 2026-12-02: long doubles cases scrolled sideways; no semicolons). A line indented deeper than the first
+// line of the statement above continues it when that statement is not finished (a case with no -> yet, or ending in -> | > + , vs if and) or when
+// the line starts with -> | > + , vs and. Headers (party:, start:, sacks:, ends: ...) go on after a trailing or before a leading comma, live: before
+// a leading --, plan: onto any deeper line. Block headers ending in : never continue. Comments are stripped per line first; the joined statement
+// sits on its first line (its line number in every message), the lines it took become empty.
+//   Medicham full + Golisopod full
+//     vs Perrserker full + Meowstic full
+//     -> Fake Out > Perrserker
+//      | First Impression > Meowstic
+const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|plan|ends|risk):/i, OPEN_TAIL = /(->|\||>|\+|,|\bvs|\bif|\band)$/i, LEAD = /^(->|\||>|\+|,|vs\b|and\b)/i;
+const codeOf = raw => (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, ''));
+const indentOf = raw => /^[ \t]*/.exec(raw)[0].replace(/\t/g, '    ').length;
+function continues(stmt, next) {   // stmt: the statement so far (trimmed code), next: the next line's trimmed code; the caller checked next is deeper
+  const key = KEYLINE.exec(stmt); if (key) { const k = key[1].toLowerCase(); return /,$/.test(stmt) || /^,/.test(next) || (k === 'live' && /^--/.test(next)) || k === 'plan'; }
+  if (/:$/.test(stmt)) return false; return !/->/.test(stmt) || OPEN_TAIL.test(stmt) || LEAD.test(next); }
+function joinLines(text) {   // physical lines -> the same number of lines, each statement whole on its first line
+  const L = text.split('\n'), out = L.slice(); let at = -1, ind = 0, stmt = '';
+  L.forEach((raw, k) => { const code = codeOf(raw).trim(); if (!code) { out[k] = ''; return; }
+    if (at >= 0 && indentOf(raw) > ind && continues(stmt, code)) { stmt += ' ' + code; out[at] = ' '.repeat(ind) + stmt; out[k] = ''; return; }
+    at = k; ind = indentOf(raw); stmt = code; out[k] = ' '.repeat(ind) + code; });
+  return out; }
+const one = t => { const tr = /^trust\s+(\S+)$/i.exec(t); if (tr) return {kind: 'trust', name: tr[1]}; const a = /^(switch|send)\s+(.+)$/i.exec(t), pv = /^(.+?)\s+to\s+(.+)$/i.exec(t), b = /^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(t); return t.toLowerCase() === 'steer' ? {kind: 'steer'} : t === '-' ? {kind: '-'} : a ? {kind: a[1].toLowerCase(), to: a[2]} : pv ? {kind: 'move', move: pv[1], pivotTo: pv[2]} : {kind: 'move', move: b[1], target: b[2], mega: !!b[3]}; };   // "U-turn to Linoone-Galar": the move, then that send-in when it pivots
+// one case from its parts; mu = {our, foes, cs (condition text), inherit (from a parent case)} of the matchup it is written in
+function mk(plan, k, s, mu, cs, act, full) {
+  const at = `line ${k + 1}: `, c = {line: k + 1, fight: plan.fights && plan.fights.length ? plan.fights.length - 1 : 0, text: s, src: s, our: mu.our.map(q => Object.assign({}, q, {r: q.r.slice()})), foes: mu.foes.map(q => Object.assign({}, q, {r: q.r.slice()})), conds: [], mons: [], then: null, depth: 0};
+  if (!full) { c.cs = [mu.cs, cs].filter(Boolean).join(', '); c.actText = act; if (mu.inherit) c.inherit = true; }
+  for (const x of [mu.cs, cs]) { const e = conds(x, c); if (e) return plan.errors.push(at + e), null; }
+  if (full) { const own = c.mons.find(x => x.r[0] === 0 && x.r[1] === 0 && c.our.some(q => id(q.n) === id(x.n))); if (own) return plan.errors.push(at + 'write a send-in as "' + own.n + ' fainted vs ' + sideText(c.foes) + ' -> ' + act.trim() + '", not with "if ' + own.n + ' fainted"'), null; }
+  c.acts = act.split('|').map(t => one(t.trim())); c.act = c.acts[0];
+  if (c.our.length > 1 && c.acts.length !== c.our.length) return plan.errors.push(at + `${c.our.length} mons but ${c.acts.length} action(s); write one per mon, separated by |`), null;
+  // an if line: a mon that came in takes its side's slot; the foe it was facing named fainted frees the foe slot
+  if (c.inherit && c.our.length === 1) { const party = (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
+    for (const x of c.mons) if (x.r[0] === 0 && x.r[1] === 0 && !party.includes(id(x.n)) && id(c.foes[0].n) === id(x.n)) c.foes[0] = {n: '*', r: ANYHP.slice(), hp: ''};
+    for (const x of c.conds) { if (!x.ev || x.not || !x.n || x.n === 'me' || x.n === 'foe') continue;
+      if (x.ev === 'i') { if (party.includes(id(x.n))) c.our[0] = {n: x.n, r: ANYHP.slice(), hp: ''}; else c.foes[0] = {n: x.n, r: ANYHP.slice(), hp: ''}; }
+    } }
+  c.me = c.our[0].n; c.mh = c.our[0].r; c.foe = c.foes[0].n; c.fh = c.foes[0].r; if (c.cs !== undefined) c.text = `${sideText(c.our)} vs ${sideText(c.foes)}${c.cs ? ' if ' + c.cs : ''} -> ${c.actText}`;
+  return c; }
+// the matchup an if / then line without "vs" continues: the parent's mons (no HP, no conditions), with a switch or send-in already made
+const after = c => ({inherit: true, our: c.our.map((q, k) => { const a = c.acts[k]; return a && (a.kind === 'switch' || a.kind === 'send') ? {n: a.to, r: ANYHP.slice(), hp: ''} : {n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''}; }), foes: c.foes.map(q => ({n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''})), cs: ''});
+const EXPECT = 'expected: <mon> [HP] [+ <mon> [HP]] vs <foe> [HP] [+ <foe> [HP]] [if ...] -> <action> [| <action>]';
+function parse(text) {
+  const plan = {cases: [], rules: [], errors: [], defs: {}}; const stack = [];   // stack: {t: 'case'|'block'|'then'|'def', ind, c, mu, parent}
+  joinLines(text).forEach((raw, k) => { const s = (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, '')).trim(), at = `line ${k + 1}: `, err = e => { plan.errors.push(at + e); }; if (!s) return; let m;
+    const ind = /^[ \t]*/.exec(raw)[0].replace(/\t/g, '    ').length; while (stack.length && stack[stack.length - 1].ind >= ind) stack.pop();
+    const box = [...stack].reverse().find(x => x.t !== 'case'), top = stack[stack.length - 1];
+    if ((m = /^def\s+(.*?)\s*:$/i.exec(s))) {   // a helper: its cases decide once a case calls it (-> name)
+      if (box) return err('def goes at the left margin, outside every block'); const nm = m[1];
+      if (!/^[A-Za-z_][\w-]*$/.test(nm) || nm.toLowerCase() === 'steer') return err(`def ${nm}: a helper name is letters, digits, _ and - (lopunny_entry), not steer`); if (plan.defs[nm.toLowerCase()]) return err(`def ${nm} is already defined at line ${plan.defs[nm.toLowerCase()].line}`);
+      plan.defs[nm.toLowerCase()] = {name: nm, line: k + 1}; stack.push({t: 'def', ind, name: nm, line: k + 1}); return; }
+    if ((m = /^trust\s+(.*?)\s*:$/i.exec(s))) {   // a trust block: "trust me" (user, 2026-12-01; docs/design/line_trust.md): the checker takes plan / ends / risk as written
+      if (box) return err('trust goes at the left margin, outside every block'); const nm = m[1], kk = nm.toLowerCase();
+      if (!/^[A-Za-z_][\w-]*$/.test(nm)) return err(`trust ${nm}: a name is letters, digits, _ and - (kingdra_grind)`); if ((plan.trusts || {})[kk] || plan.defs[kk]) return err(`${nm} is already defined`);
+      (plan.trusts = plan.trusts || {})[kk] = {name: nm, line: k + 1, plan: '', endsText: '', risk: null}; stack.push({t: 'trust', ind, name: kk}); return; }
+    if (box && box.t === 'trust') { const T = plan.trusts[box.name];   // plan: / ends: / risk:, and more plan text on the lines after plan:
+      if ((m = /^plan:\s*(.*)$/i.exec(s))) { T.plan = m[1]; T.inPlan = true; return; }
+      if ((m = /^ends:\s*(.*)$/i.exec(s))) { T.endsText = m[1]; T.endsLine = k + 1; T.inPlan = false; return; }
+      if ((m = /^risk:\s*(.*)$/i.exec(s))) { T.inPlan = false; const y = /^(\d+(?:\.\d+)?)\s*%$/.exec(m[1].trim()); if (!y || +y[1] > 100) return err('risk: wants a percent (risk: 0.1%)'); T.risk = +y[1] / 100; return; }
+      // a near-miss key ("end:", "risks:") would otherwise be read as more plan text, and the block only said "needs ends:" (user, 2026-12-05)
+      if ((m = /^([a-z]+)\s*:/i.exec(s))) { const w = m[1].toLowerCase(), near = ['plan', 'ends', 'risk'].find(q => lev(w, q) <= 1 || (w.length >= 3 && w.startsWith(q.slice(0, 3))));
+        if (near) { (T.miss = T.miss || []).push(near); return err(`${m[1]}: a trust block's keys are plan, ends and risk: did you mean "${near}:"?`); } }
+      if (T.inPlan) { T.plan += (T.plan ? ' ' : '') + s; return; }
+      return err('inside a trust block: plan: <text>, ends: <conditions>, risk: <N>% (cases are not checked here; see docs/design/line_trust.md)'); }
+    // else is not part of Line (Caitlin, 2026-11-28): a spot no case covers is an unplanned steer, -> steer on a case is a planned one
+    if (/^else\b/i.test(s)) return err("else isn't part of Line any more: spots no case covers are unplanned steers; delete this line");
+    if ((m = /^save:\s*(.+?)\s+for\s+(.+)$/i.exec(s))) { (plan.saveRaw = plan.saveRaw || []).push({text: m[1].trim(), foes: m[2].split(/,|\s+and\s+/i).map(x => x.trim()).filter(Boolean), line: k + 1, at}); return; }
+    if (/^save:/i.test(s)) { plan.errors.push(at + 'save: wants <mon> <move> for <foe>, <foe> (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); return; }
+    if ((m = /^turns:\s*(.*)$/i.exec(s))) { const n = +m[1]; if (Number.isInteger(n) && n >= 1 && n <= 200) plan.horizon = n; else plan.errors.push(at + 'turns: wants a whole number of turns from 1 to 200 (default 40)'); return; }
+    if ((m = /^(trainer|box|party|start|sacks|live):\s*(.*)$/i.exec(s))) { const L = m[2].split(/,(?![^{]*\})/).map(x => x.trim()).filter(Boolean); m[1] = m[1].toLowerCase();
+      if (m[1] !== 'trainer' && plan.fights && plan.fights.length > 1) return err(`${m[1]}: goes above the second trainer: line (a gauntlet is one party all the way: no healing or swaps between its fights)`);
+      if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) plan.trainer = m[2]; else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
+      else if (m[1] === 'box' || m[1] === 'live') plan[m[1]] = m[2]; else if (m[1] === 'start') { plan.start = {}; plan.startLine = k + 1; for (const x of L) { const y = /^(.*\S)\s+(\S+)$/.exec(x); if (!y) plan.errors.push(at + `start: ${x}`); else plan.start[y[1]] = /^\d+$/.test(y[2]) ? +y[2] : y[2]; } } else plan[m[1]] = L; return; }
+    // what this line sits in: the nearest block, then block or def above it (case lines only matter to an if / then)
+    let body = s, parent = null, mu = null, inBlock = false, kw = null;
+    if (box && box.t === 'def') parent = {line: box.line, depth: 0, helper: box.name, def: true}; else if (box) { parent = box.parent || null; mu = box.mu; inBlock = box.t === 'block'; }
+    if ((m = /^(then|if)\b\s*(:)?\s*(.*)$/i.exec(s)) && ((m[1] = m[1].toLowerCase()) === 'then' || (top && top.t === 'case') || !box || box.t === 'def')) {   // an if / then line under a case
+      if (!top || top.t !== 'case') return err(`${m[1]} goes under the case it continues, indented deeper than that case`);
+      parent = top.c; mu = after(top.c); inBlock = false; kw = m[1];
+      if (m[2] !== undefined) { if (m[1] === 'if') return err('if takes conditions and an action: if <conditions> -> <action> (then: opens a block)'); if (m[3]) return err('then: starts a block; write its cases on the lines below, indented'); stack.push({t: 'then', ind, parent, mu}); return; }
+      body = m[3]; if (!body) return err(`${m[1]} needs a case: ${m[1]} <conditions> -> <action>`);
+    }
+    let c = null;
+    if ((m = /^(.+?)\s+vs\s+(.+?)(?:\s+if\s+(.+?))?\s*:$/i.exec(body)) && !/->/.test(body)) {   // matchup block header
+      if (inBlock) return err('matchup blocks do not nest (a then block can hold one)'); if (kw) return err(`${kw} <case> takes one case; use then: for a block`);
+      const our = side(m[1]), foes = side(m[2]); if ([...our, ...foes].includes(null)) return err(EXPECT);
+      const probe = {conds: [], mons: [], our, foes}, e = conds(m[3], probe); if (e) return err(e);
+      stack.push({t: 'block', ind, mu: {our, foes, cs: m[3] || ''}, parent}); return; }
+    if ((m = /^(.+?)\s+vs\s+(.+?)(?:\s+if\s+(.+?))?\s*->\s*(.+)$/i.exec(body))) {   // a full case
+      if (inBlock) return err(`inside a matchup block write "[conditions] -> action" (a full case can go in a then block)`);
+      const our = side(m[1]), foes = side(m[2]); if ([...our, ...foes].includes(null)) return err(EXPECT); c = mk(plan, k, body, {our, foes, cs: ''}, m[3], m[4], true); }
+    else if ((m = /^(?:if\b\s*)?(.*?)\s*->\s*(.+)$/i.exec(body))) {   // "[if] [conditions] -> action": the matchup comes from the block or the parent case
+      if (!mu) return err(box && box.t === 'def' ? 'a def has no matchup: write full cases (A vs B -> action) or matchup blocks' : 'a line with no "vs" needs a matchup: put it under "A vs B:" or under a case with if'); c = mk(plan, k, body, mu, m[1], m[2], false); }
+    else return err(EXPECT);
+    if (!c) return; if (kw) c.kw = kw; if (parent) { c.then = parent.line; c.depth = parent.depth + 1; if (parent.def) c.helper = parent.helper; }
+    // if lines don't nest: an if / then under an ordinary case is fine (a main-line case, a matchup-block line, a def's case), but not under
+    // another if / then line (or a then: block's case); that branch goes to a def (a phase) instead
+    if (parent && !parent.def && parent.then != null && !parent.helper) return err(`${kw || 'then'} lines can't nest; hand this branch to a def (phase) with -> name`);
+    plan.cases.push(c); stack.push({t: 'case', ind, c}); });
+  // -> name calls a helper
+  for (const c of plan.cases) { c.acts.forEach((a, j) => { if (a.kind !== 'move') return; const d = plan.defs[String(a.move).toLowerCase()];
+      if (d) { if (c.our.length > 1) plan.errors.push(`line ${c.line}: helpers (-> ${a.move}) are for singles`); c.acts[j] = {kind: 'def', name: d.name, line: d.line}; }
+      else if (/_/.test(a.move)) plan.errors.push(`line ${c.line}: no def ${a.move} (unknown helper)`); }); c.act = c.acts[0]; }
+  for (const c of plan.cases) for (const a of c.acts) if (a.pivotTo) { if (!PIVOTS.has(id(a.move))) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: "to" is for a move that switches you out (U-turn, Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass)`); else if (c.our.length > 1) plan.errors.push(`line ${c.line}: "${a.move} to ..." is for singles for now`); else if (c.our[0].n !== '*' && id(c.our[0].n) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: ${c.our[0].n} can't pivot to itself`); }
+  for (const d of Object.values(plan.defs)) if (!plan.cases.some(c => c.then === d.line)) plan.errors.push(`line ${d.line}: def ${d.name} has no cases`);
+  // trust blocks: every one complete, every -> trust <name> known, singles only
+  for (const T of Object.values(plan.trusts || {})) { const miss = T.miss || []; delete T.inPlan; delete T.miss; const at = `line ${T.line}: trust ${T.name}: `;   // miss: keys already flagged as near-misses ("end:")
+    if (!T.plan && !miss.includes('plan')) plan.errors.push(at + 'needs plan: <what you do>'); if (T.risk === null && !miss.includes('risk')) plan.errors.push(at + 'needs risk: <N>% (your own estimate)');
+    if (!T.endsText && miss.includes('ends')) {} else if (!T.endsText) plan.errors.push(at + 'needs ends: <how it ends> (Kingdra fainted, Torterra 60+)'); else { const e = endsOf(T.endsText, plan.party || []); if (e.err) plan.errors.push(`line ${T.endsLine}: ends: ${e.err}`); else T.ends = e; } }
+  for (const c of plan.cases) c.acts.forEach(a => { if (a.kind !== 'trust') return; const T = (plan.trusts || {})[a.name.toLowerCase()];
+    if (!T) plan.errors.push(`line ${c.line}: no trust ${a.name} (unknown trust block)`); else if (c.our.length > 1) plan.errors.push(`line ${c.line}: trust blocks are for singles`); else { a.name = T.name; a.trust = T; T.used = true; } });
+  for (const T of Object.values(plan.trusts || {})) if (!T.used) plan.errors.push(`line ${T.line}: trust ${T.name} is never called (-> trust ${T.name})`);
+  const byLine = new Map(plan.cases.map(c => [c.line, c])); for (const c of plan.cases) if (c.then != null) { const p = byLine.get(c.then); if (p) p.kids = true; plan.thens = true; }
+  if (plan.cases.some(c => c.events)) plan.events = true; if (plan.cases.some(c => c.conds.some(x => x.rd))) plan.ready = true;
+  // save: <mon> <move> for <foe>, <foe>: that mon's PP for the move is kept back, one per listed foe still alive (a foe listed twice keeps two)
+  plan.saves = []; for (const r of plan.saveRaw || []) { const nm = (plan.party || []).map(p => String(p).split('@')[0].trim()).filter(Boolean).sort((a, b) => b.length - a.length).find(n => r.text.toLowerCase().startsWith(n.toLowerCase() + ' '));
+    if (!nm) { plan.errors.push(r.at + 'save: starts with a party mon, then its move (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); continue; } const mv = r.text.slice(nm.length).trim(); plan.saves.push({mon: nm, move: mv, pp: id(mv), foes: r.foes, line: r.line}); }
+  delete plan.saveRaw;
+  const sh = shadowed(plan); plan.shadowed = sh.concat(saveSpends(plan)); plan.selfSwitch = selfSwitch(plan, sh);
+  return plan;
+}
+// cases that can never run: an earlier case in the same scope and the same fight of a gauntlet (both top level, both under the same case, or both in the same def) always
+// matches first, because its matchup, HP ranges, decision kind and conditions contain the later one's. Static; a narrower case above a
+// wider one is right and never flagged. A helper call (-> name) never shadows (what its def leaves uncovered falls through).
+// A move or a switch is only picked with our mon standing (after a faint the decision is a send), so in singles a move/switch case's own HP
+// counts from 1 here (no HP written takes in fainted only for send, steer and helper cases), and one written for a fainted mon never runs at
+// all: it says so instead of blaming a case above it ("Flaaffy fainted vs Poliwhirl -> switch Grotle" was blamed on "Flaaffy vs Poliwhirl ->
+// Shock Wave", which never sees a fainted Flaaffy; Caitlin, 2026-11-27). Those entries have no `by`.
+function shadowed(plan) {
+  const kind = c => (c.acts.some(a => a.kind === 'steer') ? 'any' : c.acts.some(a => a.kind === 'def') ? 'def' : c.acts.some(a => a.kind === 'send') ? 'send' : 'move');
+  const rIn = (a, b) => (a[0] === 'full' ? b[0] === 'full' : b[0] === 'full' ? a[0] <= 1 && a[1] >= 1e9 : a[0] <= b[0] && b[1] <= a[1]);   // does HP range a hold all of b
+  const live = c => (kind(c) === 'move' && c.our.length === 1 && c.our[0].n !== 'none' && c.our[0].r[0] !== 'full' ? [Object.assign({}, c.our[0], {r: [Math.max(1, c.our[0].r[0]), c.our[0].r[1]]})] : c.our);
+  const slotIn = (a, b) => (a.n === '*' ? b.n !== 'none' : a.n === 'none' ? b.n === 'none' : b.n !== '*' && b.n !== 'none' && id(a.n) === id(b.n)) && (a.n === 'none' || rIn(a.r, b.r));
+  const sideIn = (A, B) => A.length === B.length && (A.length === 1 ? slotIn(A[0], B[0]) : (slotIn(A[0], B[0]) && slotIn(A[1], B[1])) || (slotIn(A[0], B[1]) && slotIn(A[1], B[0])));
+  const ck = x => JSON.stringify(Object.keys(x).sort().map(k => [k, k === 'n' && x[k] !== 'me' && x[k] !== 'foe' ? id(x[k]) : x[k]]));
+  const monsIn = (a, b) => a.mons.every(m => { const n = id(m.n), pool = [...b.mons, ...(b.our.length === 1 ? [{n: 'me', r: b.our[0].r}, {n: b.our[0].n, r: b.our[0].r}, {n: 'foe', r: b.foes[0].r}, {n: b.foes[0].n, r: b.foes[0].r}] : [])];
+    return pool.some(q => id(q.n) === n && rIn(m.r, q.r)); });
+  const covers = (a, b) => { const ka = kind(a), kb = kind(b); return ka !== 'def' && (ka === 'any' || ka === kb) && sideIn(live(a), live(b)) && sideIn(a.foes, b.foes) && a.conds.every(x => b.conds.some(y => ck(x) === ck(y))) && monsIn(a, b); };
+  const out = []; for (const b of plan.cases) { const o = live(b)[0];
+    if (o !== b.our[0] && o.r[1] < o.r[0]) { const act = b.acts[0] || {}, sw = act.kind === 'switch';
+      out.push({line: b.line, by: null, text: `line ${b.line}: never runs: after ${o.n === '*' ? 'your mon' : o.n} faints you pick a send-in, not a ${sw ? 'switch' : 'move'} (write -> send ${sw ? act.to : '<mon>'})`}); continue; }
+    const a = plan.cases.find(q => q.line < b.line && (q.fight || 0) === (b.fight || 0) && (q.then == null ? b.then == null : q.then === b.then) && covers(q, b));
+    if (a) out.push({line: b.line, by: a.line, text: `line ${b.line}: never runs, line ${a.line} matches first (put the narrower case above it)`}); }
+  return out; }
+// a switch or send to the mon that is already in. "any vs Combusken full -> switch Paras" above Paras's own Combusken cases matches Paras too,
+// and there it switches Paras to itself (the checker says "Paras is already in" and steers; Caitlin's brawly2, 2026-11-28). Flagged for a case
+// whose own side is any (or that mon) with switch / send to it, when no earlier case in the same scope names that mon against that foe (or any
+// foe) for the same kind of decision with HP that can meet; conditions are not compared (a pair like "if first turn" / "if not first turn"
+// above stays quiet), so a partial cover above goes unflagged and shows in the run instead. Singles; a case that never runs is left to that warning.
+function selfSwitch(plan, skip) {
+  const out = [], never = new Set((skip || []).map(w => w.line)), same = (q, b) => (q.fight || 0) === (b.fight || 0) && (q.then == null ? b.then == null : q.then === b.then), named = (q, n) => q.n !== '*' && q.n !== 'none' && id(q.n) === id(n);
+  const meet = (a, b) => (a[0] === 'full' ? b[0] === 'full' || b[1] > 0 : b[0] === 'full' ? a[1] > 0 : Math.max(a[0], b[0]) <= Math.min(a[1], b[1]));   // can two HP ranges hold the same HP (full: the max, unknown here)
+  for (const b of plan.cases) { const a = b.acts[0]; if (never.has(b.line) || b.our.length !== 1 || b.foes.length !== 1 || !a || (a.kind !== 'switch' && a.kind !== 'send')) continue;
+    const o = b.our[0], f = b.foes[0], Y = a.to, sw = a.kind === 'switch'; if (o.n !== '*' && !named(o, Y)) continue;
+    if (named(o, Y)) { out.push({line: b.line, text: `line ${b.line}: ${sw ? `this switches ${Y} to itself (${Y} is the one in); pick a move or another mon` : `this sends ${Y} back in (${Y} is the one leaving); send another mon`}`}); continue; }
+    const own = sw && o.r[0] !== 'full' ? [Math.max(1, o.r[0]), o.r[1]] : o.r, kindOk = q => q.act.kind === 'steer' || q.act.kind === 'def' || (q.act.kind === 'send') === !sw;
+    const mine = q => same(q, b) && q.our.length === 1 && named(q.our[0], Y) && meet(q.our[0].r, own) && q.foes.length === 1 && (q.foes[0].n === '*' || (f.n !== '*' && id(q.foes[0].n) === id(f.n))) && meet(q.foes[0].r, f.r) && kindOk(q);
+    if (plan.cases.some(q => q.line < b.line && mine(q))) continue;
+    if (!sw && o.r[0] === 0 && o.r[1] === 0 && (b.mons || []).some(m => named(m, Y) && m.r[0] > 0)) continue;   // "any fainted ... if Y alive -> send Y": the one leaving has fainted and Y has not
+    const later = plan.cases.filter(q => q.line > b.line && mine(q)), below = later.find(q => !q.conds.length && !q.mons.length) || later[0];
+    out.push({line: b.line, text: `line ${b.line}: when ${Y} is ${sw ? `in, this switches ${Y} to itself` : `the one leaving, this sends ${Y} back in`}; give ${Y} its own ${f.n === '*' ? '' : f.n + ' '}case above this line${below ? ` (line ${below.line} is below it)` : ''}`}); }
+  return out; }
+// the static warnings as JSON: {kind: 'shadowed', line, by, text}, {kind: 'never', line, text} for a case that can't run by itself,
+// {kind: 'save-spend', line, text} (save: header), {kind: 'self-switch', line, text}; and as report lines
+const warnJson = plan => [...(plan.shadowed || []).map(w => (w.kind ? {kind: w.kind, line: w.line, text: w.text} : w.by ? {kind: 'shadowed', line: w.line, by: w.by, text: w.text} : {kind: 'never', line: w.line, text: w.text})), ...(plan.selfSwitch || []).map(w => ({kind: 'self-switch', line: w.line, text: w.text}))];
+const warnText = plan => [...(plan.shadowed || []), ...(plan.selfSwitch || [])].map(w => w.text);
+// the two kinds of steer, for the reports' headings: planned = a case says -> steer; unplanned = no case matches, or the one that matches can't act
+const PLANNED_WHAT = 'you steer here on purpose', UNPLANNED_WHAT = "no case covers this, or the case that matches can't act";
+// a goal where a case matched but couldn't act: b = {line, why, fits} (prove.js steerGroups; fits = the line that would act there, or null)
+const blockedText = (plan, b) => { const at = l => plan.cases.find(c => c.line === l), A = at(b.line), F = b.fits == null ? null : at(b.fits), same = A && F && (A.then == null ? F.then == null : A.then === F.then);
+  return `line ${b.line} matches but can't act: ${b.why}; ${F ? `line ${b.fits} fits this spot${same ? ` (put it above line ${b.line})` : ''}` : 'no case after it fits this spot'}`; };
+// a case row's note in the reports: how often it matched but couldn't act (by reason), and how much it fits where another line matched first
+// (prove.js tallies c.bp / c.bwhy / c.cp / c.cby; pc formats a share, null for --ai any)
+const caseNote = (c, pc) => { const P = v => (pc ? ' ' + pc(v) : ''), out = [];
+  if (c.bp) { const w = Object.entries(c.bwhy || {}).sort((a, b) => b[1] - a[1]); out.push(`can't act${P(c.bp)}: ${w.slice(0, 2).map(([k, v]) => k + (w.length > 1 ? P(v) : '')).join(', ')}${w.length > 2 ? ` (+${w.length - 2} more)` : ''}`); }
+  if (c.cp) { const [l, v] = Object.entries(c.cby || {}).sort((a, b) => b[1] - a[1])[0]; out.push(`fits${P(v)} where line ${l} matches first`); }
+  return out.length ? '  ' + out.join('; ') : ''; };
+// a case that uses a saved move (save: header) against a foe it isn't saved for, with no PP condition on it, can spend the saved one
+function saveSpends(plan) { const out = [];
+  for (const sv of plan.saves || []) for (const c of plan.cases) { if (!c.acts.some(a => a.kind === 'move' && id(a.move) === sv.pp) || c.our.length !== 1) continue; const me = c.our[0].n, foe = c.foes[0] && c.foes[0].n;
+    if (me !== '*' && id(me) !== id(sv.mon)) continue; if (foe && foe !== '*' && sv.foes.some(f => id(f) === id(foe))) continue; if (c.conds.some(x => x.pp === sv.pp || x.spare === sv.pp)) continue;
+    out.push({line: c.line, kind: 'save-spend', text: `line ${c.line}: this can spend the ${sv.move} saved for ${sv.foes.join(' and ')} (save: on line ${sv.line}); add "${sv.move} spare" or a PP count`}); }
+  return out; }
+// the cases to try, in order, on a branch whose then-parents / helpers (lines, oldest first) are `scope`: the latest one's cases first, then the top level
+// "<move> to <mon>" at line L puts -L in the scope for the next decision only; its send case is tried first there (and lapses if the move didn't pivot)
+const pivotCase = (plan, L) => { const M = plan.__pv || Object.defineProperty(plan, '__pv', {value: new Map(), configurable: true}).__pv; if (!M.has(L)) { const p = plan.cases.find(c => c.line === L && c.act && c.act.pivotTo); M.set(L, p ? {line: L, then: L, pivot: true, text: `${p.text} (the send after it)`, our: [{n: p.me, r: [0, 1e9], hp: ''}], foes: [{n: '*', r: [0, 1e9], hp: ''}], me: p.me, mh: [0, 1e9], foe: '*', fh: [0, 1e9], conds: [], mons: [], acts: [{kind: 'send', to: p.act.pivotTo}], act: {kind: 'send', to: p.act.pivotTo}} : null); } return M.get(L); };
+function ordered(plan, scope) {
+  const piv = (scope || []).filter(l => l < 0); if (!plan.thens && !piv.length) return plan.cases; const top = plan.__top || Object.defineProperty(plan, '__top', {value: plan.cases.filter(c => c.then == null), configurable: true}).__top;
+  if (!scope || !scope.length) return top; const memo = plan.__ord || Object.defineProperty(plan, '__ord', {value: new Map(), configurable: true}).__ord, k = scope.join();
+  if (!memo.has(k)) { const out = piv.map(l => pivotCase(plan, -l)).filter(Boolean); for (let i = scope.length - 1; i >= 0; i--) if (scope[i] > 0) for (const c of plan.cases) if (c.then === scope[i]) out.push(c); memo.set(k, out.concat(top)); } return memo.get(k); }
+// a helper's own cases (the def's top level, in file order)
+const helperCases = (plan, line) => { const M = plan.__hc || Object.defineProperty(plan, '__hc', {value: new Map(), configurable: true}).__hc; if (!M.has(line)) M.set(line, plan.cases.filter(c => c.then === line)); return M.get(line); };
+// the scope after case c acted (via = the cases that called helpers on the way to it, outermost first): each becomes the latest then-parent if
+// it has if / then cases, each called helper comes into scope, then c itself
+const activate = (s, line) => [...s.filter(l => l !== line), line];
+function nextScope(scope, c, via) { let s = (scope || []).filter(l => l > 0); for (const v of via || []) { if (v.kids) s = activate(s, v.line); if (v.act && v.act.kind === 'def') s = activate(s, v.act.line); } s = c && c.kids ? activate(s, c.line) : s; return c && c.act && c.act.pivotTo ? [...s, -c.line] : s; }
+// every event condition that can decide on a branch with this scope (the ordered cases and the helpers they call), for keeping such branches apart
+function evTests(plan, scope) { if (!plan.events) return []; const M = plan.__evt || Object.defineProperty(plan, '__evt', {value: new Map(), configurable: true}).__evt, k = (scope || []).join();
+  if (!M.has(k)) { const out = [], seen = new Set(), walk = L => { for (const c of L) { for (const x of c.conds) if (x.ev) { const q = JSON.stringify([x.ev, x.n || '', x.side || '', x.item || '']); if (!seen.has(q)) { seen.add(q); out.push(x); } }
+      for (const a of c.acts) if (a.kind === 'def' && !seen.has('def' + a.line)) { seen.add('def' + a.line); walk(helperCases(plan, a.line)); } } }; walk(ordered(plan, scope)); M.set(k, out); } return M.get(k); }
+// what happened on one step, from its battle log lines (all = the battle's mons, ours first, in party order): f<i> flinched, c<i> landed a crit,
+// a<i>:<item> ate / used up its item, i<i> came in, k<i> fainted
+const STEP_TYPES = new Set(['move', 'cant', '-crit', '-enditem', 'switch', 'drag', 'faint']);   // the line types stepEvents reads (the others it skips unsplit)
+function stepEvents(lines, all) { const who = s => { const m = /^(p[12])[a-z]?: (.*)$/.exec(s || ''); return m ? all.findIndex(p => p.side.id === m[1] && p.name === m[2]) : -1; }, out = new Set(); let by = -1;
+  for (const l of lines) { const a = l.indexOf('|'); if (a < 0) continue; const b = l.indexOf('|', a + 1); if (!STEP_TYPES.has(b < 0 ? l.slice(a + 1) : l.slice(a + 1, b))) continue;
+    const p = l.split('|'), t = p[1]; if (t === 'move') { by = who(p[2]); continue; } const i = who(p[2]);
+    if (t === 'cant') { if (p[3] === 'flinch' && i >= 0) out.add('f' + i); } else if (t === '-crit') { if (by >= 0) out.add('c' + by); }
+    else if (t === '-enditem') { if (i >= 0 && (p.includes('[eat]') || !p.some(q => q.startsWith('[from]')))) out.add('a' + i + ':' + id(p[3])); }
+    else if (t === 'switch' || t === 'drag') { if (i >= 0) out.add('i' + i); } else if (t === 'faint') { if (i >= 0) out.add('k' + i); } }
+  return [...out].sort(); }
+// does event condition x hold for the step's events (stepEvents form)? ix(name | me | foe) -> mon index; N1 = our party size
+function evHolds(x, evt, ix, N1) { if (!evt || !evt.length) return false;
+  if (x.ev === 'c') return evt.some(e => e[0] === 'c' && (+e.slice(1) < N1) === (x.side === 'me')); const i = ix(x.n); if (!(i >= 0)) return false;
+  if (x.ev === 'a') return evt.some(e => e.startsWith('a' + i + ':') && (!x.item || e.slice(e.indexOf(':') + 1).startsWith(x.item))); return evt.includes(x.ev + i); }
+// an event as words, for reports: f0 -> "Masquerain flinched"
+const evText = (e, names) => { const m = /^([fciak])(\d+)(?::(.*))?$/.exec(e); if (!m) return e; const n = names[+m[2]] || '?'; return {f: `${n} flinched`, c: `${n} landed a crit`, i: `${n} came in`, k: `${n} fainted`, a: `${n} ate ${m[3]}`}[m[1]]; };
+// trust blocks after a check: one row per block (entered = its calling cases' share of fights, death = entered x the author's risk), and the report lines.
+// Trusted deaths are already inside the death total above them (the fight ends there); these lines say how much of it is the author's own number.
+const trustSig = T => require('crypto').createHash('sha1').update(JSON.stringify([T.risk, T.ends, T.endsText])).digest('hex').slice(0, 10);   // a trust block's contents, for cache keys
+function trustRows(plan) { const R = new Map(); for (const c of plan.cases || []) for (const a of c.acts) if (a.kind === 'trust' && a.trust && c.used) { const r = R.get(a.trust) || {name: a.trust.name, line: a.trust.line, risk: a.trust.risk, entered: 0, from: []}; r.entered += c.p || 0; r.from.push({line: c.line, p: c.p || 0}); R.set(a.trust, r); }
+  return [...R.values()].map(r => Object.assign(r, {death: r.entered * r.risk})); }
+function trustText(plan, pc) { const T = trustRows(plan); if (!T.length) return []; const tot = T.reduce((a, r) => a + r.death, 0);
+  return [`TRUSTED (not checked): ${pc(tot)} of fights die inside trust blocks, by your own risk numbers (already in the death total above)`,
+    ...T.map(r => `  trust ${r.name} (line ${r.line}): entered ${pc(Math.min(1, r.entered))} of fights${r.entered > 1.02 ? ` (x${r.entered.toFixed(1)} per fight)` : ''}, your risk ${pc(r.risk)}${r.risk === 0 ? ' (0%: really?)' : ''}; from ${r.from.map(f => 'line ' + f.line).join(', ')}`)]; }
+// A plan's file paths (box:, the owned-items list) are found from the plan's own folder: that folder, then each folder above it, then the
+// checkout root. So "box: box.txt" works next to the plan, and "box: tool/checker/plans/early_box.txt" still works from a plan inside play/. LINE_PLAN_DIR (set by
+// the editor, which checks a copy of the file in a temp folder) names the plan's real folder.
+function findUp(rel, fromDir, root) {
+  const fs = require('fs'), path = require('path');
+  if (path.isAbsolute(rel)) return fs.existsSync(rel) ? rel : null;
+  for (let d = path.resolve(fromDir); ; d = path.dirname(d)) { const f = path.join(d, rel); if (fs.existsSync(f)) return f; if (path.dirname(d) === d) break; }
+  const f = path.resolve(root, rel); return fs.existsSync(f) ? f : null;
+}
+// plan.box -> an absolute path (default box/box.txt), plan.ownedFile -> docs/owned_items.txt or owned_items.txt above the plan, if there is one.
+// Returns the box path, or null with plan.box left as written when it is not found.
+function resolvePaths(plan, planFile, root) {
+  const path = require('path'), dir = process.env.LINE_PLAN_DIR || (planFile ? path.dirname(path.resolve(planFile)) : process.cwd());
+  const box = findUp(plan.box || 'box/box.txt', dir, root);
+  if (box) plan.box = box; else if (!plan.box) plan.box = 'box/box.txt';
+  if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
+  return box;
+}
+module.exports = {findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

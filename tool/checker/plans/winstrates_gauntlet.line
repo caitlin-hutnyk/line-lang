@@ -1,0 +1,16 @@
+# Gauntlet fixture (user, 2026-12-03: plan the Winstrates back to back as one file). Two fights: Victor, then Victoria from the ways Victor was won.
+# Masquerain leads and falls to Emolga in some fights: Victoria then opens with Togedemaru, the first mon that can fight.
+trainer: Winstrate Victor
+box: tool/checker/plans/winstrates_box.txt
+party: Masquerain, Togedemaru, Arcanine-Hisui@Cheri berry, Torterra@Pecha berry, Carracosta, Floatzel
+
+Masquerain vs Toucannon -> Air Slash
+Masquerain vs Emolga -> Bug Buzz
+Masquerain fainted vs Toucannon -> send Togedemaru
+Masquerain fainted vs Emolga -> send Arcanine-Hisui
+Togedemaru vs Toucannon -> Zing Zap
+Togedemaru vs Emolga -> switch Arcanine-Hisui
+Arcanine-Hisui vs Emolga -> Rock Slide
+
+trainer: Winstrate Victoria
+Arcanine-Hisui vs Abomasnow -> Flamethrower

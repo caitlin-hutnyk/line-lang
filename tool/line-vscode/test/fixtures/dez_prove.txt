@@ -1,0 +1,27 @@
+  6  Medicham full + Golisopod full vs Perrserker full + Meowstic full -> Fake Out > Perrserker | First Impression > Meowstic  100.0%
+  7  Medicham full + Golisopod full vs Perrserker any + Arcanine full -> Detect | switch Barraskewda  100.0%   AI: bulletpunch+flareblitz 49%, bulletpunch+burnup 42%, flareblitz+irontail 5%, burnup+irontail 4%
+  8  Medicham full + Barraskewda full vs Perrserker any + Arcanine any -> switch Gyarados | Liquidation > Arcanine  100.0%   AI: bulletpunch 95%, irontail 5%
+  9  Gyarados any + Barraskewda any vs Perrserker any + Smeargle any -> Waterfall > Perrserker | Close Combat > Smeargle    x1.1  death 0.33%   AI: bulletpunch 91%, protect+bulletpunch 8%
+ 10  Gyarados any + Barraskewda any vs Perrserker any + Raticate-Alola any -> switch Medicham | switch Conkeldurr   98.3%   AI: suckerpunch+bulletpunch 92%, suckerpunch+closecombat 4%, suckerpunch+irontail 4%
+ 11  Medicham any + Conkeldurr any vs Perrserker any + Raticate-Alola any -> Fake Out > Raticate-Alola | Hammer Arm > Raticate-Alola   98.6%  death 1.6%   AI: bulletpunch 98%
+ 12  Medicham any + Conkeldurr any vs Perrserker any + none -> Detect | Hammer Arm > Perrserker   96.7%  death 0.34%   AI: bulletpunch 94%, irontail 6%
+  -  else steer                                                        1.1%
+
+STEER (what no case covers yet):
+    1.9%  Medicham 0-189 + Conkeldurr 0-224 vs Perrserker 37-128 + Raticate-Alola 0-178  (after a death)  [send, Perrserker atk -1 or 1 other version]   turn 7-9
+          party: Medicham 0-189, Golisopod full, Gyarados 202-230, Barraskewda 83-132, Conkeldurr 0-224, Corviknight full
+    1.1%  Gyarados 76-230 + Barraskewda 8-164 vs Raticate-Alola full + Smeargle 0-185  [Barraskewda def -1, Barraskewda spd -1 or 5 other versions]   turn 6-8
+          party: Medicham full, Golisopod full, Gyarados 76-230, Barraskewda 8-164, Conkeldurr full, Corviknight full
+   0.33%  Gyarados 170-230 + Barraskewda fainted vs Perrserker 0-121 + Smeargle 150-185  (after a death)  [send, Gyarados slp, Perrserker atk -1, Smeargle atk -1, Smeargle def -1, Smeargle spd +2, Smeargle spe +4, Smeargle evasion -1 or 10 other versions]   turn 7-8
+
+unplanned death 2.3% (+-0.34%)   win 96.6%   steer 1.1%   uncovered after a death 2.3%
+  Conkeldurr     1.9%
+  Barraskewda    0.33%
+  Medicham       <0.01%
+     1.3%  Conkeldurr: Perrserker Iron Tail, turn 6  [line 11]
+     0.4%  Conkeldurr: Perrserker Iron Tail, turn 7  [line 11]
+    0.21%  Barraskewda: Perrserker Close Combat, turn 6  [line 9]
+   0.063%  Conkeldurr: Conkeldurr Hammer Arm, turn 6  [line 11]
+   0.054%  Conkeldurr: Perrserker Iron Tail (crit), turn 6  [line 11]
+   0.054%  Conkeldurr: Perrserker Iron Tail (crit), turn 7  [line 11]
+3024 turns played, 0 reused, 11.20 s

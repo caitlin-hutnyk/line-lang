@@ -1,0 +1,63 @@
+(too many branches to enumerate: sampled fights instead; --prove insists)
+ 27  Breloom vs Bisharp -> Mach Punch                                  x2.0   AI: ironhead 50%
+ 30  Breloom vs Aurorus full -> switch Hitmontop                     100.0%   AI: bodyslam 96%
+ 31  Hitmontop vs Aurorus full -> Rolling Kick                        99.7%
+ 32  Huntail vs Aurorus full -> switch Breloom                         7.3%  death 0.17%   AI: discharge 49%, powergem 27%, earthpower 22%, bodyslam 2%
+ 35  Hitmontop vs Solrock full -> switch Togedemaru                   93.3%   AI: psychocut 100%
+ 36  Togedemaru vs Solrock if first turn -> Fake Out                  98.7%
+ 37  Togedemaru vs Solrock if Linoone-Galar alive -> U-turn to Linoone-Galar   93.8%
+ 38  Togedemaru vs Solrock -> U-turn to Octillery                      5.7%
+ 39  Linoone-Galar vs Solrock -> Night Slash                           x2.4  death 5.7%   AI: morningsun 33%, rockslide 30%
+ 40  Linoone-Galar fainted vs Solrock -> send Togedemaru               5.7%
+ 43  Breloom vs Zygarde-10% full -> switch Huntail                    98.7%   AI: dragonclaw 81%, extremespeed 11%, thousandarrows 7%
+ 44  Linoone-Galar vs Zygarde-10% full -> switch Breloom              80.9%  death 0.39%   AI: thousandarrows 31%, skittersmack 24%, extremespeed 23%, dragonclaw 21%
+ 45  Hitmontop vs Zygarde-10% full -> switch Breloom                   6.3%  death 0.23%   AI: thousandarrows 53%, dragonclaw 40%, extremespeed 7%
+ 46  Octillery vs Zygarde-10% -> switch Breloom                        4.8%   AI: thousandarrows 53%, skittersmack 47%
+ 47  Huntail vs Zygarde-10% -> Ice Fang                               98.6%  death 3.4%   AI: thousandarrows 57%, skittersmack 43%
+ 48  Huntail fainted vs Zygarde-10% -> steer                           3.4%
+ 51  any vs Lunatone if foe atk +1 -> steer                           16.9%
+ 52  Huntail vs Lunatone full -> switch Togedemaru                    86.0%   AI: ancientpower 79%, hypnosis 19%
+ 53  Togedemaru vs Lunatone if first turn -> Fake Out                 79.4%
+ 54  Togedemaru vs Lunatone 0-38 -> U-turn to Octillery               82.4%  death 4%   AI: ancientpower 21%, hypnosis 6%, icywind 3%
+ 55  Togedemaru vs Lunatone -> Spark                                   x1.6  death 0.39%   AI: ancientpower 41%, hypnosis 33%, icywind 16%
+ 58  Togedemaru vs Carracosta full -> switch Octillery               unused
+ 59  Linoone-Galar vs Carracosta -> switch Octillery                     7%   AI: aquajet 65%, razorshell 32%, ancientpower 3%
+ 60  Huntail vs Carracosta full -> switch Breloom                      3.1%  death 0.087%   AI: ancientpower 100%
+ 61  Breloom vs Carracosta -> switch Octillery                         2.8%   AI: zenheadbutt 46%, ancientpower 20%, razorshell 18%, aquajet 16%
+ 62  Octillery vs Carracosta -> Octazooka                              x1.7  death 0.82%   AI: aquajet 56%, zenheadbutt 40%, ancientpower 3%
+  -  unplanned steer (no case acts)                                   17.8%
+
+PLANNED STEERS (you steer here on purpose; at 0.1% of fights or more a card still needs a case there):
+   15.8%  planned, line 51  Togedemaru 5-57 vs Lunatone 2-87  [Lunatone atk +1, Lunatone def +1, Lunatone spa +1, Lunatone spd +1, Lunatone spe +1 or 6 other versions]   turn 9-25
+          paste: Togedemaru 5-57 vs Lunatone 2-87 -> 
+    3.4%  planned, line 48  Huntail fainted vs Zygarde-10% full  (after a death)  [send]   turn 5-21
+          paste: Huntail fainted vs Zygarde-10% full -> send 
+   0.63%  planned, line 51  Octillery full vs Lunatone 20-24  (after a death)  [Lunatone par, Lunatone atk +1, Lunatone def +1, Lunatone spa +1, Lunatone spd +1, Lunatone spe +1 or 1 other version]   turn 22-23
+          paste: Octillery full vs Lunatone 20-24 -> 
+   0.38%  planned, line 51  Togedemaru 20-34 vs Lunatone 18-87  (after a death)  [Lunatone atk +1, Lunatone def +1, Lunatone spa +1, Lunatone spd +1, Lunatone spe +1 or 2 other versions]   turn 19-23
+          paste: Togedemaru 20-34 vs Lunatone 18-87 -> 
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; ERROR = 0.1% of fights or more: each needs a case):
+    7.2%  ERROR Octillery 10-47 vs Lunatone full  [Octillery def -1]   turn 13-22
+    4.3%  ERROR Octillery 4-79 vs Lunatone 9-87  (after a death)   turn 17-27
+    4.2%  ERROR Octillery full vs Solrock full   turn 13-17
+   0.82%  ERROR Octillery fainted vs Carracosta 11-49  (after a death)  [send, Carracosta atk +1, Carracosta def +1, Carracosta spa +1, Carracosta spd +1, Carracosta spe +1 or 1 other version]   turn 20-26
+   0.62%  ERROR Breloom fainted vs Zygarde-10% full  (after a death)  [send]   turn 6-14
+   0.39%  ERROR Togedemaru fainted vs Lunatone 18-54  (after a death)  [send, Lunatone par or 1 other version]   turn 17-25
+   0.17%  ERROR Breloom fainted vs Aurorus full  (after a death)  [send]   turn 6
+  0.087%  Breloom fainted vs Carracosta full  (after a death)  [send]   turn 9
+          and 1 more (-v)
+
+unplanned death 15.0% (+-1.6%)   win 61.9%   planned steer 20.3%   unplanned steer 11.5%   unplanned after a death 6.4%
+  Linoone-Galar  5.7%
+  Togedemaru     4.3%
+  Huntail        3.4%
+  Breloom        0.87%
+  Octillery      0.82%
+     1.8%  Togedemaru: Lunatone Ancient Power, turn 20  [line 54]
+     1.8%  Linoone: Solrock Rock Slide (crit), turn 9  [line 39]
+     1.2%  Linoone: Solrock Rock Slide (crit), turn 10  [line 39]
+    0.96%  Togedemaru: Lunatone Ancient Power, turn 18  [line 54]
+    0.73%  Linoone: Solrock Rock Slide (crit), turn 11  [line 39]
+    0.72%  Huntail: Zygarde Thousand Arrows (crit), turn 12  [line 47]
+9942 turns played, 0 reused, 10.79 s

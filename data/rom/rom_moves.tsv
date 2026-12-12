@@ -1,0 +1,826 @@
+id	const	romname	effect	power	type	acc	pp	chance	target	priority	split	arg	flags
+0	MOVE_NONE	-	EFFECT_HIT	0	Normal	0	0	0	0x0	0	phys	0	
+1	MOVE_POUND	Pound	EFFECT_HIT	40	Normal	100	35	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+2	MOVE_KARATE_CHOP	Karate Chop	EFFECT_HIT	50	Fighting	100	25	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+3	MOVE_DOUBLE_SLAP	Double Slap	EFFECT_MULTI_HIT	15	Normal	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+4	MOVE_COMET_PUNCH	Comet Punch	EFFECT_MULTI_HIT	18	Normal	90	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+5	MOVE_MEGA_PUNCH	Mega Punch	EFFECT_HIT	80	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+6	MOVE_PAY_DAY	Pay Day	EFFECT_PAY_DAY	40	Normal	100	20	100	0x0	0	phys	0	protect,mirror,kingsrock
+7	MOVE_FIRE_PUNCH	Fire Punch	EFFECT_BURN_HIT	75	Fire	100	15	10	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce
+8	MOVE_ICE_PUNCH	Ice Punch	EFFECT_FREEZE_HIT	75	Ice	100	15	10	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce
+9	MOVE_THUNDER_PUNCH	ThunderPunch	EFFECT_PARALYZE_HIT	75	Electric	100	15	10	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce
+10	MOVE_SCRATCH	Scratch	EFFECT_HIT	40	Normal	100	35	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+11	MOVE_VISE_GRIP	Vice Grip	EFFECT_HIT	55	Normal	100	30	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+12	MOVE_GUILLOTINE	Guillotine	EFFECT_OHKO	1	Normal	30	5	0	0x0	0	phys	0	contact,protect,mirror
+13	MOVE_RAZOR_WIND	Razor Wind	EFFECT_TWO_TURNS_ATTACK	80	Normal	100	10	0	0x8	0	spec	0	protect,mirror,kingsrock,highcrit
+14	MOVE_SWORDS_DANCE	Swords Dance	EFFECT_ATTACK_UP_2	0	Normal	0	20	0	0x10	0	status	0	snatch,dance
+15	MOVE_CUT	Cut	EFFECT_HIT	50	Normal	100	30	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+16	MOVE_GUST	Gust	EFFECT_GUST	40	Flying	100	35	0	0x0	0	spec	0	protect,mirror,kingsrock,air2x
+17	MOVE_WING_ATTACK	Wing Attack	EFFECT_HIT	60	Flying	100	35	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+18	MOVE_WHIRLWIND	Whirlwind	EFFECT_ROAR	0	Normal	0	20	0	0x0	-6	status	0	magiccoat,mirror
+19	MOVE_FLY	Fly	EFFECT_SEMI_INVULNERABLE	90	Flying	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+20	MOVE_BIND	Bind	EFFECT_TRAP	15	Normal	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+21	MOVE_SLAM	Slam	EFFECT_HIT	80	Normal	90	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+22	MOVE_VINE_WHIP	Vine Whip	EFFECT_HIT	45	Grass	100	25	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+23	MOVE_STOMP	Stomp	EFFECT_FLINCH_HIT	65	Normal	100	20	30	0x0	0	phys	0	contact,protect,mirror,sheerforce,minimize
+24	MOVE_DOUBLE_KICK	Double Kick	EFFECT_HIT	30	Fighting	100	30	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,twostrikes
+25	MOVE_MEGA_KICK	Mega Kick	EFFECT_HIT	120	Normal	85	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+26	MOVE_JUMP_KICK	Jump Kick	EFFECT_RECOIL_IF_MISS	100	Fighting	95	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+27	MOVE_ROLLING_KICK	Rolling Kick	EFFECT_FLINCH_HIT	60	Fighting	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+28	MOVE_SAND_ATTACK	Sand Attack	EFFECT_ACCURACY_DOWN	0	Ground	100	5	0	0x0	0	status	0	protect,magiccoat,mirror
+29	MOVE_HEADBUTT	Headbutt	EFFECT_FLINCH_HIT	70	Normal	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+30	MOVE_HORN_ATTACK	Horn Attack	EFFECT_HIT	65	Normal	100	25	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+31	MOVE_FURY_ATTACK	Fury Attack	EFFECT_MULTI_HIT	15	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+32	MOVE_HORN_DRILL	Horn Drill	EFFECT_OHKO	1	Normal	30	5	0	0x0	0	phys	0	contact,protect,mirror
+33	MOVE_TACKLE	Tackle	EFFECT_HIT	40	Normal	100	35	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+34	MOVE_BODY_SLAM	Body Slam	EFFECT_PARALYZE_HIT	85	Normal	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce,minimize
+35	MOVE_WRAP	Wrap	EFFECT_TRAP	15	Normal	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+36	MOVE_TAKE_DOWN	Take Down	EFFECT_RECOIL_25	90	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+37	MOVE_THRASH	Thrash	EFFECT_RAMPAGE	120	Normal	100	10	100	0x4	0	phys	0	contact,protect,mirror,kingsrock
+38	MOVE_DOUBLE_EDGE	Double-Edge	EFFECT_RECOIL_33	120	Normal	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+39	MOVE_TAIL_WHIP	Tail Whip	EFFECT_DEFENSE_DOWN	0	Normal	100	30	0	0x8	0	status	0	protect,magiccoat,mirror
+40	MOVE_POISON_STING	Poison Sting	EFFECT_POISON_HIT	15	Poison	100	35	30	0x0	0	phys	0	protect,mirror,sheerforce
+41	MOVE_TWINEEDLE	Twineedle	EFFECT_POISON_HIT	25	Bug	100	20	20	0x0	0	phys	0	protect,mirror,sheerforce,twostrikes
+42	MOVE_PIN_MISSILE	Pin Missile	EFFECT_MULTI_HIT	25	Bug	100	20	0	0x0	0	phys	0	protect,mirror,kingsrock
+43	MOVE_LEER	Leer	EFFECT_DEFENSE_DOWN	0	Normal	100	10	0	0x8	0	status	0	protect,magiccoat,mirror
+44	MOVE_BITE	Bite	EFFECT_FLINCH_HIT	60	Dark	100	25	30	0x0	0	phys	0	contact,protect,mirror,sheerforce,bite
+45	MOVE_GROWL	Growl	EFFECT_ATTACK_DOWN	0	Normal	100	10	0	0x8	0	status	0	protect,magiccoat,mirror,sound
+46	MOVE_ROAR	Roar	EFFECT_ROAR	0	Normal	0	20	0	0x0	-6	status	0	magiccoat,mirror,sound
+47	MOVE_SING	Sing	EFFECT_SLEEP	0	Normal	70	15	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+48	MOVE_SUPERSONIC	Supersonic	EFFECT_CONFUSE	0	Normal	70	20	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+49	MOVE_SONIC_BOOM	Sonic Boom	EFFECT_SONICBOOM	1	Normal	100	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+50	MOVE_DISABLE	Disable	EFFECT_DISABLE	0	Normal	100	20	0	0x0	0	status	0	protect,magiccoat,mirror
+51	MOVE_ACID	Acid	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	40	Poison	100	30	10	0x8	0	spec	0	protect,mirror,sheerforce
+52	MOVE_EMBER	Ember	EFFECT_BURN_HIT	40	Fire	100	25	10	0x0	0	spec	0	protect,mirror,sheerforce
+53	MOVE_FLAMETHROWER	Flamethrower	EFFECT_BURN_HIT	90	Fire	100	15	10	0x0	0	spec	0	protect,mirror,sheerforce
+54	MOVE_MIST	Mist	EFFECT_MIST	0	Ice	0	30	0	0x10	0	status	0	snatch
+55	MOVE_WATER_GUN	Water Gun	EFFECT_HIT	40	Water	100	25	0	0x0	0	spec	0	protect,mirror,kingsrock
+56	MOVE_HYDRO_PUMP	Hydro Pump	EFFECT_HIT	110	Water	85	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+57	MOVE_SURF	Surf	EFFECT_HIT	90	Water	100	15	0	0x20	0	spec	0	protect,mirror,kingsrock,underwater
+58	MOVE_ICE_BEAM	Ice Beam	EFFECT_FREEZE_HIT	90	Ice	100	10	10	0x0	0	spec	0	protect,mirror,sheerforce
+59	MOVE_BLIZZARD	Blizzard	EFFECT_FREEZE_HIT	110	Ice	80	5	10	0x8	0	spec	0	protect,mirror,sheerforce
+60	MOVE_PSYBEAM	Psybeam	EFFECT_CONFUSE_HIT	65	Psychic	100	20	10	0x0	0	spec	0	protect,mirror,sheerforce
+61	MOVE_BUBBLE_BEAM	Bubble Beam	EFFECT_SPEED_DOWN_HIT	65	Water	100	20	10	0x0	0	spec	0	protect,mirror,sheerforce
+62	MOVE_AURORA_BEAM	Aurora Beam	EFFECT_ATTACK_DOWN_HIT	65	Ice	100	20	10	0x0	0	spec	0	protect,mirror,sheerforce
+63	MOVE_HYPER_BEAM	Hyper Beam	EFFECT_RECHARGE	150	Normal	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+64	MOVE_PECK	Peck	EFFECT_HIT	35	Flying	100	35	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+65	MOVE_DRILL_PECK	Drill Peck	EFFECT_HIT	80	Flying	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+66	MOVE_SUBMISSION	Submission	EFFECT_RECOIL_25	80	Fighting	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+67	MOVE_LOW_KICK	Low Kick	EFFECT_LOW_KICK	1	Fighting	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+68	MOVE_COUNTER	Counter	EFFECT_COUNTER	1	Fighting	100	20	0	0x1	-5	phys	0	contact,protect
+69	MOVE_SEISMIC_TOSS	Seismic Toss	EFFECT_LEVEL_DAMAGE	1	Fighting	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+70	MOVE_STRENGTH	Strength	EFFECT_HIT	80	Normal	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+71	MOVE_ABSORB	Absorb	EFFECT_ABSORB	40	Grass	100	25	0	0x0	0	spec	0	protect,mirror
+72	MOVE_MEGA_DRAIN	Mega Drain	EFFECT_ABSORB	60	Grass	100	15	0	0x0	0	spec	0	protect,mirror
+73	MOVE_LEECH_SEED	Leech Seed	EFFECT_LEECH_SEED	0	Grass	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+74	MOVE_GROWTH	Growth	EFFECT_GROWTH	0	Normal	0	20	0	0x10	0	status	0	snatch
+75	MOVE_RAZOR_LEAF	Razor Leaf	EFFECT_HIT	55	Grass	100	25	0	0x8	0	phys	0	protect,mirror,kingsrock,highcrit
+76	MOVE_SOLAR_BEAM	Solar Beam	EFFECT_SOLAR_BEAM	120	Grass	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+77	MOVE_POISON_POWDER	PoisonPowder	EFFECT_POISON	0	Poison	90	35	0	0x0	0	status	0	protect,magiccoat,mirror,powder
+78	MOVE_STUN_SPORE	Stun Spore	EFFECT_PARALYZE	0	Grass	90	30	0	0x0	0	status	0	protect,magiccoat,mirror,powder
+79	MOVE_SLEEP_POWDER	Sleep Powder	EFFECT_SLEEP	0	Grass	80	15	0	0x0	0	status	0	protect,magiccoat,mirror,powder
+80	MOVE_PETAL_DANCE	Petal Dance	EFFECT_RAMPAGE	120	Grass	100	10	100	0x4	0	spec	0	contact,protect,mirror,kingsrock,dance
+81	MOVE_STRING_SHOT	String Shot	EFFECT_SPEED_DOWN_2	0	Bug	95	40	0	0x8	0	status	0	protect,magiccoat,mirror
+82	MOVE_DRAGON_RAGE	Dragon Rage	EFFECT_DRAGON_RAGE	1	Dragon	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+83	MOVE_FIRE_SPIN	Fire Spin	EFFECT_TRAP	35	Fire	100	15	100	0x0	0	spec	0	protect,mirror,kingsrock
+84	MOVE_THUNDER_SHOCK	ThunderShock	EFFECT_PARALYZE_HIT	40	Electric	100	30	10	0x0	0	spec	0	protect,mirror,sheerforce
+85	MOVE_THUNDERBOLT	Thunderbolt	EFFECT_PARALYZE_HIT	90	Electric	100	15	10	0x0	0	spec	0	protect,mirror,sheerforce
+86	MOVE_THUNDER_WAVE	Thunder Wave	EFFECT_PARALYZE	0	Electric	90	20	0	0x0	0	status	0	protect,magiccoat,mirror
+87	MOVE_THUNDER	Thunder	EFFECT_THUNDER	110	Electric	80	10	30	0x0	0	spec	0	protect,mirror,sheerforce,inair
+88	MOVE_ROCK_THROW	Rock Throw	EFFECT_HIT	50	Rock	100	15	0	0x0	0	phys	0	protect,mirror,kingsrock
+89	MOVE_EARTHQUAKE	Earthquake	EFFECT_EARTHQUAKE	100	Ground	100	10	0	0x20	0	phys	0	protect,mirror,kingsrock,underground
+90	MOVE_FISSURE	Fissure	EFFECT_OHKO	1	Ground	30	5	0	0x0	0	phys	0	protect,mirror,underground
+91	MOVE_DIG	Dig	EFFECT_SEMI_INVULNERABLE	80	Ground	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+92	MOVE_TOXIC	Toxic	EFFECT_TOXIC	0	Poison	90	10	100	0x0	0	status	0	protect,magiccoat,mirror
+93	MOVE_CONFUSION	Confusion	EFFECT_CONFUSE_HIT	50	Psychic	100	25	10	0x0	0	spec	0	protect,mirror,sheerforce
+94	MOVE_PSYCHIC	Psychic	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	90	Psychic	100	10	10	0x0	0	spec	0	protect,mirror,sheerforce
+95	MOVE_HYPNOSIS	Hypnosis	EFFECT_SLEEP	0	Psychic	70	20	0	0x0	0	status	0	protect,magiccoat,mirror
+96	MOVE_MEDITATE	Meditate	EFFECT_ATTACK_UP	0	Psychic	0	40	0	0x10	0	status	0	snatch
+97	MOVE_AGILITY	Agility	EFFECT_SPEED_UP_2	0	Psychic	0	30	0	0x10	0	status	0	snatch
+98	MOVE_QUICK_ATTACK	Quick Attack	EFFECT_HIT	40	Normal	100	30	0	0x0	1	phys	0	contact,protect,mirror,kingsrock
+99	MOVE_RAGE	Rage	EFFECT_RAGE	20	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+100	MOVE_TELEPORT	Teleport	EFFECT_TELEPORT	0	Psychic	0	20	0	0x10	-6	status	0	
+101	MOVE_NIGHT_SHADE	Night Shade	EFFECT_LEVEL_DAMAGE	1	Ghost	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+102	MOVE_MIMIC	Mimic	EFFECT_MIMIC	0	Normal	0	10	0	0x0	0	status	0	protect
+103	MOVE_SCREECH	Screech	EFFECT_DEFENSE_DOWN_2	0	Normal	100	5	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+104	MOVE_DOUBLE_TEAM	Double Team	EFFECT_EVASION_UP	0	Normal	0	15	0	0x10	0	status	0	snatch
+105	MOVE_RECOVER	Recover	EFFECT_RESTORE_HP	0	Normal	0	10	0	0x10	0	status	0	snatch
+106	MOVE_HARDEN	Harden	EFFECT_DEFENSE_UP	0	Normal	0	5	0	0x10	0	status	0	snatch
+107	MOVE_MINIMIZE	Minimize	EFFECT_MINIMIZE	0	Normal	0	10	0	0x10	0	status	0	snatch
+108	MOVE_SMOKESCREEN	Smokescreen	EFFECT_ACCURACY_DOWN	0	Normal	100	20	0	0x0	0	status	0	protect,magiccoat,mirror
+109	MOVE_CONFUSE_RAY	Confuse Ray	EFFECT_CONFUSE	0	Ghost	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+110	MOVE_WITHDRAW	Withdraw	EFFECT_DEFENSE_UP	0	Water	0	40	0	0x10	0	status	0	snatch
+111	MOVE_DEFENSE_CURL	Defense Curl	EFFECT_DEFENSE_CURL	0	Normal	0	40	0	0x10	0	status	0	snatch
+112	MOVE_BARRIER	Barrier	EFFECT_DEFENSE_UP_2	0	Psychic	0	20	0	0x10	0	status	0	snatch
+113	MOVE_LIGHT_SCREEN	Light Screen	EFFECT_LIGHT_SCREEN	0	Psychic	0	30	0	0x10	0	status	0	snatch
+114	MOVE_HAZE	Haze	EFFECT_HAZE	0	Ice	0	30	0	0x110	0	status	0	protect
+115	MOVE_REFLECT	Reflect	EFFECT_REFLECT	0	Psychic	0	20	0	0x10	0	status	0	snatch
+116	MOVE_FOCUS_ENERGY	Focus Energy	EFFECT_FOCUS_ENERGY	0	Normal	0	30	0	0x10	0	status	0	snatch
+117	MOVE_BIDE	Bide	EFFECT_BIDE	1	Normal	0	10	0	0x10	1	phys	0	contact,protect,kingsrock
+118	MOVE_METRONOME	Metronome	EFFECT_METRONOME	0	Normal	0	10	0	0x1	0	status	0	
+119	MOVE_MIRROR_MOVE	Mirror Move	EFFECT_MIRROR_MOVE	0	Flying	0	20	0	0x1	0	status	0	
+120	MOVE_SELF_DESTRUCT	SelfDestruct	EFFECT_EXPLOSION	200	Normal	100	5	0	0x20	0	phys	0	protect,mirror,kingsrock
+121	MOVE_EGG_BOMB	Egg Bomb	EFFECT_HIT	100	Normal	75	10	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+122	MOVE_LICK	Lick	EFFECT_PARALYZE_HIT	40	Ghost	100	30	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+123	MOVE_SMOG	Smog	EFFECT_POISON_HIT	30	Poison	90	20	100	0x0	0	spec	0	protect,mirror,sheerforce
+124	MOVE_SLUDGE	Sludge	EFFECT_POISON_HIT	65	Poison	100	20	30	0x0	0	spec	0	protect,mirror,sheerforce
+125	MOVE_BONE_CLUB	Bone Club	EFFECT_FLINCH_HIT	65	Ground	100	20	10	0x0	0	phys	0	protect,mirror,sheerforce
+126	MOVE_FIRE_BLAST	Fire Blast	EFFECT_BURN_HIT	110	Fire	85	5	10	0x0	0	spec	0	protect,mirror,sheerforce
+127	MOVE_WATERFALL	Waterfall	EFFECT_FLINCH_HIT	80	Water	100	15	20	0x0	0	phys	0	contact,protect,mirror,sheerforce
+128	MOVE_CLAMP	Clamp	EFFECT_TRAP	35	Water	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+129	MOVE_SWIFT	Swift	EFFECT_HIT	60	Normal	0	20	0	0x8	0	spec	0	protect,mirror,kingsrock
+130	MOVE_SKULL_BASH	Skull Bash	EFFECT_SKULL_BASH	130	Normal	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+131	MOVE_SPIKE_CANNON	Spike Cannon	EFFECT_MULTI_HIT	20	Normal	100	15	0	0x0	0	phys	0	protect,mirror,kingsrock
+132	MOVE_CONSTRICT	Constrict	EFFECT_SPEED_DOWN_HIT	10	Normal	100	35	10	0x0	0	phys	0	contact,protect,mirror,sheerforce
+133	MOVE_AMNESIA	Amnesia	EFFECT_SPECIAL_DEFENSE_UP_2	0	Psychic	0	20	0	0x10	0	status	0	snatch
+134	MOVE_KINESIS	Kinesis	EFFECT_ACCURACY_DOWN	0	Psychic	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+135	MOVE_SOFT_BOILED	Soft-Boiled	EFFECT_SOFTBOILED	0	Normal	100	10	0	0x10	0	status	0	snatch,mirror
+136	MOVE_HIGH_JUMP_KICK	Hi Jump Kick	EFFECT_RECOIL_IF_MISS	130	Fighting	90	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+137	MOVE_GLARE	Glare	EFFECT_PARALYZE	0	Normal	100	30	0	0x0	0	status	0	protect,magiccoat,mirror
+138	MOVE_DREAM_EATER	Dream Eater	EFFECT_DREAM_EATER	100	Psychic	100	15	0	0x0	0	spec	0	protect,mirror
+139	MOVE_POISON_GAS	Poison Gas	EFFECT_POISON	0	Poison	90	40	0	0x8	0	status	0	protect,magiccoat,mirror
+140	MOVE_BARRAGE	Barrage	EFFECT_MULTI_HIT	15	Normal	100	20	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+141	MOVE_LEECH_LIFE	Leech Life	EFFECT_ABSORB	80	Bug	100	10	0	0x0	0	phys	0	contact,protect,mirror
+142	MOVE_LOVELY_KISS	Lovely Kiss	EFFECT_SLEEP	0	Normal	80	10	0	0x0	0	status	0	protect,magiccoat,mirror
+143	MOVE_SKY_ATTACK	Sky Attack	EFFECT_TWO_TURNS_ATTACK	140	Flying	100	5	30	0x0	0	phys	8	protect,mirror,sheerforce
+144	MOVE_TRANSFORM	Transform	EFFECT_TRANSFORM	0	Normal	0	10	0	0x0	0	status	0	
+145	MOVE_BUBBLE	Bubble	EFFECT_SPEED_DOWN_HIT	40	Water	100	30	10	0x8	0	spec	0	protect,mirror,sheerforce
+146	MOVE_DIZZY_PUNCH	Dizzy Punch	EFFECT_CONFUSE_HIT	70	Normal	100	10	20	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce
+147	MOVE_SPORE	Spore	EFFECT_SLEEP	0	Grass	100	15	0	0x0	0	status	0	protect,magiccoat,mirror,powder
+148	MOVE_FLASH	Flash	EFFECT_ACCURACY_DOWN	0	Normal	70	20	0	0x0	0	status	0	protect,magiccoat,mirror
+149	MOVE_PSYWAVE	Psywave	EFFECT_PSYWAVE	1	Psychic	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+150	MOVE_SPLASH	Splash	EFFECT_DO_NOTHING	0	Normal	0	40	0	0x10	0	status	0	
+151	MOVE_ACID_ARMOR	Acid Armor	EFFECT_DEFENSE_UP_2	0	Poison	0	20	0	0x10	0	status	0	snatch
+152	MOVE_CRABHAMMER	Crabhammer	EFFECT_HIT	100	Water	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+153	MOVE_EXPLOSION	Explosion	EFFECT_EXPLOSION	250	Normal	100	5	0	0x20	0	phys	0	protect,mirror,kingsrock
+154	MOVE_FURY_SWIPES	Fury Swipes	EFFECT_MULTI_HIT	18	Normal	90	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+155	MOVE_BONEMERANG	Bonemerang	EFFECT_HIT	50	Ground	100	10	0	0x0	0	phys	0	protect,mirror,kingsrock,twostrikes
+156	MOVE_REST	Rest	EFFECT_REST	0	Psychic	0	10	0	0x10	0	status	0	snatch
+157	MOVE_ROCK_SLIDE	Rock Slide	EFFECT_FLINCH_HIT	75	Rock	100	10	30	0x8	0	phys	0	protect,mirror,sheerforce
+158	MOVE_HYPER_FANG	Hyper Fang	EFFECT_FLINCH_HIT	80	Normal	100	15	10	0x0	0	phys	0	contact,protect,mirror,sheerforce,bite
+159	MOVE_SHARPEN	Sharpen	EFFECT_ATTACK_UP	0	Normal	0	30	0	0x10	0	status	0	snatch
+160	MOVE_CONVERSION	Conversion	EFFECT_CONVERSION	0	Normal	0	30	0	0x10	0	status	0	snatch
+161	MOVE_TRI_ATTACK	Tri Attack	EFFECT_TRI_ATTACK	80	Normal	100	10	20	0x0	0	spec	0	protect,mirror,sheerforce
+162	MOVE_SUPER_FANG	Super Fang	EFFECT_SUPER_FANG	1	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror
+163	MOVE_SLASH	Slash	EFFECT_HIT	70	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+164	MOVE_SUBSTITUTE	Substitute	EFFECT_SUBSTITUTE	0	Normal	0	10	0	0x10	0	status	0	snatch
+165	MOVE_STRUGGLE	Struggle	EFFECT_RECOIL_HP_25	50	Normal	0	1	0	0x0	0	phys	0	contact,protect,kingsrock
+166	MOVE_SKETCH	Sketch	EFFECT_SKETCH	0	Normal	0	1	0	0x0	0	status	0	
+167	MOVE_TRIPLE_KICK	Triple Kick	EFFECT_TRIPLE_KICK	10	Fighting	90	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+168	MOVE_THIEF	Thief	EFFECT_HIT	60	Dark	100	25	0	0x0	0	phys	0	contact,protect,mirror
+169	MOVE_SPIDER_WEB	Spider Web	EFFECT_MEAN_LOOK	0	Bug	0	10	0	0x0	0	status	0	magiccoat,mirror
+170	MOVE_MIND_READER	Mind Reader	EFFECT_LOCK_ON	0	Normal	0	5	0	0x0	0	status	0	protect,mirror
+171	MOVE_NIGHTMARE	Nightmare	EFFECT_NIGHTMARE	0	Ghost	100	15	0	0x0	0	status	0	protect,mirror
+172	MOVE_FLAME_WHEEL	Flame Wheel	EFFECT_BURN_HIT	60	Fire	100	25	10	0x0	0	phys	0	contact,protect,mirror,sheerforce,thaw
+173	MOVE_SNORE	Snore	EFFECT_SNORE	50	Normal	100	15	30	0x0	0	spec	0	protect,mirror,sheerforce,sound
+174	MOVE_CURSE	Curse	EFFECT_CURSE	0	Ghost	0	10	0	0x0	0	status	0	
+175	MOVE_FLAIL	Flail	EFFECT_FLAIL	1	Normal	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+176	MOVE_CONVERSION_2	Conversion 2	EFFECT_CONVERSION_2	0	Normal	0	30	0	0x10	0	status	0	
+177	MOVE_AEROBLAST	Aeroblast	EFFECT_HIT	100	Flying	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,highcrit
+178	MOVE_COTTON_SPORE	Cotton Spore	EFFECT_SPEED_DOWN_2	0	Grass	100	40	0	0x8	0	status	0	protect,magiccoat,mirror,powder
+179	MOVE_REVERSAL	Reversal	EFFECT_FLAIL	1	Fighting	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+180	MOVE_SPITE	Spite	EFFECT_SPITE	0	Ghost	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+181	MOVE_POWDER_SNOW	Powder Snow	EFFECT_FREEZE_HIT	40	Ice	100	25	10	0x8	0	spec	0	protect,mirror,sheerforce
+182	MOVE_PROTECT	Protect	EFFECT_PROTECT	0	Normal	0	10	0	0x10	4	status	0	protection
+183	MOVE_MACH_PUNCH	Mach Punch	EFFECT_HIT	40	Fighting	100	30	0	0x0	1	phys	0	contact,protect,mirror,kingsrock,punch
+184	MOVE_SCARY_FACE	Scary Face	EFFECT_SPEED_DOWN_2	0	Normal	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+185	MOVE_FEINT_ATTACK	Feint Attack	EFFECT_HIT	60	Dark	0	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+186	MOVE_SWEET_KISS	Sweet Kiss	EFFECT_CONFUSE	0	Fairy	80	10	0	0x0	0	status	0	protect,magiccoat,mirror
+187	MOVE_BELLY_DRUM	Belly Drum	EFFECT_BELLY_DRUM	0	Normal	0	10	0	0x10	0	status	0	snatch
+188	MOVE_SLUDGE_BOMB	Sludge Bomb	EFFECT_POISON_HIT	90	Poison	100	10	30	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+189	MOVE_MUD_SLAP	Mud-Slap	EFFECT_ACCURACY_DOWN_HIT	20	Ground	100	10	100	0x0	0	spec	0	protect,mirror,sheerforce
+190	MOVE_OCTAZOOKA	Octazooka	EFFECT_ACCURACY_DOWN_HIT	80	Water	100	10	30	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+191	MOVE_SPIKES	Spikes	EFFECT_SPIKES	0	Ground	0	20	0	0x40	0	status	0	magiccoat
+192	MOVE_ZAP_CANNON	Zap Cannon	EFFECT_PARALYZE_HIT	120	Electric	50	5	100	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+193	MOVE_FORESIGHT	Foresight	EFFECT_FORESIGHT	0	Normal	0	40	0	0x0	0	status	0	protect,magiccoat,mirror
+194	MOVE_DESTINY_BOND	Destiny Bond	EFFECT_DESTINY_BOND	0	Ghost	0	5	0	0x10	0	status	0	
+195	MOVE_PERISH_SONG	Perish Song	EFFECT_PERISH_SONG	0	Normal	0	5	0	0x110	0	status	0	sound
+196	MOVE_ICY_WIND	Icy Wind	EFFECT_SPEED_DOWN_HIT	55	Ice	100	15	100	0x8	0	spec	0	protect,mirror,sheerforce
+197	MOVE_DETECT	Detect	EFFECT_PROTECT	0	Fighting	0	5	0	0x10	4	status	0	protection
+198	MOVE_BONE_RUSH	Bone Rush	EFFECT_MULTI_HIT	25	Ground	90	10	0	0x0	0	phys	0	protect,mirror,kingsrock
+199	MOVE_LOCK_ON	Lock-On	EFFECT_LOCK_ON	0	Normal	0	5	0	0x0	0	status	0	protect,mirror
+200	MOVE_OUTRAGE	Outrage	EFFECT_RAMPAGE	120	Dragon	100	10	100	0x4	0	phys	0	contact,protect,mirror,kingsrock
+201	MOVE_SANDSTORM	Sandstorm	EFFECT_SANDSTORM	0	Rock	0	10	0	0x110	0	status	0	
+202	MOVE_GIGA_DRAIN	Giga Drain	EFFECT_ABSORB	75	Grass	100	10	0	0x0	0	spec	0	protect,mirror
+203	MOVE_ENDURE	Endure	EFFECT_ENDURE	0	Normal	0	10	0	0x10	4	status	0	protection
+204	MOVE_CHARM	Charm	EFFECT_ATTACK_DOWN_2	0	Fairy	100	5	0	0x0	0	status	0	protect,magiccoat,mirror
+205	MOVE_ROLLOUT	Rollout	EFFECT_ROLLOUT	30	Rock	90	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+206	MOVE_FALSE_SWIPE	False Swipe	EFFECT_FALSE_SWIPE	40	Normal	100	40	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+207	MOVE_SWAGGER	Swagger	EFFECT_SWAGGER	0	Normal	90	15	100	0x0	0	status	0	protect,magiccoat,mirror
+208	MOVE_MILK_DRINK	Milk Drink	EFFECT_SOFTBOILED	0	Normal	0	10	0	0x10	0	status	0	protect,snatch
+209	MOVE_SPARK	Spark	EFFECT_PARALYZE_HIT	65	Electric	100	20	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+210	MOVE_FURY_CUTTER	Fury Cutter	EFFECT_FURY_CUTTER	40	Bug	95	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+211	MOVE_STEEL_WING	Steel Wing	EFFECT_DEFENSE_UP_HIT	70	Steel	100	25	10	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+212	MOVE_MEAN_LOOK	Mean Look	EFFECT_MEAN_LOOK	0	Normal	0	5	0	0x0	0	status	0	magiccoat,mirror
+213	MOVE_ATTRACT	Attract	EFFECT_ATTRACT	0	Normal	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+214	MOVE_SLEEP_TALK	Sleep Talk	EFFECT_SLEEP_TALK	0	Normal	0	10	0	0x1	0	status	0	
+215	MOVE_HEAL_BELL	Heal Bell	EFFECT_HEAL_BELL	0	Normal	0	5	0	0x10	0	status	0	snatch,sound
+216	MOVE_RETURN	Return	EFFECT_HIT	102	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+217	MOVE_PRESENT	Present	EFFECT_PRESENT	1	Normal	90	15	0	0x0	0	phys	0	protect,mirror
+218	MOVE_FRUSTRATION	Frustration	EFFECT_HIT	102	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+219	MOVE_SAFEGUARD	Safeguard	EFFECT_SAFEGUARD	0	Normal	0	25	0	0x10	0	status	0	snatch
+220	MOVE_PAIN_SPLIT	Pain Split	EFFECT_PAIN_SPLIT	0	Normal	0	20	0	0x0	0	status	0	protect,mirror
+221	MOVE_SACRED_FIRE	Sacred Fire	EFFECT_BURN_HIT	100	Fire	100	5	50	0x0	0	phys	0	protect,mirror,sheerforce,thaw
+222	MOVE_MAGNITUDE	Magnitude	EFFECT_MAGNITUDE	1	Ground	100	30	0	0x20	0	phys	0	protect,mirror,kingsrock,underground
+223	MOVE_DYNAMIC_PUNCH	DynamicPunch	EFFECT_CONFUSE_HIT	100	Fighting	50	5	100	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce
+224	MOVE_MEGAHORN	Megahorn	EFFECT_HIT	120	Bug	90	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+225	MOVE_DRAGON_BREATH	DragonBreath	EFFECT_PARALYZE_HIT	60	Dragon	100	20	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+226	MOVE_BATON_PASS	Baton Pass	EFFECT_BATON_PASS	0	Normal	0	40	0	0x10	0	status	0	
+227	MOVE_ENCORE	Encore	EFFECT_ENCORE	0	Normal	100	5	0	0x0	0	status	0	protect,magiccoat,mirror
+228	MOVE_PURSUIT	Pursuit	EFFECT_PURSUIT	40	Dark	100	20	0	0x0	0	phys	0	contact,protect,mirror
+229	MOVE_RAPID_SPIN	Rapid Spin	EFFECT_RAPID_SPIN	50	Normal	100	40	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+230	MOVE_SWEET_SCENT	Sweet Scent	EFFECT_EVASION_DOWN_2	0	Normal	100	20	0	0x8	0	status	0	protect,magiccoat,mirror
+231	MOVE_IRON_TAIL	Iron Tail	EFFECT_DEFENSE_DOWN_HIT	100	Steel	85	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+232	MOVE_METAL_CLAW	Metal Claw	EFFECT_ATTACK_UP_HIT	50	Steel	100	35	10	0x0	0	phys	0	contact,protect,mirror,sheerforce
+233	MOVE_VITAL_THROW	Vital Throw	EFFECT_VITAL_THROW	70	Fighting	0	10	0	0x0	-1	phys	0	contact,protect,mirror,kingsrock
+234	MOVE_MORNING_SUN	Morning Sun	EFFECT_MORNING_SUN	0	Normal	0	5	0	0x10	0	status	0	snatch
+235	MOVE_SYNTHESIS	Synthesis	EFFECT_SYNTHESIS	0	Grass	0	5	0	0x10	0	status	0	snatch
+236	MOVE_MOONLIGHT	Moonlight	EFFECT_MOONLIGHT	0	Fairy	0	5	0	0x10	0	status	0	snatch
+237	MOVE_HIDDEN_POWER	Hidden Power	EFFECT_HIDDEN_POWER	60	Normal	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+238	MOVE_CROSS_CHOP	Cross Chop	EFFECT_HIT	100	Fighting	90	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+239	MOVE_TWISTER	Twister	EFFECT_TWISTER	40	Dragon	100	20	20	0x8	0	spec	0	protect,mirror,sheerforce,air2x
+240	MOVE_RAIN_DANCE	Rain Dance	EFFECT_RAIN_DANCE	0	Water	0	5	0	0x110	0	status	0	
+241	MOVE_SUNNY_DAY	Sunny Day	EFFECT_SUNNY_DAY	0	Fire	0	5	0	0x110	0	status	0	
+242	MOVE_CRUNCH	Crunch	EFFECT_DEFENSE_DOWN_HIT	80	Dark	100	15	20	0x0	0	phys	0	contact,protect,mirror,sheerforce,bite
+243	MOVE_MIRROR_COAT	Mirror Coat	EFFECT_MIRROR_COAT	1	Psychic	100	20	0	0x1	-5	spec	0	protect
+244	MOVE_PSYCH_UP	Psych Up	EFFECT_PSYCH_UP	0	Normal	0	10	0	0x0	0	status	0	
+245	MOVE_EXTREME_SPEED	ExtremeSpeed	EFFECT_HIT	80	Normal	100	5	0	0x0	2	phys	0	contact,protect,mirror,kingsrock
+246	MOVE_ANCIENT_POWER	AncientPower	EFFECT_ALL_STATS_UP_HIT	60	Rock	100	5	10	0x0	0	spec	0	protect,mirror,sheerforce
+247	MOVE_SHADOW_BALL	Shadow Ball	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	80	Ghost	100	15	20	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+248	MOVE_FUTURE_SIGHT	Future Sight	EFFECT_FUTURE_SIGHT	120	Psychic	100	10	0	0x0	0	spec	0	
+249	MOVE_ROCK_SMASH	Rock Smash	EFFECT_DEFENSE_DOWN_HIT	40	Fighting	100	15	100	0x0	0	phys	0	contact,protect,mirror,sheerforce
+250	MOVE_WHIRLPOOL	Whirlpool	EFFECT_TRAP	35	Water	100	15	100	0x0	0	spec	0	protect,mirror,kingsrock,underwater
+251	MOVE_BEAT_UP	Beat Up	EFFECT_BEAT_UP	1	Dark	100	10	0	0x0	0	phys	0	protect,mirror,kingsrock
+252	MOVE_FAKE_OUT	Fake Out	EFFECT_FAKE_OUT	40	Normal	100	5	100	0x0	3	phys	0	contact,protect,mirror,sheerforce
+253	MOVE_UPROAR	Uproar	EFFECT_UPROAR	90	Normal	100	10	100	0x4	0	spec	0	protect,mirror,kingsrock,sound
+254	MOVE_STOCKPILE	Stockpile	EFFECT_STOCKPILE	0	Normal	0	20	0	0x10	0	status	0	snatch
+255	MOVE_SPIT_UP	Spit Up	EFFECT_SPIT_UP	1	Normal	100	10	0	0x0	0	spec	0	protect,kingsrock
+256	MOVE_SWALLOW	Swallow	EFFECT_SWALLOW	0	Normal	0	10	0	0x10	0	status	0	snatch
+257	MOVE_HEAT_WAVE	Heat Wave	EFFECT_BURN_HIT	95	Fire	100	10	10	0x8	0	spec	0	protect,mirror,sheerforce
+258	MOVE_HAIL	Hail	EFFECT_HAIL	0	Ice	0	10	0	0x110	0	status	0	protect
+259	MOVE_TORMENT	Torment	EFFECT_TORMENT	0	Dark	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+260	MOVE_FLATTER	Flatter	EFFECT_FLATTER	0	Dark	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+261	MOVE_WILL_O_WISP	Will-o-Wisp	EFFECT_WILL_O_WISP	0	Fire	85	15	0	0x0	0	status	0	protect,magiccoat,mirror
+262	MOVE_MEMENTO	Memento	EFFECT_MEMENTO	0	Dark	100	10	0	0x0	0	status	0	protect,mirror
+263	MOVE_FACADE	Facade	EFFECT_FACADE	70	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror
+264	MOVE_FOCUS_PUNCH	Focus Punch	EFFECT_FOCUS_PUNCH	150	Fighting	100	20	0	0x0	-3	phys	0	contact,protect,punch
+265	MOVE_SMELLING_SALTS	Smelly Salts	EFFECT_SMELLINGSALT	70	Normal	100	10	0	0x0	0	phys	64	contact,protect,mirror
+266	MOVE_FOLLOW_ME	Follow Me	EFFECT_FOLLOW_ME	0	Normal	100	20	0	0x10	2	status	0	
+267	MOVE_NATURE_POWER	Nature Power	EFFECT_NATURE_POWER	0	Normal	0	20	0	0x1	0	status	0	
+268	MOVE_CHARGE	Charge	EFFECT_CHARGE	0	Electric	100	20	0	0x10	0	status	0	snatch
+269	MOVE_TAUNT	Taunt	EFFECT_TAUNT	0	Dark	100	20	0	0x0	0	status	0	protect,magiccoat,mirror
+270	MOVE_HELPING_HAND	Helping Hand	EFFECT_HELPING_HAND	0	Normal	100	20	0	0x80	5	status	0	
+271	MOVE_TRICK	Trick	EFFECT_TRICK	0	Psychic	100	10	0	0x0	0	status	0	protect,mirror
+272	MOVE_ROLE_PLAY	Role Play	EFFECT_ROLE_PLAY	0	Psychic	0	10	0	0x0	0	status	0	
+273	MOVE_WISH	Wish	EFFECT_WISH	0	Normal	0	10	0	0x10	0	status	0	snatch
+274	MOVE_ASSIST	Assist	EFFECT_ASSIST	0	Normal	100	20	0	0x1	0	status	0	
+275	MOVE_INGRAIN	Ingrain	EFFECT_INGRAIN	0	Grass	100	20	0	0x10	0	status	0	snatch
+276	MOVE_SUPERPOWER	Superpower	EFFECT_SUPERPOWER	120	Fighting	100	5	0	0x0	0	phys	0	contact,protect,mirror
+277	MOVE_MAGIC_COAT	Magic Coat	EFFECT_MAGIC_COAT	0	Psychic	100	15	0	0x1	4	status	0	
+278	MOVE_RECYCLE	Recycle	EFFECT_RECYCLE	0	Normal	100	10	0	0x10	0	status	0	snatch
+279	MOVE_REVENGE	Revenge	EFFECT_REVENGE	60	Fighting	100	10	0	0x0	-4	phys	0	contact,protect,mirror,kingsrock
+280	MOVE_BRICK_BREAK	Brick Break	EFFECT_BRICK_BREAK	75	Fighting	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+281	MOVE_YAWN	Yawn	EFFECT_YAWN	0	Normal	0	10	0	0x0	0	status	0	protect,magiccoat,mirror
+282	MOVE_KNOCK_OFF	Knock Off	EFFECT_KNOCK_OFF	65	Dark	100	20	100	0x0	0	phys	0	contact,protect,mirror
+283	MOVE_ENDEAVOR	Endeavor	EFFECT_ENDEAVOR	1	Normal	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+284	MOVE_ERUPTION	Eruption	EFFECT_ERUPTION	150	Fire	100	5	0	0x8	0	spec	0	protect,mirror,kingsrock
+285	MOVE_SKILL_SWAP	Skill Swap	EFFECT_SKILL_SWAP	0	Psychic	0	10	0	0x0	0	status	0	protect,mirror
+286	MOVE_IMPRISON	Imprison	EFFECT_IMPRISON	0	Psychic	100	10	0	0x10	0	status	0	protect,snatch
+287	MOVE_REFRESH	Refresh	EFFECT_REFRESH	0	Normal	100	20	0	0x10	0	status	0	snatch
+288	MOVE_GRUDGE	Grudge	EFFECT_GRUDGE	0	Ghost	100	5	0	0x10	0	status	0	protect,mirror
+289	MOVE_SNATCH	Snatch	EFFECT_SNATCH	0	Dark	100	10	0	0x1	4	status	0	mirror
+290	MOVE_SECRET_POWER	Secret Power	EFFECT_SECRET_POWER	70	Normal	100	20	30	0x0	0	phys	0	protect,mirror,sheerforce
+291	MOVE_DIVE	Dive	EFFECT_SEMI_INVULNERABLE	80	Water	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+292	MOVE_ARM_THRUST	Arm Thrust	EFFECT_MULTI_HIT	15	Fighting	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+293	MOVE_CAMOUFLAGE	Camouflage	EFFECT_CAMOUFLAGE	0	Normal	100	20	0	0x10	0	status	0	snatch
+294	MOVE_TAIL_GLOW	Tail Glow	EFFECT_SPECIAL_ATTACK_UP_3	0	Bug	0	20	0	0x10	0	status	0	snatch
+295	MOVE_LUSTER_PURGE	Luster Purge	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	70	Psychic	100	5	50	0x0	0	spec	0	protect,mirror,sheerforce
+296	MOVE_MIST_BALL	Mist Ball	EFFECT_SPECIAL_ATTACK_DOWN_HIT	70	Psychic	100	5	50	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+297	MOVE_FEATHER_DANCE	FeatherDance	EFFECT_ATTACK_DOWN_2	0	Flying	100	5	0	0x0	0	status	0	protect,magiccoat,mirror,dance
+298	MOVE_TEETER_DANCE	Teeter Dance	EFFECT_TEETER_DANCE	0	Normal	100	20	0	0x20	0	status	0	protect,mirror,dance
+299	MOVE_BLAZE_KICK	Blaze Kick	EFFECT_BURN_HIT	85	Fire	100	10	10	0x0	0	phys	0	contact,protect,mirror,highcrit,sheerforce
+300	MOVE_MUD_SPORT	Mud Sport	EFFECT_MUD_SPORT	0	Ground	100	15	0	0x110	0	status	0	
+301	MOVE_ICE_BALL	Ice Ball	EFFECT_ROLLOUT	30	Ice	90	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ballistic
+302	MOVE_NEEDLE_ARM	Needle Arm	EFFECT_FLINCH_HIT	60	Grass	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+303	MOVE_SLACK_OFF	Slack Off	EFFECT_RESTORE_HP	0	Normal	100	10	0	0x10	0	status	0	snatch
+304	MOVE_HYPER_VOICE	Hyper Voice	EFFECT_HIT	90	Normal	100	10	0	0x8	0	spec	0	protect,mirror,sound
+305	MOVE_POISON_FANG	Poison Fang	EFFECT_POISON_FANG	50	Poison	100	15	50	0x0	0	phys	0	contact,protect,mirror,sheerforce,bite
+306	MOVE_CRUSH_CLAW	Crush Claw	EFFECT_DEFENSE_DOWN_HIT	75	Normal	95	10	50	0x0	0	phys	0	contact,protect,mirror,sheerforce
+307	MOVE_BLAST_BURN	Blast Burn	EFFECT_RECHARGE	150	Fire	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+308	MOVE_HYDRO_CANNON	Hydro Cannon	EFFECT_RECHARGE	150	Water	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+309	MOVE_METEOR_MASH	Meteor Mash	EFFECT_ATTACK_UP_HIT	90	Steel	100	10	20	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch,sheerforce
+310	MOVE_ASTONISH	Astonish	EFFECT_FLINCH_HIT	40	Ghost	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+311	MOVE_WEATHER_BALL	Weather Ball	EFFECT_WEATHER_BALL	50	Normal	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock,ballistic
+312	MOVE_AROMATHERAPY	Aromatherapy	EFFECT_HEAL_BELL	0	Grass	0	5	0	0x10	0	status	0	snatch
+313	MOVE_FAKE_TEARS	Fake Tears	EFFECT_SPECIAL_DEFENSE_DOWN_2	0	Dark	100	5	0	0x0	0	status	0	protect,magiccoat,mirror
+314	MOVE_AIR_CUTTER	Air Cutter	EFFECT_HIT	60	Flying	100	25	0	0x8	0	spec	0	protect,mirror,kingsrock,highcrit
+315	MOVE_OVERHEAT	Overheat	EFFECT_OVERHEAT	130	Fire	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+316	MOVE_ODOR_SLEUTH	Odor Sleuth	EFFECT_FORESIGHT	0	Normal	0	40	0	0x0	0	status	0	protect,magiccoat,mirror
+317	MOVE_ROCK_TOMB	Rock Tomb	EFFECT_SPEED_DOWN_HIT	60	Rock	100	15	100	0x0	0	phys	0	protect,mirror,sheerforce
+318	MOVE_SILVER_WIND	Silver Wind	EFFECT_ALL_STATS_UP_HIT	60	Bug	100	5	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+319	MOVE_METAL_SOUND	Metal Sound	EFFECT_SPECIAL_DEFENSE_DOWN_2	0	Steel	100	5	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+320	MOVE_GRASS_WHISTLE	GrassWhistle	EFFECT_SLEEP	0	Grass	70	15	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+321	MOVE_TICKLE	Tickle	EFFECT_TICKLE	0	Normal	100	10	0	0x0	0	status	0	protect,magiccoat,mirror,kingsrock
+322	MOVE_COSMIC_POWER	Cosmic Power	EFFECT_COSMIC_POWER	0	Psychic	0	20	0	0x10	0	status	0	snatch
+323	MOVE_WATER_SPOUT	Water Spout	EFFECT_ERUPTION	150	Water	100	5	0	0x8	0	spec	0	protect,mirror
+324	MOVE_SIGNAL_BEAM	Signal Beam	EFFECT_CONFUSE_HIT	75	Bug	100	15	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+325	MOVE_SHADOW_PUNCH	Shadow Punch	EFFECT_HIT	60	Ghost	0	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+326	MOVE_EXTRASENSORY	Extrasensory	EFFECT_FLINCH_HIT	80	Psychic	100	20	10	0x0	0	spec	0	protect,mirror,sheerforce
+327	MOVE_SKY_UPPERCUT	Sky Uppercut	EFFECT_SKY_UPPERCUT	85	Fighting	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch,inair
+328	MOVE_SAND_TOMB	Sand Tomb	EFFECT_TRAP	35	Ground	100	15	100	0x0	0	phys	0	protect,mirror,kingsrock
+329	MOVE_SHEER_COLD	Sheer Cold	EFFECT_OHKO	1	Ice	30	5	0	0x0	0	spec	0	protect,mirror
+330	MOVE_MUDDY_WATER	Muddy Water	EFFECT_ACCURACY_DOWN_HIT	90	Water	95	10	30	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce
+331	MOVE_BULLET_SEED	Bullet Seed	EFFECT_MULTI_HIT	25	Grass	100	30	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+332	MOVE_AERIAL_ACE	Aerial Ace	EFFECT_HIT	60	Flying	0	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+333	MOVE_ICICLE_SPEAR	Icicle Spear	EFFECT_MULTI_HIT	25	Ice	100	30	0	0x0	0	phys	0	protect,mirror,kingsrock
+334	MOVE_IRON_DEFENSE	Iron Defense	EFFECT_DEFENSE_UP_2	0	Steel	0	15	0	0x10	0	status	0	snatch
+335	MOVE_BLOCK	Block	EFFECT_MEAN_LOOK	0	Normal	0	5	0	0x0	0	status	0	magiccoat,mirror
+336	MOVE_HOWL	Howl	EFFECT_HOWL_RNB	0	Normal	0	40	0	0x10	0	status	0	snatch,sound
+337	MOVE_DRAGON_CLAW	Dragon Claw	EFFECT_HIT	80	Dragon	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+338	MOVE_FRENZY_PLANT	Frenzy Plant	EFFECT_RECHARGE	150	Grass	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+339	MOVE_BULK_UP	Bulk Up	EFFECT_BULK_UP	0	Fighting	0	20	0	0x10	0	status	0	snatch
+340	MOVE_BOUNCE	Bounce	EFFECT_SEMI_INVULNERABLE	85	Flying	95	5	30	0x0	0	phys	5	contact,protect,mirror,kingsrock,sheerforce
+341	MOVE_MUD_SHOT	Mud Shot	EFFECT_SPEED_DOWN_HIT	55	Ground	100	15	100	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+342	MOVE_POISON_TAIL	Poison Tail	EFFECT_POISON_HIT	50	Poison	100	25	10	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit,sheerforce
+343	MOVE_COVET	Covet	EFFECT_HIT	60	Fairy	100	25	0	0x0	0	phys	0	contact,protect,mirror
+344	MOVE_VOLT_TACKLE	Volt Tackle	EFFECT_RECOIL_33_STATUS	120	Electric	100	15	10	0x0	0	phys	64	contact,protect,mirror,kingsrock,reckless,sheerforce
+345	MOVE_MAGICAL_LEAF	Magical Leaf	EFFECT_HIT	60	Grass	0	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+346	MOVE_WATER_SPORT	Water Sport	EFFECT_WATER_SPORT	0	Water	100	15	0	0x110	0	status	0	
+347	MOVE_CALM_MIND	Calm Mind	EFFECT_CALM_MIND	0	Psychic	0	20	0	0x10	0	status	0	snatch
+348	MOVE_LEAF_BLADE	Leaf Blade	EFFECT_HIT	90	Grass	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+349	MOVE_DRAGON_DANCE	Dragon Dance	EFFECT_DRAGON_DANCE	0	Dragon	0	20	0	0x10	0	status	0	snatch,dance
+350	MOVE_ROCK_BLAST	Rock Blast	EFFECT_MULTI_HIT	25	Rock	100	10	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+351	MOVE_SHOCK_WAVE	Shock Wave	EFFECT_HIT	60	Electric	0	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+352	MOVE_WATER_PULSE	Water Pulse	EFFECT_CONFUSE_HIT	60	Water	100	20	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,pulse
+353	MOVE_DOOM_DESIRE	Doom Desire	EFFECT_FUTURE_SIGHT	140	Steel	100	5	0	0x0	0	spec	0	
+354	MOVE_PSYCHO_BOOST	Psycho Boost	EFFECT_OVERHEAT	140	Psychic	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+355	MOVE_ROOST	Roost	EFFECT_ROOST	0	Flying	0	5	0	0x10	0	status	0	snatch
+356	MOVE_GRAVITY	Gravity	EFFECT_GRAVITY	0	Psychic	0	5	0	0x110	0	status	0	
+357	MOVE_MIRACLE_EYE	Miracle Eye	EFFECT_MIRACLE_EYE	0	Psychic	0	40	0	0x0	0	status	0	protect,magiccoat,mirror
+358	MOVE_WAKE_UP_SLAP	Wake-Up Slap	EFFECT_WAKE_UP_SLAP	70	Fighting	100	10	100	0x0	0	phys	7	contact,protect,mirror,kingsrock
+359	MOVE_HAMMER_ARM	Hammer Arm	EFFECT_HAMMER_ARM	100	Fighting	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+360	MOVE_GYRO_BALL	Gyro Ball	EFFECT_GYRO_BALL	1	Steel	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ballistic
+361	MOVE_HEALING_WISH	Healing Wish	EFFECT_HEALING_WISH	0	Psychic	0	10	0	0x10	0	status	0	snatch
+362	MOVE_BRINE	Brine	EFFECT_BRINE	65	Water	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+363	MOVE_NATURAL_GIFT	Natural Gift	EFFECT_NATURAL_GIFT	1	Normal	100	15	0	0x0	0	phys	0	protect,mirror
+364	MOVE_FEINT	Feint	EFFECT_FEINT	30	Normal	100	10	100	0x0	2	phys	0	mirror
+365	MOVE_PLUCK	Pluck	EFFECT_BUG_BITE	60	Flying	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+366	MOVE_TAILWIND	Tailwind	EFFECT_TAILWIND	0	Flying	0	15	0	0x10	0	status	0	snatch
+367	MOVE_ACUPRESSURE	Acupressure	EFFECT_ACUPRESSURE	0	Normal	0	30	0	0x90	0	status	0	
+368	MOVE_METAL_BURST	Metal Burst	EFFECT_METAL_BURST	1	Steel	100	10	0	0x1	0	phys	0	protect,mirror
+369	MOVE_U_TURN	U-turn	EFFECT_HIT_ESCAPE	70	Bug	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+370	MOVE_CLOSE_COMBAT	Close Combat	EFFECT_CLOSE_COMBAT	120	Fighting	100	5	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+371	MOVE_PAYBACK	Payback	EFFECT_PAYBACK	50	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+372	MOVE_ASSURANCE	Assurance	EFFECT_ASSURANCE	60	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+373	MOVE_EMBARGO	Embargo	EFFECT_EMBARGO	0	Dark	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+374	MOVE_FLING	Fling	EFFECT_FLING	1	Dark	100	10	100	0x0	0	phys	0	protect,mirror,kingsrock
+375	MOVE_PSYCHO_SHIFT	Psycho Shift	EFFECT_PSYCHO_SHIFT	0	Psychic	100	10	0	0x0	0	status	0	protect,mirror
+376	MOVE_TRUMP_CARD	Trump Card	EFFECT_TRUMP_CARD	0	Normal	0	5	0	0x0	0	spec	0	contact,protect,mirror,kingsrock
+377	MOVE_HEAL_BLOCK	Heal Block	EFFECT_HEAL_BLOCK	0	Psychic	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+378	MOVE_WRING_OUT	Wring Out	EFFECT_WRING_OUT	0	Normal	100	5	0	0x0	0	spec	0	contact,protect,mirror,kingsrock
+379	MOVE_POWER_TRICK	Power Trick	EFFECT_POWER_TRICK	0	Psychic	0	10	0	0x10	0	status	0	snatch
+380	MOVE_GASTRO_ACID	Gastro Acid	EFFECT_GASTRO_ACID	0	Poison	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+381	MOVE_LUCKY_CHANT	Lucky Chant	EFFECT_LUCKY_CHANT	0	Normal	0	30	0	0x10	0	status	0	snatch
+382	MOVE_ME_FIRST	Me First	EFFECT_ME_FIRST	0	Normal	0	20	0	0x0	0	status	0	protect
+383	MOVE_COPYCAT	Copycat	EFFECT_COPYCAT	0	Normal	0	20	0	0x1	0	status	0	
+384	MOVE_POWER_SWAP	Power Swap	EFFECT_POWER_SWAP	0	Psychic	0	10	0	0x0	0	status	0	protect,mirror
+385	MOVE_GUARD_SWAP	Guard Swap	EFFECT_GUARD_SWAP	0	Psychic	0	10	0	0x0	0	status	0	protect,mirror
+386	MOVE_PUNISHMENT	Punishment	EFFECT_PUNISHMENT	60	Dark	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+387	MOVE_LAST_RESORT	Last Resort	EFFECT_LAST_RESORT	140	Normal	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+388	MOVE_WORRY_SEED	Worry Seed	EFFECT_WORRY_SEED	0	Grass	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+389	MOVE_SUCKER_PUNCH	Sucker Punch	EFFECT_SUCKER_PUNCH	70	Dark	100	5	0	0x0	1	phys	0	contact,protect,mirror,kingsrock
+390	MOVE_TOXIC_SPIKES	Toxic Spikes	EFFECT_TOXIC_SPIKES	0	Poison	0	20	0	0x40	0	status	0	magiccoat
+391	MOVE_HEART_SWAP	Heart Swap	EFFECT_HEART_SWAP	0	Psychic	0	10	0	0x0	0	status	0	protect
+392	MOVE_AQUA_RING	Aqua Ring	EFFECT_AQUA_RING	0	Water	0	20	0	0x10	0	status	0	snatch
+393	MOVE_MAGNET_RISE	Magnet Rise	EFFECT_MAGNET_RISE	0	Electric	0	10	0	0x10	0	status	0	snatch
+394	MOVE_FLARE_BLITZ	Flare Blitz	EFFECT_RECOIL_33_STATUS	120	Fire	100	15	10	0x0	0	phys	16	contact,protect,mirror,kingsrock,reckless,sheerforce,thaw
+395	MOVE_FORCE_PALM	Force Palm	EFFECT_PARALYZE_HIT	60	Fighting	100	10	30	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+396	MOVE_AURA_SPHERE	Aura Sphere	EFFECT_HIT	80	Fighting	0	20	0	0x0	0	spec	0	protect,mirror,kingsrock,pulse,ballistic
+397	MOVE_ROCK_POLISH	Rock Polish	EFFECT_SPEED_UP_2	0	Rock	0	20	0	0x10	0	status	0	snatch
+398	MOVE_POISON_JAB	Poison Jab	EFFECT_POISON_HIT	80	Poison	100	20	30	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+399	MOVE_DARK_PULSE	Dark Pulse	EFFECT_FLINCH_HIT	80	Dark	100	15	20	0x0	0	spec	0	protect,mirror,sheerforce,pulse
+400	MOVE_NIGHT_SLASH	Night Slash	EFFECT_HIT	70	Dark	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+401	MOVE_AQUA_TAIL	Aqua Tail	EFFECT_HIT	90	Water	95	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+402	MOVE_SEED_BOMB	Seed Bomb	EFFECT_HIT	80	Grass	100	15	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+403	MOVE_AIR_SLASH	Air Slash	EFFECT_FLINCH_HIT	75	Flying	100	15	30	0x0	0	spec	0	protect,mirror,sheerforce
+404	MOVE_X_SCISSOR	X-Scissor	EFFECT_HIT	80	Bug	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+405	MOVE_BUG_BUZZ	Bug Buzz	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	90	Bug	100	10	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,sound
+406	MOVE_DRAGON_PULSE	Dragon Pulse	EFFECT_HIT	85	Dragon	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock,pulse
+407	MOVE_DRAGON_RUSH	Dragon Rush	EFFECT_FLINCH_HIT	100	Dragon	85	10	20	0x0	0	phys	0	contact,protect,mirror,sheerforce,minimize
+408	MOVE_POWER_GEM	Power Gem	EFFECT_HIT	80	Rock	100	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+409	MOVE_DRAIN_PUNCH	Drain Punch	EFFECT_ABSORB	75	Fighting	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+410	MOVE_VACUUM_WAVE	Vacuum Wave	EFFECT_HIT	40	Fighting	100	30	0	0x0	1	spec	0	protect,mirror,kingsrock
+411	MOVE_FOCUS_BLAST	Focus Blast	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	120	Fighting	80	5	10	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+412	MOVE_ENERGY_BALL	Energy Ball	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	90	Grass	100	10	10	0x0	0	spec	0	protect,mirror,sheerforce,ballistic
+413	MOVE_BRAVE_BIRD	Brave Bird	EFFECT_RECOIL_33	120	Flying	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+414	MOVE_EARTH_POWER	Earth Power	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	90	Ground	100	10	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+415	MOVE_SWITCHEROO	Switcheroo	EFFECT_TRICK	0	Dark	100	10	0	0x0	0	status	0	protect,mirror
+416	MOVE_GIGA_IMPACT	Giga Impact	EFFECT_RECHARGE	150	Normal	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+417	MOVE_NASTY_PLOT	Nasty Plot	EFFECT_SPECIAL_ATTACK_UP_2	0	Dark	0	20	0	0x10	0	status	0	snatch
+418	MOVE_BULLET_PUNCH	Bullet Punch	EFFECT_HIT	40	Steel	100	30	0	0x0	1	phys	0	contact,protect,mirror,kingsrock,punch
+419	MOVE_AVALANCHE	Avalanche	EFFECT_REVENGE	60	Ice	100	10	0	0x8	-4	phys	0	contact,protect,mirror,kingsrock
+420	MOVE_ICE_SHARD	Ice Shard	EFFECT_HIT	40	Ice	100	30	0	0x0	1	phys	0	protect,mirror,kingsrock
+421	MOVE_SHADOW_CLAW	Shadow Claw	EFFECT_HIT	70	Ghost	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+422	MOVE_THUNDER_FANG	Thunder Fang	EFFECT_FLINCH_STATUS	65	Electric	100	15	10	0x0	0	phys	64	contact,protect,mirror,sheerforce,bite
+423	MOVE_ICE_FANG	Ice Fang	EFFECT_FLINCH_STATUS	65	Ice	100	15	10	0x0	0	phys	32	contact,protect,mirror,sheerforce,bite
+424	MOVE_FIRE_FANG	Fire Fang	EFFECT_FLINCH_STATUS	65	Fire	100	15	10	0x0	0	phys	16	contact,protect,mirror,sheerforce,bite
+425	MOVE_SHADOW_SNEAK	Shadow Sneak	EFFECT_HIT	40	Ghost	100	30	0	0x0	1	phys	0	contact,protect,mirror,kingsrock
+426	MOVE_MUD_BOMB	Mud Bomb	EFFECT_ACCURACY_DOWN_HIT	65	Ground	100	10	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,ballistic
+427	MOVE_PSYCHO_CUT	Psycho Cut	EFFECT_HIT	70	Psychic	100	20	0	0x0	0	phys	0	protect,mirror,kingsrock,highcrit
+428	MOVE_ZEN_HEADBUTT	Zen Headbutt	EFFECT_FLINCH_HIT	80	Psychic	100	15	20	0x0	0	phys	0	contact,protect,mirror,sheerforce
+429	MOVE_MIRROR_SHOT	Mirror Shot	EFFECT_ACCURACY_DOWN_HIT	65	Steel	100	10	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+430	MOVE_FLASH_CANNON	Flash Cannon	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	80	Steel	100	10	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+431	MOVE_ROCK_CLIMB	Rock Climb	EFFECT_CONFUSE_HIT	90	Normal	95	20	20	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+432	MOVE_DEFOG	Defog	EFFECT_DEFOG	0	Flying	0	15	0	0x0	0	status	0	protect,magiccoat,mirror
+433	MOVE_TRICK_ROOM	Trick Room	EFFECT_TRICK_ROOM	0	Psychic	0	5	0	0x110	-7	status	0	mirror
+434	MOVE_DRACO_METEOR	Draco Meteor	EFFECT_OVERHEAT	130	Dragon	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+435	MOVE_DISCHARGE	Discharge	EFFECT_PARALYZE_HIT	80	Electric	100	15	30	0x20	0	spec	0	protect,mirror,kingsrock,sheerforce
+436	MOVE_LAVA_PLUME	Lava Plume	EFFECT_BURN_HIT	80	Fire	100	15	30	0x20	0	spec	0	protect,mirror,kingsrock,sheerforce
+437	MOVE_LEAF_STORM	Leaf Storm	EFFECT_OVERHEAT	130	Grass	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+438	MOVE_POWER_WHIP	Power Whip	EFFECT_HIT	120	Grass	90	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+439	MOVE_ROCK_WRECKER	Rock Wrecker	EFFECT_RECHARGE	150	Rock	100	5	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+440	MOVE_CROSS_POISON	Cross Poison	EFFECT_POISON_HIT	70	Poison	100	20	10	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit,sheerforce
+441	MOVE_GUNK_SHOT	Gunk Shot	EFFECT_POISON_HIT	120	Poison	85	5	30	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce
+442	MOVE_IRON_HEAD	Iron Head	EFFECT_FLINCH_HIT	80	Steel	100	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+443	MOVE_MAGNET_BOMB	Magnet Bomb	EFFECT_HIT	60	Steel	0	20	0	0x0	0	phys	0	protect,mirror,kingsrock,ballistic
+444	MOVE_STONE_EDGE	Stone Edge	EFFECT_HIT	100	Rock	85	5	0	0x0	0	phys	0	protect,mirror,kingsrock,highcrit
+445	MOVE_CAPTIVATE	Captivate	EFFECT_CAPTIVATE	0	Normal	100	5	0	0x8	0	status	0	protect,magiccoat
+446	MOVE_STEALTH_ROCK	Stealth Rock	EFFECT_STEALTH_ROCK	0	Rock	0	20	0	0x40	0	status	0	magiccoat
+447	MOVE_GRASS_KNOT	Grass Knot	EFFECT_LOW_KICK	1	Grass	100	20	0	0x0	0	spec	0	contact,protect,mirror,kingsrock
+448	MOVE_CHATTER	Chatter	EFFECT_CONFUSE_HIT	65	Flying	100	20	100	0x0	0	spec	0	protect,mirror,sheerforce,sound
+449	MOVE_JUDGMENT	Judgment	EFFECT_CHANGE_TYPE_ON_ITEM	100	Normal	100	10	0	0x0	0	spec	107	protect,mirror,kingsrock
+450	MOVE_BUG_BITE	Bug Bite	EFFECT_BUG_BITE	60	Bug	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+451	MOVE_CHARGE_BEAM	Charge Beam	EFFECT_SP_ATTACK_UP_HIT	40	Electric	100	10	100	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+452	MOVE_WOOD_HAMMER	Wood Hammer	EFFECT_RECOIL_33	120	Grass	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+453	MOVE_AQUA_JET	Aqua Jet	EFFECT_HIT	40	Water	100	20	0	0x0	1	phys	0	contact,protect,mirror,kingsrock
+454	MOVE_ATTACK_ORDER	Attack Order	EFFECT_HIT	90	Bug	100	15	0	0x0	0	phys	0	protect,mirror,kingsrock,highcrit
+455	MOVE_DEFEND_ORDER	Defend Order	EFFECT_PROTECT	0	Bug	0	10	0	0x10	4	status	0	protection
+456	MOVE_HEAL_ORDER	Heal Order	EFFECT_RESTORE_HP	0	Bug	0	10	0	0x10	0	status	0	snatch
+457	MOVE_HEAD_SMASH	Head Smash	EFFECT_RECOIL_50	150	Rock	85	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+458	MOVE_DOUBLE_HIT	Double Hit	EFFECT_HIT	35	Normal	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,twostrikes
+459	MOVE_ROAR_OF_TIME	Roar of Time	EFFECT_RECHARGE	150	Dragon	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+460	MOVE_SPACIAL_REND	Spacial Rend	EFFECT_HIT	100	Dragon	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,highcrit
+461	MOVE_LUNAR_DANCE	Lunar Dance	EFFECT_HEALING_WISH	0	Psychic	0	10	0	0x10	0	status	0	snatch,dance
+462	MOVE_CRUSH_GRIP	Crush Grip	EFFECT_WRING_OUT	1	Normal	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+463	MOVE_MAGMA_STORM	Magma Storm	EFFECT_TRAP	100	Fire	90	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+464	MOVE_DARK_VOID	Dark Void	EFFECT_DARK_VOID	0	Dark	80	10	0	0x8	0	status	0	protect,magiccoat,mirror
+465	MOVE_SEED_FLARE	Seed Flare	EFFECT_SPECIAL_DEFENSE_DOWN_HIT_2	120	Grass	90	5	40	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+466	MOVE_OMINOUS_WIND	Ominous Wind	EFFECT_ALL_STATS_UP_HIT	60	Ghost	100	5	10	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce
+467	MOVE_SHADOW_FORCE	Shadow Force	EFFECT_SEMI_INVULNERABLE	120	Ghost	100	5	0	0x0	0	phys	60	contact,mirror,kingsrock
+468	MOVE_HONE_CLAWS	Hone Claws	EFFECT_ATTACK_ACCURACY_UP	0	Dark	0	15	0	0x10	0	status	0	snatch
+469	MOVE_WIDE_GUARD	Wide Guard	EFFECT_PROTECT	0	Rock	0	10	0	0x10	3	status	1	snatch,protection
+470	MOVE_GUARD_SPLIT	Guard Split	EFFECT_GUARD_SPLIT	0	Psychic	0	10	0	0x0	0	status	0	protect
+471	MOVE_POWER_SPLIT	Power Split	EFFECT_POWER_SPLIT	0	Psychic	0	10	0	0x0	0	status	0	protect
+472	MOVE_WONDER_ROOM	Wonder Room	EFFECT_WONDER_ROOM	0	Psychic	0	10	0	0x110	0	status	0	mirror
+473	MOVE_PSYSHOCK	Psyshock	EFFECT_PSYSHOCK	80	Psychic	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+474	MOVE_VENOSHOCK	Venoshock	EFFECT_VENOSHOCK	65	Poison	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+475	MOVE_AUTOTOMIZE	Autotomize	EFFECT_AUTOTOMIZE	0	Steel	0	15	0	0x10	0	status	0	snatch
+476	MOVE_RAGE_POWDER	Rage Powder	EFFECT_FOLLOW_ME	0	Bug	0	20	0	0x10	2	status	0	powder
+477	MOVE_TELEKINESIS	Telekinesis	EFFECT_TELEKINESIS	0	Psychic	0	15	0	0x0	0	status	0	protect,magiccoat,mirror
+478	MOVE_MAGIC_ROOM	Magic Room	EFFECT_MAGIC_ROOM	0	Psychic	0	10	0	0x110	0	status	0	mirror
+479	MOVE_SMACK_DOWN	Smack Down	EFFECT_SMACK_DOWN	50	Rock	100	15	100	0x0	0	phys	0	protect,mirror,kingsrock,inair
+480	MOVE_STORM_THROW	Storm Throw	EFFECT_ALWAYS_CRIT	60	Fighting	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+481	MOVE_FLAME_BURST	Flame Burst	EFFECT_FLAME_BURST	70	Fire	100	15	100	0x0	0	spec	0	protect,mirror,kingsrock
+482	MOVE_SLUDGE_WAVE	Sludge Wave	EFFECT_POISON_HIT	95	Poison	100	10	10	0x20	0	spec	0	protect,mirror,sheerforce
+483	MOVE_QUIVER_DANCE	Quiver Dance	EFFECT_QUIVER_DANCE	0	Bug	0	20	0	0x10	0	status	0	snatch,dance
+484	MOVE_HEAVY_SLAM	Heavy Slam	EFFECT_HEAT_CRASH	1	Steel	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,minimize
+485	MOVE_SYNCHRONOISE	Synchronoise	EFFECT_SYNCHRONOISE	120	Psychic	100	10	0	0x20	0	spec	0	protect,mirror,kingsrock
+486	MOVE_ELECTRO_BALL	Electro Ball	EFFECT_ELECTRO_BALL	1	Electric	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock,ballistic
+487	MOVE_SOAK	Soak	EFFECT_SOAK	0	Water	100	20	0	0x0	0	status	0	protect,magiccoat,mirror
+488	MOVE_FLAME_CHARGE	Flame Charge	EFFECT_SPEED_UP_HIT	50	Fire	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+489	MOVE_COIL	Coil	EFFECT_COIL	0	Poison	0	20	0	0x10	0	status	0	snatch
+490	MOVE_LOW_SWEEP	Low Sweep	EFFECT_SPEED_DOWN_HIT	65	Fighting	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+491	MOVE_ACID_SPRAY	Acid Spray	EFFECT_SPECIAL_DEFENSE_DOWN_HIT_2	40	Poison	100	20	100	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,ballistic
+492	MOVE_FOUL_PLAY	Foul Play	EFFECT_FOUL_PLAY	95	Dark	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+493	MOVE_SIMPLE_BEAM	Simple Beam	EFFECT_SIMPLE_BEAM	0	Normal	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+494	MOVE_ENTRAINMENT	Entrainment	EFFECT_ENTRAINMENT	0	Normal	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+495	MOVE_AFTER_YOU	After You	EFFECT_AFTER_YOU	0	Normal	0	15	0	0x0	0	status	0	
+496	MOVE_ROUND	Round	EFFECT_ROUND	60	Normal	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock,sound
+497	MOVE_ECHOED_VOICE	Echoed Voice	EFFECT_ECHOED_VOICE	40	Normal	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock,sound
+498	MOVE_CHIP_AWAY	Chip Away	EFFECT_HIT	70	Normal	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ignorestages
+499	MOVE_CLEAR_SMOG	Clear Smog	EFFECT_CLEAR_SMOG	50	Poison	0	15	100	0x0	0	spec	0	protect,mirror,kingsrock
+500	MOVE_STORED_POWER	Stored Power	EFFECT_STORED_POWER	20	Psychic	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+501	MOVE_QUICK_GUARD	Quick Guard	EFFECT_PROTECT	0	Fighting	0	15	0	0x10	3	status	1	snatch,protection
+502	MOVE_ALLY_SWITCH	Ally Switch	EFFECT_ALLY_SWITCH	0	Psychic	0	15	0	0x10	2	status	0	
+503	MOVE_SCALD	Scald	EFFECT_SCALD	80	Water	100	15	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,thaw
+504	MOVE_SHELL_SMASH	Shell Smash	EFFECT_SHELL_SMASH	0	Normal	0	15	0	0x10	0	status	0	snatch
+505	MOVE_HEAL_PULSE	Heal Pulse	EFFECT_HEAL_PULSE	0	Psychic	0	10	0	0x0	0	status	0	protect,magiccoat,pulse
+506	MOVE_HEX	Hex	EFFECT_HEX	65	Ghost	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+507	MOVE_SKY_DROP	Sky Drop	EFFECT_SKY_DROP	60	Flying	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+508	MOVE_SHIFT_GEAR	Shift Gear	EFFECT_SHIFT_GEAR	0	Steel	0	10	0	0x10	0	status	0	snatch
+509	MOVE_CIRCLE_THROW	Circle Throw	EFFECT_HIT_SWITCH_TARGET	60	Fighting	95	10	0	0x0	-6	phys	0	contact,protect,mirror
+510	MOVE_INCINERATE	Incinerate	EFFECT_INCINERATE	60	Fire	100	15	100	0x8	0	spec	0	protect,mirror,kingsrock
+511	MOVE_QUASH	Quash	EFFECT_QUASH	0	Dark	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+512	MOVE_ACROBATICS	Acrobatics	EFFECT_ACROBATICS	55	Flying	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+513	MOVE_REFLECT_TYPE	Reflect Type	EFFECT_REFLECT_TYPE	0	Normal	0	15	0	0x0	0	status	0	snatch
+514	MOVE_RETALIATE	Retaliate	EFFECT_RETALIATE	70	Normal	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+515	MOVE_FINAL_GAMBIT	Final Gambit	EFFECT_FINAL_GAMBIT	1	Fighting	100	5	0	0x0	0	spec	0	protect,kingsrock
+516	MOVE_BESTOW	Bestow	EFFECT_BESTOW	0	Normal	0	15	0	0x0	0	status	0	mirror
+517	MOVE_INFERNO	Inferno	EFFECT_BURN_HIT	100	Fire	50	5	100	0x0	0	spec	0	protect,mirror,sheerforce
+518	MOVE_WATER_PLEDGE	Water Pledge	EFFECT_PLEDGE	80	Water	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+519	MOVE_FIRE_PLEDGE	Fire Pledge	EFFECT_PLEDGE	80	Fire	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+520	MOVE_GRASS_PLEDGE	Grass Pledge	EFFECT_PLEDGE	80	Grass	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+521	MOVE_VOLT_SWITCH	Volt Switch	EFFECT_HIT_ESCAPE	70	Electric	100	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+522	MOVE_STRUGGLE_BUG	Struggle Bug	EFFECT_SPECIAL_ATTACK_DOWN_HIT	50	Bug	100	10	100	0x8	0	spec	0	protect,mirror,sheerforce
+523	MOVE_BULLDOZE	Bulldoze	EFFECT_BULLDOZE	60	Ground	100	20	100	0x20	0	phys	0	protect,mirror,kingsrock,sheerforce
+524	MOVE_FROST_BREATH	Frost Breath	EFFECT_ALWAYS_CRIT	60	Ice	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+525	MOVE_DRAGON_TAIL	Dragon Tail	EFFECT_HIT_SWITCH_TARGET	60	Dragon	95	10	0	0x0	-6	phys	0	contact,protect,mirror
+526	MOVE_WORK_UP	Work Up	EFFECT_ATTACK_SPATK_UP	0	Normal	0	30	0	0x10	0	status	0	snatch
+527	MOVE_ELECTROWEB	Electroweb	EFFECT_SPEED_DOWN_HIT	55	Electric	100	15	100	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce
+528	MOVE_WILD_CHARGE	Wild Charge	EFFECT_RECOIL_25	90	Electric	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+529	MOVE_DRILL_RUN	Drill Run	EFFECT_HIT	80	Ground	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,highcrit
+530	MOVE_DUAL_CHOP	Dual Chop	EFFECT_HIT	40	Dragon	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,twostrikes
+531	MOVE_HEART_STAMP	Heart Stamp	EFFECT_FLINCH_HIT	60	Psychic	100	25	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+532	MOVE_HORN_LEECH	Horn Leech	EFFECT_ABSORB	75	Grass	100	10	0	0x0	0	phys	0	contact,protect,mirror
+533	MOVE_SACRED_SWORD	Sacred Sword	EFFECT_HIT	90	Fighting	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ignorestages
+534	MOVE_RAZOR_SHELL	Razor Shell	EFFECT_DEFENSE_DOWN_HIT	75	Water	100	10	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+535	MOVE_HEAT_CRASH	Heat Crash	EFFECT_HEAT_CRASH	1	Fire	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,minimize
+536	MOVE_LEAF_TORNADO	Leaf Tornado	EFFECT_ACCURACY_DOWN_HIT	65	Grass	100	10	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+537	MOVE_STEAMROLLER	Steamroller	EFFECT_FLINCH_HIT	65	Bug	100	20	30	0x0	0	phys	0	contact,protect,mirror,sheerforce,minimize
+538	MOVE_COTTON_GUARD	Cotton Guard	EFFECT_DEFENSE_UP_3	0	Grass	0	10	0	0x10	0	status	0	snatch
+539	MOVE_NIGHT_DAZE	Night Daze	EFFECT_ACCURACY_DOWN_HIT	85	Dark	100	10	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+540	MOVE_PSYSTRIKE	Psystrike	EFFECT_PSYSHOCK	100	Psychic	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+541	MOVE_TAIL_SLAP	Tail Slap	EFFECT_MULTI_HIT	25	Normal	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+542	MOVE_HURRICANE	Hurricane	EFFECT_HURRICANE	110	Flying	80	10	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,inair
+543	MOVE_HEAD_CHARGE	Head Charge	EFFECT_RECOIL_25	120	Normal	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,reckless
+544	MOVE_GEAR_GRIND	Gear Grind	EFFECT_HIT	50	Steel	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,twostrikes
+545	MOVE_SEARING_SHOT	Searing Shot	EFFECT_BURN_HIT	100	Fire	100	5	30	0x20	0	spec	0	protect,mirror,kingsrock,sheerforce,ballistic
+546	MOVE_TECHNO_BLAST	Techno Blast	EFFECT_CHANGE_TYPE_ON_ITEM	120	Normal	100	5	0	0x0	0	spec	120	protect,mirror,kingsrock
+547	MOVE_RELIC_SONG	Relic Song	EFFECT_RELIC_SONG	75	Normal	100	10	10	0x8	0	spec	7	protect,mirror,sheerforce,sound
+548	MOVE_SECRET_SWORD	Secret Sword	EFFECT_PSYSHOCK	85	Fighting	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+549	MOVE_GLACIATE	Glaciate	EFFECT_SPEED_DOWN_HIT	65	Ice	100	10	100	0x8	0	spec	0	protect,mirror,sheerforce
+550	MOVE_BOLT_STRIKE	Bolt Strike	EFFECT_PARALYZE_HIT	130	Electric	90	5	20	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+551	MOVE_BLUE_FLARE	Blue Flare	EFFECT_BURN_HIT	130	Fire	90	5	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+552	MOVE_FIERY_DANCE	Fiery Dance	EFFECT_SP_ATTACK_UP_HIT	80	Fire	100	10	50	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,dance
+553	MOVE_FREEZE_SHOCK	Freeze Shock	EFFECT_TWO_TURNS_ATTACK	140	Ice	100	5	30	0x0	0	phys	5	protect,mirror,kingsrock,sheerforce
+554	MOVE_ICE_BURN	Ice Burn	EFFECT_TWO_TURNS_ATTACK	140	Ice	100	5	30	0x0	0	spec	3	protect,mirror,kingsrock,sheerforce
+555	MOVE_SNARL	Snarl	EFFECT_SPECIAL_ATTACK_DOWN_HIT	55	Dark	100	10	100	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce,sound
+556	MOVE_ICICLE_CRASH	Icicle Crash	EFFECT_FLINCH_HIT	85	Ice	100	10	30	0x0	0	phys	0	protect,mirror,sheerforce
+557	MOVE_V_CREATE	V-create	EFFECT_V_CREATE	180	Fire	95	5	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+558	MOVE_FUSION_FLARE	Fusion Flare	EFFECT_FUSION_COMBO	100	Fire	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,thaw
+559	MOVE_FUSION_BOLT	Fusion Bolt	EFFECT_FUSION_COMBO	100	Electric	100	5	0	0x0	0	phys	0	protect,mirror,kingsrock
+560	MOVE_FLYING_PRESS	Flying Press	EFFECT_TWO_TYPED_MOVE	100	Fighting	100	10	0	0x0	0	phys	2	contact,protect,mirror,kingsrock,minimize
+561	MOVE_MAT_BLOCK	Mat Block	EFFECT_MAT_BLOCK	0	Fighting	0	15	0	0x10	0	status	1	snatch
+562	MOVE_BELCH	Belch	EFFECT_BELCH	120	Poison	100	10	0	0x0	0	spec	0	protect
+563	MOVE_ROTOTILLER	Rototiller	EFFECT_ROTOTILLER	0	Ground	0	10	0	0x110	0	status	0	
+564	MOVE_STICKY_WEB	Sticky Web	EFFECT_STICKY_WEB	0	Bug	0	20	0	0x40	0	status	0	magiccoat
+565	MOVE_FELL_STINGER	Fell Stinger	EFFECT_FELL_STINGER	50	Bug	100	25	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+566	MOVE_PHANTOM_FORCE	PhantomForce	EFFECT_SEMI_INVULNERABLE	90	Ghost	100	10	100	0x0	0	phys	60	contact,mirror,kingsrock
+567	MOVE_TRICK_OR_TREAT	TrickOrTreat	EFFECT_THIRD_TYPE	0	Ghost	100	20	0	0x0	0	status	7	protect,mirror
+568	MOVE_NOBLE_ROAR	Noble Roar	EFFECT_NOBLE_ROAR	0	Normal	100	10	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+569	MOVE_ION_DELUGE	Ion Deluge	EFFECT_ION_DELUGE	0	Electric	0	25	0	0x110	1	status	0	
+570	MOVE_PARABOLIC_CHARGE	Para Charge	EFFECT_ABSORB	65	Electric	100	20	0	0x20	0	spec	0	protect,mirror,kingsrock
+571	MOVE_FORESTS_CURSE	Forest Curse	EFFECT_THIRD_TYPE	0	Grass	100	20	0	0x0	0	status	12	protect,mirror
+572	MOVE_PETAL_BLIZZARD	PetalBlizzrd	EFFECT_HIT	90	Grass	100	15	0	0x20	0	phys	0	protect,mirror,kingsrock
+573	MOVE_FREEZE_DRY	Freeze-Dry	EFFECT_FREEZE_DRY	70	Ice	100	20	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+574	MOVE_DISARMING_VOICE	Disarm Voice	EFFECT_HIT	40	Fairy	0	15	0	0x8	0	spec	0	protect,mirror,kingsrock,sound
+575	MOVE_PARTING_SHOT	Parting Shot	EFFECT_PARTING_SHOT	0	Dark	100	20	0	0x0	0	status	0	protect,magiccoat,mirror,sound
+576	MOVE_TOPSY_TURVY	Topsy-Turvy	EFFECT_TOPSY_TURVY	0	Dark	0	20	0	0x0	0	status	0	protect,magiccoat,mirror
+577	MOVE_DRAINING_KISS	DrainingKiss	EFFECT_ABSORB	50	Fairy	100	10	0	0x0	0	spec	75	contact,protect,mirror,kingsrock
+578	MOVE_CRAFTY_SHIELD	CraftyShield	EFFECT_PROTECT	0	Fairy	0	10	0	0x10	3	status	1	
+579	MOVE_FLOWER_SHIELD	FlowerShield	EFFECT_FLOWER_SHIELD	0	Fairy	0	10	0	0x110	0	status	0	
+580	MOVE_GRASSY_TERRAIN	GrassTerrain	EFFECT_GRASSY_TERRAIN	0	Grass	0	10	0	0x110	0	status	0	
+581	MOVE_MISTY_TERRAIN	MistyTerrain	EFFECT_MISTY_TERRAIN	0	Fairy	0	10	0	0x110	0	status	0	
+582	MOVE_ELECTRIFY	Electrify	EFFECT_ELECTRIFY	0	Electric	0	20	0	0x0	0	status	0	
+583	MOVE_PLAY_ROUGH	Play Rough	EFFECT_ATTACK_DOWN_HIT	90	Fairy	100	10	10	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+584	MOVE_FAIRY_WIND	Fairy Wind	EFFECT_HIT	40	Fairy	100	30	0	0x0	0	spec	0	protect,mirror,kingsrock
+585	MOVE_MOONBLAST	Moonblast	EFFECT_SPECIAL_ATTACK_DOWN_HIT	95	Fairy	100	15	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+586	MOVE_BOOMBURST	Boomburst	EFFECT_HIT	140	Normal	100	10	0	0x20	0	spec	0	protect,mirror,kingsrock,sound
+587	MOVE_FAIRY_LOCK	Fairy Lock	EFFECT_FAIRY_LOCK	0	Fairy	0	10	0	0x110	0	status	0	mirror
+588	MOVE_KINGS_SHIELD	Kings Shield	EFFECT_PROTECT	0	Steel	0	10	0	0x10	4	status	0	protection
+589	MOVE_PLAY_NICE	Play Nice	EFFECT_ATTACK_DOWN	0	Normal	0	10	0	0x0	0	status	0	magiccoat,mirror
+590	MOVE_CONFIDE	Confide	EFFECT_SPECIAL_ATTACK_DOWN	0	Normal	0	10	0	0x0	0	status	0	magiccoat,mirror,sound
+591	MOVE_DIAMOND_STORM	DiamondStorm	EFFECT_DEFENSE_UP2_HIT	100	Rock	100	5	50	0x8	0	phys	0	protect,mirror,kingsrock,sheerforce
+592	MOVE_STEAM_ERUPTION	Steam Pump	EFFECT_SCALD	110	Water	100	5	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,thaw
+593	MOVE_HYPERSPACE_HOLE	Space Hole	EFFECT_FEINT	80	Psychic	0	5	0	0x0	0	spec	0	mirror,kingsrock
+594	MOVE_WATER_SHURIKEN	Water Star	EFFECT_MULTI_HIT	15	Water	100	20	0	0x0	1	spec	0	protect,mirror,kingsrock
+595	MOVE_MYSTICAL_FIRE	MysticalFire	EFFECT_SPECIAL_ATTACK_DOWN_HIT	75	Fire	100	10	100	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+596	MOVE_SPIKY_SHIELD	Spiky Shield	EFFECT_PROTECT	0	Grass	0	10	0	0x10	4	status	0	protection
+597	MOVE_AROMATIC_MIST	AromaticMist	EFFECT_AROMATIC_MIST	0	Fairy	0	20	0	0x80	0	status	0	
+598	MOVE_EERIE_IMPULSE	EerieImpulse	EFFECT_SPECIAL_ATTACK_DOWN_2	0	Electric	100	5	0	0x0	0	status	0	protect,magiccoat,mirror
+599	MOVE_VENOM_DRENCH	Venom Drench	EFFECT_VENOM_DRENCH	0	Poison	100	20	0	0x8	0	status	0	protect,magiccoat,mirror
+600	MOVE_POWDER	Powder	EFFECT_POWDER	0	Bug	100	20	0	0x0	1	status	0	protect,magiccoat,mirror,powder
+601	MOVE_GEOMANCY	Geomancy	EFFECT_GEOMANCY	0	Fairy	0	10	0	0x10	0	status	0	
+602	MOVE_MAGNETIC_FLUX	MagneticFlux	EFFECT_MAGNETIC_FLUX	0	Electric	0	20	0	0x10	0	status	0	snatch
+603	MOVE_HAPPY_HOUR	Happy Hour	EFFECT_DO_NOTHING	0	Normal	0	30	0	0x10	0	status	0	
+604	MOVE_ELECTRIC_TERRAIN	Elec Terrain	EFFECT_ELECTRIC_TERRAIN	0	Electric	0	10	0	0x110	0	status	0	
+605	MOVE_DAZZLING_GLEAM	Dazzle Gleam	EFFECT_HIT	80	Fairy	100	10	0	0x8	0	spec	0	protect,mirror,kingsrock
+606	MOVE_CELEBRATE	Celebrate	EFFECT_DO_NOTHING	0	Normal	0	40	0	0x10	0	status	0	
+607	MOVE_HOLD_HANDS	Hold Hands	EFFECT_DO_NOTHING	0	Normal	0	40	0	0x80	0	status	0	
+608	MOVE_BABY_DOLL_EYES	BabyDollEyes	EFFECT_ATTACK_DOWN	0	Fairy	100	10	0	0x0	1	status	0	protect,magiccoat,mirror
+609	MOVE_NUZZLE	Nuzzle	EFFECT_PARALYZE_HIT	20	Electric	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+610	MOVE_HOLD_BACK	Hold Back	EFFECT_FALSE_SWIPE	40	Normal	100	40	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+611	MOVE_INFESTATION	Infestation	EFFECT_TRAP	20	Bug	100	20	100	0x0	0	spec	0	contact,protect,mirror,kingsrock
+612	MOVE_POWER_UP_PUNCH	PowerUpPunch	EFFECT_ATTACK_UP_HIT	40	Fighting	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch,sheerforce
+613	MOVE_OBLIVION_WING	OblivionWing	EFFECT_ABSORB	80	Flying	100	10	0	0x0	0	spec	75	protect,mirror,kingsrock
+614	MOVE_THOUSAND_ARROWS	1000 Arrows	EFFECT_SMACK_DOWN	90	Ground	100	10	100	0x8	0	phys	0	protect,mirror,kingsrock,inair,groundflyneutral
+615	MOVE_THOUSAND_WAVES	1000 Arrows	EFFECT_HIT_PREVENT_ESCAPE	90	Ground	100	10	100	0x8	0	phys	0	protect,mirror,kingsrock
+616	MOVE_LANDS_WRATH	Land's Wrath	EFFECT_HIT	90	Ground	100	10	0	0x8	0	phys	0	protect,mirror,kingsrock
+617	MOVE_LIGHT_OF_RUIN	LightOfRuin	EFFECT_RECOIL_50	140	Fairy	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,reckless
+618	MOVE_ORIGIN_PULSE	Origin Pulse	EFFECT_HIT	110	Water	100	10	0	0x8	0	spec	0	protect,mirror,kingsrock,pulse
+619	MOVE_PRECIPICE_BLADES	Cliff Blades	EFFECT_HIT	120	Ground	100	10	0	0x8	0	phys	0	protect,mirror,kingsrock
+620	MOVE_DRAGON_ASCENT	DragonAscent	EFFECT_CLOSE_COMBAT	120	Flying	100	5	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+621	MOVE_HYPERSPACE_FURY	Space Fury	EFFECT_HYPERSPACE_FURY	100	Dark	0	5	100	0x0	0	phys	0	mirror,kingsrock,hitsub
+622	MOVE_SHORE_UP	Shore Up	EFFECT_SHORE_UP	0	Ground	0	10	0	0x10	0	status	0	snatch
+623	MOVE_FIRST_IMPRESSION	FirstImpress	EFFECT_FAKE_OUT	90	Bug	100	10	0	0x0	2	phys	0	contact,protect,mirror,kingsrock
+624	MOVE_BANEFUL_BUNKER	Baneful Bunk	EFFECT_PROTECT	0	Poison	0	10	0	0x10	4	status	0	protection
+625	MOVE_SPIRIT_SHACKLE	Spirit Lock	EFFECT_HIT_PREVENT_ESCAPE	80	Ghost	100	10	0	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce
+626	MOVE_DARKEST_LARIAT	Dark Lariat	EFFECT_HIT	85	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ignorestages
+627	MOVE_SPARKLING_ARIA	Sparkle Aria	EFFECT_SPARKLING_ARIA	90	Water	100	10	100	0x20	0	spec	16	protect,mirror,kingsrock,sheerforce,sound
+628	MOVE_ICE_HAMMER	Ice Hammer	EFFECT_HAMMER_ARM	100	Ice	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+629	MOVE_FLORAL_HEALING	FloralHealng	EFFECT_HEAL_PULSE	0	Fairy	0	10	0	0x0	0	status	0	protect,magiccoat
+630	MOVE_HIGH_HORSEPOWER	HiHorsepower	EFFECT_HIT	95	Ground	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+631	MOVE_STRENGTH_SAP	Strength Sap	EFFECT_STRENGTH_SAP	0	Grass	100	10	0	0x0	0	status	0	protect,magiccoat,mirror
+632	MOVE_SOLAR_BLADE	Solar Blade	EFFECT_SOLAR_BEAM	125	Grass	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+633	MOVE_LEAFAGE	Leafage	EFFECT_HIT	40	Grass	100	40	0	0x0	0	phys	0	protect,mirror,kingsrock
+634	MOVE_SPOTLIGHT	Spotlight	EFFECT_FOLLOW_ME	0	Normal	0	15	0	0x0	3	status	0	protect,magiccoat
+635	MOVE_TOXIC_THREAD	Toxic Thread	EFFECT_TOXIC_THREAD	0	Poison	100	20	0	0x0	0	status	0	protect,magiccoat,mirror
+636	MOVE_LASER_FOCUS	Laser Focus	EFFECT_LASER_FOCUS	0	Normal	0	30	0	0x10	0	status	0	snatch
+637	MOVE_GEAR_UP	Gear Up	EFFECT_GEAR_UP	0	Steel	0	20	0	0x10	0	status	0	snatch
+638	MOVE_THROAT_CHOP	Throat Chop	EFFECT_THROAT_CHOP	80	Dark	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+639	MOVE_POLLEN_PUFF	Pollen Puff	EFFECT_HIT_ENEMY_HEAL_ALLY	90	Bug	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock,ballistic
+640	MOVE_ANCHOR_SHOT	Anchor Shot	EFFECT_HIT_PREVENT_ESCAPE	80	Steel	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+641	MOVE_PSYCHIC_TERRAIN	Psy Terrain	EFFECT_PSYCHIC_TERRAIN	0	Psychic	0	10	0	0x110	0	status	0	
+642	MOVE_LUNGE	Lunge	EFFECT_ATTACK_DOWN_HIT	80	Bug	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+643	MOVE_FIRE_LASH	Fire Lash	EFFECT_DEFENSE_DOWN_HIT	80	Fire	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+644	MOVE_POWER_TRIP	Power Trip	EFFECT_STORED_POWER	20	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+645	MOVE_BURN_UP	Burn Up	EFFECT_BURN_UP	130	Fire	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock,thaw
+646	MOVE_SPEED_SWAP	Speed Swap	EFFECT_SPEED_SWAP	0	Psychic	0	10	0	0x0	0	status	0	protect,mirror
+647	MOVE_SMART_STRIKE	Smart Strike	EFFECT_HIT	70	Steel	0	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+648	MOVE_PURIFY	Purify	EFFECT_PURIFY	0	Poison	0	20	0	0x0	0	status	0	protect,magiccoat
+649	MOVE_REVELATION_DANCE	Rev Dance	EFFECT_REVELATION_DANCE	90	Normal	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock,dance
+650	MOVE_CORE_ENFORCER	CoreEnforcer	EFFECT_CORE_ENFORCER	100	Dragon	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+651	MOVE_TROP_KICK	Trop Kick	EFFECT_ATTACK_DOWN_HIT	70	Grass	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+652	MOVE_INSTRUCT	Instruct	EFFECT_INSTRUCT	0	Psychic	0	15	0	0x0	0	status	0	protect
+653	MOVE_BEAK_BLAST	Beak Blast	EFFECT_BEAK_BLAST	100	Flying	100	15	0	0x0	-3	phys	0	protect,kingsrock,ballistic
+654	MOVE_CLANGING_SCALES	Clang Scales	EFFECT_ATTACKER_DEFENSE_DOWN_HIT	110	Dragon	100	5	0	0x8	0	spec	0	protect,mirror,kingsrock,sound
+655	MOVE_DRAGON_HAMMER	DragonHammer	EFFECT_HIT	90	Dragon	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+656	MOVE_BRUTAL_SWING	Brutal Swing	EFFECT_HIT	60	Dark	100	20	0	0x20	0	phys	0	contact,protect,mirror,kingsrock
+657	MOVE_AURORA_VEIL	Aurora Veil	EFFECT_AURORA_VEIL	0	Ice	0	20	0	0x10	0	status	0	snatch
+658	MOVE_SHELL_TRAP	Shell Trap	EFFECT_PLACEHOLDER	150	Fire	100	5	0	0x8	-3	spec	0	protect,kingsrock
+659	MOVE_FLEUR_CANNON	Fleur Cannon	EFFECT_OVERHEAT	130	Fairy	100	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+660	MOVE_PSYCHIC_FANGS	Psychic Fang	EFFECT_BRICK_BREAK	85	Psychic	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,bite
+661	MOVE_STOMPING_TANTRUM	Bad Tantrum	EFFECT_STOMPING_TANTRUM	75	Ground	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+662	MOVE_SHADOW_BONE	Shadow Bone	EFFECT_DEFENSE_DOWN_HIT	85	Ghost	100	10	20	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce
+663	MOVE_ACCELEROCK	Accelerock	EFFECT_HIT	40	Rock	100	20	0	0x0	1	phys	0	contact,protect,mirror,kingsrock
+664	MOVE_LIQUIDATION	Liquidation	EFFECT_DEFENSE_DOWN_HIT	85	Water	100	10	20	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+665	MOVE_PRISMATIC_LASER	Prism Laser	EFFECT_RECHARGE	160	Psychic	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+666	MOVE_SPECTRAL_THIEF	SpectreThief	EFFECT_SPECTRAL_THIEF	90	Ghost	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+667	MOVE_SUNSTEEL_STRIKE	Sun Strike	EFFECT_HIT	100	Steel	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,ignoreability
+668	MOVE_MOONGEIST_BEAM	Moon Beam	EFFECT_HIT	100	Ghost	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,ignoreability
+669	MOVE_TEARFUL_LOOK	Tearful Look	EFFECT_NOBLE_ROAR	0	Normal	0	10	0	0x0	0	status	0	magiccoat,mirror
+670	MOVE_ZING_ZAP	Zing Zap	EFFECT_FLINCH_HIT	80	Electric	100	10	30	0x0	0	phys	0	contact,protect,mirror
+671	MOVE_NATURES_MADNESS	Nat. Madness	EFFECT_SUPER_FANG	1	Fairy	100	10	0	0x0	0	spec	0	contact,protect,mirror,kingsrock
+672	MOVE_MULTI_ATTACK	Multi-Attack	EFFECT_CHANGE_TYPE_ON_ITEM	120	Normal	100	10	0	0x0	0	phys	158	contact,protect,mirror,kingsrock
+673	MOVE_MIND_BLOWN	Mind Blown	EFFECT_MIND_BLOWN	150	Fire	100	5	0	0x20	0	spec	0	protect,mirror,kingsrock
+674	MOVE_PLASMA_FISTS	Plasma Fists	EFFECT_PLASMA_FISTS	100	Electric	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+675	MOVE_PHOTON_GEYSER	PhotonGeyser	EFFECT_PHOTON_GEYSER	100	Psychic	100	5	0	0x20	0	spec	0	protect,mirror,kingsrock,ignoreability
+676	MOVE_ZIPPY_ZAP	Zippy Zap	EFFECT_EVASION_UP_HIT	80	Electric	100	10	100	0x0	2	phys	0	contact,protect,mirror,kingsrock,sheerforce
+677	MOVE_SPLISHY_SPLASH	SplishSplash	EFFECT_PARALYZE_HIT	90	Water	100	15	30	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce
+678	MOVE_FLOATY_FALL	Floaty Fall	EFFECT_FLINCH_HIT	90	Flying	95	15	30	0x0	0	phys	0	contact,protect,mirror,sheerforce
+679	MOVE_PIKA_PAPOW	Pika Papow	EFFECT_RETURN	1	Electric	0	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+680	MOVE_BOUNCY_BUBBLE	BouncyBubble	EFFECT_ABSORB	60	Water	100	20	0	0x0	0	spec	100	protect,mirror,kingsrock
+681	MOVE_BUZZY_BUZZ	Buzzy Buzz	EFFECT_PARALYZE_HIT	60	Electric	100	20	100	0x0	0	spec	0	protect,mirror,kingsrock
+682	MOVE_SIZZLY_SLIDE	Sizzly Slide	EFFECT_BURN_HIT	60	Fire	100	20	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,thaw
+683	MOVE_GLITZY_GLOW	Glitzy Glow	EFFECT_GLITZY_GLOW	80	Psychic	95	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+684	MOVE_BADDY_BAD	Baddy Bad	EFFECT_BADDY_BAD	80	Dark	95	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+685	MOVE_SAPPY_SEED	Sappy Seed	EFFECT_SAPPY_SEED	100	Grass	90	10	0	0x0	0	phys	0	protect,magiccoat,mirror,kingsrock
+686	MOVE_FREEZY_FROST	Freezy Frost	EFFECT_FREEZY_FROST	100	Ice	90	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+687	MOVE_SPARKLY_SWIRL	SparklySwirl	EFFECT_SPARKLY_SWIRL	120	Fairy	85	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+688	MOVE_VEEVEE_VOLLEY	VeeveeVolley	EFFECT_RETURN	1	Normal	0	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+689	MOVE_DOUBLE_IRON_BASH	DualIronBash	EFFECT_FLINCH_HIT	60	Steel	100	5	30	0x0	0	phys	0	contact,protect,mirror,punch,sheerforce,twostrikes
+690	MOVE_DYNAMAX_CANNON	Dyna Cannon	EFFECT_DYNAMAX_DOUBLE_DMG	100	Dragon	100	5	0	0x0	0	spec	0	protect,kingsrock
+691	MOVE_SNIPE_SHOT	Snipe Shot	EFFECT_SNIPE_SHOT	80	Water	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock,highcrit
+692	MOVE_JAW_LOCK	Jaw Lock	EFFECT_JAW_LOCK	80	Dark	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,bite
+693	MOVE_STUFF_CHEEKS	Stuff Cheeks	EFFECT_STUFF_CHEEKS	0	Normal	0	10	0	0x10	0	status	0	snatch
+694	MOVE_NO_RETREAT	No Retreat	EFFECT_NO_RETREAT	0	Fighting	0	5	0	0x10	0	status	0	snatch
+695	MOVE_TAR_SHOT	Tar Shot	EFFECT_TAR_SHOT	0	Rock	100	15	0	0x0	0	status	0	protect,magiccoat,mirror
+696	MOVE_MAGIC_POWDER	Magic Powder	EFFECT_SOAK	0	Psychic	100	20	0	0x0	0	status	14	protect,magiccoat,mirror,powder
+697	MOVE_DRAGON_DARTS	Dragon Darts	EFFECT_DRAGON_DARTS_RNB	50	Dragon	100	10	0	0x0	0	phys	0	protect,mirror,kingsrock,twostrikes
+698	MOVE_TEATIME	Teatime	EFFECT_PLACEHOLDER	0	Normal	0	10	0	0x110	0	status	0	
+699	MOVE_OCTOLOCK	Octolock	EFFECT_OCTOLOCK	0	Fighting	100	15	0	0x0	0	status	0	protect,mirror
+700	MOVE_BOLT_BEAK	Bolt Beak	EFFECT_BOLT_BEAK	85	Electric	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+701	MOVE_FISHIOUS_REND	FishiousRend	EFFECT_BOLT_BEAK	85	Water	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,bite
+702	MOVE_COURT_CHANGE	Court Change	EFFECT_COURT_CHANGE	0	Normal	100	10	0	0x110	0	status	0	mirror
+703	MOVE_CLANGOROUS_SOUL	Clang Soul	EFFECT_CLANGOROUS_SOUL	0	Dragon	100	5	0	0x10	0	status	0	snatch,sound
+704	MOVE_BODY_PRESS	Body Press	EFFECT_BODY_PRESS	80	Fighting	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+705	MOVE_DECORATE	Decorate	EFFECT_DECORATE	0	Fairy	0	15	0	0x0	0	status	0	
+706	MOVE_DRUM_BEATING	Drum Beating	EFFECT_SPEED_DOWN_HIT	80	Grass	100	10	100	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce
+707	MOVE_SNAP_TRAP	Snap Trap	EFFECT_TRAP	35	Grass	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+708	MOVE_PYRO_BALL	Pyro Ball	EFFECT_BURN_HIT	120	Fire	90	5	10	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce,ballistic,thaw
+709	MOVE_BEHEMOTH_BLADE	BehemthBlade	EFFECT_DYNAMAX_DOUBLE_DMG	100	Steel	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+710	MOVE_BEHEMOTH_BASH	BehemothBash	EFFECT_DYNAMAX_DOUBLE_DMG	100	Steel	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+711	MOVE_AURA_WHEEL	Aura Wheel	EFFECT_AURA_WHEEL	110	Electric	100	10	100	0x0	0	phys	0	protect,mirror,kingsrock
+712	MOVE_BREAKING_SWIPE	Break Swipe	EFFECT_ATTACK_DOWN_HIT	60	Dragon	100	15	100	0x8	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+713	MOVE_BRANCH_POKE	Branch Poke	EFFECT_HIT	40	Grass	100	40	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+714	MOVE_OVERDRIVE	Overdrive	EFFECT_HIT	80	Electric	100	10	0	0x8	0	spec	0	protect,mirror,kingsrock,sound
+715	MOVE_APPLE_ACID	Apple Acid	EFFECT_SPECIAL_DEFENSE_DOWN_HIT	80	Grass	100	10	100	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+716	MOVE_GRAV_APPLE	Grav Apple	EFFECT_GRAV_APPLE	80	Grass	100	10	100	0x0	0	phys	0	protect,mirror,kingsrock,sheerforce
+717	MOVE_SPIRIT_BREAK	Spirit Break	EFFECT_SPECIAL_ATTACK_DOWN_HIT	75	Fairy	100	15	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+718	MOVE_STRANGE_STEAM	StrangeSteam	EFFECT_CONFUSE_HIT	90	Fairy	100	10	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+719	MOVE_LIFE_DEW	Life Dew	EFFECT_JUNGLE_HEALING	0	Water	0	10	0	0x10	0	status	0	snatch
+720	MOVE_OBSTRUCT	Obstruct	EFFECT_PROTECT	0	Dark	100	10	0	0x10	4	status	0	protection
+721	MOVE_FALSE_SURRENDER	False Yield	EFFECT_HIT	80	Dark	0	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+722	MOVE_METEOR_ASSAULT	Meteor Rush	EFFECT_RECHARGE	150	Fighting	100	5	0	0x0	0	phys	0	protect,mirror,kingsrock
+723	MOVE_ETERNABEAM	Eternabeam	EFFECT_RECHARGE	160	Dragon	90	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+724	MOVE_STEEL_BEAM	Steel Beam	EFFECT_STEEL_BEAM	140	Steel	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+725	MOVE_EXPANDING_FORCE	Expand Force	EFFECT_EXPANDING_FORCE	80	Psychic	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+726	MOVE_STEEL_ROLLER	Steel Roller	EFFECT_REMOVE_TERRAIN	130	Steel	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+727	MOVE_SCALE_SHOT	Scale Shot	EFFECT_SCALE_SHOT	25	Dragon	100	20	100	0x0	0	phys	0	protect,mirror,kingsrock
+728	MOVE_METEOR_BEAM	Meteor Beam	EFFECT_METEOR_BEAM	120	Rock	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+729	MOVE_SHELL_SIDE_ARM	ShellSideArm	EFFECT_SHELL_SIDE_ARM	90	Poison	100	10	20	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+730	MOVE_MISTY_EXPLOSION	Mist Explode	EFFECT_EXPLOSION	200	Fairy	100	5	0	0x20	0	spec	0	protect,mirror,kingsrock
+731	MOVE_GRASSY_GLIDE	Grassy Glide	EFFECT_GRASSY_GLIDE	70	Grass	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+732	MOVE_RISING_VOLTAGE	Rise Voltage	EFFECT_RISING_VOLTAGE	70	Electric	100	20	0	0x0	0	spec	0	protect,mirror,kingsrock
+733	MOVE_TERRAIN_PULSE	TerrainPulse	EFFECT_TERRAIN_PULSE	50	Normal	100	10	0	0x0	0	spec	0	protect,mirror,kingsrock,pulse
+734	MOVE_SKITTER_SMACK	SkitterSmack	EFFECT_SPECIAL_ATTACK_DOWN_HIT	70	Bug	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+735	MOVE_BURNING_JEALOUSY	Burn Jelousy	EFFECT_BURN_HIT	70	Fire	100	5	100	0x8	0	spec	0	protect,mirror,kingsrock,sheerforce
+736	MOVE_LASH_OUT	Lash Out	EFFECT_LASH_OUT	75	Dark	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+737	MOVE_POLTERGEIST	Poltergeist	EFFECT_POLTERGEIST	110	Ghost	90	5	0	0x0	0	phys	0	protect,mirror,kingsrock
+738	MOVE_CORROSIVE_GAS	CorrosiveGas	EFFECT_PLACEHOLDER	0	Poison	100	40	0	0x20	0	status	0	protect,magiccoat,mirror
+739	MOVE_COACHING	Coaching	EFFECT_COACHING	0	Fighting	0	10	0	0x80	0	status	0	
+740	MOVE_FLIP_TURN	Flip Turn	EFFECT_HIT_ESCAPE	60	Water	100	20	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+741	MOVE_TRIPLE_AXEL	Triple Axel	EFFECT_TRIPLE_KICK	20	Ice	90	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+742	MOVE_DUAL_WINGBEAT	DualWingbeat	EFFECT_HIT	40	Flying	100	10	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,twostrikes
+743	MOVE_SCORCHING_SANDS	Scorch Sands	EFFECT_SCALD	70	Ground	100	10	30	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,thaw
+744	MOVE_JUNGLE_HEALING	JungleHealng	EFFECT_JUNGLE_HEALING	0	Grass	0	10	0	0x10	0	status	0	
+745	MOVE_WICKED_BLOW	Wicked Blow	EFFECT_ALWAYS_CRIT	80	Dark	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+746	MOVE_SURGING_STRIKES	SurgeStrikes	EFFECT_ALWAYS_CRIT	25	Water	100	5	0	0x0	0	phys	0	contact,protect,mirror,kingsrock,punch
+747	MOVE_THUNDER_CAGE	Thunder Cage	EFFECT_TRAP	80	Electric	100	15	100	0x0	0	spec	0	protect,mirror,kingsrock
+748	MOVE_DRAGON_ENERGY	DragonEnergy	EFFECT_ERUPTION	150	Dragon	100	5	0	0x8	0	spec	0	protect,mirror,kingsrock
+749	MOVE_FREEZING_GLARE	Freeze Glare	EFFECT_FREEZE_HIT	90	Psychic	100	10	10	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce
+750	MOVE_FIERY_WRATH	Fiery Wrath	EFFECT_FLINCH_HIT	90	Dark	100	10	20	0x8	0	spec	0	protect,mirror
+751	MOVE_THUNDEROUS_KICK	Thund. Kick	EFFECT_DEFENSE_DOWN_HIT	90	Fighting	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock,sheerforce
+752	MOVE_GLACIAL_LANCE	GlacialLance	EFFECT_HIT	130	Ice	100	5	0	0x8	0	phys	0	protect,mirror,kingsrock
+753	MOVE_ASTRAL_BARRAGE	Ast. Barrage	EFFECT_HIT	120	Ghost	100	5	0	0x8	0	spec	0	protect,mirror,kingsrock
+754	MOVE_EERIE_SPELL	Eerie Spell	EFFECT_EERIE_SPELL	80	Psychic	100	5	0	0x0	0	spec	0	protect,mirror,kingsrock,sheerforce,sound
+755	MOVE_DIRE_CLAW	Dire Claw	EFFECT_PLACEHOLDER	60	Poison	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+756	MOVE_PSYSHIELD_BASH	Psy Bash	EFFECT_PLACEHOLDER	70	Psychic	90	10	50	0x0	0	phys	0	contact,protect,mirror,kingsrock
+757	MOVE_POWER_SHIFT	Power Shift	EFFECT_PLACEHOLDER	0	Normal	0	10	0	0x10	0	status	0	mirror
+758	MOVE_STONE_AXE	Stone Axe	EFFECT_PLACEHOLDER	65	Rock	90	15	0	0x10	0	phys	0	contact,protect,mirror,kingsrock
+759	MOVE_SPRINGTIDE_STORM	Spring Storm	EFFECT_PLACEHOLDER	95	Fairy	80	5	30	0x0	0	spec	0	protect,mirror
+760	MOVE_MYSTICAL_POWER	MysticalPowr	EFFECT_PLACEHOLDER	70	Psychic	90	10	100	0x0	0	spec	0	protect,mirror,kingsrock
+761	MOVE_RAGING_FURY	Raging Fury	EFFECT_PLACEHOLDER	90	Fire	85	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+762	MOVE_WAVE_CRASH	Wave Crash	EFFECT_RECOIL_33	75	Water	100	10	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+763	MOVE_CHLOROBLAST	Chloroblast	EFFECT_PLACEHOLDER	120	Grass	95	5	100	0x0	0	spec	0	protect,mirror,kingsrock
+764	MOVE_MOUNTAIN_GALE	MountainGale	EFFECT_PLACEHOLDER	100	Ice	85	5	100	0x0	0	phys	0	protect,mirror,kingsrock
+765	MOVE_VICTORY_DANCE	VictoryDance	EFFECT_PLACEHOLDER	0	Fighting	0	20	100	0x10	0	status	0	snatch,dance
+766	MOVE_HEADLONG_RUSH	HeadlongRush	EFFECT_PLACEHOLDER	100	Ground	100	5	100	0x0	0	phys	0	contact,protect,mirror,kingsrock
+767	MOVE_BARB_BARRAGE	Barb Barrage	EFFECT_PLACEHOLDER	60	Poison	100	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+768	MOVE_ESPER_WING	Esper Wing	EFFECT_PLACEHOLDER	75	Psychic	90	10	0	0x0	0	spec	0	protect,mirror,kingsrock
+769	MOVE_BITTER_MALICE	BitterMalice	EFFECT_PLACEHOLDER	60	Ghost	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+770	MOVE_SHELTER	Shelter	EFFECT_PLACEHOLDER	0	Steel	0	10	100	0x10	0	status	0	
+771	MOVE_TRIPLE_ARROWS	TripleArrows	EFFECT_PLACEHOLDER	50	Fighting	100	15	100	0x0	0	phys	0	protect,mirror,kingsrock
+772	MOVE_INFERNAL_PARADE	Inf. Parade	EFFECT_PLACEHOLDER	60	Ghost	100	15	0	0x0	0	spec	0	protect,mirror,kingsrock
+773	MOVE_CEASELESS_EDGE	CeaslessEdge	EFFECT_PLACEHOLDER	65	Dark	90	15	0	0x0	0	phys	0	contact,protect,mirror,kingsrock
+774	MOVE_BLEAKWIND_STORM	BlekwndStorm	EFFECT_PLACEHOLDER	95	Flying	80	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+775	MOVE_WILDBOLT_STORM	WildbltStorm	EFFECT_PLACEHOLDER	95	Electric	80	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+776	MOVE_SANDSEAR_STORM	SndsearStorm	EFFECT_PLACEHOLDER	95	Ground	80	5	0	0x0	0	spec	0	protect,mirror,kingsrock
+777	MOVE_LUNAR_BLESSING	LunarBlessng	EFFECT_PLACEHOLDER	0	Psychic	0	10	0	0x10	0	status	0	snatch
+778	MOVE_TAKE_HEART	Take Heart	EFFECT_PLACEHOLDER	0	Psychic	0	10	0	0x10	0	status	0	snatch
+779	MOVE_BREAKNECK_BLITZ	Breakneck Bli	EFFECT_HIT	1	Normal	0	1	0	0x0	0	phys	0	
+780	MOVE_ALL_OUT_PUMMELING	tz	EFFECT_HIT	1	Fighting	0	1	0	0x0	0	phys	0	
+781	MOVE_SUPERSONIC_SKYSTRIKE	mmeling	EFFECT_HIT	1	Flying	0	1	0	0x0	0	phys	0	
+782	MOVE_ACID_DOWNPOUR	sonic Skystri	EFFECT_HIT	1	Poison	0	1	0	0x0	0	phys	0	
+783	MOVE_TECTONIC_RAGE	ke	EFFECT_HIT	1	Ground	0	1	0	0x0	0	phys	0	
+784	MOVE_CONTINENTAL_CRUSH	our	EFFECT_HIT	1	Rock	0	1	0	0x0	0	phys	0	
+785	MOVE_SAVAGE_SPIN_OUT	Rage	EFFECT_HIT	1	Bug	0	1	0	0x0	0	phys	0	
+786	MOVE_NEVER_ENDING_NIGHTMARE	tal Crush	EFFECT_HIT	1	Ghost	0	1	0	0x0	0	phys	0	
+787	MOVE_CORKSCREW_CRASH	age Spin Out	EFFECT_HIT	1	Steel	0	1	0	0x0	0	phys	0	
+788	MOVE_INFERNO_OVERDRIVE	Never Ending 	EFFECT_HIT	1	Fire	0	1	0	0x0	0	phys	0	
+789	MOVE_HYDRO_VORTEX	Nightmare	EFFECT_HIT	1	Water	0	1	0	0x0	0	phys	0	
+790	MOVE_BLOOM_DOOM	kscrew Crash	EFFECT_HIT	1	Grass	0	1	0	0x0	0	phys	0	
+791	MOVE_GIGAVOLT_HAVOC	Inferno Overd	EFFECT_HIT	1	Electric	0	1	0	0x0	0	phys	0	
+792	MOVE_SHATTERED_PSYCHE	rive	EFFECT_HIT	1	Psychic	0	1	0	0x0	0	phys	0	
+793	MOVE_SUBZERO_SLAMMER	rtex	EFFECT_HIT	1	Ice	0	1	0	0x0	0	phys	0	
+794	MOVE_DEVASTATING_DRAKE	om	EFFECT_HIT	1	Dragon	0	1	0	0x0	0	phys	0	
+795	MOVE_BLACK_HOLE_ECLIPSE	avoc	EFFECT_HIT	1	Dark	0	1	0	0x0	0	phys	0	
+796	MOVE_TWINKLE_TACKLE	d Psyche	EFFECT_HIT	1	Fairy	0	1	0	0x0	0	phys	0	
+797	MOVE_CATASTROPIKA	ero Slammer	EFFECT_HIT	210	Electric	0	1	0	0x0	0	phys	0	
+798	MOVE_10000000_VOLT_THUNDERBOLT	evastating Dr	EFFECT_HIT	195	Electric	0	1	0	0x0	0	spec	0	highcrit
+799	MOVE_STOKED_SPARKSURFER	ake	EFFECT_PARALYZE_HIT	175	Electric	0	1	100	0x0	0	spec	0	
+800	MOVE_EXTREME_EVOBOOST	e Eclipse	EFFECT_EXTREME_EVOBOOST	0	Normal	0	1	0	0x10	0	status	0	
+801	MOVE_PULVERIZING_PANCAKE	nkle Tackle	EFFECT_HIT	210	Normal	0	1	0	0x0	0	phys	0	
+802	MOVE_GENESIS_SUPERNOVA	atastropika	EFFECT_DAMAGE_SET_TERRAIN	185	Psychic	0	1	0	0x0	0	spec	0	
+803	MOVE_SINISTER_ARROW_RAID	0000000 Volt 	EFFECT_HIT	180	Ghost	0	1	0	0x0	0	phys	0	
+804	MOVE_MALICIOUS_MOONSAULT	Thunderbolt	EFFECT_HIT	180	Dark	0	1	0	0x0	0	phys	0	
+805	MOVE_OCEANIC_OPERETTA	toked Sparksu	EFFECT_HIT	195	Water	0	1	0	0x0	0	spec	0	
+806	MOVE_SPLINTERED_STORMSHARDS	rfer	EFFECT_DAMAGE_SET_TERRAIN	190	Rock	0	1	0	0x0	0	phys	1	
+807	MOVE_LETS_SNUGGLE_FOREVER	Evoboost	EFFECT_HIT	190	Fairy	0	1	0	0x0	0	phys	0	
+808	MOVE_CLANGOROUS_SOULBLAZE	erizing Panca	EFFECT_ALL_STATS_UP_HIT	185	Dragon	0	1	100	0x8	0	spec	0	sound
+809	MOVE_GUARDIAN_OF_ALOLA	ke	EFFECT_SUPER_FANG	1	Fairy	0	1	0	0x0	0	spec	0	
+810	MOVE_SEARING_SUNRAZE_SMASH	pernova	EFFECT_HIT	200	Steel	0	1	0	0x0	0	phys	0	
+811	MOVE_MENACING_MOONRAZE_MAELSTROM	ter Arrow Rai	EFFECT_HIT	200	Ghost	0	1	0	0x0	0	spec	0	
+812	MOVE_LIGHT_THAT_BURNS_THE_SKY	d	EFFECT_HIT	200	Psychic	0	1	0	0x0	0	spec	0	
+813	MOVE_SOUL_STEALING_7_STAR_STRIKE	oonsault	EFFECT_HIT	195	Ghost	0	1	0	0x0	0	phys	0	
+814	?	nic Operetta	EFFECT_SPECIAL_ATTACK_UP_2	16	Fighting	1	0	0	0xffff	-1	phys	0	contact,protect,magiccoat,snatch,mirror,kingsrock,highcrit,reckless,punch,sheerforce,bite,pulse,ignorestages,minimize,underground,underwater
+815	?	Splintered St	EFFECT_HIT	0	Normal	0	0	0	0x0	0	phys	0	
+816	?	ormshards	EFFECT_HIT	0	Normal	0	0	0	0x0	0	phys	0	
+817	?	's Snuggle Fo	EFFECT_HIT	0	163	0	164	0	0x75	118	phys	0	
+818	?	rever	EFFECT_HIT	0	Normal	0	0	0	0xa0	-95	65	0	contact,protect,magiccoat,snatch,reckless,ignoreability,inair
+819	?	ous Soulblaze	EFFECT_CONVERSION_2	92	93	0	0	0	0x0	0	phys	0	
+820	?		EFFECT_HIT	165	166	0	0	0	0x0	0	phys	0	
+821	?		EFFECT_SUPER_FANG	41	42	0	75	0	0x4c	77	phys	0	
+822	?		EFFECT_SPEED_DOWN_HIT	58	59	0	60	0	0x0	0	84	0	
+823	?		EFFECT_HIT	95	96	0	0	0	0x0	111	phys	0	mirror,kingsrock,highcrit
+824	?		EFFECT_HIT	0	Normal	0	0	0	0x0	0	88	0	sound,ballistic,protection,ignoreability,air2x

@@ -1,0 +1,270 @@
+Houndoom
+Ability: Early Bird
+Level: 54
+Naive Nature
+IVs: 19 HP / 17 Atk / 11 Def / 25 SpA / 2 SpD / 8 Spe
+- Flamethrower
+- Sucker Punch
+- Dark Pulse
+- Foul Play
+
+Diggersby
+Ability: Cheek Pouch
+Level: 54
+Naughty Nature
+IVs: 24 HP / 24 Atk / 14 Def / 22 SpA / 15 SpD / 30 Spe
+- Earthquake
+- Facade
+- Quick Attack
+- Bulldoze
+
+Ampharos
+Ability: Static
+Level: 54
+Bashful Nature
+IVs: 21 HP / 12 Atk / 17 Def / 18 SpA / 5 SpD / 2 Spe
+- Discharge
+- Thunder Wave
+- Shock Wave
+- Dragon Breath
+
+Floatzel
+Ability: Water Veil
+Level: 54
+Brave Nature
+IVs: 1 HP / 25 Atk / 29 Def / 6 SpA / 21 SpD / 0 Spe
+- Fake Out
+- Aqua Jet
+- Ice Punch
+- Liquidation
+
+Eelektross
+Ability: Levitate
+Level: 54
+Quiet Nature
+IVs: 1 HP / 7 Atk / 3 Def / 21 SpA / 7 SpD / 0 Spe
+- Wild Charge
+- Thunder Wave
+- Gastro Acid
+- Super Fang
+
+Honchkrow
+Ability: Insomnia
+Level: 54
+Jolly Nature
+IVs: 7 HP / 7 Atk / 26 Def / 6 SpA / 2 SpD / 7 Spe
+- Sucker Punch
+- Drill Peck
+- Tailwind
+- Knock Off
+
+Camerupt
+Ability: Solid Rock
+Level: 54
+Rash Nature
+IVs: 20 HP / 12 Atk / 30 Def / 7 SpA / 26 SpD / 4 Spe
+- Flamethrower
+- Explosion
+- Rock Slide
+- Earth Power
+
+Torterra
+Ability: Shell Armor
+Level: 54
+Jolly Nature
+IVs: 13 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 5 Spe
+- Earthquake
+- Growl
+- Synthesis
+- Seed Bomb
+
+Pidgeot
+Ability: Keen Eye
+Level: 54
+Brave Nature
+IVs: 24 HP / 21 Atk / 24 Def / 25 SpA / 19 SpD / 19 Spe
+- Air Slash
+- Roost
+- Hyper Voice
+- Feather Dance
+
+Skuntank
+Ability: Aftermath
+Level: 54
+Sassy Nature
+IVs: 31 HP / 24 Atk / 0 Def / 7 SpA / 31 SpD / 2 Spe
+- Toxic
+- Sucker Punch
+- Poison Jab
+- Knock Off
+
+Arcanine-Hisui
+Ability: Rock Head
+Level: 54
+Modest Nature
+IVs: 8 HP / 31 Atk / 31 Def / 18 SpA / 11 SpD / 31 Spe
+- Rock Slide
+- Extreme Speed
+- Flamethrower
+- Close Combat
+
+Drapion
+Ability: Battle Armor
+Level: 54
+Naughty Nature
+IVs: 1 HP / 24 Atk / 30 Def / 11 SpA / 10 SpD / 12 Spe
+- Knock Off
+- Toxic
+- Poison Jab
+- Leech Life
+
+Parasect
+Ability: Effect Spore
+Level: 54
+Adamant Nature
+IVs: 31 HP / 1 Atk / 21 Def / 7 SpA / 4 SpD / 23 Spe
+- Synthesis
+- Spore
+- Toxic
+- Rage Powder
+
+Masquerain
+Ability: Intimidate
+Level: 54
+Lax Nature
+IVs: 16 HP / 5 Atk / 28 Def / 24 SpA / 19 SpD / 31 Spe
+- Air Slash
+- Quick Attack
+- Bug Buzz
+- Scary Face
+
+Sirfetch’d
+Ability: Inner Focus
+Level: 54
+Docile Nature
+IVs: 14 HP / 19 Atk / 10 Def / 24 SpA / 11 SpD / 22 Spe
+- Detect
+- Dual Wingbeat
+- Knock Off
+- Defog
+
+Copperajah
+Ability: Heavy Metal
+Level: 54
+Naughty Nature
+IVs: 30 HP / 16 Atk / 4 Def / 17 SpA / 15 SpD / 9 Spe
+- Play Rough
+- Superpower
+- High Horsepower
+- Iron Head
+
+Togedemaru
+Ability: Iron Barbs
+Level: 54
+Relaxed Nature
+IVs: 18 HP / 22 Atk / 29 Def / 12 SpA / 25 SpD / 16 Spe
+- Fake Out
+- Spiky Shield
+- Smart Strike
+- Zing Zap
+
+Sharpedo
+Ability: Rough Skin
+Level: 54
+Bashful Nature
+IVs: 28 HP / 12 Atk / 8 Def / 15 SpA / 31 SpD / 12 Spe
+- Waterfall
+- Aqua Jet
+- Crunch
+- Flip Turn
+
+Mudsdale
+Ability: Inner Focus
+Level: 54
+Gentle Nature
+IVs: 0 HP / 12 Atk / 5 Def / 21 SpA / 15 SpD / 4 Spe
+- High Horsepower
+- Bulldoze
+- Superpower
+- Smack Down
+
+Salazzle
+Ability: Corrosion
+Level: 54
+Bold Nature
+IVs: 14 HP / 3 Atk / 13 Def / 7 SpA / 22 SpD / 1 Spe
+- Flamethrower
+- Toxic
+- Encore
+- Sludge Bomb
+
+Aurorus
+Ability: Refrigerate
+Level: 54
+Mild Nature
+IVs: 31 HP / 31 Atk / 25 Def / 2 SpA / 2 SpD / 31 Spe
+- Ice Beam
+- Icy Wind
+- Freeze-Dry
+- Ancient Power
+
+Conkeldurr
+Ability: Guts
+Level: 54
+Timid Nature
+IVs: 28 HP / 13 Atk / 27 Def / 24 SpA / 6 SpD / 8 Spe
+- Hammer Arm
+- Fire Punch
+- Payback
+- Ice Punch
+
+Roserade
+Ability: Technician
+Level: 54
+Calm Nature
+IVs: 11 HP / 21 Atk / 9 Def / 19 SpA / 11 SpD / 16 Spe
+- Magical Leaf
+- Venoshock
+- Worry Seed
+- Synthesis
+
+Crustle
+Ability: Shell Armor
+Level: 54
+Impish Nature
+IVs: 9 HP / 6 Atk / 13 Def / 1 SpA / 24 SpD / 9 Spe
+- Rock Tomb
+- Rock Slide
+- Knock Off
+- Leech Life
+
+Hariyama
+Ability: Guts
+Level: 54
+Quirky Nature
+IVs: 7 HP / 22 Atk / 8 Def / 0 SpA / 5 SpD / 17 Spe
+- Fake Out
+- Bullet Punch
+- Knock Off
+- Brick Break
+
+Carracosta
+Ability: Swift Swim
+Level: 49
+Serious Nature
+IVs: 25 HP / 29 Atk / 22 Def / 1 SpA / 29 SpD / 22 Spe
+- Protect
+- Rock Slide
+- Razor Shell
+- Aqua Jet
+
+Ursaring
+Ability: Unnerve
+Level: 40
+Jolly Nature
+IVs: 0 HP / 5 Atk / 3 Def / 8 SpA / 7 SpD / 15 Spe
+- Feint Attack
+- Scary Face
+- Slash
+- Play Rough
+

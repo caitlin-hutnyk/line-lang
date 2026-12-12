@@ -1,0 +1,15 @@
+# Step 3: follow the fight. --try said Quick Attack is the safe click against Lopunny (it pops Lopunny's Eject Button),
+# and that the fight goes on to Combusken. Ponyta takes Combusken: Bounce dodges its moves while Ponyta is in the air.
+trainer: Leader Brawly
+box: ../youtube/smallant-brawly/box.txt
+party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Luxio
+
+Masquerain vs Kubfu full -> Gust
+Masquerain vs Kubfu if foe spe +0 -> Scary Face
+Masquerain vs Kubfu -> Gust
+
+Masquerain vs Lopunny full -> Quick Attack
+
+Masquerain vs Combusken if Ponyta alive -> switch Ponyta
+Ponyta vs Combusken 1-16 -> Stomp
+Ponyta vs Combusken -> Bounce

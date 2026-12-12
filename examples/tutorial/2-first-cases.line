@@ -1,0 +1,8 @@
+# Step 2: the first cases. Situation -> action, one per line; the first case that matches wins.
+trainer: Leader Brawly
+box: ../youtube/smallant-brawly/box.txt
+party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Luxio
+
+Masquerain vs Kubfu full -> Gust
+Masquerain vs Kubfu if foe spe +0 -> Scary Face
+Masquerain vs Kubfu -> Gust

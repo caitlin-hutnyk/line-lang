@@ -1,0 +1,3 @@
+PLAN ERROR line 5: unknown condition "Torterra def -1": did you mean "me def -1"?
+PLAN ERROR line 6: unknown condition "def-1": did you mean "me def -1" or "foe def -1"?
+PLAN ERROR line 7: unknown condition "Krookodile sneezed"

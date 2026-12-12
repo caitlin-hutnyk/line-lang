@@ -1,0 +1,48 @@
+(too many branches to enumerate: sampled fights instead; --prove insists)
+ 27  Hitmonlee vs Bisharp -> Double Kick                             100.0%
+ 30  Hitmonlee vs Solrock -> switch Linoone-Galar                    100.0%   AI: psychocut 100%
+ 31  Linoone-Galar vs Solrock if foe atk -2 -> Switch Seadra          86.3%   AI: rockslide 100%
+ 32  Linoone-Galar fainted vs Solrock -> send Seadra                  13.6%
+ 33  Linoone-Galar vs Solrock -> Baby-Doll Eyes                        x2.0  death 13.6%   AI: stompingtantrum 52%, rockslide 48%
+ 34  Seadra vs Solrock -> Bubble Beam                                  x2.0  death 0.48%   AI: rockslide 43%, psychocut 7%
+ 37  Hitmonlee vs Zygarde-10% -> switch Breloom                       60.7%   AI: thousandarrows 100%
+ 38  Seadra vs Zygarde-10% -> switch Breloom                          41.9%   AI: thousandarrows 94%, dragonclaw 6%
+ 40  Breloom vs Zygarde-10% if foe par -> switch Huntail              74.2%   AI: dragonclaw 50%, extremespeed 14%, skittersmack 9%
+ 41  Breloom vs Zygarde-10% -> Stun Spore                              x1.6  death 24.8%   AI: dragonclaw 54%, skittersmack 27%
+ 42  Breloom fainted vs Zygarde-10% -> send Huntail                   24.8%
+ 44  Huntail vs Zygarde-10% -> Ice Fang                               99.4%   AI: extremespeed 61%, thousandarrows 14%, skittersmack 9%
+ 47  Seadra vs Aurorus -> switch Hitmonlee                            57.7%   AI: discharge 55%, powergem 37%, earthpower 8%
+ 48  Huntail vs Aurorus -> switch Hitmonlee                           40.1%   AI: discharge 66%, powergem 24%, earthpower 10%
+ 49  Hitmonlee vs Aurorus -> Low Kick                                 98.9%
+ 52  Octillery vs Carracosta -> Octazooka                              x2.6  death 23.1%   AI: ancientpower 63%, aquajet 25%, zenheadbutt 5%
+ 53  Octillery fainted vs Carracosta 0-40 -> send Hitmonlee           18.7%
+ 54  Hitmonlee vs Carracosta if first turn and Octillery fainted -> Fake Out  unused
+ 55  Hitmonlee vs Carracosta if Octillery fainted -> Low Kick        unused
+ 56  any vs Carracosta -> switch Octillery                             x1.1  can't act 18.7%: Octillery has fainted   AI: zenheadbutt 50%, ancientpower 27%, razorshell 12%, aquajet 12%
+ 59  Hitmonlee vs Lunatone if first turn -> Fake Out                  82.3%
+ 60  Hitmonlee vs Lunatone -> Low Kick                                 x1.8  death 18.1%   AI: storedpower 45%, hypnosis 32%, icywind 2%
+ 61  any vs Lunatone -> switch Hitmonlee                              82.3%   AI: ancientpower 71%, hypnosis 15%, storedpower 8%, icywind 6%
+  -  unplanned steer (no case acts)                                   41.6%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; ERROR = 0.1% of fights or more: each needs a case):
+   18.7%  ERROR Hitmonlee 1-55 vs Carracosta 3-40  (after a death)  [Carracosta atk +1, Carracosta def +1, Carracosta spa +1, Carracosta spd +1, Carracosta spe +1 or 6 other versions]   turn 18-31
+          line 56 matches but can't act: Octillery has fainted; no case after it fits this spot
+          party: Hitmonlee 1-55, Linoone-Galar 0-36, Seadra 19-56, Octillery fainted, Huntail 15-62, Breloom 0-44
+   18.1%  ERROR Hitmonlee fainted vs Lunatone 1-82  (after a death)  [send, Lunatone atk +1, Lunatone def +1, Lunatone spa +1, Lunatone spd +1, Lunatone spe +1 or 1 other version]   turn 16-31
+          party: Hitmonlee fainted, Linoone-Galar 0-36, Seadra 21-56, Octillery 1-77, Huntail 18-62, Breloom 0-43
+    4.4%  ERROR Octillery fainted vs Carracosta 42-76  (after a death)  [send, Carracosta atk +1, Carracosta def +1, Carracosta spa +1, Carracosta spd +1, Carracosta spe +1 or 2 other versions]   turn 16-24
+   0.48%  ERROR Seadra fainted vs Solrock 1-37  (after a death)  [send, Solrock atk -2 or 1 other version]   turn 7
+
+unplanned death 61.3% (+-3.5%)   win 58.4%   planned steer 0%   unplanned steer 0%   unplanned after a death 41.6%
+  Breloom        24.8%
+  Octillery      23.1%
+  Hitmonlee      18.1%
+  Linoone-Galar  13.6%
+  Seadra         0.48%
+     7.3%  Linoone: Solrock Rock Slide (crit), turn 4  [line 33]
+     5.2%  Breloom: Zygarde Dragon Claw, turn 12  [line 41]
+       5%  Hitmonlee: Lunatone Stored Power, turn 21  [line 60]
+     4.3%  Linoone: Solrock Stomping Tantrum (crit), turn 3  [line 33]
+     4.2%  Octillery: Carracosta Aqua Jet, turn 17  [line 52]
+     3.8%  Breloom: Zygarde Dragon Claw, turn 13  [line 41]
+9812 turns played, 0 reused, 13.90 s

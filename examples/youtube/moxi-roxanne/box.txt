@@ -1,0 +1,53 @@
+Breloom
+Ability: Effect Spore
+Level: 25
+Hardy Nature
+- Mach Punch
+- Mega Drain
+- Headbutt
+- Stun Spore
+
+Hariyama
+Ability: Thick Fat
+Level: 25
+Hardy Nature
+- Fake Out
+- Force Palm
+- Payback
+- Vital Throw
+
+Eldegoss
+Ability: Cotton Down
+Level: 25
+Hardy Nature
+- Leaf Tornado
+- Synthesis
+- Magical Leaf
+- Cotton Spore
+
+Monferno
+Ability: Blaze
+Level: 25
+Hardy Nature
+- Mach Punch
+- Low Sweep
+- Flame Wheel
+- Fire Spin
+
+Mightyena
+Ability: Intimidate
+Level: 25
+Hardy Nature
+- Ice Fang
+- Bite
+- Fire Fang
+- Scary Face
+
+Crawdaunt
+Ability: Adaptability
+Level: 26
+Hardy Nature
+- Knock Off
+- Night Slash
+- Razor Shell
+- Aerial Ace

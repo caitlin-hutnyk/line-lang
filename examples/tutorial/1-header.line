@@ -1,0 +1,4 @@
+# Step 1: just the header. The checker plays the fight and shows the first spot you haven't planned.
+trainer: Leader Brawly
+box: ../youtube/smallant-brawly/box.txt
+party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Luxio

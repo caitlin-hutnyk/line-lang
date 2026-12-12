@@ -1,0 +1,11 @@
+trainer: Psychic Edward
+box: tool/checker/plans/edward_box.txt
+party: Obstagoon@Black Glasses, Donphan@Never-Melt Ice
+start: Obstagoon 124:brn
+
+Obstagoon any vs Chimecho any  -> Night Slash
+Obstagoon any vs Girafarig any -> Night Slash
+Donphan any vs Girafarig any   -> switch Obstagoon
+Donphan any vs Chimecho any    -> switch Obstagoon
+Obstagoon any vs Swoobat any   -> switch Donphan
+Donphan any vs Swoobat any     -> Ice Shard

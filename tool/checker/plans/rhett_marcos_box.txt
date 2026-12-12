@@ -1,0 +1,40 @@
+Floatzel
+Ability: Water Veil
+Level: 42
+Brave Nature
+IVs: 1 HP / 25 Atk / 29 Def / 6 SpA / 21 SpD / 0 Spe
+- Fake Out
+- Aqua Jet
+- Ice Fang
+- Liquidation
+
+Togedemaru
+Ability: Iron Barbs
+Level: 42
+Relaxed Nature
+IVs: 18 HP / 22 Atk / 29 Def / 12 SpA / 25 SpD / 16 Spe
+- Fake Out
+- Nuzzle
+- Iron Head
+- Zing Zap
+
+Arcanine-Hisui
+Ability: Rock Head
+Level: 42
+Modest Nature
+IVs: 8 HP / 31 Atk / 31 Def / 18 SpA / 11 SpD / 31 Spe
+- Rock Slide
+- Extreme Speed
+- Flamethrower
+- Fire Fang
+
+Parasect
+Ability: Effect Spore
+Level: 38
+Adamant Nature
+IVs: 31 HP / 1 Atk / 21 Def / 7 SpA / 4 SpD / 23 Spe
+- Giga Drain
+- Spore
+- Toxic
+- X-Scissor
+

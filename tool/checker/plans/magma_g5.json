@@ -1,0 +1,98 @@
+{
+ "trainer": "Team Magma Grunt Magma Hideout #5",
+ "box": "tool/checker/plans/lv79_box.txt",
+
+ "party": [
+  "Dragonite@Dragon Fang",
+  "Torterra",
+  "Pidgeot@Pidgeotite",
+  "Primarina",
+  "Corviknight",
+  "Golisopod"
+ ],
+ "start": {
+  "Torterra": 175
+ },
+ "rules": [
+  {
+   "when": "forced && foe=='Turtonator'",
+   "do": "switch Dragonite"
+  },
+  {
+   "when": "forced",
+   "do": "switch Primarina"
+  },
+  {
+   "when": "forced",
+   "do": "switch Dragonite"
+  },
+  {
+   "when": "forced",
+   "do": "switch Corviknight"
+  },
+  {
+   "when": "forced",
+   "do": "switch Torterra"
+  },
+  {
+   "when": "forced",
+   "do": "switch Golisopod"
+  },
+  {
+   "when": "forced",
+   "do": "switch Pidgeot"
+  },
+  {
+   "when": "foe=='Druddigon' && me=='Dragonite'",
+   "do": "move Draco Meteor"
+  },
+  {
+   "when": "foe=='Marowak' && me=='Torterra'",
+   "do": "move Wood Hammer"
+  },
+  {
+   "when": "foe=='Marowak'",
+   "do": "switch Torterra"
+  },
+  {
+   "when": "foe=='Shiftry' && me=='Pidgeot'",
+   "do": "move Brave Bird mega"
+  },
+  {
+   "when": "foe=='Shiftry'",
+   "do": "switch Pidgeot"
+  },
+  {
+   "when": "foe=='Turtonator' && dead('Primarina') && me=='Dragonite'",
+   "do": "move Extreme Speed"
+  },
+  {
+   "when": "foe=='Turtonator' && me=='Primarina'",
+   "do": "move Moonblast"
+  },
+  {
+   "when": "foe=='Turtonator'",
+   "do": "switch Primarina"
+  },
+  {
+   "when": "me=='Dragonite'",
+   "do": "move Extreme Speed"
+  },
+  {
+   "when": "me=='Corviknight'",
+   "do": "move Brave Bird"
+  },
+  {
+   "when": "me=='Torterra'",
+   "do": "move Wood Hammer"
+  },
+  {
+   "when": "me=='Golisopod'",
+   "do": "move First Impression"
+  },
+  {
+   "when": "me=='Pidgeot'",
+   "do": "move Brave Bird"
+  }
+ ]
+}

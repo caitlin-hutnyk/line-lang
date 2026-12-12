@@ -1,0 +1,12 @@
+# a plan that saves one Fake Out for Combusken and Poliwhirl, and spends it on Hitmontop
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Togedemaru@Oran Berry, Sealeo@Oran Berry, Grotle@Oran Berry, Paras@Oran Berry, Timburr@Oran Berry
+save: Togedemaru Fake Out for Combusken, Poliwhirl
+
+Masquerain vs Kubfu -> Gust
+Togedemaru vs Combusken if first turn -> Fake Out
+Togedemaru vs Hitmontop if first turn -> Fake Out
+Togedemaru vs Hitmontop if first turn and Fake Out spare -> Fake Out
+Togedemaru vs Hitmontop -> Spark
+else steer

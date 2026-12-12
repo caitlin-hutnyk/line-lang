@@ -1,0 +1,24 @@
+trainer: School Kid Jerry & Johnson
+box: tool/checker/plans/early_box.txt
+party: Diggersby, Hariyama@Sitrus Berry, Grotle@Oran Berry, Togedemaru@Oran Berry, Gurdurr@Oran Berry, Ampharos@Oran Berry
+start: Gurdurr full:brn, Diggersby 12
+
+# T1: Diggersby (12 HP) is the magnet: Fake Out and Simipour both go into its slot; Grotle absorbs; Vital Throw OHKOs Purugly
+Diggersby + Hariyama vs Simipour + Purugly -> switch Grotle | Vital Throw > Purugly
+# Sneasel in: Grotle out to Togedemaru (resists Ice Punch; Iron Barbs breaks the Sash), Vital Throw on Sneasel
+Grotle + Hariyama vs Simipour + Sneasel if Sneasel alive -> switch Togedemaru | Vital Throw > Sneasel
+# Sneasel down: Fake Out + Vital Throw Simipour; then whoever Simipour can kill swaps to Grotle and the other finishes
+Togedemaru + Hariyama vs Simipour + Sneasel fainted if first turn -> Fake Out > Simipour | Vital Throw > Simipour
+Togedemaru + Hariyama vs Simipour + Sneasel fainted if Hariyama 1-54, Togedemaru 41+ -> Spark > Simipour | switch Grotle
+Togedemaru + Hariyama vs Simipour + Sneasel fainted -> switch Grotle | Vital Throw > Simipour
+Togedemaru + Grotle vs Simipour + Sneasel fainted -> Spark > Simipour | Mega Drain > Simipour
+Grotle + Hariyama vs Simipour + Sneasel fainted -> Mega Drain > Simipour | Vital Throw > Simipour
+# Sneasel still up (Sash held): Togedemaru's switch-in Fake Out (+3) beats Ice Shard
+Togedemaru + Hariyama vs Simipour + Sneasel if first turn, Sneasel alive -> Fake Out > Sneasel | Vital Throw > Simipour
+Togedemaru + Hariyama vs Simipour + Sneasel if Sneasel alive -> Smart Strike > Sneasel | Vital Throw > Sneasel
+
+# Masquerain: Togedemaru Sparks; Hariyama (resists Bug Buzz) and Ampharos (resists Air Cutter) trade the other slot
+Togedemaru + Grotle vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Hariyama
+Grotle + Hariyama vs Masquerain + Sneasel fainted -> switch Togedemaru | Payback > Masquerain
+Togedemaru + Hariyama vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Ampharos
+Togedemaru + Ampharos vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Hariyama

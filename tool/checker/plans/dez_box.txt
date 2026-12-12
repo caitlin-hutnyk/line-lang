@@ -1,0 +1,256 @@
+Urshifu-Rapid-Strike
+Ability: Unseen Fist
+Level: 76
+Mild Nature
+IVs: 21 HP / 18 Atk / 13 Def / 31 SpA / 31 SpD / 31 Spe
+- Close Combat
+- Brick Break
+- Rock Smash
+- Aqua Jet
+
+Primarina
+Ability: Torrent
+Level: 76
+Serious Nature
+IVs: 28 HP / 10 Atk / 28 Def / 12 SpA / 27 SpD / 25 Spe
+- Moonblast
+- Draining Kiss
+- Flip Turn
+- Encore
+
+Dragonite
+Ability: Inner Focus
+Level: 76
+Bold Nature
+IVs: 19 HP / 29 Atk / 10 Def / 12 SpA / 26 SpD / 1 Spe
+- Draco Meteor
+- Extreme Speed
+- Dragon Claw
+- Dual Wingbeat
+
+Aggron
+Ability: Rock Head
+Level: 76
+Mild Nature
+IVs: 31 HP / 31 Atk / 11 Def / 7 SpA / 29 SpD / 27 Spe
+- Heavy Slam
+- Head Smash
+- Rock Slide
+- Body Press
+
+Medicham
+Ability: Pure Power
+Level: 76
+Docile Nature
+IVs: 16 HP / 14 Atk / 10 Def / 4 SpA / 13 SpD / 3 Spe
+- Close Combat
+- Zen Headbutt
+- Fake Out
+- Detect
+
+Dragapult
+Ability: Infiltrator
+Level: 76
+Calm Nature
+IVs: 18 HP / 10 Atk / 19 Def / 7 SpA / 14 SpD / 31 Spe
+- Draco Meteor
+- Sucker Punch
+- Will-O-Wisp
+- Phantom Force
+
+Carracosta
+Ability: Solid Rock
+Level: 76
+Modest Nature
+IVs: 29 HP / 13 Atk / 12 Def / 0 SpA / 20 SpD / 9 Spe
+- Swagger
+
+Slowbro
+Ability: Own Tempo
+Level: 76
+Timid Nature
+IVs: 0 HP / 21 Atk / 15 Def / 9 SpA / 22 SpD / 9 Spe
+- Psychic
+- Slack Off
+- Surf
+- Future Sight
+
+Krookodile
+Ability: Intimidate
+Level: 76
+Lax Nature
+IVs: 27 HP / 24 Atk / 4 Def / 12 SpA / 26 SpD / 31 Spe
+- Knock Off
+- Rock Slide
+- Bulldoze
+- Earthquake
+
+Beedrill
+Ability: Sniper
+Level: 76
+Bashful Nature
+IVs: 24 HP / 31 Atk / 5 Def / 12 SpA / 4 SpD / 31 Spe
+- U-turn
+- Poison Jab
+- Drill Run
+- Leech Life
+
+Sceptile
+Ability: Overgrow
+Level: 76
+Adamant Nature
+IVs: 2 HP / 5 Atk / 19 Def / 12 SpA / 20 SpD / 14 Spe
+- Giga Drain
+- Detect
+- Energy Ball
+- Magical Leaf
+
+Golisopod
+Ability: Emergency Exit
+Level: 76
+Adamant Nature
+IVs: 29 HP / 0 Atk / 4 Def / 21 SpA / 27 SpD / 3 Spe
+- First Impression
+- Sucker Punch
+- Liquidation
+- Leech Life
+
+Basculegion
+Ability: Swift Swim
+Level: 76
+Naive Nature
+IVs: 29 HP / 7 Atk / 22 Def / 2 SpA / 8 SpD / 16 Spe
+- Liquidation
+- Spirit Shackle
+- Psychic Fangs
+- Scary Face
+
+Torterra
+Ability: Shell Armor
+Level: 76
+Bashful Nature
+IVs: 23 HP / 30 Atk / 31 Def / 31 SpA / 8 SpD / 31 Spe
+- Earthquake
+- Synthesis
+- Giga Drain
+- Wood Hammer
+
+Conkeldurr
+Ability: Guts
+Level: 76
+Brave Nature
+IVs: 12 HP / 17 Atk / 27 Def / 20 SpA / 25 SpD / 5 Spe
+- Hammer Arm
+- Rock Slide
+- Mach Punch
+- Ice Punch
+
+Electrode-Hisui
+Ability: Static
+Level: 76
+Modest Nature
+IVs: 10 HP / 21 Atk / 15 Def / 5 SpA / 0 SpD / 15 Spe
+- Volt Switch
+- Giga Drain
+- Thunderbolt
+- Energy Ball
+
+Corviknight
+Ability: Unnerve
+Level: 76
+Jolly Nature
+IVs: 13 HP / 10 Atk / 17 Def / 13 SpA / 13 SpD / 14 Spe
+- Iron Head
+- Defog
+- Roost
+- Brave Bird
+
+Escavalier
+Ability: Overcoat
+Level: 76
+Calm Nature
+IVs: 21 HP / 5 Atk / 31 Def / 21 SpA / 14 SpD / 13 Spe
+- X-Scissor
+- Night Slash
+- Iron Head
+- Drill Run
+
+Barraskewda
+Ability: Swift Swim
+Level: 76
+Rash Nature
+IVs: 28 HP / 28 Atk / 0 Def / 24 SpA / 21 SpD / 11 Spe
+- Liquidation
+- Close Combat
+- Flip Turn
+- Crunch
+
+Pidgeot
+Ability: Keen Eye
+Level: 76
+Adamant Nature
+IVs: 9 HP / 8 Atk / 30 Def / 23 SpA / 24 SpD / 25 Spe
+- Hurricane
+- Roost
+- Dual Wingbeat
+- Double-Edge
+
+Araquanid
+Ability: Water Bubble
+Level: 76
+Modest Nature
+IVs: 27 HP / 15 Atk / 13 Def / 15 SpA / 25 SpD / 10 Spe
+- Liquidation
+- Sticky Web
+- Lunge
+- Soak
+
+Donphan
+Ability: Sturdy
+Level: 76
+Rash Nature
+IVs: 10 HP / 30 Atk / 0 Def / 14 SpA / 22 SpD / 17 Spe
+- Earthquake
+- Knock Off
+- Bulldoze
+- Rapid Spin
+
+Gyarados
+Ability: Intimidate
+Level: 76
+Serious Nature
+IVs: 0 HP / 12 Atk / 10 Def / 8 SpA / 20 SpD / 5 Spe
+- Waterfall
+- Bounce
+- Outrage
+- Crunch
+
+Mudsdale
+Ability: Inner Focus
+Level: 76
+Serious Nature
+IVs: 13 HP / 0 Atk / 29 Def / 27 SpA / 13 SpD / 18 Spe
+- Earthquake
+- Smack Down
+- Low Kick
+- Bulldoze
+
+Masquerain
+Ability: Intimidate
+Level: 76
+Timid Nature
+IVs: 6 HP / 23 Atk / 22 Def / 14 SpA / 1 SpD / 28 Spe
+- Air Slash
+- Bug Buzz
+- Scary Face
+- Scald
+
+Altaria
+Ability: Natural Cure
+Level: 76
+Careful Nature
+IVs: 20 HP / 10 Atk / 20 Def / 1 SpA / 4 SpD / 5 Spe
+- Moonblast
+- Dual Wingbeat
+- Dragon Pulse
+- Roost

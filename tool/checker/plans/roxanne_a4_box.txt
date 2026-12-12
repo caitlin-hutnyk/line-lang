@@ -1,0 +1,159 @@
+Roselia (F)
+Ability: Natural Cure
+Level: 25
+Quiet Nature
+IVs: 2 HP / 13 Atk / 8 Def / 6 SpA / 11 SpD / 16 Spe
+- Magical Leaf
+- Sludge
+- Worry Seed
+- Grass Whistle
+
+Arbok (F)
+Ability: Intimidate
+Level: 25
+Brave Nature
+IVs: 19 HP / 1 Atk / 5 Def / 15 SpA / 18 SpD / 24 Spe
+- Seed Bomb
+- Glare
+- Poison Fang
+- Crunch
+
+Breloom (M)
+Ability: Effect Spore
+Level: 25
+Naughty Nature
+IVs: 18 HP / 22 Atk / 12 Def / 5 SpA / 22 SpD / 24 Spe
+- Magical Leaf
+- Stun Spore
+- Worry Seed
+- Mach Punch
+
+Gurdurr (F)
+Ability: Sheer Force
+Level: 25
+Impish Nature
+IVs: 29 HP / 5 Atk / 24 Def / 29 SpA / 11 SpD / 24 Spe
+- Rock Throw
+- Wake-Up Slap
+- Low Kick
+- Bide
+
+Seadra (M)
+Ability: Poison Point
+Level: 25
+Timid Nature
+IVs: 26 HP / 19 Atk / 21 Def / 8 SpA / 3 SpD / 29 Spe
+- Bubble Beam
+- Aurora Beam
+- Clear Smog
+- Twister
+
+Huntail (M)
+Ability: Swift Swim
+Level: 25
+Naive Nature
+IVs: 0 HP / 28 Atk / 12 Def / 7 SpA / 3 SpD / 10 Spe
+- Razor Shell
+- Ice Fang
+- Brine
+- Bite
+
+Ponyta (F)
+Ability: Flame Body
+Level: 25
+Brave Nature
+IVs: 24 HP / 20 Atk / 5 Def / 0 SpA / 3 SpD / 4 Spe
+- Growl
+- Stomp
+- Bounce
+- Flame Wheel
+
+Linoone-Galar (M)
+Ability: Gluttony
+Level: 25
+Impish Nature
+IVs: 14 HP / 4 Atk / 2 Def / 19 SpA / 3 SpD / 22 Spe
+- Headbutt
+- Baby-Doll Eyes
+- Pin Missile
+- Night Slash
+
+Hattrem (F)
+Ability: Synchronize
+Level: 25
+Adamant Nature
+IVs: 4 HP / 27 Atk / 17 Def / 30 SpA / 8 SpD / 3 Spe
+- Psybeam
+- Play Nice
+- Life Dew
+- Disarming Voice
+
+Octillery (F)
+Ability: Suction Cups
+Level: 25
+Jolly Nature
+IVs: 19 HP / 19 Atk / 29 Def / 0 SpA / 2 SpD / 14 Spe
+- Bubble Beam
+- Octazooka
+- Psybeam
+- Aurora Beam
+
+Monferno (M)
+Ability: Vital Spirit
+Level: 25
+Bold Nature
+IVs: 26 HP / 15 Atk / 25 Def / 31 SpA / 31 SpD / 31 Spe
+- Flame Wheel
+- Secret Power
+- Low Sweep
+- Mach Punch
+
+Pidgeotto (F)
+Ability: Keen Eye
+Level: 25
+Bashful Nature
+IVs: 27 HP / 0 Atk / 11 Def / 1 SpA / 27 SpD / 8 Spe
+- Feather Dance
+- Air Slash
+- Tackle
+- Air Cutter
+
+Hitmonlee (M)
+Ability: Limber
+Level: 25
+Lax Nature
+IVs: 28 HP / 21 Atk / 6 Def / 12 SpA / 15 SpD / 10 Spe
+- Low Kick
+- Helping Hand
+- Fake Out
+- Double Kick
+
+Drednaw (M)
+Ability: Strong Jaw
+Level: 25
+Rash Nature
+IVs: 4 HP / 8 Atk / 8 Def / 10 SpA / 17 SpD / 28 Spe
+- Rock Tomb
+- Water Pulse
+- Bite
+- Ice Fang
+
+Clauncher (M)
+Ability: Mega Launcher
+Level: 25
+Bold Nature
+IVs: 0 HP / 26 Atk / 8 Def / 10 SpA / 26 SpD / 29 Spe
+- Water Pulse
+- Aqua Jet
+- Aurora Beam
+- Bounce
+
+Luxio (M)
+Ability: Intimidate
+Level: 25
+Mild Nature
+IVs: 21 HP / 17 Atk / 8 Def / 12 SpA / 9 SpD / 28 Spe
+- Bite
+- Nuzzle
+- Covet
+- Spark

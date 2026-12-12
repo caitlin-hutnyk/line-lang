@@ -1,0 +1,16 @@
+# Engine test line: the party of Caitlin's brawly2.line (Masquerain, Togedemaru, Sealeo, Grotle, Paras, Timburr @Oran Berry), using Sealeo's Rollout and Brine.
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Togedemaru@Oran Berry, Sealeo@Oran Berry, Grotle@Oran Berry, Paras@Oran Berry, Timburr@Oran Berry
+
+Masquerain vs Kubfu -> Gust
+Masquerain vs Combusken full -> switch Sealeo
+Masquerain vs Lopunny full -> switch Sealeo
+Sealeo vs Lopunny -> Rollout
+Sealeo vs Hitmontop -> Rollout
+Sealeo vs Combusken -> Brine
+Sealeo vs Poliwhirl -> Brine
+Sealeo fainted vs Combusken -> send Togedemaru
+Togedemaru vs Combusken -> Spark
+
+else steer

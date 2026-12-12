@@ -1,0 +1,785 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Line",
+  "scopeName": "source.line",
+  "fileTypes": [
+    "line"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#header"
+    },
+    {
+      "include": "#def-header"
+    },
+    {
+      "include": "#trust-header"
+    },
+    {
+      "include": "#trust-key"
+    },
+    {
+      "include": "#if-line"
+    },
+    {
+      "include": "#then-line"
+    },
+    {
+      "include": "#action-line"
+    },
+    {
+      "include": "#case"
+    },
+    {
+      "include": "#matchup-header"
+    },
+    {
+      "include": "#block-line"
+    },
+    {
+      "include": "#fragment-line"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.number-sign.line",
+      "match": "(?i:#.*$)"
+    },
+    "header": {
+      "patterns": [
+        {
+          "include": "#header-trainer"
+        },
+        {
+          "include": "#header-box"
+        },
+        {
+          "include": "#header-party"
+        },
+        {
+          "include": "#header-start"
+        },
+        {
+          "include": "#header-sacks"
+        },
+        {
+          "include": "#header-save"
+        },
+        {
+          "include": "#header-save-partial"
+        },
+        {
+          "include": "#header-turns"
+        },
+        {
+          "include": "#header-live"
+        }
+      ]
+    },
+    "header-trainer": {
+      "match": "(?i:^\\s*(trainer)\\s*(:)\\s*((?:[^#]|#(?=\\d))*?)\\s*(#(?!\\d).*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        },
+        "3": {
+          "name": "entity.name.class.trainer.line"
+        },
+        "4": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "header-box": {
+      "match": "(?i:^\\s*(box)\\s*(:)\\s*([^#]*?)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        },
+        "3": {
+          "name": "string.unquoted.path.line"
+        },
+        "4": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "header-party": {
+      "begin": "(?i:^(\\s*)(party)\\s*(:))",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.header-key.line"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#party-mods"
+        },
+        {
+          "match": "(?i:(@)\\s*([^,#{]+?)(?=\\s*(?:[,#{]|$)))",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.at.line"
+            },
+            "2": {
+              "name": "string.unquoted.item.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:[^,@#{\\s][^,@#{]*?(?=\\s*(?:[,@#{]|$)))",
+          "name": "entity.name.type.mon.line"
+        }
+      ],
+      "while": "(?i:^(?=\\1\\s+\\S))"
+    },
+    "party-mods": {
+      "name": "meta.mods.line",
+      "begin": "(?i:\\{)",
+      "end": "\\}",
+      "patterns": [
+        {
+          "match": "(?i:(\\w+)(=))",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.mod.line"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:[,;/])",
+          "name": "punctuation.separator.line"
+        },
+        {
+          "match": "(?i:\\d+)",
+          "name": "constant.numeric.line"
+        }
+      ]
+    },
+    "header-start": {
+      "begin": "(?i:^(\\s*)(start)\\s*(:))",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.header-key.line"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:(:)(brn|par|psn|tox|slp|frz)\\b)",
+          "captures": {
+            "1": {
+              "name": "punctuation.separator.line"
+            },
+            "2": {
+              "name": "constant.language.status.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\b(?:full|\\d+)\\b)",
+          "name": "constant.numeric.hp.line"
+        },
+        {
+          "match": "(?i:[A-Za-z][^,#:\\d]*?(?=\\s+(?:full|\\d)|\\s*[,#:]|\\s*$))",
+          "name": "entity.name.type.mon.line"
+        }
+      ],
+      "while": "(?i:^(?=\\1\\s+\\S))"
+    },
+    "header-sacks": {
+      "begin": "(?i:^(\\s*)(sacks)\\s*(:))",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.header-key.line"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:[^,#\\s][^,#]*?(?=\\s*(?:[,#]|$)))",
+          "name": "entity.name.type.mon.line"
+        }
+      ],
+      "while": "(?i:^(?=\\1\\s+\\S))"
+    },
+    "header-live": {
+      "begin": "(?i:^(\\s*)(live)\\s*(:))",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.header-key.line"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(?i:--[A-Za-z][A-Za-z-]*)",
+          "name": "variable.parameter.flag.line"
+        },
+        {
+          "match": "(?i:\"[^\"]*\")",
+          "name": "string.quoted.double.line"
+        }
+      ],
+      "while": "(?i:^(?=\\1\\s+\\S))"
+    },
+    "def-header": {
+      "match": "(?i:^\\s*(def)\\s+([A-Za-z_][\\w-]*)\\s*(:)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.def.line"
+        },
+        "2": {
+          "name": "entity.name.function.helper.line"
+        },
+        "3": {
+          "name": "punctuation.separator.matchup.line"
+        },
+        "4": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "if-line": {
+      "begin": "(?i:^\\s*(if)\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.if.line"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#case-fragment"
+        }
+      ]
+    },
+    "case": {
+      "match": "(?i:^(?![^#]*(?:->|\\||>)\\s*(?:#.*)?$)\\s*(.+?)\\s+(vs)\\s+(.+?)(?:\\s+(if)\\s+(.+?))?\\s*(->)\\s*([^#]*?)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#side"
+            }
+          ]
+        },
+        "2": {
+          "name": "keyword.operator.vs.line"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#side"
+            }
+          ]
+        },
+        "4": {
+          "name": "keyword.control.if.line"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#conditions"
+            }
+          ]
+        },
+        "6": {
+          "name": "keyword.operator.arrow.line"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#action"
+            }
+          ]
+        },
+        "8": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "side": {
+      "patterns": [
+        {
+          "match": "(?i:\\+)",
+          "name": "keyword.operator.plus.line"
+        },
+        {
+          "match": "(?i:\\b(?:full|any|fainted)\\b)",
+          "name": "constant.language.hp.line"
+        },
+        {
+          "match": "(?i:\\bnone\\b)",
+          "name": "constant.language.none.line"
+        },
+        {
+          "match": "(?i:\\b\\d+(?:-\\d+|\\+)?(?![\\w.'-]))",
+          "name": "constant.numeric.hp.line"
+        },
+        {
+          "match": "(?i:[A-Za-z][A-Za-z0-9.':-]*(?:\\s+[A-Za-z][A-Za-z0-9.':-]*)*?(?=\\s+(?:full|any|fainted|\\d)|\\s*\\+|\\s*$))",
+          "name": "entity.name.type.mon.line"
+        }
+      ]
+    },
+    "conditions": {
+      "patterns": [
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:\\band\\b)",
+          "name": "keyword.operator.logical.and.line"
+        },
+        {
+          "match": "(?i:\\b(?:no|not)\\b)",
+          "name": "keyword.operator.negation.line"
+        },
+        {
+          "match": "(?i:\\b(me|foe)\\s+(crit)\\b)",
+          "captures": {
+            "1": {
+              "name": "variable.language.side.line"
+            },
+            "2": {
+              "name": "support.constant.event.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\b(ate)\\b(?:\\s+([A-Za-z][^,#]*?))?(?=\\s*(?:,|#|->|$)|\\s+and\\b))",
+          "captures": {
+            "1": {
+              "name": "support.constant.event.line"
+            },
+            "2": {
+              "name": "string.unquoted.item.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\b(?:flinched|came\\s+in)\\b)",
+          "name": "support.constant.event.line"
+        },
+        {
+          "match": "(?i:\\b(?:web|rocks|first turn|trick room|sun|rain|sand|hail|(?:electric|grassy|misty|psychic) terrain|(?:our|foe) (?:tailwind|reflect|light screen|aurora veil|safeguard))\\b(?=\\s*(?:,|\\band\\b|->|#|:|$)))",
+          "name": "support.constant.field.line"
+        },
+        {
+          "match": "(?i:\\b(?:brn|par|psn|tox|slp|frz|healthy|fainted|alive|confused|substitute|item)\\b)",
+          "name": "constant.language.status.line"
+        },
+        {
+          "match": "(?i:\\b(?:me|foe)\\b)",
+          "name": "variable.language.side.line"
+        },
+        {
+          "match": "(?i:\\b(?:left|spare|ready)\\b)",
+          "name": "support.constant.pp.line"
+        },
+        {
+          "match": "(?i:\\b(atk|def|spa|spd|spe)\\s+(!?[+-]?\\d)(?!\\w))",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.stat.line"
+            },
+            "2": {
+              "name": "constant.numeric.stage.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\b(?:full|any|fainted)\\b|\\b\\d+(?:-\\d+|\\+)?(?![\\w.'-]))",
+          "name": "constant.numeric.hp.line"
+        },
+        {
+          "match": "(?i:\\b((?!(?:and|vs|if|then|no|not)\\b)[A-Za-z][A-Za-z0-9.':-]*(?:\\s+(?!(?:and|vs|if|then|no|not)\\b)[A-Za-z][A-Za-z0-9.':-]*)*?)(?:\\s+(\\d+(?:-\\d+|\\+)?))?\\s+(left|spare|ready)\\b)",
+          "captures": {
+            "1": {
+              "name": "support.function.move.line"
+            },
+            "2": {
+              "name": "constant.numeric.hp.line"
+            },
+            "3": {
+              "name": "support.constant.pp.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:[A-Za-z][A-Za-z0-9.':-]*)",
+          "name": "entity.name.type.mon.line"
+        }
+      ]
+    },
+    "action": {
+      "patterns": [
+        {
+          "match": "(?i:\\|)",
+          "name": "keyword.operator.pipe.line"
+        },
+        {
+          "match": "(?i:\\b(switch|send)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.switch.line"
+            },
+            "2": {
+              "name": "entity.name.type.mon.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:(>)\\s*([^|#]+?)(?=\\s*(?:\\||$)))",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.target.line"
+            },
+            "2": {
+              "name": "entity.name.type.mon.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\bmega\\b(?=\\s*(?:\\||#|$)))",
+          "name": "storage.modifier.mega.line"
+        },
+        {
+          "match": "(?i:(?<![\\w])-(?![\\w]))",
+          "name": "punctuation.definition.none.line"
+        },
+        {
+          "match": "(?i:\\bsteer\\b(?=\\s*(?:#|$)))",
+          "name": "keyword.control.steer.line"
+        },
+        {
+          "match": "(?i:\\b(trust)\\s+([A-Za-z_][\\w-]*)(?=\\s*(?:#|$)))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.trust.line"
+            },
+            "2": {
+              "name": "entity.name.function.trust.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:\\b[A-Za-z][A-Za-z0-9-]*_[A-Za-z0-9_-]*\\b)",
+          "name": "entity.name.function.helper.line"
+        },
+        {
+          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
+          "captures": {
+            "1": {
+              "name": "support.function.move.line"
+            },
+            "2": {
+              "name": "keyword.control.to.line"
+            },
+            "3": {
+              "name": "entity.name.type.mon.line"
+            }
+          }
+        },
+        {
+          "match": "(?i:[A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?(?=\\s*(?:[|>]|\\bmega\\b|$)))",
+          "name": "support.function.move.line"
+        }
+      ]
+    },
+    "then-line": {
+      "begin": "(?i:^\\s*(then)\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.then.line"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#case-fragment"
+        }
+      ]
+    },
+    "matchup-header": {
+      "match": "(?i:^\\s*(.+?)\\s+(vs)\\s+(.+?)(?:\\s+(if)\\s+(.+?))?\\s*(:)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#side"
+            }
+          ]
+        },
+        "2": {
+          "name": "keyword.operator.vs.line"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#side"
+            }
+          ]
+        },
+        "4": {
+          "name": "keyword.control.if.line"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#conditions"
+            }
+          ]
+        },
+        "6": {
+          "name": "punctuation.separator.matchup.line"
+        },
+        "7": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "block-line": {
+      "begin": "(?i:^(?=[^#]*->))",
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#case-fragment"
+        }
+      ]
+    },
+    "case-fragment": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "begin": "(?i:(->))",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.operator.arrow.line"
+            }
+          },
+          "end": "(?=\\s*#)|(?<![|>]|->)(?<!\\s)(?=\\s*$)",
+          "patterns": [
+            {
+              "include": "#action"
+            }
+          ]
+        },
+        {
+          "match": "(?i:\\bvs\\b)",
+          "name": "keyword.operator.vs.line"
+        },
+        {
+          "match": "(?i:\\bif\\b)",
+          "name": "keyword.control.if.line"
+        },
+        {
+          "match": "(?i::)",
+          "name": "punctuation.separator.matchup.line"
+        },
+        {
+          "match": "(?i:\\+)",
+          "name": "keyword.operator.plus.line"
+        },
+        {
+          "include": "#conditions"
+        }
+      ]
+    },
+    "header-turns": {
+      "begin": "(?i:^\\s*(turns)\\s*(:))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "(?i:\\d+)",
+          "name": "constant.numeric.turns.line"
+        }
+      ]
+    },
+    "header-save": {
+      "match": "(?i:^\\s*(save)\\s*(:)\\s*(\\S+)\\s+(.+?)\\s+(for)\\s+(.+?)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        },
+        "3": {
+          "name": "entity.name.type.mon.line"
+        },
+        "4": {
+          "name": "support.function.move.line"
+        },
+        "5": {
+          "name": "keyword.operator.for.line"
+        },
+        "6": {
+          "patterns": [
+            {
+              "match": "(?i:,)",
+              "name": "punctuation.separator.comma.line"
+            },
+            {
+              "match": "(?i:\\band\\b)",
+              "name": "keyword.operator.logical.and.line"
+            },
+            {
+              "match": "(?i:[^,#\\s](?:[^,#]*?[^,#\\s])??(?=\\s*(?:,|#|$)|\\s+and\\b))",
+              "name": "entity.name.type.mon.line"
+            }
+          ]
+        },
+        "7": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "header-save-partial": {
+      "begin": "(?i:^\\s*(save)\\s*(:))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.header-key.line"
+        },
+        "2": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "(?i:\\bfor\\b)",
+          "name": "keyword.operator.for.line"
+        },
+        {
+          "match": "(?i:,)",
+          "name": "punctuation.separator.comma.line"
+        },
+        {
+          "match": "(?i:\\band\\b)",
+          "name": "keyword.operator.logical.and.line"
+        },
+        {
+          "match": "(?i:[A-Za-z][A-Za-z0-9.':-]*)",
+          "name": "entity.name.type.mon.line"
+        }
+      ]
+    },
+    "trust-header": {
+      "match": "(?i:^\\s*(trust)\\s+([A-Za-z_][\\w-]*)\\s*(:)\\s*(#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.trust.line"
+        },
+        "2": {
+          "name": "entity.name.function.trust.line"
+        },
+        "3": {
+          "name": "punctuation.separator.matchup.line"
+        },
+        "4": {
+          "name": "comment.line.number-sign.line"
+        }
+      }
+    },
+    "trust-key": {
+      "begin": "(?i:^(\\s+)(plan|ends|risk)(:))",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.trust-key.line"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.line"
+        }
+      },
+      "contentName": "string.unquoted.trust.line",
+      "while": "(?i:^(?=\\1\\s+\\S))",
+      "patterns": [
+        {
+          "include": "#comment"
+        }
+      ]
+    },
+    "action-line": {
+      "begin": "(?i:^\\s+(?=[|>]))",
+      "end": "(?=\\s*#)|(?<![|>]|->)(?<!\\s)(?=\\s*$)",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#action"
+        }
+      ]
+    },
+    "fragment-line": {
+      "begin": "(?i:^(?=\\s*(?!else\\b)[^\\s#]))",
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#case-fragment"
+        }
+      ]
+    }
+  }
+}

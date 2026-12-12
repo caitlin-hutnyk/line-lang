@@ -1,0 +1,4 @@
+WARNING Togedemaru: Choice Band is not in docs/owned_items.txt
+WARNING line 15: never runs, line 14 matches first (put the narrower case above it)
+WARNING line 17: never runs, line 13 matches first (put the narrower case above it)
+WARNING line 16: this line has no effect

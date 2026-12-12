@@ -1,0 +1,1 @@
+PLAN ERROR line 17: expected: <mon> <HP> [+ <mon> <HP>] vs <foe> <HP> [+ <foe> <HP>] [if ...] -> <action> [| <action>]

@@ -1,0 +1,12 @@
+# A short plan for the extension's tests: the first matchup is played out, the rest is steered on purpose. The real checker's report and branch tree for it
+# are brawly_pair_prove.txt and brawly_pair_tree.json (the tree has no per-fight traces, to keep the file small).
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Fletchinder@Oran Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Timburr@Oran Berry
+
+Masquerain vs Kubfu -> Gust
+  if flinched -> Bubble Beam
+  if me 1-21 -> switch Grotle
+Grotle vs Kubfu -> Razor Leaf
+any vs Lopunny -> steer
+any vs Combusken -> steer

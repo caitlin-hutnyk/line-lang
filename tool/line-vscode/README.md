@@ -1,0 +1,75 @@
+# The editor extension (VS Code and Cursor)
+
+The extension runs the checker as you type, so the numbers and open spots stay next to your line. It's modelled on Lean 4's infoview.
+
+## Install
+
+In the [line-lang](https://github.com/caitlin-hutnyk/line-lang) repository, `./setup` builds it and installs it into Cursor if you have it, otherwise VS Code (`./setup --editor code` picks VS Code). Then reload the editor window: **Cmd/Ctrl+Shift+P → "Developer: Reload Window"**.
+
+To build and install it by hand:
+
+```sh
+cd tool/line-vscode
+npm install
+npm run install-editor            # Cursor
+npm run install-editor -- code    # VS Code
+```
+
+To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
+
+```sh
+code --install-extension tool/line-vscode/line-vscode-0.2.36.vsix      # or: cursor --install-extension ...
+```
+
+## What you get
+
+- **Syntax colours** for headers, cases, conditions, `if` / `then`, `def` and comments.
+- **Errors as you type.** A misspelled mon, move, foe or condition gets a red squiggle. Some come with a quick fix: Cmd/Ctrl+. offers "did you mean `me def -1`?".
+- **Numbers above every case.** These show how often fights get there, how often something dies there, the AI's picks, and what comes next (`next: 45% → unplanned steer · 36% → Gust`).
+- **Warnings.** A case that can never run, or one that switches a mon to itself, gets a yellow squiggle and a link to the case that gets there first.
+- **The infoview**, a panel beside the editor, with:
+  - the report's totals (death, win, planned and unplanned steer)
+  - every open spot, biggest first, each with **How you get here**: the likeliest route into it, turn by turn
+  - deaths by mon, each cause with a one-line story of how it happens (the rolls, the hits taken)
+  - a clickable fight tree from turn 1
+  - a table of all cases. Click a row to jump to that line.
+- **Fill.** On an open spot, this lists every legal click with its death and KO odds, the same as `--try`. It inserts the one you pick as a new case.
+- **Completion** for your box mons and their moves, the trainer's foes, trainer names, items and condition words.
+- **Auto-party.** Typing a box mon on your side of a case adds it to the `party:` line, while the party has fewer than six.
+
+## How it finds the checker
+
+The extension walks up from the open `.line` file until it finds `tool/checker/prove`. So you can keep your lines anywhere inside this repository (an `examples/`-style folder of your own is fine) and it just works. To use a checkout somewhere else, set `line.checkerRoot`.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `line.check.onType` | `true` | Check while typing, after a pause |
+| `line.check.debounceMs` | `1500` | Length of that pause, in ms |
+| `line.check.onSave` | `true` | Check on save |
+| `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]` |
+| `line.check.tree` | `auto` | Build the branch tree after the report; `off` for the report only |
+| `line.coverage.severity` | `warning` | How open spots are marked in the editor |
+| `line.checkerRoot` | empty | Use this checkout instead of the file's |
+| `line.infoview.autoOpen` | `true` | Open the infoview with a `.line` file |
+| `line.codeLens.enabled` | `true` | Numbers above each case |
+| `line.party.autoAdd` | `true` | Auto-party, as above |
+
+Commands (Cmd/Ctrl+Shift+P, then "Line: ..."):
+- Open Infoview
+- Check Now
+- Check Now (--final)
+- Fill an Uncovered Situation
+- Show Checker Log
+
+## Development
+
+```sh
+cd tool/line-vscode
+npm ci
+npm run test:unit                             # parsers, grammar, scheduler, service, tree reader (a few seconds, no editor)
+npm run package && npm run check-package      # builds the .vsix and loads it against a stand-in vscode module
+```
+
+Bump `version` in `package.json` with every change you ship, and the `.vsix` name in this file with it. The extension's internals (how the report and the branch tree are read, the scheduler, the infoview's model) are covered in [reference/editor.md](https://github.com/caitlin-hutnyk/line-lang/blob/main/docs/reference/editor.md).

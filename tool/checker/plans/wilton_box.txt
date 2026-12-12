@@ -1,0 +1,220 @@
+Drapion
+Ability: Battle Armor
+Level: 48
+Naughty Nature
+IVs: 1 HP / 24 Atk / 30 Def / 11 SpA / 10 SpD / 12 Spe
+- Toxic
+- Poison Jab
+- Knock Off
+- Leech Life
+
+Aurorus
+Ability: Refrigerate
+Level: 48
+Mild Nature
+IVs: 31 HP / 31 Atk / 25 Def / 2 SpA / 2 SpD / 31 Spe
+- Icy Wind
+- Ice Beam
+- Freeze-Dry
+- Ancient Power
+
+Pidgeot
+Ability: Keen Eye
+Level: 48
+Brave Nature
+IVs: 24 HP / 21 Atk / 24 Def / 25 SpA / 19 SpD / 19 Spe
+- Air Slash
+- Roost
+- Hyper Voice
+- Feather Dance
+
+Arcanine-Hisui
+Ability: Rock Head
+Level: 48
+Modest Nature
+IVs: 8 HP / 31 Atk / 31 Def / 18 SpA / 11 SpD / 31 Spe
+- Rock Slide
+- Extreme Speed
+- Flamethrower
+- Fire Fang
+
+Conkeldurr
+Ability: Guts
+Level: 48
+Timid Nature
+IVs: 28 HP / 13 Atk / 27 Def / 24 SpA / 6 SpD / 8 Spe
+- Low Kick
+- Rock Slide
+- Payback
+- Hammer Arm
+
+Torterra
+Ability: Shell Armor
+Level: 48
+Jolly Nature
+IVs: 13 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 5 Spe
+- Earthquake
+- Growl
+- Synthesis
+- Seed Bomb
+
+Togedemaru
+Ability: Iron Barbs
+Level: 48
+Relaxed Nature
+IVs: 18 HP / 22 Atk / 29 Def / 12 SpA / 25 SpD / 16 Spe
+- Fake Out
+- Nuzzle
+- Smart Strike
+- Zing Zap
+
+Crustle
+Ability: Shell Armor
+Level: 48
+Impish Nature
+IVs: 9 HP / 6 Atk / 13 Def / 1 SpA / 24 SpD / 9 Spe
+- Rock Tomb
+- Rock Slide
+- Knock Off
+- Leech Life
+
+Mudsdale
+Ability: Inner Focus
+Level: 48
+Gentle Nature
+IVs: 0 HP / 12 Atk / 5 Def / 21 SpA / 15 SpD / 4 Spe
+- High Horsepower
+- Bulldoze
+- Low Kick
+- Smack Down
+
+Hariyama
+Ability: Guts
+Level: 48
+Quirky Nature
+IVs: 7 HP / 22 Atk / 8 Def / 0 SpA / 5 SpD / 17 Spe
+- Fake Out
+- Bullet Punch
+- Knock Off
+- Brick Break
+
+Salazzle
+Ability: Corrosion
+Level: 48
+Bold Nature
+IVs: 14 HP / 3 Atk / 13 Def / 7 SpA / 22 SpD / 1 Spe
+- Flamethrower
+- Toxic
+- Encore
+- Sludge Bomb
+
+Eelektross
+Ability: Levitate
+Level: 48
+Quiet Nature
+IVs: 1 HP / 7 Atk / 3 Def / 21 SpA / 7 SpD / 0 Spe
+- Thunder Punch
+- Thunder Wave
+- Gastro Acid
+- Super Fang
+
+Carracosta
+Ability: Swift Swim
+Level: 45
+Serious Nature
+IVs: 25 HP / 29 Atk / 22 Def / 1 SpA / 29 SpD / 22 Spe
+- Protect
+- Rock Slide
+- Razor Shell
+- Aqua Jet
+
+Masquerain
+Ability: Intimidate
+Level: 48
+Lax Nature
+IVs: 16 HP / 5 Atk / 28 Def / 24 SpA / 19 SpD / 31 Spe
+- Air Slash
+- Quick Attack
+- Bug Buzz
+- Scary Face
+
+Floatzel
+Ability: Water Veil
+Level: 48
+Brave Nature
+IVs: 1 HP / 25 Atk / 29 Def / 6 SpA / 21 SpD / 0 Spe
+- Fake Out
+- Aqua Jet
+- Ice Punch
+- Liquidation
+
+Camerupt
+Ability: Solid Rock
+Level: 48
+Rash Nature
+IVs: 20 HP / 12 Atk / 30 Def / 7 SpA / 26 SpD / 4 Spe
+- Flamethrower
+- Yawn
+- Rock Slide
+- Earth Power
+
+Ampharos
+Ability: Static
+Level: 48
+Bashful Nature
+IVs: 21 HP / 12 Atk / 17 Def / 18 SpA / 5 SpD / 2 Spe
+- Discharge
+- Thunder Wave
+- Shock Wave
+- Dragon Breath
+
+Sharpedo
+Ability: Rough Skin
+Level: 48
+Bashful Nature
+IVs: 28 HP / 12 Atk / 8 Def / 15 SpA / 31 SpD / 12 Spe
+- Waterfall
+- Aqua Jet
+- Crunch
+- Ice Fang
+
+Diggersby
+Ability: Cheek Pouch
+Level: 48
+Naughty Nature
+IVs: 24 HP / 24 Atk / 14 Def / 22 SpA / 15 SpD / 30 Spe
+- Dig
+- Facade
+- Quick Attack
+- Bulldoze
+
+Roserade
+Ability: Technician
+Level: 48
+Calm Nature
+IVs: 11 HP / 21 Atk / 9 Def / 19 SpA / 11 SpD / 16 Spe
+- Magical Leaf
+- Venoshock
+- Worry Seed
+- Synthesis
+
+Parasect
+Ability: Effect Spore
+Level: 42
+Adamant Nature
+IVs: 31 HP / 1 Atk / 21 Def / 7 SpA / 4 SpD / 23 Spe
+- Synthesis
+- Spore
+- Toxic
+- X-Scissor
+
+Ursaring
+Ability: Unnerve
+Level: 32
+Jolly Nature
+IVs: 0 HP / 5 Atk / 3 Def / 8 SpA / 7 SpD / 15 Spe
+- Feint Attack
+- Baby-Doll Eyes
+- Slash
+- Play Rough
+

@@ -1,0 +1,6 @@
+# Everything is stored with LF line endings; the checker reads its data files byte for byte on every platform.
+* text=auto eol=lf
+# sh scripts keep LF (Git Bash and git hooks run them); Windows command scripts keep CRLF.
+/setup.cmd text eol=crlf
+/tool/setup/*.ps1 text eol=crlf
+*.png binary

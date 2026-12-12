@@ -1,0 +1,22 @@
+# A v2 plan that uses every deciding line the checker has: if lines with events, a helper (def), a matchup block, a deliberate -> steer.
+# Written for the extension's tests; the real checker's output for it is brawly_v2_rich_tree.json.
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Fletchinder@Oran Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Timburr@Oran Berry
+
+Masquerain vs Kubfu -> Gust
+  if flinched -> Bubble Beam
+  if Kubfu ate iapapa -> Bubble Beam
+  if Lopunny came in -> lopunny_entry
+  if me 1-21 -> switch Grotle
+Togedemaru vs Combusken:
+  first turn -> Fake Out
+  -> Spark
+any vs Combusken -> steer
+else steer
+
+def lopunny_entry:
+  Masquerain vs Lopunny -> switch Togedemaru
+  Togedemaru vs Lopunny:
+    first turn -> Fake Out
+    -> Spark

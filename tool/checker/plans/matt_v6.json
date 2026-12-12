@@ -1,0 +1,39 @@
+{
+ "trainer": "Aqua Admin Matt Aqua Hideout",
+ "box": "tool/checker/plans/matt_box.txt",
+ "party": ["Araquanid", "Kingdra@Sitrus Berry", "Primarina@Sitrus Berry", "Pyroar@Silk Scarf", "Krookodile@Soft Sand", "Golisopod@Silver Powder"],
+ "start": {"Primarina": 214, "Krookodile": 214, "Golisopod": 198},
+ "sacks": ["Kingdra", "Pyroar"],
+ "rules": [
+  {"when": "forced && foe=='Gyarados' && me=='Golisopod'", "do": "switch Pyroar"},
+  {"when": "forced && foe=='Gyarados'", "do": "switch Golisopod"},
+  {"when": "forced && foe=='Kartana'", "do": "switch Pyroar"},
+  {"when": "forced && foe=='Raikou'", "do": "switch Krookodile"},
+  {"when": "forced && foe=='Dragapult'", "do": "switch Primarina"},
+  {"when": "forced && foe=='Dracovish'", "do": "switch Kingdra"},
+
+  {"when": "foe=='Mamoswine' && me=='Araquanid' && !web", "do": "move Sticky Web"},
+  {"when": "foe=='Mamoswine' && me=='Araquanid'", "do": "move Liquidation"},
+
+  {"when": "foe=='Dracovish' && me=='Kingdra'", "do": "move Dragon Pulse"},
+  {"when": "foe=='Dracovish'", "do": "switch Kingdra"},
+
+  {"when": "foe=='Dragapult' && me=='Primarina'", "do": "move Moonblast"},
+  {"when": "foe=='Dragapult'", "do": "switch Primarina"},
+
+  {"when": "foe=='Kartana' && me=='Kingdra'", "do": "move Dragon Pulse"},
+  {"when": "foe=='Kartana' && me=='Pyroar'", "do": "move Flamethrower"},
+  {"when": "foe=='Kartana' && !dead('Kingdra')", "do": "switch Kingdra"},
+  {"when": "foe=='Kartana'", "do": "switch Pyroar"},
+
+  {"when": "foe=='Raikou' && me=='Krookodile'", "do": "move Earthquake"},
+  {"when": "foe=='Raikou' && me=='Primarina'", "do": "switch Krookodile"},
+  {"when": "foe=='Raikou'", "do": "switch Primarina"},
+
+  {"when": "foe=='Gyarados' && me=='Golisopod' && first", "do": "move First Impression"},
+  {"when": "foe=='Gyarados' && me=='Krookodile'", "do": "switch Golisopod"},
+  {"when": "foe=='Gyarados' && me=='Golisopod'", "do": "switch Pyroar"},
+  {"when": "foe=='Gyarados' && me=='Pyroar'", "do": "move Hyper Voice"},
+  {"when": "foe=='Gyarados'", "do": "switch Golisopod"}
+ ]
+}

@@ -1,0 +1,44 @@
+# Feature: a gauntlet. The Winstrates (Route 111 house) fight back to back with no healing in between.
+# Each trainer: line starts the next fight, and the cases under it belong to that fight. A fight starts from every
+# way the fight before it was won, with HP, status, items and PP carried over.
+# Arcanine-Hisui outspeeds and one-shots almost everything; Torterra takes Seismitoad.
+trainer: Winstrate Victor
+box: winstrates_box.txt
+party: Arcanine-Hisui@Cheri Berry, Togedemaru, Torterra@Pecha Berry, Masquerain, Carracosta, Floatzel
+
+Arcanine-Hisui vs Toucannon -> Rock Slide
+Arcanine-Hisui vs Emolga -> Rock Slide
+# if Arcanine-Hisui falls: the rest in this order
+any fainted vs any if Arcanine-Hisui alive -> send Arcanine-Hisui
+any fainted vs any if Togedemaru alive -> send Togedemaru
+any fainted vs any if Torterra alive -> send Torterra
+any fainted vs any if Carracosta alive -> send Carracosta
+any fainted vs any if Floatzel alive -> send Floatzel
+any fainted vs any if Masquerain alive -> send Masquerain
+Arcanine-Hisui vs any -> Rock Slide
+Togedemaru vs any -> Zing Zap
+Torterra vs any -> Seed Bomb
+Carracosta vs any -> Rock Slide
+Floatzel vs any -> Liquidation
+Masquerain vs any -> Air Slash
+
+trainer: Winstrate Victoria
+Arcanine-Hisui vs Abomasnow -> Flamethrower
+Arcanine-Hisui vs Centiskorch -> Rock Slide
+Arcanine-Hisui vs Seismitoad if Torterra alive -> switch Torterra
+Arcanine-Hisui vs Seismitoad if Masquerain alive -> switch Masquerain
+Torterra vs Seismitoad -> Seed Bomb
+Masquerain vs Seismitoad -> Bug Buzz
+Torterra vs any if Arcanine-Hisui alive -> switch Arcanine-Hisui
+any fainted vs any if Arcanine-Hisui alive -> send Arcanine-Hisui
+any fainted vs any if Togedemaru alive -> send Togedemaru
+any fainted vs any if Torterra alive -> send Torterra
+any fainted vs any if Carracosta alive -> send Carracosta
+any fainted vs any if Floatzel alive -> send Floatzel
+any fainted vs any if Masquerain alive -> send Masquerain
+Arcanine-Hisui vs any -> Rock Slide
+Togedemaru vs any -> Zing Zap
+Torterra vs any -> Seed Bomb
+Carracosta vs any -> Rock Slide
+Floatzel vs any -> Liquidation
+Masquerain vs any -> Air Slash

@@ -1,0 +1,55 @@
+Hitmonlee
+Ability: Limber
+Level: 35
+Adamant Nature
+- Fake Out
+- Low Kick
+- Brick Break
+- Double Kick
+
+Torterra
+Ability: Shell Armor
+Level: 36
+IVs: 12 HP
+Adamant Nature
+- Stomping Tantrum
+- Synthesis
+- Seed Bomb
+- Mega Drain
+
+Roserade
+Ability: Natural Cure
+Level: 35
+Modest Nature
+- Magical Leaf
+- Venoshock
+- Mega Drain
+- Stun Spore
+
+Togedemaru
+Ability: Iron Barbs
+Level: 35
+Naughty Nature
+IVs: 0 HP
+- Fake Out
+- Zing Zap
+- Nuzzle
+- Spark
+
+Meganium
+Ability: Overgrow
+Level: 35
+Brave Nature
+- Growl
+- Poison Powder
+- Synthesis
+- Magical Leaf
+
+Rapidash
+Ability: Flame Body
+Level: 35
+Adamant Nature
+- Fire Lash
+- High Horsepower
+- Bounce
+- Flame Charge

@@ -1,0 +1,28 @@
+  7  Masquerain vs Kubfu -> Gust                                       x2.0  death 0.07%
+  8  Masquerain vs Kubfu if flinched -> Bubble Beam                   20.6%  death 1.0%
+  9  Masquerain vs Kubfu if me 1-21 -> switch Grotle                  13.4%
+ 10  Grotle vs Kubfu -> Razor Leaf                                    23.4%
+ 11  any vs Lopunny -> steer                                          89.1%
+ 12  any vs Combusken -> steer                                         4.6%
+  -  unplanned steer (no case acts)                                   0.65%
+
+PLANNED STEERS (you steer here on purpose; g1.. = the goals of --tree; at 0.1% of fights or more a card still needs a case there):
+   79.2%  g1  planned, line 11  Masquerain 1-42 vs Lopunny full   turn 3-5
+          paste: Masquerain 1-42 vs Lopunny full -> 
+    9.9%  g2  planned, line 11  Grotle 12-37 vs Lopunny full   turn 7
+          paste: Grotle 12-37 vs Lopunny full -> 
+    2.9%  g3  planned, line 12  Masquerain 30-43 vs Combusken full   turn 3
+          paste: Masquerain 30-43 vs Combusken full -> 
+    1.7%  g4  planned, line 12  Grotle 29-48 vs Combusken full   turn 6-7
+          paste: Grotle 29-48 vs Combusken full -> 
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   0.65%  g5  ERROR Masquerain fainted vs Kubfu 22-43  [send]   turn 5
+
+unplanned death 1.1% (in what the cases cover)   win 0%   planned steer 93.7%   unplanned steer 0.65%   too rare to follow 5.6%   COVERAGE ERRORS 5 (4 planned)
+  Masquerain     1.1%
+     0.4%  Masquerain: Kubfu Mega Punch, step 4 (Masquerain in)
+    0.35%  Masquerain: Kubfu Zen Headbutt, step 4 (Masquerain in)
+    0.16%  Masquerain: Kubfu Sucker Punch, step 4 (Masquerain in)
+   0.082%  Masquerain: Kubfu Mega Punch (crit), step 4 (Masquerain in)
+19318 runs, 34/124 reused, 5.97 s

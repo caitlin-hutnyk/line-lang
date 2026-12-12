@@ -1,0 +1,163 @@
+// @pkmn/sim battle (with the R&B layer) -> the engine's state JSON.
+//   toState(battle)   : full engine input (engine/src/io.cpp stateFromJson)
+//   toCompare(battle) : exactly the fields engine/src/io.cpp stateToJson writes, for a deep-equal parity check
+// Mon references are side*6 + team index (side.team order). Unsupported state (side conditions, weather, unknown volatiles) is reported by problems().
+'use strict';
+const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const teamIdx = p => p.side.team.indexOf(p.set);
+const ref = p => (p && p.side ? p.side.n * 6 + teamIdx(p) : -1);
+const BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
+const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
+function effKey(e, dex) {
+  if (!e || !e.id) return '';
+  if (e.effectType === 'Move') return e.id === 'confused' ? 'p:confused' : 'm:' + e.id;
+  if (e.effectType === 'Ability') return 'a:' + e.id;
+  if (e.effectType === 'Item') return 'i:' + e.id;
+  if (e.effectType === 'Status') return 'c:' + e.id;
+  if (e.id === 'drain') return 'p:drain';
+  if (e.id === 'recoil') return 'p:recoil';
+  if (dex && dex.data.Moves[e.id] && dex.data.Moves[e.id].condition && !dex.data.Conditions[e.id]) return 'mc:' + e.id;
+  return 'c:' + e.id;
+}
+function stateIn(s, dex, full) {   // effectState -> engine state object
+  const o = {};
+  o.duration = typeof s.duration === 'number' ? s.duration : null;
+  if (full) o.effectOrder = s.effectOrder || 0;
+  o.source = ref(s.source);
+  o.sourceSlot = typeof s.sourceSlot === 'string' && /^p[12][a-c]$/.test(s.sourceSlot) ? (s.sourceSlot[1] === '1' ? 0 : 1) + 2 * (s.sourceSlot.charCodeAt(2) - 97) : -1;   // battler id
+  o.sourceEffect = effKey(s.sourceEffect, dex);
+  if ('time' in s) o.time = s.time;
+  if ('startTime' in s) o.startTime = s.startTime;
+  if ('stage' in s) o.stage = s.stage;
+  if ('counter' in s) o.counter = s.counter;   // the stall condition
+  if (s.boundDivisor) o.boundDivisor = s.boundDivisor;
+  if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
+  if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
+  if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
+  if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
+  return o;
+}
+const tri = v => (v === undefined ? 'undef' : v === null ? null : !!v);
+function monFull(p, dex) {
+  const m = {
+    species: p.species.id, baseSpecies: p.baseSpecies.id, level: p.level, nature: toID(p.set.nature || 'Hardy'), gender: p.gender || 'N',
+    hp: p.hp, maxhp: p.maxhp, baseMaxhp: p.baseMaxhp, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID), hpType: toID(p.hpType || ''), weighthg: p.weighthg,
+    ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry,
+    status: p.status || '', statusState: stateIn(p.statusState || {}, dex, true), abilityState: stateIn(p.abilityState || {}, dex, true), itemState: stateIn(p.itemState || {}, dex, true),
+    boosts: BOOSTS.map(k => p.boosts[k] || 0),
+    moves: p.moveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, used: !!s.used})),
+    volatiles: Object.keys(p.volatiles).map(id => Object.assign({id}, stateIn(p.volatiles[id], dex, true))),
+    isActive: !!p.isActive, fainted: !!p.fainted, faintQueued: !!p.faintQueued, isStarted: !!p.isStarted, beingCalledBack: !!p.beingCalledBack,
+    skipBeforeSwitchOutEventFlag: !!p.skipBeforeSwitchOutEventFlag, newlySwitched: !!p.newlySwitched, statsRaisedThisTurn: !!p.statsRaisedThisTurn,
+    statsLoweredThisTurn: !!p.statsLoweredThisTurn, maybeDisabled: !!p.maybeDisabled, maybeLocked: !!p.maybeLocked,
+    trapped: p.trapped === 'hidden' ? 2 : p.trapped ? 1 : 0, maybeTrapped: p.maybeTrapped ? 1 : 0, position: p.position,
+    switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, forceSwitchFlag: !!p.forceSwitchFlag,
+    activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions, previouslySwitchedIn: p.previouslySwitchedIn || 0,
+    lastMove: p.lastMove ? p.lastMove.id : '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
+    moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult),
+    speed: p.speed, lastDamage: p.lastDamage || 0, hurtThisTurn: typeof p.hurtThisTurn === 'number' ? p.hurtThisTurn : null, timesAttacked: p.timesAttacked || 0,
+    rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry,
+      eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : null, eotPrio: p.__rnbEotPrio || 0, eotFrac: p.__rnbEotFrac || 0,
+      moveHitTurn: typeof p.__rnbMoveHitTurn === 'number' ? p.__rnbMoveHitTurn : null, knockedOff: !!p.__rnbKnockedOff,
+      protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt},   // sim.js e2e E-04
+  };
+  return m;
+}
+function sideFull(side, dex) {
+  const req = side.activeRequest;
+  return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
+    faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
+    active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
+    retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2, retalPending: !!side.__rnbRetalPending,
+    reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait), reqMove: !!(req && req.active),
+    mons: side.team.map(set => monFull(side.pokemon.find(p => p.set === set), dex))};
+}
+const actionOut = (a, dex) => ({choice: a.choice, order: a.order, priority: typeof a.priority === 'number' ? a.priority : null, fractionalPriority: a.fractionalPriority || 0,
+  speed: a.speed || 0, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1, move: a.move ? a.move.id : '',
+  targetLoc: a.targetLoc || 0, originalTarget: ref(a.originalTarget), sourceEffect: effKey(a.sourceEffect, dex), rnbRequeued: !!a.__rnbRequeued});
+function winnerOf(b) { if (!b.ended) return -1; if (b.winner === b.p1.name) return 0; if (b.winner === b.p2.name) return 1; return 2; }
+// rnbmod movedFirstLast facts from the battle log: [first |move| side since the last |turn|, first |move|/|switch| side since it, the same for
+// the turn before, |turn| lines seen (max 2)]; sides 1 = p1, 2 = p2, 0 = none (engine Battle.mfl*)
+function mflOf(log) { let cur = 0, curAny = 0, prevAny = 0, turns = 0;
+  for (const l of log) { if (l.startsWith('|turn|')) { prevAny = curAny; cur = 0; curAny = 0; if (turns < 2) turns++; continue; }
+    const m = /^\|(move|switch)\|p([12])/.exec(l); if (!m) continue; if (m[1] === 'move' && !cur) cur = +m[2]; if (!curAny) curAny = +m[2]; }
+  return [cur, curAny, prevAny, turns]; }
+function toState(b) {
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
+    sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
+    speedOrder: (b.speedOrder || [0, 1]).slice(0, 2),
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
+      hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks}};   // hooks: rnbmod's per-battle hooks are in
+}
+// mirror of io.cpp stateToJson
+function stateCmp(s, dex) {
+  const o = {duration: typeof s.duration === 'number' ? s.duration : null, effectOrder: s.effectOrder || 0, source: ref(s.source), sourceEffect: effKey(s.sourceEffect, dex)};
+  if ('time' in s) o.time = s.time;
+  if ('startTime' in s) o.startTime = s.startTime;
+  if ('stage' in s) o.stage = s.stage;
+  if ('counter' in s) o.counter = s.counter;
+  if (s.boundDivisor) o.boundDivisor = s.boundDivisor;
+  if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
+  if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
+  if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
+  return o;
+}
+function toCompare(b) {
+  const dex = b.dex;
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
+    sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
+      faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
+      active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
+      retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2,
+      reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait),
+      mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
+        usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
+        abilityOrder: (p.abilityState && p.abilityState.effectOrder) || 0, itemOrder: (p.itemState && p.itemState.effectOrder) || 0,
+        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony)};
+        if (p.status && p.status !== 'fnt') m.statusState = stateCmp(p.statusState, dex);
+        m.boosts = BOOSTS.map(k => p.boosts[k] || 0);
+        m.moves = p.moveSlots.map(s => ({id: s.id, pp: s.pp, disabled: !!s.disabled, used: !!s.used}));
+        m.volatiles = Object.keys(p.volatiles).map(id => Object.assign(stateCmp(p.volatiles[id], dex), {id}));
+        Object.assign(m, {isActive: !!p.isActive, fainted: !!p.fainted, isStarted: !!p.isStarted, beingCalledBack: !!p.beingCalledBack,
+          skipBeforeSwitchOutEventFlag: !!p.skipBeforeSwitchOutEventFlag, newlySwitched: !!p.newlySwitched, statsRaisedThisTurn: !!p.statsRaisedThisTurn,
+          statsLoweredThisTurn: !!p.statsLoweredThisTurn, trapped: p.trapped === 'hidden' ? 2 : p.trapped ? 1 : 0, position: p.position,
+          switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
+          lastMove: p.lastMove ? p.lastMove.id : '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
+          moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
+          rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
+            knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt}});
+        return m; })}; }),
+    queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
+      move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0})),
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null}};
+}
+// state the engine does not model: say so instead of comparing garbage. eng (the addon, optional): also every volatile's condition must be one
+// the engine implements (a mon mid-Fly / Dig, locked into a charge or recharge, a volatile from a move nobody in the parties has)
+function problems(b, eng) {
+  const out = [];
+  if (eng && eng.capabilityVolatiles) { const ids = new Set(); for (const s of b.sides) for (const p of s.pokemon) for (const id of Object.keys(p.volatiles)) ids.add(id);
+    if (ids.size) out.push(...eng.capabilityVolatiles([...ids].sort())); }
+  if (b.field.weather) out.push('weather ' + b.field.weather);
+  if (b.field.terrain) out.push('terrain ' + b.field.terrain);
+  if (Object.keys(b.field.pseudoWeather).length) out.push('pseudoWeather ' + Object.keys(b.field.pseudoWeather));
+  for (const s of b.sides) { if (Object.keys(s.sideConditions).length) out.push(s.id + ' sideConditions ' + Object.keys(s.sideConditions));
+    s.slotConditions.forEach((sc, i) => { if (Object.keys(sc).length) out.push(s.id + ' slotConditions ' + Object.keys(sc)); }); }
+  return out;
+}
+// deep diff: list of "path: a != b"
+function diff(a, b, path = '', out = []) {
+  if (out.length > 40) return out;
+  if (a === b) return out;
+  if (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9) return out;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    if (Array.isArray(a) !== Array.isArray(b)) { out.push(`${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); return out; }
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) diff(a[k], b[k], path ? path + '.' + k : k, out);
+    return out;
+  }
+  out.push(`${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
+  return out;
+}
+module.exports = {mflOf, toState, toCompare, problems, diff, ref, effKey};

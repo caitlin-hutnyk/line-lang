@@ -1,0 +1,21 @@
+Masquerain 1-40 vs Lopunny full, turn 3: 92.9% of fights   [version 1 of 3; others: --try "A vs X #2"]
+  AI: retaliate 89%
+  Quick Attack                                         death 0                    KO -
+        100.0% -> Masquerain 36-40 vs Combusken full
+  switch Togedemaru                                    death 0                    KO -
+        100.0% -> Togedemaru 31-43 vs Lopunny 52
+  switch Grotle                                        death 0                    KO -
+        100.0% -> Grotle 36-42 vs Lopunny full
+  switch Timburr                                       death 0                    KO -
+        100.0% -> Timburr 11-38 vs Lopunny full
+  switch Paras                                         death Paras 23.4%          KO -
+         76.6% -> Paras 12-16 vs Lopunny 52-59
+  Scary Face                                           death Masquerain 34.9%     KO -
+         65.1% -> Masquerain 1-6 vs Lopunny full
+  Gust                                                 death Masquerain 36.2%     KO -
+         63.8% -> Masquerain 1-7 vs Poliwhirl full
+  Bubble Beam                                          death Masquerain 45.1%     KO -
+         54.9% -> Masquerain 1-6 vs Poliwhirl full
+  switch Buizel                                        death Buizel 100.0%        KO -
+        100.0% -> Buizel fainted vs Lopunny full (send in)
+9 options, 2627 turns played, 4.57 s

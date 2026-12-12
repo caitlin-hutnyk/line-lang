@@ -1,0 +1,32 @@
+{
+  "note": "Written by hand: the `warnings` array of `prove --tree --json`. The checker's own entries are {kind: 'check', text} for the older warnings and {kind: 'shadowed', line, by, text} for a case that never runs; the second shadowed entry is the text as the task described it, the third as the checker prints it. Entries the editor does not know must not break it.",
+  "warnings": [
+    {
+      "kind": "check",
+      "text": "Togedemaru: Choice Band is not in docs/owned_items.txt"
+    },
+    {
+      "kind": "shadowed",
+      "line": 15,
+      "by": 14,
+      "text": "line 15 never runs: line 14 matches first (put the narrower case above it)"
+    },
+    {
+      "kind": "shadowed",
+      "line": 17,
+      "by": 13,
+      "text": "line 17: never runs, line 13 matches first (put the narrower case above it)"
+    },
+    {
+      "kind": "future",
+      "line": 16,
+      "text": "this line has no effect"
+    },
+    {
+      "kind": "shadowed",
+      "text": "a shadowed warning without its lines"
+    },
+    42,
+    null
+  ]
+}

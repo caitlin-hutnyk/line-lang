@@ -1,0 +1,11 @@
+# A plan with cases that never run: a case above matches whatever reaches them (the checker's shadowed-case warning).
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Fletchinder@Oran Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Timburr@Oran Berry
+
+Masquerain vs Kubfu -> Gust
+Masquerain vs Lopunny -> Quick Attack
+Masquerain vs Lopunny full -> Gust
+Masquerain vs Combusken 0-34 -> Bubble Beam
+Masquerain vs Combusken 0-20 -> Gust
+else steer

@@ -1,0 +1,6 @@
+#!/bin/sh
+# the repo's own Node (tools/node: bin/node on macOS, node.exe on Windows), else node on PATH
+d=$(cd "$(dirname "$0")" && pwd); n=node
+for c in "$d/../../tools/node/bin/node" "$d/../../tools/node/node.exe" "$d/../../tools/node/bin/node.exe"; do [ -f "$c" ] && { n="$c"; break; }; done
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) d=$(cygpath -m "$d") ;; esac
+exec "$n" "$d/prove_client.js" "$@"

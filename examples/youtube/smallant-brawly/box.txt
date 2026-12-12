@@ -1,0 +1,55 @@
+Masquerain
+Ability: Intimidate
+Level: 22
+IVs: 20 HP / 0 Def
+Mild Nature
+- Gust
+- Scary Face
+- Quick Attack
+- Bubble Beam
+
+Ponyta
+Ability: Flame Body
+Level: 21
+Hardy Nature
+- Bounce
+- Stomp
+- Flame Wheel
+- Fire Spin
+
+Qwilfish
+Ability: Intimidate
+Level: 21
+Bold Nature
+- Revenge
+- Pin Missile
+- Poison Fang
+- Bubble Beam
+
+Grotle
+Ability: Shell Armor
+Level: 21
+Hardy Nature
+- Sand Tomb
+- Razor Leaf
+- Bite
+- Absorb
+
+Luxio
+Ability: Intimidate
+Level: 21
+Bashful Nature
+- Nuzzle
+- Spark
+- Bite
+- Leer
+
+Timburr
+Ability: Guts
+Level: 21
+IVs: 3 Atk / 1 Spe
+Hardy Nature
+- Bide
+- Low Kick
+- Rock Throw
+- Wake Up Slap

@@ -1,0 +1,2 @@
+(waiting: another checker run is going on this machine)
+PLAN ERROR line 19: nothing can follow else steer

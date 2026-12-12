@@ -1,0 +1,70 @@
+# Moxi vs Leader Roxanne (Rustboro Gym)
+# Video: https://www.youtube.com/watch?v=Ywa7jOzVYCs
+# One answer per Roxanne mon, each brought in on a hit it takes well. Never hit Lunatone super-effectively unless the
+# hit kills it (Weakness Policy). Two Cotton Down Speed drops on Zygarde let Mightyena outspeed it and Ice Fang it.
+
+trainer: Leader Roxanne
+box: box.txt
+party: Breloom, Hariyama, Eldegoss, Monferno, Mightyena, Crawdaunt
+
+# Bisharp: two Mach Punches, the first one breaks the Focus Sash
+Breloom vs Bisharp -> Mach Punch
+
+# Lunatone: Hariyama. Fake Out, Force Palm, then Payback (doubled when Lunatone moves first, and it kills, so the
+# Weakness Policy never triggers). A paralysed Lunatone is slower, so Payback isn't doubled: keep Force Palming.
+Hariyama vs Lunatone:
+  first turn -> Fake Out
+  if Hariyama 1-48 and Crawdaunt alive -> switch Crawdaunt
+  if foe par -> Force Palm
+  if foe 1-68 -> Payback
+  -> Force Palm
+Crawdaunt vs Lunatone -> Knock Off
+any vs Lunatone if Hariyama 49+ -> switch Hariyama
+any vs Lunatone if Crawdaunt alive -> switch Crawdaunt
+
+# Carracosta: Eldegoss. The first Leaf Tornado eats the Rindo Berry, the second one always kills: land it with
+# Eldegoss at 49-62 so Aurorus comes next and Eldegoss can still take two hits from Zygarde later.
+Hariyama vs Carracosta if Eldegoss 45+ -> switch Eldegoss
+Eldegoss vs Carracosta:
+  if foe no item and Eldegoss 1-48 -> Synthesis
+  if foe no item and Eldegoss 63+ -> Cotton Spore
+  -> Leaf Tornado
+# Carracosta later in the fight, with Eldegoss worn down: Breloom's Mega Drain (4x) instead
+Breloom vs Carracosta -> Mega Drain
+any vs Carracosta if Eldegoss 45+ -> switch Eldegoss
+any vs Carracosta if Breloom 30+ -> switch Breloom
+any vs Carracosta if Eldegoss alive -> switch Eldegoss
+
+# Aurorus: Monferno's Low Sweep is a guaranteed OHKO. Paralysed Monferno is slower: Hariyama's Force Palm instead.
+Hariyama vs Aurorus -> Force Palm
+Monferno vs Aurorus if me par and Hariyama 59+ -> switch Hariyama
+Monferno vs Aurorus -> Low Sweep
+any vs Aurorus if Monferno alive -> switch Monferno
+
+# Zygarde: two hits on Eldegoss (Cotton Down: -2 Speed), Hariyama in between, then Mightyena's Ice Fang
+Eldegoss vs Zygarde-10% if foe spe +0 -> Leaf Tornado
+any vs Zygarde-10% if foe spe +0 and Eldegoss alive -> switch Eldegoss
+Eldegoss vs Zygarde-10% if foe spe -1 and Hariyama alive -> switch Hariyama
+Hariyama vs Zygarde-10% if foe spe -1 -> switch Eldegoss
+Eldegoss vs Zygarde-10% if foe spe -2 -> switch Mightyena
+Mightyena vs Zygarde-10% -> Ice Fang
+any vs Zygarde-10% if Mightyena alive -> switch Mightyena
+
+# Solrock: Crawdaunt comes in on a Psycho Cut (Dark: immune) and Knock Off OHKOs
+Mightyena vs Solrock if Breloom 25+ -> switch Breloom
+Crawdaunt vs Solrock -> Knock Off
+any vs Solrock if Crawdaunt alive -> switch Crawdaunt
+
+# Anything the line above doesn't cover: send the next mon in this order, and attack with whoever is in
+any fainted vs any if Crawdaunt alive -> send Crawdaunt
+any fainted vs any if Hariyama alive -> send Hariyama
+any fainted vs any if Eldegoss alive -> send Eldegoss
+any fainted vs any if Mightyena alive -> send Mightyena
+any fainted vs any if Monferno alive -> send Monferno
+any fainted vs any if Breloom alive -> send Breloom
+Breloom vs any -> Mach Punch
+Hariyama vs any -> Force Palm
+Eldegoss vs any -> Leaf Tornado
+Monferno vs any -> Low Sweep
+Mightyena vs any -> Ice Fang
+Crawdaunt vs any -> Knock Off

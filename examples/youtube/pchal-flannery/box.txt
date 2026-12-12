@@ -1,0 +1,35 @@
+Combusken @ Everstone
+Ability: Blaze
+Level: 46
+Naive Nature
+- Detect
+- Flamethrower
+- Sky Uppercut
+- Double Kick
+
+Arcanine-Hisui @ Hard Stone
+Ability: Intimidate
+Level: 57
+Adamant Nature
+- Rock Slide
+- Close Combat
+- Extreme Speed
+- Flamethrower
+
+Carracosta @ Sitrus Berry
+Ability: Swift Swim
+Level: 57
+Lonely Nature
+- Protect
+- Rock Slide
+- Aqua Jet
+- Liquidation
+
+Rhyperior
+Ability: Solid Rock
+Level: 57
+Adamant Nature
+- Rock Slide
+- High Horsepower
+- Stone Edge
+- Megahorn

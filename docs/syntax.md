@@ -1,0 +1,320 @@
+# Line syntax guide
+
+A `.line` file is a battle plan written as a **case statement**: a header that says which fight and which mons, then cases of the
+form *situation -> action*. At every decision the checker picks the **first case that matches** and does what it says.
+
+```
+trainer: Leader Wattson
+box: box.txt
+party: Hitmonlee, Torterra, Roserade@Cheri Berry, Togedemaru@Rawst Berry, Meganium@Leppa Berry, Rapidash
+
+Hitmonlee vs Magnezone:
+  first turn -> Fake Out
+  -> Low Kick
+Hitmonlee vs Zeraora -> switch Torterra
+Torterra vs Zeraora -> Stomping Tantrum
+```
+
+Line is **case-insensitive** (`VS`, `If`, `fake out` all work), `#` starts a comment, and blank lines don't matter.
+
+Contents: [Header](#header) · [Cases](#cases) · [HP](#hp) · [Actions](#actions) · [Conditions](#conditions) ·
+[Order matters](#order-matters-first-match-wins) · [Blocks](#matchup-blocks) · [If lines](#if-lines-divergences) ·
+[Phases (def)](#phases-def) · [Steer](#steer-on-purpose) · [Trust blocks](#trust-blocks) · [Doubles](#doubles) ·
+[Gauntlets](#gauntlets) · [Long lines](#long-lines) · [Cheat sheet](#cheat-sheet)
+
+## Header
+
+```
+trainer: Leader Roxanne                 # the trainer, as ./dex find / ./dex trainer names it
+box: box.txt                            # your box: a Showdown export (default box/box.txt)
+party: Breloom, Hariyama@Chesto Berry, Eldegoss, Monferno, Mightyena, Crawdaunt
+```
+
+`party:` is your six in order (the first one leads), with held items after `@`. Mons come from the box by species; the box sets level,
+nature, IVs, ability and moves. Items written in the box are ignored: only the `party:` line gives items.
+
+Optional header lines:
+
+| Header | Example | Meaning |
+|---|---|---|
+| `start:` | `start: Primarina 214, Krookodile 150:brn` | HP (and status) at the start, for pre-damage. Unlisted mons start full |
+| `sacks:` | `sacks: Kingdra, Pyroar` | mons you plan to lose: their deaths are reported as *planned* |
+| `save:` | `save: Togedemaru Fake Out for Combusken, Poliwhirl` | keep one PP of a move back for each listed foe (see `spare` below) |
+| `turns:` | `turns: 60` | how many decisions to follow per fight (default 40) |
+
+Finding names: `./dex find brawly` lists trainers whose name, place or party matches; `./dex trainer "Leader Brawly"` prints the party
+with levels, items, abilities, stats and moves. Forms are written like Showdown: `Zygarde-10%`, `Ampharos-Mega`, `Arcanine-Hisui`.
+
+**Box paths** are relative to the line file: `box: box.txt` means the file next to it. If it isn't there, each folder above is tried.
+
+## Cases
+
+```
+<our mon> [HP] vs <their mon> [HP] [if <conditions>] -> <action>
+```
+
+```
+Masquerain vs Kubfu -> Gust                               # any HP, both sides
+Masquerain full vs Kubfu full -> Gust                     # both at full HP
+Masquerain 1-20 vs Kubfu -> switch Grotle                 # our Masquerain at 1-20 HP
+Masquerain vs Kubfu if foe spe +0 -> Scary Face           # a condition
+any vs Kartana -> switch Kingdra                          # any = whichever of our mons is in
+Kingdra fainted vs Kartana -> send Pyroar                 # after Kingdra faints
+```
+
+`any` stands for any mon on that side. `me` and `foe` in conditions mean the two mons named in the case.
+
+## HP
+
+| Written | Means |
+|---|---|
+| *(nothing)* | any HP, fainted included |
+| `full` | exactly full |
+| `any` | any HP above 0 |
+| `40` | exactly 40 |
+| `20-45` | 20 to 45 |
+| `30+` | 30 or more |
+| `fainted` | fainted (our side: you are picking a send-in) |
+
+HP is in **hit points**, not percent, on both sides. `./dex trainer` shows the foe's max HP.
+
+## Actions
+
+| Action | Example | When |
+|---|---|---|
+| a move | `-> Gust` | |
+| a move + mega | `-> Flamethrower mega` | mega evolve this turn |
+| `switch` | `-> switch Torterra` | instead of a move |
+| `send` | `-> send Torterra` | after your mon faints (or after a pivot move) |
+| pivot | `-> U-turn to Linoone-Galar` | U-turn / Volt Switch / Flip Turn / Parting Shot / Teleport / Baton Pass, and who comes in |
+| `steer` | `-> steer` | you'll play this spot by hand (see [Steer](#steer-on-purpose)) |
+| a phase | `-> lopunny_phase` | hand over to a `def` block (see [Phases](#phases-def)) |
+| trust | `-> trust kingdra_grind` | a trusted block (see [Trust blocks](#trust-blocks)) |
+
+## Conditions
+
+Write them after `if`, joined with `,` or `and`. All of them must hold. There is no `or`: write two cases instead.
+Most can be negated with `not` or `no` (`not first turn`, `Heracross not brn`, `no web`).
+
+**Turn and events** (what happened on the turn that led here):
+
+```
+first turn / not first turn        # our mon's first turn out (Fake Out!)
+flinched                           # our mon flinched last turn
+Kubfu flinched                     # that mon flinched
+me crit / foe crit                 # that side landed a crit last turn
+Grotle ate Oran Berry              # ate or used up its item last turn (Grotle ate = any item)
+Grotle came in                     # sent or switched in last turn
+```
+
+**Mons** (any mon, ours or theirs, in or on the bench):
+
+```
+Kingdra fainted / Kingdra alive
+Kingdra 60+                        # HP, same forms as above
+Kingdra brn | par | psn | tox | slp | frz | healthy
+Kingdra confused | substitute | no item
+```
+
+**Stat stages** (exact; `!` means anything but):
+
+```
+foe atk -2         me spe +1         foe def !0         me spa !-1
+```
+
+Stats: `atk def spa spd spe`.
+
+**Field:**
+
+```
+sun | rain | sand | hail
+electric terrain | grassy terrain | misty terrain | psychic terrain
+trick room
+our tailwind | foe reflect | our light screen | foe aurora veil | our safeguard
+web / no web       rocks / no rocks
+```
+
+**PP and moves:**
+
+```
+Fake Out left / no Fake Out left   # the mon in can still use it
+Fake Out 2+ left                   # PP left, like an HP range
+Fake Out spare                     # PP left beyond what save: keeps back
+Protect ready                      # Protect-like move certain to work now (no streak)
+```
+
+Examples:
+
+```
+Togedemaru vs Hitmontop if first turn and Fake Out 2+ left -> Fake Out
+Meganium vs Eelektross if me 1-39 and foe atk !+1 and Synthesis left -> Synthesis
+Monferno vs Aurorus if me par and Hariyama 59+ -> switch Hariyama
+Grotle vs Hitmontop if Grotle came in -> Sand Tomb
+Carracosta + Arcanine-Hisui vs Entei + Marowak-Alola if Protect ready -> Protect | Rock Slide
+```
+
+## Order matters: first match wins
+
+Put narrow cases above wide ones:
+
+```
+Ponyta vs Combusken 1-16 -> Stomp       # Combusken low: Stomp finishes it
+Ponyta vs Combusken -> Bounce           # otherwise Bounce
+```
+
+Reversed, `Stomp` would never run, and the checker says so: `WARNING line 2: never runs, line 1 matches first (put the narrower case above it)`.
+
+A common shape is **specific cases first, catch-alls last**:
+
+```
+Grotle vs Hitmontop:
+  if Grotle came in -> Sand Tomb
+  -> Razor Leaf
+any vs Hitmontop if Grotle alive -> switch Grotle       # anyone else: bring Grotle in
+
+# at the bottom of the file
+any fainted vs any if Luxio alive -> send Luxio
+any fainted vs any if Grotle alive -> send Grotle
+Luxio vs any -> Spark
+```
+
+If `any vs Hitmontop -> switch Grotle` were above Grotle's own block, it would match with Grotle already in and the checker would
+warn: `when Grotle is in, this switches Grotle to itself`.
+
+## Matchup blocks
+
+When one matchup has several cases, write the matchup once and indent the rest:
+
+```
+Hariyama vs Lunatone:
+  first turn -> Fake Out
+  if Hariyama 1-48 and Crawdaunt alive -> switch Crawdaunt
+  if foe par -> Force Palm
+  if foe 1-68 -> Payback
+  -> Force Palm
+```
+
+Each indented line is `[if] [conditions] -> action` for that matchup, tried top to bottom.
+
+## If lines (divergences)
+
+An `if` line indented under a case applies only on the branch that came out of that case, and it is tried before everything else:
+
+```
+Masquerain vs Kubfu -> Gust
+  if me 1-21 -> switch Grotle            # right after Gust left Masquerain low
+  if flinched -> Gust
+  if Lopunny came in -> lopunny_phase
+  then Grotle vs Kubfu -> Razor Leaf     # then = if; with a matchup it can change the mons
+```
+
+`then:` opens a block of several. If lines don't nest: a multi-turn branch goes to a phase.
+
+## Phases (def)
+
+A `def` is a named group of cases. `-> name` hands over to it: its cases decide from there on (on that branch), and anything they
+don't cover falls through to the main cases.
+
+```
+Ponyta vs Combusken -> Bounce
+  if me 1-16 -> combusken_low
+
+def combusken_low:
+  Ponyta vs Combusken -> Stomp
+  Ponyta fainted vs Combusken -> send Timburr
+```
+
+## Steer (on purpose)
+
+A spot that no case covers is an **unplanned steer**: the checker lists it with how often fights reach it. `-> steer` marks a spot
+you will play by hand on purpose (a **planned steer**):
+
+```
+Timburr vs Scraggy if no Wake-Up Slap left -> steer
+```
+
+Both count as **coverage errors** when 0.1% of fights or more reach them. A finished line has none.
+
+## Trust blocks
+
+For a long grind that clearly works but would take pages of cases, tell the checker the result and how risky it is. The checker does
+not play the inside; it checks everything after it.
+
+```
+Torterra vs Kingdra -> trust kingdra_grind
+
+trust kingdra_grind:
+  plan: Growl to -2, Synthesis under about half, otherwise Seed Bomb
+  ends: Kingdra fainted, Torterra 60+, Torterra no item
+  risk: 0.1%
+```
+
+`ends:` must say which foe faints; anything you don't write stays as it was. Singles only.
+
+## Doubles
+
+Name both of our mons and both of theirs (`+` between them), and give one action per mon in the order written, separated by `|`.
+Targets go after `>`:
+
+```
+Combusken + Arcanine-Hisui vs Charizard-Mega-Y + Salazzle -> Detect | Rock Slide
+Combusken + Arcanine-Hisui vs Incineroar + none -> switch Rhyperior | Close Combat > Incineroar
+```
+
+`none` is an empty slot; `-` is "nothing to choose" in that slot. Doubles (and very branchy singles) are checked by sampling many
+fights, so their numbers have an error bar.
+
+## Gauntlets
+
+Several fights in a row with no healing between them: one `trainer:` line per fight. Headers go above the second `trainer:`.
+
+```
+trainer: Winstrate Victor
+box: box.txt
+party: Masquerain, Togedemaru, Arcanine-Hisui@Cheri Berry, Torterra@Pecha Berry, Carracosta, Floatzel
+
+Masquerain vs Toucannon -> Air Slash
+...
+
+trainer: Winstrate Victoria
+Arcanine-Hisui vs Abomasnow -> Flamethrower
+...
+```
+
+Each fight starts from every way the previous one was won: HP, status, items and PP carry over.
+
+## Long lines
+
+Indent the rest of a statement deeper than its first line:
+
+```
+Medicham full + Golisopod full
+    vs Perrserker full + Meowstic full
+    -> Fake Out > Perrserker
+     | First Impression > Meowstic
+```
+
+## Cheat sheet
+
+```
+trainer: <name>              box: <file>          party: A@Item, B, ...
+start: A 120, B 60:brn       sacks: B             save: A Fake Out for X, Y        turns: 60
+
+A [HP] vs X [HP] [if c1, c2] -> Move | Move mega | switch B | send B | U-turn to B | steer | phase | trust name
+HP:    full | any | 40 | 20-45 | 30+ | fainted
+Turn:  first turn, flinched, X flinched, me crit, foe crit, A ate [Item], A came in
+Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|substitute|no item
+Stats: me|foe atk|def|spa|spd|spe +1  (exact; !0 = anything else)
+Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks
+PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready
+Negate: not / no.  Join: , or and.  No "or": write two cases.
+
+X vs Y:                      matchup block (indented "[if] cond -> action")
+  if ... -> ...              under a case: only on its branch, tried first
+def name:                    a phase; "-> name" goes there
+trust name:  plan: / ends: / risk:
+A + B vs X + Y -> Move > X | Move > Y          doubles
+```
+
+The full reference, with every edge case, is [docs/reference/checker.md](reference/checker.md) and the comment at the top of
+[tool/checker/line.js](../tool/checker/line.js).

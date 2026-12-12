@@ -1,0 +1,139 @@
+Grotle (M)
+Ability: Shell Armor
+Level: 21
+Jolly Nature
+IVs: 31 HP / 31 Atk / 30 Def / 27 SpA / 2 SpD / 31 Spe
+- Bite
+- Growl
+- Sand Tomb
+- Razor Leaf
+
+Timburr (M)
+Ability: Sheer Force
+Level: 21
+Relaxed Nature
+IVs: 8 HP / 23 Atk / 25 Def / 5 SpA / 24 SpD / 23 Spe
+- Wake-Up Slap
+- Rock Throw
+- Low Kick
+- Bide
+
+Roselia (M)
+Ability: Poison Point
+Level: 21
+Impish Nature
+IVs: 26 HP / 17 Atk / 13 Def / 10 SpA / 19 SpD / 22 Spe
+- Magical Leaf
+- Sludge
+- Worry Seed
+- Poison Powder
+
+Togedemaru (F)
+Ability: Iron Barbs
+Level: 21
+Jolly Nature
+IVs: 10 HP / 18 Atk / 30 Def / 11 SpA / 18 SpD / 12 Spe
+- Fake Out
+- Nuzzle
+- Metal Claw
+- Spark
+
+Chewtle (F)
+Ability: Strong Jaw
+Level: 21
+Adamant Nature
+IVs: 10 HP / 12 Atk / 11 Def / 9 SpA / 19 SpD / 23 Spe
+- Headbutt
+- Water Pulse
+- Bite
+- Ice Fang
+
+Remoraid (F)
+Ability: Hustle
+Level: 21
+Brave Nature
+IVs: 26 HP / 14 Atk / 4 Def / 9 SpA / 25 SpD / 2 Spe
+- Bubble Beam
+- Lock-On
+- Psybeam
+- Aurora Beam
+
+Fletchinder (F)
+Ability: Flame Body
+Level: 21
+Gentle Nature
+IVs: 5 HP / 5 Atk / 11 Def / 24 SpA / 12 SpD / 9 Spe
+- Tackle
+- Roost
+- Quick Attack
+- Aerial Ace
+
+Buizel (F)
+Ability: Water Veil
+Level: 21
+Brave Nature
+IVs: 21 HP / 5 Atk / 6 Def / 3 SpA / 11 SpD / 21 Spe
+- Aqua Jet
+- Water Pulse
+- Fake Out
+- Double Hit
+
+Masquerain (M)
+Ability: Intimidate
+Level: 22
+Careful Nature
+IVs: 16 HP / 21 Atk / 27 Def / 9 SpA / 3 SpD / 9 Spe
+- Gust
+- Quick Attack
+- Scary Face
+- Bubble Beam
+
+Paras (M)
+Ability: Effect Spore
+Level: 21
+Brave Nature
+IVs: 11 HP / 24 Atk / 18 Def / 16 SpA / 12 SpD / 0 Spe
+- Mega Drain
+- Stun Spore
+- Spore
+- Bug Bite
+
+Flaaffy (F)
+Ability: Static
+Level: 21
+Modest Nature
+IVs: 30 HP / 14 Atk / 28 Def / 6 SpA / 6 SpD / 0 Spe
+- Shock Wave
+- Thunder Wave
+- Growl
+- Cotton Spore
+
+Linoone-Galar (M)
+Ability: Gluttony
+Level: 21
+Naive Nature
+IVs: 10 HP / 2 Atk / 12 Def / 18 SpA / 22 SpD / 3 Spe
+- Headbutt
+- Baby-Doll Eyes
+- Rock Smash
+- Snarl
+
+Litleo (F)
+Ability: Unnerve
+Level: 21
+Quirky Nature
+IVs: 1 HP / 8 Atk / 28 Def / 20 SpA / 17 SpD / 20 Spe
+- Noble Roar
+- Incinerate
+- Echoed Voice
+- Headbutt
+
+Sealeo (F)
+Ability: Oblivious
+Level: 21
+Mild Nature
+IVs: 30 HP / 13 Atk / 30 Def / 16 SpA / 27 SpD / 9 Spe
+- Charm
+- Brine
+- Aurora Beam
+- Rollout

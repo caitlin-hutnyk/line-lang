@@ -1,0 +1,193 @@
+// Node-API entries of the native AI (docs/design/fast_engine.md phase 3). Registered by addon.cpp (registerAI). The dex loads once per process;
+// every entry is reentrant (worker threads call them concurrently; nothing here keeps state between calls except the read-only dex).
+//   aiLoad(aidexJsonPath)                                   -> true (throws on error)
+//   aiCalc(att, def, move, field: Float64Array, out: Float64Array(24))
+//        -> 0 = computed: out = [kind (1 number, 2 rolls), fixed, moveType, hits, moveCat, 0, 0, 0, rolls x16]; 1 = refused (aiWhy() says why)
+//        calc.calculate(gen, att, def, move, field) on packed calc objects (engine/js/aipack.js), for the calc's differential test
+//   aiWhy()                                                 -> the last refusal's reason on this thread
+#include <node_api.h>
+#include <string>
+#include <vector>
+#include <mutex>
+#include <unordered_map>
+#include <cstring>
+#include "hptrack.h"
+#include "pack.h"
+#include "aiscore.h"
+namespace ai { void initTables(); }
+
+using namespace ai;
+namespace {
+thread_local std::string WHY;
+napi_value str(napi_env env, const std::string& s) { napi_value r; napi_create_string_utf8(env, s.data(), s.size(), &r); return r; }
+std::string argStr(napi_env env, napi_value v) { size_t n = 0; napi_get_value_string_utf8(env, v, nullptr, 0, &n); std::string s(n, '\0'); napi_get_value_string_utf8(env, v, &s[0], n + 1, &n); return s; }
+double* f64(napi_env env, napi_value v, size_t* len) {
+  napi_typedarray_type t; size_t n = 0; void* data = nullptr; napi_value ab; size_t off = 0;
+  if (napi_get_typedarray_info(env, v, &t, &n, &data, &ab, &off) != napi_ok || t != napi_float64_array) return nullptr;
+  if (len) *len = n; return (double*)data;
+}
+napi_value retInt(napi_env env, int v) { napi_value r; napi_create_int32(env, v, &r); return r; }
+napi_value Load(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  std::string err; if (!loadDex(argStr(env, argv[0]), &err)) { napi_throw_error(env, nullptr, ("aiLoad: " + err).c_str()); return nullptr; }
+  initTables();
+  napi_value t; napi_get_boolean(env, true, &t); return t;
+}
+napi_value Why(napi_env env, napi_callback_info) { return str(env, WHY); }
+napi_value CalcE(napi_env env, napi_callback_info info) {
+  size_t argc = 5; napi_value argv[5]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  size_t n[5] = {0}; double* p[5]; for (int i = 0; i < 5; i++) { p[i] = f64(env, argv[i], &n[i]); if (!p[i]) { napi_throw_type_error(env, nullptr, "aiCalc: Float64Array arguments"); return nullptr; } }
+  if (n[0] < MON_N || n[1] < MON_N || n[2] < MOVE_N || n[3] < FIELD_N || n[4] < 24) { napi_throw_range_error(env, nullptr, "aiCalc: array sizes"); return nullptr; }
+  CMon a, d; CMove m; CField f; const char* e;
+  if ((e = monFromPack(p[0], a)) || (e = monFromPack(p[1], d)) || (e = moveFromPack(p[2], m)) || (e = fieldFromPack(p[3], f))) { WHY = e; return retInt(env, 1); }
+  Calc cx; CalcResult r = calculate(cx, a, d, m, f);
+  if (cx.bail) { WHY = cx.bail; return retInt(env, 1); }
+  double* o = p[4]; o[0] = r.kind; o[1] = r.fixed; o[2] = r.moveType; o[3] = r.hits; o[4] = r.moveCat; o[5] = o[6] = o[7] = 0;
+  for (int i = 0; i < 16; i++) o[8 + i] = r.damage[i];
+  return retInt(env, 0);
+}
+// aiViewDamage(att, def: Float64Array(VIEW_N), moveName, field: Float64Array(AFIELD_N), mode, lmf, out: Float64Array(24)[, staleAbility, postKO]) -> 0 computed, 1 refused, 2 null
+//   out = [min, max, crit, realZero, moveType, hits, minPct, maxPct, rolls x16]: ai.js viewDamage on packed views (its differential test)
+napi_value ViewDamageE(napi_env env, napi_callback_info info) {
+  size_t argc = 9; napi_value argv[9]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 7) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
+  size_t n0, n1, n3, n6; double* A = f64(env, argv[0], &n0); double* B = f64(env, argv[1], &n1); double* F = f64(env, argv[3], &n3); double* O = f64(env, argv[6], &n6);
+  if (!A || !B || !F || !O || n0 < VIEW_N || n1 < VIEW_N || n3 < AFIELD_N || n6 < 24) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
+  std::string mv = argStr(env, argv[2]); int32_t mode = 0; napi_get_value_int32(env, argv[4], &mode); bool lmf = false; napi_get_value_bool(env, argv[5], &lmf);
+  AMon a, d; AField f; const char* e;
+  if ((e = viewFromPack(A, a)) || (e = viewFromPack(B, d)) || (e = afieldFromPack(F, f))) { WHY = e; return retInt(env, 1); }
+  Bail b; VExtra x; x.lmf = lmf;
+  if (argc > 7) { int32_t sa = 0; napi_get_value_int32(env, argv[7], &sa); x.staleAbility = sa; }
+  if (argc > 8) { bool pk = false; napi_get_value_bool(env, argv[8], &pk); x.postKO = pk; }
+  DView r = viewDamage(b, a, d, mv, f, mode, x);
+  if (b.why) { WHY = b.why; return retInt(env, 1); }
+  if (!r.ok) return retInt(env, 2);
+  O[0] = r.min; O[1] = r.max; O[2] = r.crit; O[3] = r.realZero; O[4] = r.moveType; O[5] = r.hits; O[6] = r.minPct; O[7] = r.maxPct; for (int i = 0; i < 16; i++) O[8 + i] = r.rolls[i];
+  return retInt(env, 0);
+}
+// aiScoreMoves(ai, player: Float64Array(VIEW_N), state: Float64Array(STATE_N), out: Float64Array(OUT_N)) -> 0 computed, 1 refused
+//   out = [n, leaves, then per move: prob, lo, hi]: ai.js scoreMoves(ai, player, state) with state.exact (labels = the AI view's move names, in order)
+napi_value ScoreMovesE(napi_env env, napi_callback_info info) {
+  size_t argc = 4; napi_value argv[4]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  size_t n0, n1, n2, n3; double* A = f64(env, argv[0], &n0); double* B = f64(env, argv[1], &n1); double* S = f64(env, argv[2], &n2); double* O = f64(env, argv[3], &n3);
+  if (!A || !B || !S || !O || n0 < VIEW_N || n1 < VIEW_N || n2 < STATE_N || n3 < 16) { napi_throw_type_error(env, nullptr, "aiScoreMoves: arguments"); return nullptr; }
+  AMon a, p; SState st; const char* e;
+  if ((e = viewFromPack(A, a)) || (e = viewFromPack(B, p)) || (e = stateFromPack(S, st))) { WHY = e; return retInt(env, 1); }
+  Bail b; ScoreOut r; if (!scoreMovesExact(b, a, p, st, r)) { WHY = b.why ? b.why : "refused"; return retInt(env, 1); }
+  O[0] = r.n; O[1] = (double)r.leaves; for (int i = 0; i < r.n; i++) { O[2 + 3 * i] = r.probs[i]; O[3 + 3 * i] = r.lo[i]; O[4 + 3 * i] = r.hi[i]; }
+  return retInt(env, 0);
+}
+// aiSwitchIn(cands: Float64Array(n x VIEW_N), n, player: Float64Array(VIEW_N), field: Float64Array(AFIELD_N), opts: Float64Array(SWOPT_N), out: Float64Array(6))
+//   -> 0 computed: out[i] = P(candidate i is sent in) (probsByIndex); 1 refused. ai.js switchIn(candidates, player, opts) with opts.exact
+//   opts = [movedFirst (0 undefined, 1 'you', 2 'ai', 3 'none'), faintedAbility (ability id, 0 none), moldBreaker (0 off, 1 'player', 2 'candidate', 3 'move')]
+napi_value SwitchInE(napi_env env, napi_callback_info info) {
+  size_t argc = 6; napi_value argv[6]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  size_t nc = 0, np = 0, nf = 0, no = 0, nout = 0; int32_t n = 0;
+  double* C = f64(env, argv[0], &nc); napi_get_value_int32(env, argv[1], &n); double* P = f64(env, argv[2], &np); double* F = f64(env, argv[3], &nf);
+  double* Op = f64(env, argv[4], &no); double* O = f64(env, argv[5], &nout);
+  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 3 || nout < 6) { napi_throw_type_error(env, nullptr, "aiSwitchIn: arguments"); return nullptr; }
+  std::vector<AMon> cs(n); AMon p; SwOpts o; const char* e;
+  for (int i = 0; i < n; i++) if ((e = viewFromPack(C + (size_t)i * VIEW_N, cs[i]))) { WHY = e; return retInt(env, 1); }
+  if ((e = viewFromPack(P, p)) || (e = afieldFromPack(F, o.f))) { WHY = e; return retInt(env, 1); }
+  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2];
+  Bail b; SwOut r; if (!switchInExact(b, cs, p, o, r)) { WHY = b.why ? b.why : "refused"; return retInt(env, 1); }
+  for (int i = 0; i < 6; i++) O[i] = i < n ? r.byIndex[i] : 0;
+  return retInt(env, 0);
+}
+// ---------------------------------------------------------------- the HP box store: answers by their inputs with the views' HP masked
+// An answer computed with an HP tracker is the answer for every HP vector in its box (hptrack.h). The store keeps, per input (all of its
+// packed floats except the views' HP, compared bit for bit), the answers and their boxes; a lookup returns an answer whose box holds the HPs.
+// One store per process (every worker thread), behind a mutex.
+struct BoxEntry { int ns; int lo[HP_SOURCES], hi[HP_SOURCES]; double out[16]; };
+struct BoxGroup { std::vector<double> key; std::vector<BoxEntry> entries; };
+struct BoxStore { std::mutex mu; std::unordered_map<uint64_t, std::vector<BoxGroup>> map; size_t entries = 0, bytes = 0; double lookups = 0, hits = 0, stores = 0, clears = 0; };
+constexpr size_t BOXBYTES = 256u << 20;   // per store: cleared past 400k answers or ~256 MB (bytes: the entries, keys and groups, roughly)
+BoxStore BOXM, BOXS;
+uint64_t fnv(const std::vector<double>& k) { uint64_t h = 1469598103934665603ull; const unsigned char* p = (const unsigned char*)k.data(); for (size_t i = 0; i < k.size() * 8; i++) { h ^= p[i]; h *= 1099511628211ull; } return h; }
+// a hit: the entry's answer into out (n values) and its box into box; false: none
+bool boxGet(BoxStore& S, const std::vector<double>& key, const int* hp, int ns, double* out, int n, int* box) {
+  const uint64_t h = fnv(key); std::lock_guard<std::mutex> g(S.mu); S.lookups++;
+  auto it = S.map.find(h); if (it == S.map.end()) return false;
+  for (BoxGroup& G : it->second) { if (G.key.size() != key.size() || std::memcmp(G.key.data(), key.data(), key.size() * 8)) continue;
+    for (const BoxEntry& e : G.entries) { if (e.ns != ns) continue; bool in = true; for (int s = 0; s < ns && in; s++) in = hp[s] >= e.lo[s] && hp[s] <= e.hi[s];
+      if (!in) continue; for (int i = 0; i < n; i++) out[i] = e.out[i]; for (int s = 0; s < ns; s++) { box[2 * s] = e.lo[s]; box[2 * s + 1] = e.hi[s]; } S.hits++; return true; }
+    return false; }
+  return false;
+}
+void boxPut(BoxStore& S, const std::vector<double>& key, const HPTrack& T, int ns, const double* out, int n) {
+  const uint64_t h = fnv(key); std::lock_guard<std::mutex> g(S.mu);
+  if (S.entries > 400000 || S.bytes > BOXBYTES) { S.map.clear(); S.entries = 0; S.bytes = 0; S.clears++; }
+  std::vector<BoxGroup>& v = S.map[h]; BoxGroup* G = nullptr;
+  for (BoxGroup& x : v) if (x.key.size() == key.size() && !std::memcmp(x.key.data(), key.data(), key.size() * 8)) { G = &x; break; }
+  if (!G) { v.push_back(BoxGroup{key, {}}); G = &v.back(); S.bytes += sizeof(BoxGroup) + key.size() * sizeof(double) + 32; }
+  BoxEntry e; e.ns = ns; for (int s = 0; s < ns; s++) { e.lo[s] = T.lo[s]; e.hi[s] = T.hi[s]; } for (int i = 0; i < n && i < 16; i++) e.out[i] = out[i];
+  G->entries.push_back(e); S.entries++; S.stores++; S.bytes += sizeof(BoxEntry);
+}
+// the tracker's start for an input view: [1, maxHP] for a live HP within it, else the point
+void trackInit(HPTrack& T, int s, const AMon& p) { const int hp = p.c.hp_, mx = p.maxHP(); if (hp >= 1 && hp <= mx) { T.lo[s] = 1; T.hi[s] = mx; } else { T.lo[s] = T.hi[s] = hp; } }
+struct TrackScope { HPTrack* prev; TrackScope(HPTrack* t) : prev(HPT) { HPT = t; } ~TrackScope() { HPT = prev; } };
+// aiScoreMovesBox(ai, player, state, out: Float64Array(24), flags) -> 0 computed, 3 found in the store, 1 refused
+//   out[0..15] as aiScoreMoves; out[16..19] = the HP box (AI view lo, hi; player view lo, hi). flags & 1: look up / store (else compute only)
+napi_value ScoreMovesBoxE(napi_env env, napi_callback_info info) {
+  size_t argc = 5; napi_value argv[5]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  size_t n0, n1, n2, n3; double* A = f64(env, argv[0], &n0); double* B = f64(env, argv[1], &n1); double* S = f64(env, argv[2], &n2); double* O = f64(env, argv[3], &n3);
+  int32_t flags = 0; if (argc > 4) napi_get_value_int32(env, argv[4], &flags);
+  if (!A || !B || !S || !O || n0 < VIEW_N || n1 < VIEW_N || n2 < STATE_N || n3 < 20) { napi_throw_type_error(env, nullptr, "aiScoreMovesBox: arguments"); return nullptr; }
+  AMon a, p; SState st; const char* e;
+  if ((e = viewFromPack(A, a, 0)) || (e = viewFromPack(B, p, 1)) || (e = stateFromPack(S, st))) { WHY = e; return retInt(env, 1); }
+  std::vector<double> key; const int hp[2] = {a.c.hp_, p.c.hp_};
+  if (flags & 1) { key.assign(A, A + VIEW_N); key.insert(key.end(), B, B + VIEW_N); key.insert(key.end(), S, S + STATE_N); key[30] = 0; key[VIEW_N + 30] = 0;
+    int box[4]; if (boxGet(BOXM, key, hp, 2, O, 16, box)) { for (int i = 0; i < 4; i++) O[16 + i] = box[i]; return retInt(env, 3); } }
+  HPTrack T; trackInit(T, 0, a); trackInit(T, 1, p);
+  Bail b; ScoreOut r; bool ok; { TrackScope ts(&T); ok = scoreMovesExact(b, a, p, st, r); }
+  if (!ok) { WHY = b.why ? b.why : "refused"; return retInt(env, 1); }
+  for (int i = 0; i < 16; i++) O[i] = 0;
+  O[0] = r.n; O[1] = (double)r.leaves; for (int i = 0; i < r.n; i++) { O[2 + 3 * i] = r.probs[i]; O[3 + 3 * i] = r.lo[i]; O[4 + 3 * i] = r.hi[i]; }
+  O[16] = T.lo[0]; O[17] = T.hi[0]; O[18] = T.lo[1]; O[19] = T.hi[1];
+  if (flags & 1) boxPut(BOXM, key, T, 2, O, 16);
+  return retInt(env, 0);
+}
+// aiSwitchInBox(cands: Float64Array(n x VIEW_N), n, player, field, opts, out: Float64Array(24), flags) -> 0 computed, 3 found, 1 refused
+//   out[0..5] = probsByIndex; out[8 + 2s], out[9 + 2s] = the HP box of source s (the candidates 0..n-1, then the player at s = n)
+napi_value SwitchInBoxE(napi_env env, napi_callback_info info) {
+  size_t argc = 7; napi_value argv[7]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  size_t nc = 0, np = 0, nf = 0, no = 0, nout = 0; int32_t n = 0, flags = 0;
+  double* C = f64(env, argv[0], &nc); napi_get_value_int32(env, argv[1], &n); double* P = f64(env, argv[2], &np); double* F = f64(env, argv[3], &nf);
+  double* Op = f64(env, argv[4], &no); double* O = f64(env, argv[5], &nout); if (argc > 6) napi_get_value_int32(env, argv[6], &flags);
+  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 3 || nout < 24) { napi_throw_type_error(env, nullptr, "aiSwitchInBox: arguments"); return nullptr; }
+  std::vector<AMon> cs(n); AMon p; SwOpts o; const char* e;
+  for (int i = 0; i < n; i++) if ((e = viewFromPack(C + (size_t)i * VIEW_N, cs[i], i))) { WHY = e; return retInt(env, 1); }
+  if ((e = viewFromPack(P, p, n)) || (e = afieldFromPack(F, o.f))) { WHY = e; return retInt(env, 1); }
+  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2];
+  std::vector<double> key; int hp[HP_SOURCES]; for (int i = 0; i < n; i++) hp[i] = cs[i].c.hp_; hp[n] = p.c.hp_;
+  if (flags & 1) { key.assign(C, C + (size_t)n * VIEW_N); for (int i = 0; i < n; i++) key[(size_t)i * VIEW_N + 30] = 0; key.insert(key.end(), P, P + VIEW_N); key[(size_t)n * VIEW_N + 30] = 0;
+    key.insert(key.end(), F, F + AFIELD_N); key.insert(key.end(), Op, Op + 3); key.push_back(n);
+    int box[2 * HP_SOURCES]; double tmp[16]; if (boxGet(BOXS, key, hp, n + 1, tmp, 6, box)) { for (int i = 0; i < 6; i++) O[i] = tmp[i]; for (int s = 0; s <= n; s++) { O[8 + 2 * s] = box[2 * s]; O[9 + 2 * s] = box[2 * s + 1]; } return retInt(env, 3); } }
+  HPTrack T; for (int i = 0; i < n; i++) trackInit(T, i, cs[i]); trackInit(T, n, p);
+  Bail b; SwOut r; bool ok; { TrackScope ts(&T); ok = switchInExact(b, cs, p, o, r); }
+  if (!ok) { WHY = b.why ? b.why : "refused"; return retInt(env, 1); }
+  for (int i = 0; i < 6; i++) O[i] = i < n ? r.byIndex[i] : 0;
+  for (int s = 0; s <= n; s++) { O[8 + 2 * s] = T.lo[s]; O[9 + 2 * s] = T.hi[s]; }
+  if (flags & 1) boxPut(BOXS, key, T, n + 1, O, 6);
+  return retInt(env, 0);
+}
+// aiBoxInfo(out: Float64Array(10)) -> [M lookups, hits, stores, entries, clears, S lookups, hits, stores, entries, clears]; aiBoxClear()
+napi_value BoxInfoE(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr); size_t n = 0; double* O = f64(env, argv[0], &n);
+  if (!O || n < 10) { napi_throw_type_error(env, nullptr, "aiBoxInfo: arguments"); return nullptr; }
+  BoxStore* SS[2] = {&BOXM, &BOXS}; for (int k = 0; k < 2; k++) { std::lock_guard<std::mutex> g(SS[k]->mu); O[5 * k] = SS[k]->lookups; O[5 * k + 1] = SS[k]->hits; O[5 * k + 2] = SS[k]->stores; O[5 * k + 3] = (double)SS[k]->entries; O[5 * k + 4] = SS[k]->clears; }
+  return retInt(env, 0);
+}
+napi_value BoxClearE(napi_env env, napi_callback_info) { BoxStore* SS[2] = {&BOXM, &BOXS}; for (BoxStore* S : SS) { std::lock_guard<std::mutex> g(S->mu); S->map.clear(); S->entries = 0; S->bytes = 0; } return retInt(env, 0); }
+// the two stores' bytes (process-wide), for the server's memory guard
+napi_value BoxMemE(napi_env env, napi_callback_info) { size_t b = 0; BoxStore* SS[2] = {&BOXM, &BOXS}; for (BoxStore* S : SS) { std::lock_guard<std::mutex> g(S->mu); b += S->bytes; } napi_value r; napi_create_double(env, (double)b, &r); return r; }
+}  // namespace
+void registerAI(napi_env env, napi_value exports) {
+  napi_property_descriptor d[] = {{"aiLoad", nullptr, Load, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiCalc", nullptr, CalcE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiWhy", nullptr, Why, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiViewDamage", nullptr, ViewDamageE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiScoreMoves", nullptr, ScoreMovesE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiSwitchIn", nullptr, SwitchInE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiScoreMovesBox", nullptr, ScoreMovesBoxE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiSwitchInBox", nullptr, SwitchInBoxE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiBoxInfo", nullptr, BoxInfoE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBoxClear", nullptr, BoxClearE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiBoxMem", nullptr, BoxMemE, nullptr, nullptr, nullptr, napi_default, nullptr}};
+  napi_define_properties(env, exports, sizeof d / sizeof d[0], d);
+}

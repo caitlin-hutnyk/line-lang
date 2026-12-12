@@ -1,0 +1,1 @@
+PLAN ERROR line 56: write a send-in as "Octillery fainted vs Carracosta -> send Hitmonlee", not with "if Octillery fainted"

@@ -1,0 +1,238 @@
+'use strict';
+
+/*
+ * One turn of a path through the branch tree, in words a player reads.
+ *
+ * The checker words an outcome for itself, in one line of short pieces (tool/checker/tree.js, sayBeats):
+ *
+ *   Kubfu Mega Punch 17-21; Masquerain Oran Berry +10; Masquerain Gust 32-38; Kubfu faints; Lopunny comes in
+ *
+ * and, next to it, what the AI could pick at that point (`node.ai`) and the causes it knows (`edge.events`: "Spark paralysis (30%)",
+ * "Brawly sends Lopunny"). This turns them into one line per thing that happened, in the order it happened:
+ *
+ *   Kubfu: Mega Punch (50%; Zen Headbutt 47%, Sucker Punch 3%), 17-21
+ *   Masquerain eats its Oran Berry, +10 HP
+ *   Masquerain: Gust, 32-38
+ *   Kubfu faints. Brawly sends Lopunny.
+ *
+ * Every line is a list of parts ({text, tone}) so the panel can colour a faint without parsing words again. A piece of the checker's
+ * wording this does not know is kept as it is (a sentence of its own), so a checker that words something new never loses it.
+ *
+ * Pure functions over the tree of `prove --tree --json` (schema line-tree/1).
+ */
+
+const STAT_WORDS = { atk: 'Atk', def: 'Def', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'Accuracy', evasion: 'Evasion' };
+const MAIN_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
+const STATUS_WORDS = { par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen' };
+const CURE_WORDS = { par: 'paralysis', brn: 'its burn', psn: 'poison', tox: 'poison', frz: 'freezing', slp: 'sleep' };
+const CHIP_CAUSES = { psn: 'poison', tox: 'poison', brn: 'its burn' };
+/** The status a secondary effect of a move ("Spark paralysis (30%)") is told with, in the checker's wording of the status. */
+const EFFECT_KINDS = { paralysis: 'par', flinch: 'flinch', freeze: 'frz', burn: 'brn', poison: 'psn', sleep: 'slp' };
+
+const signed = number => (number > 0 ? `+${number}` : String(number));
+
+/** "Atk -2", "+1 all stats", "Atk +1, Def +1": the given (stat, stage) pairs, as the stages are after the change. */
+const stagesText = pairs => {
+  const byStat = new Map(pairs);
+  const main = MAIN_STATS.map(stat => byStat.get(stat));
+  const words = pairs.filter(([stat]) => !MAIN_STATS.includes(stat)).map(([stat, stage]) => `${STAT_WORDS[stat] || stat} ${signed(stage)}`);
+  if (main.every(stage => stage !== undefined) && main.every(stage => stage === main[0])) return [`${signed(main[0])} all stats`, ...words].join(', ');
+  return pairs.map(([stat, stage]) => `${STAT_WORDS[stat] || stat} ${signed(stage)}`).join(', ');
+};
+
+/** The HP of a side as the header says it: nothing when full, "fainted", "39-45 HP". */
+const hpWords = (range, max) => {
+  if (!Array.isArray(range)) return '';
+  const [low, high] = range;
+  if (high <= 0) return 'fainted';
+  if (low === high && low === max) return '';
+  return `${low === high ? low : `${low}-${high}`} HP`;
+};
+
+/** One side of the matchup: the mon, its HP when it is not full, and its status and stat stages ("paralyzed, Atk -1"). */
+const sideOf = (tree, side) => {
+  if (!side) return { name: '', hp: '', extras: '' };
+  const stages = Object.entries(side.boosts || {}).filter(([, stage]) => stage);
+  const extras = [side.status ? STATUS_WORDS[side.status] || side.status : '', stages.length ? stagesText(stages) : ''].filter(Boolean).join(', ');
+  return { name: side.name, hp: hpWords(side.hp, side.max || (tree.maxhp && tree.maxhp[side.mon]) || 0), extras };
+};
+
+const percentWords = fraction => {
+  const percent = 100 * fraction;
+  if (percent >= 10) return `${Math.round(percent)}%`;
+  if (percent >= 0.1) return `${+percent.toFixed(1)}%`;
+  return '<0.1%';
+};
+
+/** The chance of this outcome at this point, when it is below 99%: the number the panel shows at the end of the turn. */
+const chanceOf = (node, edge) => {
+  if (!(node.p > 0)) return null;
+  const fraction = edge.p / node.p;
+  return fraction < 0.99 ? { value: fraction, text: percentWords(fraction) } : null;
+};
+
+/** "84%; Psycho Cut 16%": how likely the foe's pick was, and what else it could have been; null when the pick was certain (or is not known). */
+const oddsOf = (move, picks) => {
+  const chosen = picks.find(pick => pick.move === move);
+  // (a pick of 97% or more is as good as certain: its odds say nothing)
+  if (!chosen || chosen.p >= 0.97) return null;
+  const share = value => (value < 0.01 ? '<1%' : `${Math.round(100 * value)}%`);
+  const others = picks
+    .filter(pick => pick.move !== move && pick.p >= 0.01)
+    .sort((left, right) => right.p - left.p)
+    .slice(0, 3);
+  return `${share(chosen.p)}${others.length ? `; ${others.map(pick => `${pick.move} ${share(pick.p)}`).join(', ')}` : ''}`;
+};
+
+/** The secondary effects the edge's events name ("Spark paralysis (30%)", "Effect Spore sleep"), by effect, in the order they come. */
+const effectCauses = events => {
+  const causes = new Map();
+  for (const event of events || []) {
+    const match = /^(.+?) (paralysis|flinch|freeze|burn|poison|sleep)(?: \((\d+(?:\.\d+)?)%\))?$/.exec(String(event));
+    if (!match) continue;
+    const kind = EFFECT_KINDS[match[2]];
+    causes.set(kind, [...(causes.get(kind) || []), `${match[1]}${match[3] ? `, ${match[3]}%` : ''}`]);
+  }
+  return causes;
+};
+
+const MOVE_TAIL = new RegExp(
+  String.raw`^(.+?)(?:\s+(misses|fails)|\s+(\d+(?:-\d+)?(?:\s+crit)?(?:,\s*\d+(?:-\d+)?(?:\s+crit)?)*(?:\s+x\d+)?))?(?:\s+\(([^()]*)\))?(?:\s+\[([^\]]*)\])?$`
+);
+const EFFECT_ITEM = /^(?:(.+?) )?(atk|def|spa|spd|spe|accuracy|evasion) ([+-]\d+)$/;
+
+/**
+ * The turn: both sides as the header says them, one entry per thing that happened (`events`: lists of {text, tone}), and how likely this
+ * outcome is at this point.
+ * @param {object} tree  the tree JSON (names, ours, maxhp, trainer)
+ * @param {object} node  the decision point the turn starts at
+ * @param {object} edge  the outcome the path takes from it
+ */
+const describeTurn = (tree, node, edge) => {
+  const names = tree.names || [];
+  const ours = new Set(names.slice(0, tree.ours || 0));
+  const longestFirst = [...names].sort((left, right) => right.length - left.length);
+  const picks = Array.isArray(node.ai) ? node.ai : [];
+  const causes = effectCauses(edge.events);
+  let trainer = '';
+  for (const event of edge.events || []) {
+    const match = /^(.+) sends .+$/.exec(String(event));
+    if (match) trainer = match[1];
+  }
+  if (!trainer) trainer = String(tree.trainer || '').replace(/^(?:Gym )?Leader\s+/i, '').trim() || 'The trainer';
+
+  // the stat stages as they are during the turn, so that "Baby-Doll Eyes (Solrock atk -1)" can say where Solrock's Attack ends up
+  const stages = new Map();
+  for (const side of [node.me, node.foe]) {
+    if (side) for (const [stat, stage] of Object.entries(side.boosts || {})) stages.set(`${side.name}|${stat}`, stage);
+  }
+  const raise = (name, stat, delta) => {
+    const next = (stages.get(`${name}|${stat}`) || 0) + delta;
+    stages.set(`${name}|${stat}`, next);
+    return next;
+  };
+
+  /** The effects of a move or a stand-alone stat change as words: "Solrock Atk -2" (a named mon) or "Speed +1" (the mover itself). */
+  const effectWords = (mover, list) => {
+    const groups = new Map();
+    for (const item of list) {
+      const match = EFFECT_ITEM.exec(item.trim());
+      if (!match) return null;
+      const who = match[1] || mover;
+      const stage = raise(who, match[2], Number(match[3]));
+      groups.set(who, [...(groups.get(who) || []), [match[2], stage]]);
+    }
+    return [...groups.entries()].map(([who, pairs]) => `${who === mover ? '' : `${who} `}${stagesText(pairs)}`).join(', ');
+  };
+
+  const events = [];
+  const say = (text, tone = '', extra = {}) => events.push({ kind: extra.kind || 'text', who: extra.who || null, parts: [{ text, ...(tone ? { tone } : {}) }] });
+  const because = kind => {
+    const list = causes.get(kind);
+    return list && list.length ? ` (${list.shift()})` : '';
+  };
+
+  for (const segment of String(edge.text || '').split(';').map(part => part.trim()).filter(Boolean)) {
+    const lead = longestFirst.find(name => segment.startsWith(`${name} `));
+    if (!lead) {
+      say(/^miss$/.test(segment) ? 'It misses.' : `${segment.charAt(0).toUpperCase()}${segment.slice(1)}${/[.!?]$/.test(segment) ? '' : '.'}`);
+      continue;
+    }
+    const who = lead;
+    const rest = segment.slice(lead.length).trim();
+    let match;
+    if (rest === 'comes in') {
+      const previous = events[events.length - 1];
+      if (ours.has(who)) {
+        const afterFaint = Boolean(previous) && previous.kind === 'faint' && ours.has(previous.who);
+        say(afterFaint || node.forced ? `You send ${who}.` : `You switch to ${who}.`, '', { kind: 'send', who });
+      } else say(`${trainer} sends ${who}.`, '', { kind: 'send', who });
+    } else if (rest === 'faints') say(`${who} faints.`, 'faint', { kind: 'faint', who });
+    else if (rest === 'flinches') say(`${who} flinches${because('flinch')}.`);
+    else if (rest === 'is asleep') say(`${who} is asleep.`);
+    else if (rest === 'is fully paralyzed') say(`${who} is fully paralyzed.`);
+    else if (rest === 'is frozen') say(`${who} is frozen.`);
+    else if (rest === 'must recharge') say(`${who} must recharge.`);
+    else if ((match = /^can't move \((.+)\)$/.exec(rest))) say(`${who} can't move (${match[1]}).`);
+    else if (rest === 'wakes up') say(`${who} wakes up.`);
+    else if ((match = /^cured of (\S+)$/.exec(rest))) say(`${who} is cured of ${CURE_WORDS[match[1]] || match[1]}.`);
+    else if (Object.values(STATUS_WORDS).includes(rest)) {
+      const kind = Object.keys(STATUS_WORDS).find(key => STATUS_WORDS[key] === rest);
+      const cause = because(kind === 'tox' ? 'psn' : kind);
+      say(rest === 'asleep' ? `${who} falls asleep${cause}.` : `${who} is ${rest}${cause}.`);
+    } else if ((match = /^takes (\d+)$/.exec(rest))) say(`${who} takes ${match[1]} damage.`);
+    else if ((match = /^([-+])(\d+)(?: \((.+)\))?$/.exec(rest))) {
+      const from = match[3] ? ` (${CHIP_CAUSES[match[3]] || match[3]})` : '';
+      say(match[1] === '-' ? `${who} loses ${match[2]} HP${from}.` : `${who} regains ${match[2]} HP${from}.`);
+    } else if ((match = /^(.+?) \+(\d+)$/.exec(rest)) && !STAT_WORDS[match[1]]) {
+      if (/Berry$/.test(match[1])) say(`${who} eats its ${match[1]}, +${match[2]} HP`);
+      else if (match[1] === 'drain') say(`${who} drains ${match[2]} HP.`);
+      else say(`${who} regains ${match[2]} HP (${match[1]}).`);
+    } else if (EFFECT_ITEM.test(rest)) {
+      const words = effectWords(who, [rest]);
+      say(`${who}: ${words}.`);
+    } else if (/^[A-Z0-9]/.test(rest) && (match = MOVE_TAIL.exec(rest))) {
+      const [, move, failure, hits, effects, notes] = match;
+      const entries = hits ? hits.replace(/\s+x\d+$/, '').split(/,\s*/) : [];
+      const repeat = hits && /\s+x(\d+)$/.exec(hits) ? ` x${/\s+x(\d+)$/.exec(hits)[1]}` : '';
+      const allCrit = entries.length > 0 && entries.every(entry => /\scrit$/.test(entry));
+      const damage = entries.map(entry => (allCrit ? entry.replace(/\s+crit$/, '') : entry.replace(/\s+crit$/, ' (crit)')));
+      const marks = [];
+      if (allCrit) marks.push('(crit)');
+      const odds = ours.has(who) ? null : oddsOf(move, picks);
+      if (odds) marks.push(`(${odds})`);
+      let line = `${who}: ${move}${marks.length ? ` ${marks.join(' ')}` : ''}`;
+      if (failure) line += `, ${failure}`;
+      else if (damage.length) line += `, ${damage.join(', ')}${repeat}`;
+      if (effects) {
+        const words = effectWords(who, effects.split(/,\s*/));
+        line += words ? `, ${words}` : ` (${effects})`;
+      }
+      say(line, '', { kind: 'move', who });
+      for (const note of (notes || '').split(/,\s*/).filter(Boolean)) {
+        const item = longestFirst.find(name => note.startsWith(`${name} `));
+        const held = item ? note.slice(item.length).trim() : note;
+        // an item that went off (Eject Button, Focus Sash); a berry that was not eaten is said by the faint that follows
+        if (!/Berry$/.test(held)) say(`${item ? `${item}'s ` : ''}${held} goes off.`);
+      }
+    } else say(`${segment}${/[.!?]$/.test(segment) ? '' : '.'}`);
+  }
+
+  // a faint and the send-in that follows it are one line: "Bisharp faints. Roxanne sends Solrock."
+  const lines = [];
+  for (const event of events) {
+    const last = lines[lines.length - 1];
+    if (last && last.kind === 'faint' && event.kind === 'send') last.parts.push({ text: ` ${event.parts[0].text}` });
+    else lines.push({ ...event, parts: [...event.parts] });
+  }
+  const chance = chanceOf(node, edge);
+  return {
+    us: sideOf(tree, node.me),
+    them: sideOf(tree, node.foe),
+    events: lines.map(line => ({ kind: line.kind, parts: line.parts })),
+    chance: chance ? chance.value : null,
+    chanceText: chance ? chance.text : ''
+  };
+};
+
+module.exports = { describeTurn, stagesText, hpWords, percentWords };

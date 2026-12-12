@@ -1,0 +1,26 @@
+trainer: Aqua Admin Matt Aqua Hideout
+box: tool/checker/plans/matt_box.txt
+party: Araquanid, Kingdra@Sitrus Berry, Primarina@Sitrus Berry, Pyroar@Silk Scarf, Krookodile@Soft Sand, Golisopod@Silver Powder
+start: Primarina 214, Krookodile 214, Golisopod 198
+sacks: Kingdra, Pyroar
+
+Araquanid any vs Mamoswine any if no web -> Sticky Web
+Araquanid any vs Mamoswine any if web -> Liquidation
+Araquanid any vs Dracovish any -> switch Kingdra
+Araquanid fainted vs Dracovish any -> send Kingdra
+Kingdra any vs Dracovish any -> Dragon Pulse
+Kingdra any vs Dragapult any -> switch Primarina
+Primarina any vs Dragapult any -> Moonblast
+Primarina any vs Kartana any -> switch Kingdra
+Kingdra any vs Kartana any -> Dragon Pulse
+Kingdra fainted vs Kartana any -> send Pyroar
+Pyroar any vs Kartana any -> Flamethrower
+Pyroar any vs Raikou any -> switch Primarina
+Kingdra any vs Raikou any -> switch Primarina
+Primarina any vs Raikou any -> switch Krookodile
+Krookodile any vs Raikou any -> Earthquake
+Krookodile any vs Gyarados any -> switch Golisopod
+Golisopod any vs Gyarados any -> send Pyroar
+Pyroar any vs Gyarados any -> Hyper Voice
+Pyroar fainted vs Gyarados any -> send Golisopod
+Golisopod any vs Gyarados any if first turn -> First Impression

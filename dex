@@ -1,0 +1,6 @@
+#!/bin/sh
+# ./dex trainer <name> | find <text> | move <name>: Run & Bun lookups from the checker's own data (tool/dex.js)
+d=$(cd "$(dirname "$0")" && pwd); n=node
+for c in "$d/tools/node/bin/node" "$d/tools/node/node.exe" "$d/tools/node/bin/node.exe"; do [ -f "$c" ] && { n="$c"; break; }; done
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) d=$(cygpath -m "$d") ;; esac
+exec "$n" "$d/tool/dex.js" "$@"

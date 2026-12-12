@@ -1,0 +1,2 @@
+PLAN ERROR line 30: dead isn't part of Line any more: write "Seadra fainted"
+PLAN ERROR line 57: dead isn't part of Line any more: write "Octillery fainted"

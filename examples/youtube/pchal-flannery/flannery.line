@@ -1,0 +1,31 @@
+# pChal vs Leader Flannery (Lavaridge Gym): a double battle in permanent sun
+# Video: https://www.youtube.com/watch?v=JzD9Uc7bRK0
+# Protect bait. The AI refills each of its slots by looking at OUR mon across from it, so the bait sits on the left
+# and decides every send-in while Arcanine Rock Slides from the right. An under-levelled Combusken with Detect baits
+# both leads; Carracosta then baits Entei's Solar Beam and Marowak into Protect, and Arcanine double-kills twice.
+
+trainer: Leader Flannery
+box: box.txt
+party: Combusken@Everstone, Arcanine-Hisui@Hard Stone, Carracosta@Sitrus Berry, Rhyperior
+
+# Turn 1: both leads go for Combusken, Detect blocks them; Rock Slide kills Charizard and leaves Salazzle on its Sash
+Combusken + Arcanine-Hisui vs Charizard-Mega-Y + Salazzle -> Detect | Rock Slide
+
+# Turn 2: Carracosta takes the hits meant for Combusken; Rock Slide kills Talonflame and Salazzle
+Combusken + Arcanine-Hisui vs Talonflame + Salazzle -> switch Carracosta | Rock Slide
+
+# Turns 3-4: Carracosta Protects (Entei's Solar Beam and Marowak both target it), then Combusken comes back in on
+# the Solar Beam (resisted) while Rock Slide kills both
+Carracosta + Arcanine-Hisui vs Entei + Marowak-Alola if Protect ready -> Protect | Rock Slide
+Carracosta + Arcanine-Hisui vs Entei + Marowak-Alola -> switch Combusken | Rock Slide
+
+# Turns 5-7: Incineroar alone. Detect, then Rhyperior takes the hit while Close Combat finishes it
+Combusken + Arcanine-Hisui vs Incineroar + none if Detect ready -> Detect | Close Combat > Incineroar
+Combusken + Arcanine-Hisui vs Incineroar + none -> switch Rhyperior | Close Combat > Incineroar
+Rhyperior + Arcanine-Hisui vs Incineroar + none -> Stone Edge > Incineroar | Extreme Speed > Incineroar
+
+# If a Rock Slide crit kills Marowak early, Incineroar comes in beside Entei: same idea, Rock Slide until Entei falls
+Carracosta + Arcanine-Hisui vs Entei + Incineroar -> switch Combusken | Rock Slide
+Combusken + Arcanine-Hisui vs Entei + Incineroar if Detect ready -> Detect | Rock Slide
+Combusken + Arcanine-Hisui vs Entei + Incineroar -> switch Rhyperior | Rock Slide
+Rhyperior + Arcanine-Hisui vs Entei + Incineroar -> Stone Edge > Entei | Rock Slide

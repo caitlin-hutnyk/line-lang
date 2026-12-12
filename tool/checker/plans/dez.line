@@ -1,0 +1,12 @@
+trainer: Young Couple Dez And Luke
+box: tool/checker/plans/dez_box.txt
+party: Medicham, Golisopod, Gyarados, Barraskewda@Mystic Water, Conkeldurr, Corviknight
+start: Conkeldurr 254:brn
+
+Medicham full + Golisopod full vs Perrserker full + Meowstic full -> Fake Out > Perrserker | First Impression > Meowstic
+Medicham full + Golisopod full vs Perrserker any + Arcanine full -> Detect | switch Barraskewda
+Medicham full + Barraskewda full vs Perrserker any + Arcanine any -> switch Gyarados | Liquidation > Arcanine
+Gyarados any + Barraskewda any vs Perrserker any + Smeargle any -> Waterfall > Perrserker | Close Combat > Smeargle
+Gyarados any + Barraskewda any vs Perrserker any + Raticate-Alola any -> switch Medicham | switch Conkeldurr
+Medicham any + Conkeldurr any vs Perrserker any + Raticate-Alola any -> Fake Out > Raticate-Alola | Hammer Arm > Raticate-Alola
+Medicham any + Conkeldurr any vs Perrserker any + none -> Detect | Hammer Arm > Perrserker

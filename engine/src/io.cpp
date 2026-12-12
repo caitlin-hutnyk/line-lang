@@ -1,0 +1,199 @@
+// State <-> JSON. The format is produced from a live @pkmn/sim battle by engine/js/convert.js and compared field by field by engine/js/diff.js.
+#include <algorithm>
+#include "core.h"
+#include "json.h"
+
+namespace rnb {
+using json::Value;
+static int idx(const std::vector<std::string>& ids, const std::string& id) { if (id.empty()) return 0; auto it = std::lower_bound(ids.begin(), ids.end(), id); return (it != ids.end() && *it == id) ? (int)(it - ids.begin()) + 1 : -1; }
+static std::string nameOf(const std::vector<std::string>& ids, int i) { return i <= 0 ? "" : ids[i - 1]; }
+static Vid vidOf(const std::string& id) { int c = idx(DEX.condIds, id); if (c > 0) return (Vid)c; int m = idx(DEX.moveIds, id); if (m > 0) return (Vid)(VMOVE | m); return 0; }
+static std::string vidName(Vid v) { return (v & VMOVE) ? nameOf(DEX.moveIds, v & ~VMOVE) : nameOf(DEX.condIds, v); }
+static std::string effKeyOut(EffRef e) { return e.none() ? "" : effKey(e); }
+static EffRef effFromKey(const std::string& k) {
+  if (k.empty()) return EffRef();
+  auto p = k.find(':'); std::string t = k.substr(0, p), id = k.substr(p + 1);
+  if (t == "m") return {EK_MOVE, (uint16_t)std::max(0, idx(DEX.moveIds, id))};
+  if (t == "a") return {EK_ABILITY, (uint16_t)std::max(0, idx(DEX.abilityIds, id))};
+  if (t == "i") return {EK_ITEM, (uint16_t)std::max(0, idx(DEX.itemIds, id))};
+  if (t == "c") { int c = idx(DEX.condIds, id); return {EK_COND, (uint16_t)std::max(0, c)}; }
+  if (t == "s") { int c = idx(DEX.condIds, id); return {EK_STATUS, (uint16_t)std::max(0, c)}; }
+  if (t == "mc") return {EK_COND, (uint16_t)(VMOVE | std::max(0, idx(DEX.moveIds, id)))};
+  if (t == "p") return {EK_PSEUDO, (uint16_t)(id == "drain" ? PS_DRAIN : id == "recoil" ? PS_RECOIL : PS_CONFUSED)};
+  return EffRef();
+}
+static int8_t triOf(const Value& v) { if (v.kind == Value::Bool) return v.b ? TR_TRUE : TR_FALSE; if (v.kind == Value::Null) return TR_NULL; return TR_UNDEF; }
+static Value triOut(int8_t t) { if (t == TR_TRUE) return Value::boolean(true); if (t == TR_FALSE) return Value::boolean(false); if (t == TR_NULL) return Value::null(); return Value::str("undef"); }
+static void stateIn(EffState& s, const Value& v) {
+  s = EffState();
+  s.duration = v["duration"].kind == Value::Num ? (int16_t)v["duration"].n : -1;
+  s.effectOrder = v["effectOrder"].int_or(0); s.source = (int8_t)v["source"].int_or(-1); s.sourceSlot = (int8_t)v["sourceSlot"].int_or(-1);
+  s.sourceEffect = effFromKey(v["sourceEffect"].str_or(""));
+  if (v.has("time")) { s.time = (int16_t)v["time"].int_or(0); s.hasTime = true; }
+  if (v.has("startTime")) { s.startTime = (int16_t)v["startTime"].int_or(0); s.hasStartTime = true; }
+  if (v.has("stage")) { s.stage = (int16_t)v["stage"].int_or(0); s.hasStage = true; }
+  if (v.has("counter")) { s.counter = (int16_t)v["counter"].int_or(0); s.hasCounter = true; }
+  s.boundDivisor = (int16_t)v["boundDivisor"].int_or(0); s.totalDamage = v["totalDamage"].int_or(0);
+  if (v["hitCount"].kind == Value::Num) { s.hasHitCount = true; s.hitCount = (int16_t)v["hitCount"].int_or(0); s.contactHitCount = (int16_t)v["contactHitCount"].int_or(0); }
+  s.gluttony = v["gluttony"].truthy();
+  { const Value& rt = v["rnbTypes"]; if (rt.kind == Value::Arr) { s.hasRnbTypes = true; s.rnbNTypes = 0; for (size_t i = 0; i < rt.size() && i < 2; i++) s.rnbTypes[s.rnbNTypes++] = (uint8_t)DEX.typeIndex(rt[i].str_or("")); } }
+  s.lastDamageSource = (int8_t)v["lastDamageSource"].int_or(-1);
+  for (size_t i = 0; i < v["sources"].size() && i < 4; i++) s.sources[s.nSources++] = (int8_t)v["sources"][i].int_or(-1);
+}
+static Value stateOut(const EffState& s, bool withOrder) {
+  Value o = Value::obj();
+  o.set("duration", s.duration >= 0 ? Value::num(s.duration) : Value::null());
+  o.set("effectOrder", Value::num(s.effectOrder)); (void)withOrder;
+  o.set("source", Value::num(s.source)); o.set("sourceEffect", Value::str(effKeyOut(s.sourceEffect)));
+  if (s.hasTime) o.set("time", Value::num(s.time));
+  if (s.hasStartTime) o.set("startTime", Value::num(s.startTime));
+  if (s.hasStage) o.set("stage", Value::num(s.stage));
+  if (s.hasCounter) o.set("counter", Value::num(s.counter));
+  if (s.boundDivisor) o.set("boundDivisor", Value::num(s.boundDivisor));
+  if (s.hasHitCount) { o.set("hitCount", Value::num(s.hitCount)); o.set("contactHitCount", Value::num(s.contactHitCount)); }
+  if (s.hasRnbTypes) { Value rt = Value::arr(); for (int i = 0; i < s.rnbNTypes; i++) rt.push(Value::str(DEX.types[s.rnbTypes[i]].name)); o.set("rnbTypes", rt); }
+  if (s.id == (Vid)(VMOVE | M_BIDE)) { o.set("totalDamage", Value::num(s.totalDamage)); o.set("lastDamageSource", Value::num(s.lastDamageSource)); }
+  if (s.nSources) { Value a = Value::arr(); for (int i = 0; i < s.nSources; i++) a.push(Value::num(s.sources[i])); o.set("sources", a); }
+  return o;
+}
+static const char* CHN[] = {"", "start", "move", "beforeTurnMove", "switch", "instaswitch", "runSwitch", "beforeTurn", "residual", "pass"};
+static Choice choiceOf(const std::string& s) { for (int i = 0; i < 10; i++) if (s == CHN[i]) return (Choice)i; return CH_NONE; }
+
+bool stateFromJson(Battle& b, const Value& v, std::string* err) {
+  b = Battle();
+  b.turn = v["turn"].int_or(0); b.midTurn = v["midTurn"].truthy(); b.ended = v["ended"].truthy(); b.winner = (int8_t)v["winner"].int_or(-1);
+  std::string rq = v["requestState"].str_or(""); b.requestState = rq == "move" ? RQ_MOVE : rq == "switch" ? RQ_SWITCH : RQ_NONE;
+  b.effectOrder = v["effectOrder"].int_or(0);
+  { const Value& f = v["mfl"]; if (f.size() == 4) { b.mflCur = (int8_t)f[0].int_or(0); b.mflCurAny = (int8_t)f[1].int_or(0); b.mflPrevAny = (int8_t)f[2].int_or(0); b.mflTurns = (uint8_t)f[3].int_or(0); } }
+  for (int s = 0; s < 2; s++) {
+    const Value& sv = v["sides"][s]; Side& sd = b.side[s];
+    sd.pokemonLeft = sv["pokemonLeft"].int_or(0); sd.totalFainted = sv["totalFainted"].int_or(0);
+    sd.faintedLastTurn = (int8_t)sv["faintedLastTurn"].int_or(-1); sd.faintedThisTurn = (int8_t)sv["faintedThisTurn"].int_or(-1);
+    sd.active = (int8_t)sv["active"].int_or(-1);
+    sd.retalTimer = sv["retalTimer"].kind == Value::Num ? (int16_t)sv["retalTimer"].n : -128; sd.retal2 = sv["retal2"].truthy(); sd.retalPending = sv["retalPending"].truthy();
+    sd.reqForceSwitch = sv["reqForceSwitch"].truthy(); sd.reqWait = sv["reqWait"].truthy(); sd.reqMove = sv["reqMove"].truthy();
+    const Value& mons = sv["mons"];
+    if (mons.size() > 6) { if (err) *err += "more than 6 mons on a side; "; return false; }   // team[6] / pokemon[6]: never write past them
+    sd.n = (uint8_t)mons.size();
+    if (sd.active < -1 || sd.active >= sd.n) { if (err) *err += "active mon out of range; "; return false; }
+    for (int i = 0; i < sd.n; i++) { const int o = sv["order"][i].int_or(i); if (o < 0 || o >= sd.n) { if (err) *err += "side order out of range; "; return false; } sd.pokemon[i] = (int8_t)o; }
+    for (int i = 0; i < sd.n; i++) {
+      const Value& m = mons[i]; Mon& p = sd.team[i];
+      auto need = [&](int id, const char* what, const std::string& name) { if (id < 0 && err) *err += std::string("unknown ") + what + " " + name + "; "; return id < 0 ? 0 : id; };
+      p.species = (SpeciesId)need(idx(DEX.speciesIds, m["species"].str_or("")), "species", m["species"].str_or(""));
+      p.baseSpecies = (SpeciesId)need(idx(DEX.speciesIds, m["baseSpecies"].str_or(m["species"].str_or(""))), "species", m["baseSpecies"].str_or(""));
+      p.level = (uint8_t)m["level"].int_or(1); p.nature = (NatureId)std::max(0, idx(DEX.natureIds, m["nature"].str_or(""))); p.gender = m["gender"].str_or("N")[0];
+      p.hp = (int16_t)m["hp"].int_or(0); p.maxhp = (int16_t)m["maxhp"].int_or(0); p.baseMaxhp = (int16_t)m["baseMaxhp"].int_or(p.maxhp);
+      for (int k = 0; k < 5; k++) p.stats[k] = (int16_t)m["stats"][k].int_or(0);
+      p.ntypes = (uint8_t)std::min<size_t>(2, m["types"].size()); for (int k = 0; k < p.ntypes; k++) p.types[k] = (uint8_t)std::max(0, idx(DEX.typeIds, m["types"][k].str_or("")));
+      p.hpType = (uint8_t)std::max(0, idx(DEX.typeIds, m["hpType"].str_or(""))); p.weighthg = (int16_t)m["weighthg"].int_or(1);
+      p.ability = (AbilityId)need(idx(DEX.abilityIds, m["ability"].str_or("")), "ability", m["ability"].str_or(""));
+      p.baseAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, m["baseAbility"].str_or(m["ability"].str_or(""))));
+      p.item = (ItemId)need(idx(DEX.itemIds, m["item"].str_or("")), "item", m["item"].str_or("")); p.lastItem = (ItemId)std::max(0, idx(DEX.itemIds, m["lastItem"].str_or("")));
+      p.usedItemThisTurn = m["usedItemThisTurn"].truthy(); p.ateBerry = m["ateBerry"].truthy();
+      std::string st = m["status"].str_or("");
+      if (st == "fnt") { p.statusFnt = true; p.status = C_NONE; } else p.status = (CondId)need(idx(DEX.condIds, st), "status", st);
+      stateIn(p.statusState, m["statusState"]); p.statusState.id = p.status;
+      stateIn(p.abilityState, m["abilityState"]); p.abilityState.id = p.ability;
+      stateIn(p.itemState, m["itemState"]); p.itemState.id = p.item;
+      for (int k = 0; k < 7; k++) p.boosts[k] = (int8_t)m["boosts"][k].int_or(0);
+      p.nmoves = (uint8_t)std::min<size_t>(4, m["moves"].size());
+      for (int k = 0; k < p.nmoves; k++) { const Value& mv = m["moves"][k]; MoveSlot& ms = p.moves[k]; ms.id = (MoveId)need(idx(DEX.moveIds, mv["id"].str_or("")), "move", mv["id"].str_or(""));
+        ms.pp = (int8_t)mv["pp"].int_or(0); ms.maxpp = (int8_t)mv["maxpp"].int_or(0); ms.disabled = mv["disabled"].truthy(); ms.used = mv["used"].truthy(); }
+      p.nvol = 0;
+      for (size_t k = 0; k < m["volatiles"].size() && k < MAXV; k++) { const Value& vv = m["volatiles"][k]; Vid id = vidOf(vv["id"].str_or(""));
+        if (!id) { if (err) *err += "unknown volatile " + vv["id"].str_or("") + "; "; continue; }
+        EffState& es = p.vol[p.nvol++]; stateIn(es, vv); es.id = id; es.instance = b.instanceCounter++; }
+      p.statusState.instance = b.instanceCounter++;
+      p.isActive = m["isActive"].truthy(); p.fainted = m["fainted"].truthy(); p.faintQueued = m["faintQueued"].truthy(); p.isStarted = m["isStarted"].truthy();
+      p.beingCalledBack = m["beingCalledBack"].truthy(); p.skipBeforeSwitchOutEventFlag = m["skipBeforeSwitchOutEventFlag"].truthy(); p.newlySwitched = m["newlySwitched"].truthy();
+      p.statsRaisedThisTurn = m["statsRaisedThisTurn"].truthy(); p.statsLoweredThisTurn = m["statsLoweredThisTurn"].truthy();
+      p.maybeDisabled = m["maybeDisabled"].truthy(); p.maybeLocked = m["maybeLocked"].truthy(); p.trapped = (int8_t)m["trapped"].int_or(0); p.maybeTrapped = (int8_t)m["maybeTrapped"].int_or(0);
+      p.position = (int8_t)m["position"].int_or(i);
+      const Value& sf = m["switchFlag"]; if (sf.kind == Value::Str) { p.switchFlag = 2; p.switchFlagMove = (MoveId)std::max(0, idx(DEX.moveIds, sf.s)); } else p.switchFlag = sf.truthy() ? 1 : 0;
+      p.forceSwitchFlag = m["forceSwitchFlag"].truthy();
+      p.activeTurns = m["activeTurns"].int_or(0); p.activeMoveActions = m["activeMoveActions"].int_or(0); p.previouslySwitchedIn = m["previouslySwitchedIn"].int_or(0);
+      p.lastMove = (MoveId)std::max(0, idx(DEX.moveIds, m["lastMove"].str_or(""))); p.lastMoveTargetLoc = (int8_t)m["lastMoveTargetLoc"].int_or(0);
+      p.moveThisTurn = (MoveId)std::max(0, idx(DEX.moveIds, m["moveThisTurn"].str_or("")));
+      p.moveThisTurnResult = triOf(m["moveThisTurnResult"]); p.moveLastTurnResult = triOf(m["moveLastTurnResult"]);
+      p.speed = m["speed"].num_or(0); p.lastDamage = m["lastDamage"].int_or(0); p.hurtThisTurn = m["hurtThisTurn"].kind == Value::Num ? (int32_t)m["hurtThisTurn"].n : -1;
+      p.timesAttacked = m["timesAttacked"].int_or(0);
+      const Value& r = m["rnb"];
+      p.rnbLMF = r["lmf"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy();
+      p.rnbEotTurn = r["eotTurn"].kind == Value::Num ? (int32_t)r["eotTurn"].n : -1; p.rnbEotPrio = r["eotPrio"].num_or(0); p.rnbEotFrac = r["eotFrac"].num_or(0);
+      p.rnbMoveHitTurn = r["moveHitTurn"].kind == Value::Num ? (int32_t)r["moveHitTurn"].n : -1;
+      p.rnbKnockedOff = r["knockedOff"].truthy();
+      p.rnbProtUses = r["protUses"].int_or(0); p.rnbProtTry = r["protTry"].truthy(); p.rnbLastProt = r["lastProt"].truthy();
+    }
+  }
+  const Value& q = v["queue"]; b.nq = 0;
+  for (size_t i = 0; i < q.size() && i < MAXQ; i++) { const Value& a = q[i]; Action& x = b.queue[b.nq++];
+    x.choice = choiceOf(a["choice"].str_or("")); x.order = a["order"].num_or(0); x.hasOrder = a["order"].kind == Value::Num;
+    x.priority = a["priority"].num_or(0); x.hasPriority = a["priority"].kind == Value::Num; x.fractionalPriority = a["fractionalPriority"].num_or(0); x.speed = a["speed"].num_or(0);
+    x.pokemon = (int8_t)a["pokemon"].int_or(-1); x.target = (int8_t)a["target"].int_or(-1); x.move = (MoveId)std::max(0, idx(DEX.moveIds, a["move"].str_or("")));
+    x.targetLoc = (int8_t)a["targetLoc"].int_or(0); x.originalTarget = (int8_t)a["originalTarget"].int_or(-1); x.sourceEffect = effFromKey(a["sourceEffect"].str_or(""));
+    x.rnbRequeued = a["rnbRequeued"].truthy(); }
+  const Value& rb = v["rnb"];
+  b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1;
+  b.rnbHooks = rb["hooks"].truthy();
+  b.rnbResidualTurn = rb["residualTurn"].kind == Value::Num ? (int32_t)rb["residualTurn"].n : -1;
+  b.rnbHpDealt = rb["hpDealt"].int_or(0);
+  b.rnbLastDealt = rb["lastDealt"].int_or(0); b.rnbHasLastDealt = rb["lastDealt"].kind == Value::Num;
+  b.speedOrder[0] = (int8_t)v["speedOrder"][0].int_or(0); b.speedOrder[1] = (int8_t)v["speedOrder"][1].int_or(1);
+  return !err || err->empty();
+}
+Value stateToJson(const Battle& b, bool withOrder) {
+  Value o = Value::obj();
+  o.set("turn", Value::num(b.turn)); o.set("midTurn", Value::boolean(b.midTurn)); o.set("ended", Value::boolean(b.ended)); o.set("winner", Value::num(b.winner));
+  o.set("requestState", Value::str(b.requestState == RQ_MOVE ? "move" : b.requestState == RQ_SWITCH ? "switch" : ""));
+  o.set("effectOrder", Value::num(b.effectOrder));
+  { Value f = Value::arr(); f.push(Value::num(b.mflCur)); f.push(Value::num(b.mflCurAny)); f.push(Value::num(b.mflPrevAny)); f.push(Value::num(b.mflTurns)); o.set("mfl", f); }
+  Value sides = Value::arr();
+  for (int s = 0; s < 2; s++) {
+    const Side& sd = b.side[s]; Value so = Value::obj();
+    so.set("pokemonLeft", Value::num(sd.pokemonLeft)); so.set("totalFainted", Value::num(sd.totalFainted));
+    so.set("faintedLastTurn", Value::num(sd.faintedLastTurn)); so.set("faintedThisTurn", Value::num(sd.faintedThisTurn));
+    so.set("active", Value::num(sd.active));
+    Value ord = Value::arr(); for (int i = 0; i < sd.n; i++) ord.push(Value::num(sd.pokemon[i])); so.set("order", ord);
+    so.set("retalTimer", sd.retalTimer == -128 ? Value::null() : Value::num(sd.retalTimer)); so.set("retal2", Value::boolean(sd.retal2));
+    so.set("reqForceSwitch", Value::boolean(sd.reqForceSwitch)); so.set("reqWait", Value::boolean(sd.reqWait));
+    Value mons = Value::arr();
+    for (int i = 0; i < sd.n; i++) {
+      const Mon& p = sd.team[i]; Value m = Value::obj();
+      m.set("species", Value::str(nameOf(DEX.speciesIds, p.species))); m.set("hp", Value::num(p.hp));
+      m.set("ability", Value::str(nameOf(DEX.abilityIds, p.ability))); m.set("item", Value::str(nameOf(DEX.itemIds, p.item))); m.set("lastItem", Value::str(nameOf(DEX.itemIds, p.lastItem)));
+      m.set("usedItemThisTurn", Value::boolean(p.usedItemThisTurn)); m.set("ateBerry", Value::boolean(p.ateBerry));
+      m.set("status", Value::str(p.statusFnt ? "fnt" : nameOf(DEX.condIds, p.status)));
+      m.set("abilityOrder", Value::num(p.abilityState.effectOrder)); m.set("itemOrder", Value::num(p.itemState.effectOrder));
+      m.set("abilityGluttony", Value::boolean(p.abilityState.gluttony));
+      if (p.status) m.set("statusState", stateOut(p.statusState, withOrder));
+      Value bo = Value::arr(); for (int k = 0; k < 7; k++) bo.push(Value::num(p.boosts[k])); m.set("boosts", bo);
+      Value mv = Value::arr(); for (int k = 0; k < p.nmoves; k++) { Value x = Value::obj(); x.set("id", Value::str(nameOf(DEX.moveIds, p.moves[k].id))); x.set("pp", Value::num(p.moves[k].pp));
+        x.set("disabled", Value::boolean(p.moves[k].disabled)); x.set("used", Value::boolean(p.moves[k].used)); mv.push(x); } m.set("moves", mv);
+      Value vo = Value::arr(); for (int k = 0; k < p.nvol; k++) { Value x = stateOut(p.vol[k], withOrder); x.set("id", Value::str(vidName(p.vol[k].id))); vo.push(x); } m.set("volatiles", vo);
+      m.set("isActive", Value::boolean(p.isActive)); m.set("fainted", Value::boolean(p.fainted)); m.set("isStarted", Value::boolean(p.isStarted));
+      m.set("beingCalledBack", Value::boolean(p.beingCalledBack)); m.set("skipBeforeSwitchOutEventFlag", Value::boolean(p.skipBeforeSwitchOutEventFlag));
+      m.set("newlySwitched", Value::boolean(p.newlySwitched)); m.set("statsRaisedThisTurn", Value::boolean(p.statsRaisedThisTurn)); m.set("statsLoweredThisTurn", Value::boolean(p.statsLoweredThisTurn));
+      m.set("trapped", Value::num(p.trapped)); m.set("position", Value::num(p.position));
+      m.set("switchFlag", p.switchFlag == 2 ? Value::str(nameOf(DEX.moveIds, p.switchFlagMove)) : Value::boolean(p.switchFlag == 1));
+      m.set("activeTurns", Value::num(p.activeTurns)); m.set("activeMoveActions", Value::num(p.activeMoveActions));
+      m.set("lastMove", Value::str(nameOf(DEX.moveIds, p.lastMove))); m.set("lastMoveTargetLoc", Value::num(p.lastMoveTargetLoc)); m.set("moveThisTurn", Value::str(nameOf(DEX.moveIds, p.moveThisTurn)));
+      m.set("moveThisTurnResult", triOut(p.moveThisTurnResult)); m.set("moveLastTurnResult", triOut(p.moveLastTurnResult));
+      m.set("speed", Value::num(p.speed)); m.set("timesAttacked", Value::num(p.timesAttacked));
+      Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("eotTurn", Value::num(p.rnbEotTurn));
+      r.set("eotPrio", Value::num(p.rnbEotPrio)); r.set("knockedOff", Value::boolean(p.rnbKnockedOff));
+      r.set("protUses", Value::num(p.rnbProtUses)); r.set("protTry", Value::boolean(p.rnbProtTry)); r.set("lastProt", Value::boolean(p.rnbLastProt)); m.set("rnb", r);
+      mons.push(m);
+    }
+    so.set("mons", mons); sides.push(so);
+  }
+  o.set("sides", sides);
+  Value q = Value::arr();
+  for (int i = 0; i < b.nq; i++) { const Action& a = b.queue[i]; Value x = Value::obj(); x.set("choice", Value::str(CHN[a.choice])); x.set("pokemon", Value::num(a.pokemon));
+    x.set("target", Value::num(a.target)); x.set("move", Value::str(nameOf(DEX.moveIds, a.move))); x.set("priority", a.hasPriority ? Value::num(a.priority) : Value::null());
+    x.set("speed", Value::num(a.speed)); q.push(x); }
+  o.set("queue", q);
+  Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); o.set("rnb", rb);
+  return o;
+}
+}  // namespace rnb

@@ -1,0 +1,235 @@
+{
+  "name": "line-vscode",
+  "displayName": "Line (Run & Bun)",
+  "description": "Language support and a live infoview for Run & Bun .line battle plans: syntax, completion, checker diagnostics, per-case numbers, and one-click fill for uncovered situations.",
+  "version": "0.2.36",
+  "publisher": "rnb",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/caitlin-hutnyk/line-lang.git",
+    "directory": "tool/line-vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "line",
+    "run and bun",
+    "nuzlocke",
+    "pokemon"
+  ],
+  "activationEvents": [
+    "onLanguage:line"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "line",
+        "aliases": [
+          "Line",
+          "line"
+        ],
+        "extensions": [
+          ".line"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "line",
+        "scopeName": "source.line",
+        "path": "./syntaxes/line.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "line.openInfoview",
+        "title": "Open Infoview",
+        "category": "Line",
+        "icon": "$(layout-sidebar-right)"
+      },
+      {
+        "command": "line.check",
+        "title": "Check Now",
+        "category": "Line"
+      },
+      {
+        "command": "line.checkFinal",
+        "title": "Check Now (--final, tighter odds)",
+        "category": "Line"
+      },
+      {
+        "command": "line.fill",
+        "title": "Fill an Uncovered Situation",
+        "category": "Line"
+      },
+      {
+        "command": "line.showOutput",
+        "title": "Show Checker Log",
+        "category": "Line"
+      },
+      {
+        "command": "line.revealCase",
+        "title": "Show Case in Infoview",
+        "category": "Line"
+      },
+      {
+        "command": "line.moveCase",
+        "title": "Move a Case Above Another",
+        "category": "Line"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "line.revealCase",
+          "when": "false"
+        },
+        {
+          "command": "line.moveCase",
+          "when": "false"
+        },
+        {
+          "command": "line.openInfoview",
+          "when": "editorLangId == line"
+        },
+        {
+          "command": "line.check",
+          "when": "editorLangId == line"
+        },
+        {
+          "command": "line.checkFinal",
+          "when": "editorLangId == line"
+        },
+        {
+          "command": "line.fill",
+          "when": "editorLangId == line"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "line.openInfoview",
+          "when": "resourceLangId == line",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Line",
+      "properties": {
+        "line.check.onType": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Run the checker while you type, after a pause (`line.check.debounceMs`). Runs on a copy of the unsaved text."
+        },
+        "line.check.onSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the checker when the file is saved."
+        },
+        "line.check.debounceMs": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 300,
+          "description": "How long to wait after the last keystroke before running the checker."
+        },
+        "line.check.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra arguments for `tool/checker/prove` on every run, e.g. `[\"--final\"]`."
+        },
+        "line.checkerRoot": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Run the checker from this checkout instead of the one found above the open file. Leave empty to use the checkout the file is in."
+        },
+        "line.infoview.autoOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the infoview beside the editor when a .line file is opened."
+        },
+        "line.party.autoAdd": {
+          "type": "boolean",
+          "default": true,
+          "description": "Typing a box mon on your side of a case (or switch/send/to X, start:, sacks:, save:) that is not in the party adds it to the end of the party: line while the party has fewer than 6."
+        },
+        "line.codeLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show use and death numbers above each case."
+        },
+        "line.check.tree": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "enumDescriptions": [
+            "The numbers are the CLI's own report (`prove <file>`), shown as soon as it is done. When you save (or open the file, or press Check) the branch tree (`prove --tree --json`) follows by itself, whatever the size of the plan, and fills in the fight tree and how you get to each open situation when it lands.",
+            "Never build the branch tree: the report only."
+          ],
+          "default": "auto",
+          "markdownDescription": "The numbers in the panel are always the CLI's own report (`prove <file>`: exact for about half a minute, then sampled fights). `auto`: after a save (not while typing) the checker's branch tree (`prove --tree --json`) follows it by itself, however long it takes (minutes for a plan with long fights), and adds the fight tree, how you get to each open situation and ready-made fill options. `off`: the report only. (`always`, a value of 0.2.16, means `auto` now.)"
+        },
+        "line.check.goals": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 20,
+          "markdownDescription": "How many uncovered situations the checker works the move options out for (`--goals N`) when the branch tree is built (after a save, and on Check Now)."
+        },
+        "line.coverage.severity": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint",
+            "off"
+          ],
+          "default": "warning",
+          "markdownDescription": "How an unplanned steer (a situation no case covers, or where the case that matches cannot act) is marked while fights still reach one (at or above the checker's 0.1% bar; smaller ones are hints). A planned steer (`-> steer`) is never a problem."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[line]": {
+        "editor.codeLens": true,
+        "editor.wordBasedSuggestions": "off",
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": false
+        },
+        "editor.suggest.insertMode": "replace",
+        "editor.tabSize": 2
+      }
+    }
+  },
+  "scripts": {
+    "test:unit": "node --test test/unit/*.test.js",
+    "test:host": "node test/runTest.js",
+    "test": "npm run test:unit && npm run test:host",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license",
+    "install-editor": "node scripts/install.js",
+    "check-package": "node scripts/check-package.js"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "2.4.1",
+    "@vscode/vsce": "3.2.1",
+    "mocha": "10.8.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.1.0"
+  }
+}

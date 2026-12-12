@@ -1,0 +1,14 @@
+# Cool Trainer Wilton (play/wilton.line before 2026-12-05 20:10): Dugtrio (Arena Trap) traps Togedemaru, so the tree's options for the
+# goal "Togedemaru vs Dugtrio" include switches the sim refuses. Test fixture for the pooled --tree (it hung the warm server).
+trainer: Cool Trainer Wilton
+box: tool/checker/plans/wilton_box.txt
+party: Arcanine-Hisui@Hard Stone, Togedemaru@Silk Scarf, Masquerain, Hariyama
+
+Arcanine-Hisui vs Scizor full -> Rock Slide
+Arcanine-Hisui vs Scizor -> switch Togedemaru
+Togedemaru vs Scizor if first turn -> Fake Out
+Togedemaru vs Scizor 0-46 -> switch Masquerain
+Togedemaru vs Scizor -> switch Hariyama
+Hariyama vs Scizor if first turn -> Fake Out
+Hariyama vs Scizor -> switch Togedemaru
+Masquerain vs Scizor -> Air Slash

@@ -1,0 +1,16 @@
+trainer: Picnicker Angelina
+box: tool/checker/plans/early_box.txt
+party: Torterra, Honchkrow, Masquerain@Chesto Berry, Arcanine-Hisui, Conkeldurr@Chesto Berry
+start: Torterra full:psn, Arcanine-Hisui full:psn
+
+Torterra vs Donphan full -> Earthquake
+Torterra vs Donphan -> Seed Bomb
+
+Torterra 90+ vs Gallade full -> Earthquake
+
+Torterra vs Gallade -> switch Masquerain
+Masquerain vs Gallade -> Air Slash
+
+Masquerain vs Purugly -> switch Arcanine-Hisui
+Arcanine-Hisui vs Purugly -> switch Conkeldurr
+Conkeldurr vs Purugly -> Hammer Arm

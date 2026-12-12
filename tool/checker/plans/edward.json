@@ -1,0 +1,3 @@
+{"trainer": "Psychic Edward", "box": "tool/checker/plans/edward_box.txt",
+ "party": ["Obstagoon@Black Glasses", "Donphan@Never-Melt Ice"], "start": {"Obstagoon": "124:brn"},
+ "rules": [{"vs": "Chimecho", "mon": "Obstagoon", "move": "Night Slash"}, {"vs": "Swoobat", "mon": "Donphan", "move": "Ice Shard"}, {"vs": "Girafarig", "mon": "Obstagoon", "move": "Night Slash"}]}

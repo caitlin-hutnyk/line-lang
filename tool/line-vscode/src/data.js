@@ -1,0 +1,122 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFile } = require('node:child_process');
+const { parseBox } = require('./core/box');
+const { parseTrainer, parseFind } = require('./core/trainer');
+const { rnbCommand } = require('./core/root');
+
+/*
+ * What completion needs from the checkout: the box (mons and their moves), the trainer's party, trainer names,
+ * owned items. Each lookup is cached; the trainer ones shell out to `./rnb` (about half a second, not a checker run).
+ */
+
+const TRAINER_TTL_MS = 10 * 60 * 1000;
+const systemPath = existing => [existing, '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/usr/local/bin'].filter(Boolean).join(path.delimiter);
+
+const runRnb = (root, args) =>
+  new Promise(resolve => {
+    const rnb = rnbCommand(root);   // the checkout's own Node on tool/rnb.js (Windows cannot start the ./rnb sh launcher)
+    execFile(rnb.command, [...rnb.args, ...args], { cwd: root, timeout: 20000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, env: { ...process.env, PATH: systemPath(process.env.PATH) } }, (error, stdout) => {
+      resolve(error ? '' : String(stdout));
+    });
+  });
+
+/** The checker's path rule (tool/checker/line.js findUp): the plan's folder, each folder above it, then the checkout root. */
+const findUp = (relative, fromDirectory, root) => {
+  if (path.isAbsolute(relative)) return relative;
+  for (let directory = path.resolve(fromDirectory); ; directory = path.dirname(directory)) {
+    const candidate = path.join(directory, relative);
+    if (fs.existsSync(candidate)) return candidate;
+    if (path.dirname(directory) === directory) break;
+  }
+  return path.resolve(root, relative);
+};
+
+class EditorData {
+  constructor() {
+    this.boxCache = new Map();
+    this.foeCache = new Map();
+    this.findCache = new Map();
+    this.itemCache = new Map();
+  }
+
+  /** Mons of the box file named in the plan, found as the checker finds it: from the plan's folder upwards, then the checkout root (default box/box.txt). */
+  boxMons(root, boxPath, planDirectory) {
+    const file = findUp(boxPath || 'box/box.txt', planDirectory || root, root);
+    try {
+      const modified = fs.statSync(file).mtimeMs;
+      const cached = this.boxCache.get(file);
+      if (cached && cached.modified === modified) return cached.mons;
+      const mons = parseBox(fs.readFileSync(file, 'utf8'));
+      this.boxCache.set(file, { modified, mons });
+      return mons;
+    } catch (error) {
+      return [];
+    }
+  }
+
+  /** Species of the trainer's party, in order. */
+  async foes(root, trainerName) {
+    if (!trainerName) return [];
+    const key = `${root}|${trainerName}`;
+    const cached = this.foeCache.get(key);
+    if (cached && Date.now() - cached.at < TRAINER_TTL_MS) return cached.foes;
+    const parsed = parseTrainer(await runRnb(root, ['trainer', trainerName]));
+    const foes = parsed ? [...new Set(parsed.mons.map(mon => mon.species))] : [];
+    if (foes.length) this.foeCache.set(key, { at: Date.now(), foes });
+    return foes;
+  }
+
+  /** `./rnb find <text>` for trainer-name completion. */
+  async findTrainers(root, text) {
+    const query = text.trim();
+    if (query.length < 2) return [];
+    const key = `${root}|${query.toLowerCase()}`;
+    const cached = this.findCache.get(key);
+    if (cached && Date.now() - cached.at < TRAINER_TTL_MS) return cached.found;
+    const found = parseFind(await runRnb(root, ['find', query])).slice(0, 60);
+    this.findCache.set(key, { at: Date.now(), found });
+    return found;
+  }
+
+  /** Box files worth offering after `box:`: box/*.txt and *.txt next to the plan, as paths from the checkout root. */
+  boxFiles(root, planDirectory) {
+    const found = new Set();
+    const add = directory => {
+      try {
+        for (const name of fs.readdirSync(directory)) {
+          if (name.endsWith('.txt') && /box/i.test(name)) found.add(directory === planDirectory ? name : path.relative(root, path.join(directory, name)));
+        }
+      } catch (error) {
+        // a folder that does not exist simply offers nothing
+      }
+    };
+    add(path.join(root, 'box'));
+    if (planDirectory) add(planDirectory);
+    return [...found].sort();
+  }
+
+  /** Held items listed in docs/owned_items.txt (the checker warns about anything else). */
+  items(root) {
+    const file = path.join(root, 'docs', 'owned_items.txt');
+    try {
+      const modified = fs.statSync(file).mtimeMs;
+      const cached = this.itemCache.get(file);
+      if (cached && cached.modified === modified) return cached.items;
+      const items = fs
+        .readFileSync(file, 'utf8')
+        .split('\n')
+        .filter(line => line.trim() && !line.startsWith('#'))
+        .map(line => line.split(/[\t(:|]/)[0].trim())
+        .filter(Boolean);
+      this.itemCache.set(file, { modified, items });
+      return items;
+    } catch (error) {
+      return [];
+    }
+  }
+}
+
+module.exports = { EditorData };

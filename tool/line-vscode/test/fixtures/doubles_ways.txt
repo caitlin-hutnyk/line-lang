@@ -1,0 +1,144 @@
+  7  Diggersby + Hariyama vs Simipour + Purugly -> switch Grotle | Vital Throw > Purugly  100.0%   AI: fakeout+grassknot 28%, fakeout+brine 26%, fakeout+icywind 24%, fakeout+waterpledge 22%
+  9  Grotle + Hariyama vs Simipour + Sneasel if Sneasel alive -> switch Togedemaru | Vital Throw > Sneasel  100.0%   AI: icepunch+icywind 65%, icepunch+waterpledge 34%
+ 11  Togedemaru + Hariyama vs Simipour + Sneasel fainted if first turn -> Fake Out > Simipour | Vital Throw > Simipour   52.4%   AI: waterpledge 7%, icywind 2%
+ 12  Togedemaru + Hariyama vs Simipour + Sneasel fainted if Hariyama 1-54, Togedemaru 41+ -> Spark > Simipour | switch Grotle    1.8%   AI: brine 42%, waterpledge 40%
+ 13  Togedemaru + Hariyama vs Simipour + Sneasel fainted -> switch Grotle | Vital Throw > Simipour   47.6%  death 3.9%   AI: waterpledge 60%, icywind 33%, brine 8%
+ 14  Togedemaru + Grotle vs Simipour + Sneasel fainted -> Spark > Simipour | Mega Drain > Simipour  unused
+ 15  Grotle + Hariyama vs Simipour + Sneasel fainted -> Mega Drain > Simipour | Vital Throw > Simipour   0.14%  death 0.073%   AI: brine 75%, icywind 10%, grassknot 10%, waterpledge 5%
+ 17  Togedemaru + Hariyama vs Simipour + Sneasel if first turn, Sneasel alive -> Fake Out > Sneasel | Vital Throw > Simipour   47.6%  death 0.0097%   AI: waterpledge 61%, icywind 32%, brickbreak+waterpledge 2%, icepunch+waterpledge 2%
+ 18  Togedemaru + Hariyama vs Simipour + Sneasel if Sneasel alive -> Smart Strike > Sneasel | Vital Throw > Sneasel    3.1%  death 1.5%   AI: icepunch+brine 30%, icepunch+waterpledge 23%, brickbreak+brine 20%, brickbreak+icywind 8%
+ 21  Togedemaru + Grotle vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Hariyama    1.9%  death 0.091%   AI: bugbuzz 100%
+ 22  Grotle + Hariyama vs Masquerain + Sneasel fainted -> switch Togedemaru | Payback > Masquerain   43.3%  death 3.3%   AI: bugbuzz 81%, aircutter 17%
+ 23  Togedemaru + Hariyama vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Ampharos   92.0%  death 0.55%   AI: aircutter 42%, bugbuzz 19%
+ 24  Togedemaru + Ampharos vs Masquerain + Sneasel fainted -> Spark > Masquerain | switch Hariyama   53.7%  death 1.1%   AI: bugbuzz 68%
+  -  unplanned steer (no case acts)                                   10.6%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; ERROR = 0.1% of fights or more: each needs a case):
+    4.4%  ERROR Togedemaru 0-89 + Hariyama 0-124 vs Masquerain 7-75 + Sneasel fainted  (after a death)  [send or 3 other versions]   turn 6-26
+          party: Diggersby 12, Hariyama 0-124, Grotle 48-76, Togedemaru 0-89, Gurdurr full, Ampharos 12-106
+          way 70.5%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 73 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Water Pledge > Hariyama; Hariyama ate Sitrus Berry; Hariyama: Vital Throw > Sneasel
+            T3  Togedemaru full + Hariyama 101 vs Simipour full + Sneasel 1  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel fainted; Simipour: Icy Wind; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 85 + Hariyama 90 vs Simipour 14 + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Water Pledge > Hariyama; Hariyama: Vital Throw > Simipour; Simipour fainted; Masquerain came in
+            T5  Grotle 73 + Hariyama 33 vs Masquerain full + Sneasel fainted  [line 22] switch Togedemaru | Payback > Masquerain
+                Togedemaru came in; Masquerain: Air Cutter; Hariyama fainted
+          way 5.7%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 71 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Togedemaru; Simipour: Icy Wind; Hariyama: Vital Throw > Sneasel; crit on Sneasel; Sneasel fainted
+            T3  Togedemaru 73 + Hariyama 125 vs Simipour full + Sneasel fainted  [line 11] Fake Out > Simipour | Vital Throw > Simipour
+                Togedemaru is frozen; Simipour: Water Pledge > Togedemaru; Togedemaru ate Oran Berry; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 53 + Hariyama 125 vs Simipour 11 + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Icy Wind; Hariyama: Vital Throw > Simipour; Simipour fainted; Masquerain came in
+            T5  Grotle 55 + Hariyama 114 vs Masquerain full + Sneasel fainted  [line 22] switch Togedemaru | Payback > Masquerain
+                Togedemaru came in; Masquerain: Bug Buzz > Togedemaru; Hariyama: Payback > Masquerain
+            T6  Togedemaru 38 + Hariyama 114 vs Masquerain 37 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru
+            T7  Togedemaru 18 + Ampharos full vs Masquerain 37 + Sneasel fainted  [line 24] Spark > Masquerain | switch Hariyama
+                Hariyama came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru; Togedemaru fainted
+      4%  ERROR Grotle 54-94 + Hariyama fainted vs Simipour 0-74 + Sneasel fainted  (after a death)  [send or 1 other version]   turn 5-8
+          party: Diggersby 12, Hariyama fainted, Grotle 54-94, Togedemaru 31-89, Gurdurr full, Ampharos full
+          way 83.2%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Grass Knot > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 74 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Water Pledge > Hariyama; Hariyama: Vital Throw > Sneasel; crit on Sneasel
+            T3  Togedemaru full + Hariyama 72 vs Simipour full + Sneasel 1  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel fainted; Simipour: Water Pledge > Hariyama; Hariyama ate Sitrus Berry; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru full + Hariyama 67 vs Simipour 14 + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Brine > Hariyama; Hariyama fainted
+          way 8.6%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 72 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Icy Wind; Hariyama is frozen
+            T3  Togedemaru 85 + Hariyama 95 vs Simipour full + Sneasel full  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel: Brick Break > Togedemaru; Simipour: Water Pledge > Hariyama; crit on Hariyama; Hariyama ate Sitrus Berry; Hariyama is frozen
+            T4  Togedemaru 53 + Hariyama 68 vs Simipour full + Sneasel 35  [line 18] Smart Strike > Sneasel | Vital Throw > Sneasel
+                Sneasel: Brick Break > Togedemaru; Togedemaru ate Oran Berry; Simipour: Brine > Hariyama; Togedemaru: Smart Strike > Sneasel; Sneasel fainted; Hariyama is frozen
+            T5  Togedemaru 31 + Hariyama 1 vs Simipour full + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Icy Wind; Hariyama fainted
+    1.5%  ERROR Togedemaru 0-89 + Hariyama 0-99 vs Simipour 8-74 + Sneasel 0-42  (after a death)  [send or 3 other versions]   turn 4-5
+          way 66.2%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 72 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Icy Wind; Hariyama is frozen
+            T3  Togedemaru 85 + Hariyama 95 vs Simipour full + Sneasel full  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel: Ice Punch > Hariyama; Hariyama ate Sitrus Berry; Simipour: Water Pledge > Hariyama; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 85 + Hariyama 64 vs Simipour 16 + Sneasel 42  [line 18] Smart Strike > Sneasel | Vital Throw > Sneasel
+                Sneasel: Ice Punch > Hariyama; Simipour: Brine > Hariyama; Hariyama fainted; Togedemaru: Smart Strike > Sneasel; Sneasel fainted
+          way 28.9%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Grass Knot > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 76 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Icy Wind; Hariyama is frozen
+            T3  Togedemaru 85 + Hariyama 94 vs Simipour full + Sneasel full  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel: Knock Off > Togedemaru; Simipour: Water Pledge > Hariyama; Hariyama ate Sitrus Berry; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 58 + Hariyama 94 vs Simipour 8 + Sneasel 34  [line 18] Smart Strike > Sneasel | Vital Throw > Sneasel
+                Sneasel: Brick Break > Togedemaru; Simipour: Water Pledge > Togedemaru; Togedemaru fainted; Hariyama: Vital Throw > Sneasel; Sneasel fainted
+   0.55%  ERROR Togedemaru fainted + Ampharos 30-106 vs Masquerain 36-75 + Sneasel fainted  (after a death)  [send or 1 other version]   turn 6-25
+          way 39.7%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Icy Wind; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 64 + Hariyama 124 vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Togedemaru; Simipour: Water Pledge > Hariyama; Hariyama: Vital Throw > Sneasel; Sneasel fainted
+            T3  Togedemaru 77 + Hariyama 87 vs Simipour full + Sneasel fainted  [line 11] Fake Out > Simipour | Vital Throw > Simipour
+                Togedemaru is frozen; Simipour: Water Pledge > Togedemaru; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 49 + Hariyama 87 vs Simipour 10 + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Icy Wind; Hariyama: Vital Throw > Simipour; Simipour fainted; Masquerain came in
+            T5  Grotle 48 + Hariyama 76 vs Masquerain full + Sneasel fainted  [line 22] switch Togedemaru | Payback > Masquerain
+                Togedemaru came in; Masquerain: Bug Buzz > Togedemaru; Togedemaru ate Oran Berry; Hariyama: Payback > Masquerain
+            T6  Togedemaru 44 + Hariyama 76 vs Masquerain 38 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru
+            T7  Togedemaru 29 + Ampharos full vs Masquerain 38 + Sneasel fainted  [line 24] Spark > Masquerain | switch Hariyama
+                Hariyama came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru
+            T8  Togedemaru 8 + Hariyama 76 vs Masquerain 38 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Giga Drain > Togedemaru; Togedemaru fainted
+          way 19.8%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 71 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Togedemaru; Simipour: Icy Wind; Hariyama: Vital Throw > Sneasel; Sneasel fainted
+            T3  Togedemaru 74 + Hariyama 125 vs Simipour full + Sneasel fainted  [line 11] Fake Out > Simipour | Vital Throw > Simipour
+                Togedemaru is frozen; Simipour: Water Pledge > Togedemaru; Togedemaru ate Oran Berry; Hariyama: Vital Throw > Simipour
+            T4  Togedemaru 54 + Hariyama 125 vs Simipour 10 + Sneasel fainted  [line 13] switch Grotle | Vital Throw > Simipour
+                Grotle came in; Simipour: Icy Wind; Hariyama: Vital Throw > Simipour; Simipour fainted; Masquerain came in
+            T5  Grotle 55 + Hariyama 114 vs Masquerain full + Sneasel fainted  [line 22] switch Togedemaru | Payback > Masquerain
+                Togedemaru came in; Masquerain: Bug Buzz > Togedemaru; Hariyama: Payback > Masquerain
+            T6  Togedemaru 40 + Hariyama 114 vs Masquerain 39 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Air Cutter
+            T7  Togedemaru 36 + Ampharos 100 vs Masquerain 39 + Sneasel fainted  [line 24] Spark > Masquerain | switch Hariyama
+                Hariyama came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru
+            T8  Togedemaru 22 + Hariyama 114 vs Masquerain 39 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Air Cutter
+            T9  Togedemaru 19 + Ampharos 94 vs Masquerain 39 + Sneasel fainted  [line 24] Spark > Masquerain | switch Hariyama
+                Hariyama came in; Togedemaru is frozen; Masquerain: Bug Buzz > Togedemaru
+            T10  Togedemaru 4 + Hariyama 114 vs Masquerain 39 + Sneasel fainted  [line 23] Spark > Masquerain | switch Ampharos
+                Ampharos came in; Togedemaru is frozen; Masquerain: Air Cutter; Togedemaru fainted
+   0.17%  ERROR Togedemaru 51 + Hariyama 90 vs Masquerain full + Sneasel 34  [Togedemaru atk -1, Togedemaru spe -1, Hariyama atk -1, Hariyama spe -1]   turn 4
+          AI: Masquerain: Air Cutter 67%, Bug Buzz > Togedemaru 33%; Sneasel: Ice Punch > Hariyama 49%, Brick Break > Togedemaru 41%, Knock Off > Togedemaru 10%
+          way 100.0%:
+            T1  Diggersby 12 + Hariyama full vs Simipour full + Purugly full  [line 7] switch Grotle | Vital Throw > Purugly
+                Grotle came in; Purugly: Fake Out > Grotle; Simipour: Brine > Grotle; Hariyama: Vital Throw > Purugly; Purugly fainted; Sneasel came in
+            T2  Grotle 72 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel
+                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Simipour: Icy Wind; Hariyama is frozen
+            T3  Togedemaru 85 + Hariyama 95 vs Simipour full + Sneasel full  [line 17] Fake Out > Sneasel | Vital Throw > Simipour
+                Togedemaru: Fake Out > Sneasel; Sneasel: Brick Break > Togedemaru; Simipour: Water Pledge > Hariyama; Hariyama ate Sitrus Berry; Hariyama: Vital Throw > Simipour; crit on Simipour; Simipour fainted; Masquerain came in
+
+unplanned death 10.5% (+-1.4%)   win 89.4%   planned steer 0%   unplanned steer 0.17%   unplanned after a death 10.5%
+  Hariyama       8.7%
+  Togedemaru     1.8%
+     3.7%  Hariyama: Simipour Brine, turn 4  [line 13]
+     1.6%  Hariyama: Masquerain Air Cutter, turn 5  [line 22]
+    0.94%  Hariyama: Masquerain Air Cutter (crit), turn 5  [line 22]
+    0.52%  Hariyama: Masquerain Ice Beam, turn 5  [line 22]
+    0.36%  Hariyama: Simipour Brine (crit), turn 4  [line 13]
+    0.26%  Hariyama: Simipour Water Pledge (crit), turn 4  [line 13]
+0 turns played, 3372 reused, 0.06 s

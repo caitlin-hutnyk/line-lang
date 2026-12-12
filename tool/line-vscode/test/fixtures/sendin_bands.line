@@ -1,0 +1,13 @@
+
+
+trainer: Trainer Rival Cycling Road Blaziken
+box: tool/checker/plans/early_box.txt
+party: Ampharos, Crawdaunt, Togedemaru, Torterra, Salazzle
+
+
+Ampharos vs Indeedee if first turn -> Thunder Wave
+Ampharos fainted vs Indeedee -> steer
+
+Ampharos vs Indeedee if foe par -> switch Crawdaunt
+Crawdaunt vs Indeedee if first turn -> Brick break
+Crawdaunt vs Indeedee -> Knock Off

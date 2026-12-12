@@ -1,0 +1,89 @@
+# Feature: a trust block, on SmallAnt's Wattson line. A trust says "this matchup works, here is how it ends and how
+# risky it is": the checker takes that as written and checks everything after it, and the report marks the trusted
+# share as not checked. It is meant for long grinds that would take pages of cases; here it stands in for the
+# Togedemaru vs Rotom-Fan matchup so you can compare with wattson.line. The checker can't check your risk number:
+# with 1% here the whole line shows about 3% death, against about 9.5% for the written-out wattson.line, so the
+# written Rotom-Fan cases are in fact riskier than 1%.
+trainer: Leader Wattson
+box: ../youtube/smallant-wattson/box.txt
+party: Hitmonlee, Torterra, Roserade@Cheri Berry, Togedemaru@Rawst Berry, Meganium@Leppa Berry, Rapidash
+turns: 80
+
+# Magnezone: Fake Out breaks Sturdy, Low Kick kills before the Custap Berry can matter
+Hitmonlee vs Magnezone:
+  first turn -> Fake Out
+  -> Low Kick
+
+# Zeraora: Torterra comes in on Plasma Fists (immune), two Stomping Tantrums
+Hitmonlee vs Zeraora -> switch Torterra
+Torterra vs Zeraora -> Stomping Tantrum
+any vs Zeraora if Torterra alive -> switch Torterra
+
+# Lanturn: Hitmonlee takes the Ice Beam and Fake Outs, then Roserade: two Magical Leafs
+Torterra vs Lanturn if Hitmonlee alive -> switch Hitmonlee
+Hitmonlee vs Lanturn:
+  if me frz -> switch Roserade
+  first turn -> Fake Out
+  if Roserade 1-40 -> Brick Break
+  if Roserade par -> Brick Break
+  if Roserade alive -> switch Roserade
+  -> Brick Break
+Roserade vs Lanturn if me frz and Hitmonlee alive -> switch Hitmonlee
+Roserade vs Lanturn if me par and Hitmonlee alive -> switch Hitmonlee
+Roserade vs Lanturn -> Magical Leaf
+
+# Rotom-Fan: trusted instead of written out
+Togedemaru vs Rotom-Fan -> trust rotom_fan
+any vs Rotom-Fan if Togedemaru alive -> switch Togedemaru
+
+trust rotom_fan:
+  plan: Togedemaru takes the Will-O-Wisp (the Rawst Berry cures it), Fake Out, then Zing Zap;
+    if Togedemaru drops to 49 or less, Rapidash's Fire Lash finishes
+  ends: Rotom-Fan fainted, Togedemaru 40+, Togedemaru no item
+  risk: 1%
+
+# Eelektross: Meganium stalls it. Synthesis when a crit Drain Punch could kill, Poison Powder, Growl to -6, chip.
+# Once it's poisoned at -2 Atk or lower and down to 50, Torterra comes in on Thunder Punch (immune)
+Meganium vs Eelektross:
+  if me 1-39 and foe atk !+1 and foe atk !+2 and foe atk !+3 and Synthesis left -> Synthesis
+  if me 1-57 and foe atk +1 and Synthesis left -> Synthesis
+  if me 1-76 and foe atk +2 and Synthesis left -> Synthesis
+  if me 1-94 and foe atk +3 and Synthesis left -> Synthesis
+  if foe not psn and foe not tox -> Poison Powder
+  if foe 1-50 and foe atk -2 and Torterra alive -> switch Torterra
+  if foe 1-50 and foe atk -3 and Torterra alive -> switch Torterra
+  if foe 1-50 and foe atk -4 and Torterra alive -> switch Torterra
+  if foe 1-50 and foe atk -5 and Torterra alive -> switch Torterra
+  if foe 1-50 and foe atk -6 and Torterra alive -> switch Torterra
+  if foe atk !-6 and Growl left -> Growl
+  if foe 46+ -> Magical Leaf
+  if Torterra alive -> switch Torterra
+  -> Magical Leaf
+# Torterra: Synthesis to stay healthy, Seed Bomb while Eelektross is above 90, otherwise a Stomping Tantrum that fails
+Torterra vs Eelektross:
+  if foe 1-7 and Stomping Tantrum left -> Stomping Tantrum
+  if me 1-95 and Synthesis left -> Synthesis
+  if foe 91+ -> Seed Bomb
+  if Stomping Tantrum 1-2 left -> Mega Drain
+  if no Stomping Tantrum left -> Seed Bomb
+  -> Stomping Tantrum
+
+any vs Eelektross if Meganium alive and Torterra alive -> switch Meganium
+
+# Mega Ampharos: the doubled Stomping Tantrum OHKOs it before it moves
+Torterra vs Ampharos-Mega -> Stomping Tantrum
+any vs Ampharos-Mega if Torterra alive -> switch Torterra
+
+# Anything the line above doesn't cover: send the next mon in this order, and attack with whoever is in
+any fainted vs any if Torterra alive -> send Torterra
+any fainted vs any if Hitmonlee alive -> send Hitmonlee
+any fainted vs any if Roserade alive -> send Roserade
+any fainted vs any if Togedemaru alive -> send Togedemaru
+any fainted vs any if Rapidash alive -> send Rapidash
+any fainted vs any if Meganium alive -> send Meganium
+Hitmonlee vs any -> Brick Break
+Torterra vs any -> Stomping Tantrum
+Roserade vs any -> Magical Leaf
+Togedemaru vs any -> Zing Zap
+Rapidash vs any -> High Horsepower
+Meganium vs any -> Magical Leaf

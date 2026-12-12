@@ -1,0 +1,1590 @@
+{
+ "schema": "line-tree/1",
+ "trainer": "Leader Brawly",
+ "file": "v2/evals/planner/runs/brawly_pair/brawly.line",
+ "ai": "model",
+ "eps": 0.001,
+ "bar": 0.001,
+ "names": [
+  "Masquerain",
+  "Paras",
+  "Togedemaru",
+  "Buizel",
+  "Grotle",
+  "Timburr",
+  "Kubfu",
+  "Lopunny",
+  "Combusken",
+  "Hitmontop",
+  "Poliwhirl",
+  "Scraggy"
+ ],
+ "ours": 6,
+ "maxhp": [
+  66,
+  48,
+  52,
+  50,
+  64,
+  60,
+  60,
+  59,
+  60,
+  56,
+  59,
+  58
+ ],
+ "summary": {
+  "verdict": "RISK",
+  "anyDeath": 0.06,
+  "win": 0.03,
+  "loss": 0.01,
+  "steer": 0.78,
+  "cut": 0.13,
+  "open": 0.05,
+  "unaccounted": 0.0,
+  "deaths": {
+   "Masquerain": 0.05,
+   "Buizel": 0.01
+  },
+  "sacks": [],
+  "causes": [
+   {
+    "what": "Masquerain: Kubfu Mega Punch (crit), step 1 (Masquerain in)",
+    "p": 0.05
+   },
+   {
+    "what": "Buizel: Combusken Double Kick (crit), step 5 (Buizel in)",
+    "p": 0.01
+   }
+  ],
+  "errors": 3,
+  "seconds": 3.2
+ },
+ "cases": [
+  {
+   "line": 13,
+   "text": "Masquerain vs Kubfu -> Gust",
+   "then": null,
+   "uses": 1.55,
+   "death": 0.05,
+   "nodes": [
+    "n1",
+    "n2"
+   ]
+  },
+  {
+   "line": 14,
+   "text": "Masquerain vs Combusken full -> switch Togedemaru",
+   "then": null,
+   "uses": 0.1,
+   "death": 0.0,
+   "nodes": [
+    "n5"
+   ]
+  },
+  {
+   "line": 15,
+   "text": "Togedemaru vs Combusken if first turn -> Fake out",
+   "then": null,
+   "uses": 0.07,
+   "death": 0.0,
+   "nodes": [
+    "n6"
+   ]
+  },
+  {
+   "line": 16,
+   "text": "Togedemaru vs Combusken -> switch Buizel",
+   "then": null,
+   "uses": 0.05,
+   "death": 0.01,
+   "nodes": [
+    "n8"
+   ]
+  },
+  {
+   "line": 17,
+   "text": "Buizel vs Combusken -> Aqua jet",
+   "then": null,
+   "uses": 0.04,
+   "death": 0.0,
+   "nodes": [
+    "n9"
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n1",
+   "key": "k1",
+   "step": 1,
+   "turn": 1,
+   "p": 1.0,
+   "case": 13,
+   "action": "Gust",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     66,
+     66
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": "Oran Berry",
+    "ability": "Intimidate"
+   },
+   "foe": {
+    "mon": 6,
+    "name": "Kubfu",
+    "hp": [
+     60,
+     60
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": "Iapapa Berry",
+    "ability": "Inner Focus"
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      66,
+      66
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      60,
+      60
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": {
+    "who": "foe",
+    "why": "Kubfu 44 > Masquerain 42; Sucker Punch +1"
+   },
+   "ai": [
+    {
+     "move": "Zen Headbutt",
+     "p": 0.49
+    },
+    {
+     "move": "Mega Punch",
+     "p": 0.46
+    },
+    {
+     "move": "Sucker Punch",
+     "p": 0.05
+    }
+   ],
+   "out": [
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+   ],
+   "in": [],
+   "lost": 0
+  },
+  {
+   "id": "n2",
+   "key": "k2",
+   "step": 2,
+   "turn": 2,
+   "p": 0.55,
+   "case": 13,
+   "action": "Gust",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     40,
+     49
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 6,
+    "name": "Kubfu",
+    "hp": [
+     28,
+     36
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      40,
+      49
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      28,
+      36
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": {
+    "who": "foe",
+    "why": "Kubfu 44 > Masquerain 42"
+   },
+   "ai": [
+    {
+     "move": "Zen Headbutt",
+     "p": 0.6
+    },
+    {
+     "move": "Mega Punch",
+     "p": 0.4
+    }
+   ],
+   "out": [
+    "e5",
+    "e6",
+    "e7"
+   ],
+   "in": [
+    "e1"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n3",
+   "key": "k3",
+   "step": 2,
+   "turn": 2,
+   "p": 0.3,
+   "case": null,
+   "action": null,
+   "forced": false,
+   "goal": "g1",
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     1,
+     42
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 7,
+    "name": "Lopunny",
+    "hp": [
+     59,
+     59
+    ],
+    "max": 59,
+    "status": "",
+    "boosts": {},
+    "spe": 55,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      1,
+      42
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      59,
+      59
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [],
+   "in": [
+    "e2"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n4",
+   "key": "k4",
+   "step": 2,
+   "turn": 2,
+   "p": 0.05,
+   "case": null,
+   "action": null,
+   "forced": true,
+   "goal": "g2",
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     0,
+     0
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 6,
+    "name": "Kubfu",
+    "hp": [
+     2,
+     42
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      0,
+      0
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      2,
+      42
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [],
+   "in": [
+    "e3"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n3b",
+   "key": "k3b",
+   "step": 3,
+   "turn": 3,
+   "p": 0.4,
+   "case": null,
+   "action": null,
+   "forced": false,
+   "goal": "g1",
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     1,
+     40
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 7,
+    "name": "Lopunny",
+    "hp": [
+     59,
+     59
+    ],
+    "max": 59,
+    "status": "",
+    "boosts": {},
+    "spe": 55,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      1,
+      40
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      59,
+      59
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [],
+   "in": [
+    "e5"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n5",
+   "key": "k5",
+   "step": 3,
+   "turn": 3,
+   "p": 0.1,
+   "case": 14,
+   "action": "switch Togedemaru",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     20,
+     35
+    ],
+    "max": 66,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     60,
+     60
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 33,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      20,
+      35
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      60,
+      60
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [
+    "e8",
+    "e9"
+   ],
+   "in": [
+    "e6"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n6",
+   "key": "k6",
+   "step": 4,
+   "turn": 4,
+   "p": 0.07,
+   "case": 15,
+   "action": "Fake out",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 2,
+    "name": "Togedemaru",
+    "hp": [
+     31,
+     43
+    ],
+    "max": 52,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     60,
+     60
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 33,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      31,
+      43
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      60,
+      60
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": {
+    "who": "me",
+    "why": "Fake Out +3"
+   },
+   "ai": [],
+   "out": [
+    "e10",
+    "e11"
+   ],
+   "in": [
+    "e8"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n8",
+   "key": "k8",
+   "step": 5,
+   "turn": 5,
+   "p": 0.05,
+   "case": 16,
+   "action": "switch Buizel",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 2,
+    "name": "Togedemaru",
+    "hp": [
+     20,
+     43
+    ],
+    "max": 52,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     51,
+     60
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 33,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      20,
+      43
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      51,
+      60
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [
+    "e12",
+    "e13"
+   ],
+   "in": [
+    "e10"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n9",
+   "key": "k9",
+   "step": 6,
+   "turn": 6,
+   "p": 0.04,
+   "case": 17,
+   "action": "Aqua jet",
+   "forced": false,
+   "goal": null,
+   "scope": [],
+   "me": {
+    "mon": 3,
+    "name": "Buizel",
+    "hp": [
+     30,
+     50
+    ],
+    "max": 50,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     18,
+     30
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {},
+    "spe": 33,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      30,
+      50
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      18,
+      30
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": {
+    "who": "me",
+    "why": "Aqua Jet +1"
+   },
+   "ai": [],
+   "out": [
+    "e14",
+    "e15"
+   ],
+   "in": [
+    "e12"
+   ],
+   "lost": 0
+  },
+  {
+   "id": "n10",
+   "key": "k10",
+   "step": 7,
+   "turn": 7,
+   "p": 0.03,
+   "case": null,
+   "action": null,
+   "forced": true,
+   "goal": "g3",
+   "scope": [],
+   "me": {
+    "mon": 3,
+    "name": "Buizel",
+    "hp": [
+     0,
+     0
+    ],
+    "max": 50,
+    "status": "",
+    "boosts": {},
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     1,
+     25
+    ],
+    "max": 60,
+    "status": "",
+    "boosts": {
+     "spe": 4
+    },
+    "spe": 40,
+    "item": null,
+    "ability": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      0,
+      0
+     ],
+     "status": ""
+    },
+    {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      1,
+      25
+     ],
+     "status": ""
+    }
+   ],
+   "field": [],
+   "first": null,
+   "ai": [],
+   "out": [],
+   "in": [
+    "e14"
+   ],
+   "lost": 0
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "from": "n1",
+   "to": "n2",
+   "end": "turn",
+   "p": 0.55,
+   "share": 0.55,
+   "text": "Kubfu Zen Headbutt first, 17-21 to Masquerain; Masquerain Gust, 24-30 to Kubfu",
+   "first": "foe",
+   "hits": [
+    {
+     "by": 6,
+     "target": 0,
+     "move": "Zen Headbutt",
+     "dmg": [
+      17,
+      21
+     ],
+     "crit": false,
+     "ko": false
+    },
+    {
+     "by": 0,
+     "target": 6,
+     "move": "Gust",
+     "dmg": [
+      24,
+      30
+     ],
+     "crit": false,
+     "ko": false
+    }
+   ],
+   "events": [
+    "Kubfu Zen Headbutt"
+   ],
+   "paths": [
+    {
+     "p": 0.55,
+     "events": [
+      "Kubfu Zen Headbutt"
+     ]
+    }
+   ],
+   "after": {
+    "me": {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      45,
+      49
+     ]
+    },
+    "foe": {
+     "mon": 6,
+     "name": "Kubfu",
+     "hp": [
+      30,
+      36
+     ]
+    }
+   },
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e2",
+   "from": "n1",
+   "to": "n3",
+   "end": "turn",
+   "p": 0.3,
+   "share": 0.3,
+   "text": "Kubfu Mega Punch first, 36-42 to Masquerain; Gust KOs Kubfu; Lopunny comes in",
+   "first": "foe",
+   "hits": [
+    {
+     "by": 6,
+     "target": 0,
+     "move": "Mega Punch",
+     "dmg": [
+      36,
+      42
+     ],
+     "crit": false,
+     "ko": false
+    }
+   ],
+   "events": [
+    "Kubfu Mega Punch"
+   ],
+   "paths": [
+    {
+     "p": 0.3,
+     "events": [
+      "Kubfu Mega Punch"
+     ]
+    }
+   ],
+   "after": {
+    "me": {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      24,
+      30
+     ]
+    },
+    "foe": {
+     "mon": 7,
+     "name": "Lopunny",
+     "hp": [
+      59,
+      59
+     ]
+    }
+   },
+   "deaths": [],
+   "sends": [
+    {
+     "mon": 7,
+     "name": "Lopunny",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "id": "e3",
+   "from": "n1",
+   "to": "n4",
+   "end": "turn",
+   "p": 0.05,
+   "share": 0.05,
+   "text": "Kubfu Mega Punch first, 66 to Masquerain (crit): Masquerain faints",
+   "first": "foe",
+   "hits": [
+    {
+     "by": 6,
+     "target": 0,
+     "move": "Mega Punch",
+     "dmg": [
+      60,
+      66
+     ],
+     "crit": true,
+     "ko": true
+    }
+   ],
+   "events": [
+    "Kubfu Mega Punch",
+    "Mega Punch crit"
+   ],
+   "paths": [
+    {
+     "p": 0.05,
+     "events": [
+      "Kubfu Mega Punch",
+      "Mega Punch crit"
+     ]
+    }
+   ],
+   "after": {},
+   "deaths": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "by": "Kubfu Mega Punch",
+     "crit": true,
+     "sack": false
+    }
+   ],
+   "sends": []
+  },
+  {
+   "id": "e4",
+   "from": "n1",
+   "to": null,
+   "end": "cut",
+   "p": 0.1,
+   "share": 0.1,
+   "text": "too rare to follow",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e5",
+   "from": "n2",
+   "to": "n3b",
+   "end": "turn",
+   "p": 0.4,
+   "share": 0.4,
+   "text": "Kubfu faints to Gust; Lopunny comes in",
+   "first": "me",
+   "hits": [
+    {
+     "by": 0,
+     "target": 6,
+     "move": "Gust",
+     "dmg": [
+      28,
+      36
+     ],
+     "crit": false,
+     "ko": true
+    }
+   ],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": [
+    {
+     "mon": 7,
+     "name": "Lopunny",
+     "p": 1.0
+    }
+   ]
+  },
+  {
+   "id": "e6",
+   "from": "n2",
+   "to": "n5",
+   "end": "turn",
+   "p": 0.1,
+   "share": 0.1,
+   "text": "Kubfu Zen Headbutt flinches Masquerain; Combusken replaces Kubfu later",
+   "first": "foe",
+   "hits": [],
+   "events": [
+    "Zen Headbutt flinch (20%)"
+   ],
+   "paths": [
+    {
+     "p": 0.1,
+     "events": [
+      "Zen Headbutt flinch (20%)"
+     ]
+    }
+   ],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e7",
+   "from": "n2",
+   "to": null,
+   "end": "open",
+   "p": 0.05,
+   "share": 0.05,
+   "text": "still going at the horizon",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e8",
+   "from": "n5",
+   "to": "n6",
+   "end": "turn",
+   "p": 0.07,
+   "share": 0.07,
+   "text": "Togedemaru switches in, takes a Double Kick",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e9",
+   "from": "n5",
+   "to": null,
+   "end": "cut",
+   "p": 0.03,
+   "share": 0.03,
+   "text": "too rare to follow",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e10",
+   "from": "n6",
+   "to": "n8",
+   "end": "turn",
+   "p": 0.05,
+   "share": 0.05,
+   "text": "Fake Out flinches Combusken; Togedemaru is hit by Thunder Punch",
+   "first": "me",
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e11",
+   "from": "n6",
+   "to": null,
+   "end": "win",
+   "p": 0.02,
+   "share": 0.02,
+   "text": "Combusken faints; the trainer has no mons left",
+   "first": "me",
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e12",
+   "from": "n8",
+   "to": "n9",
+   "end": "turn",
+   "p": 0.04,
+   "share": 0.04,
+   "text": "Buizel switches in, takes Double Kick",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  },
+  {
+   "id": "e13",
+   "from": "n8",
+   "to": null,
+   "end": "loss",
+   "p": 0.01,
+   "share": 0.01,
+   "text": "Buizel faints to Double Kick (crit)",
+   "first": null,
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [
+    {
+     "mon": 3,
+     "name": "Buizel",
+     "by": "Combusken Double Kick",
+     "crit": true,
+     "sack": false
+    }
+   ],
+   "sends": []
+  },
+  {
+   "id": "e14",
+   "from": "n9",
+   "to": "n10",
+   "end": "turn",
+   "p": 0.03,
+   "share": 0.03,
+   "text": "Combusken Speed Boost +4; Buizel faints to Thunder Punch",
+   "first": "foe",
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [
+    {
+     "mon": 3,
+     "name": "Buizel",
+     "by": "Combusken Thunder Punch",
+     "crit": false,
+     "sack": false
+    }
+   ],
+   "sends": []
+  },
+  {
+   "id": "e15",
+   "from": "n9",
+   "to": null,
+   "end": "win",
+   "p": 0.01,
+   "share": 0.01,
+   "text": "Aqua Jet KOs Combusken",
+   "first": "me",
+   "hits": [],
+   "events": [],
+   "paths": [],
+   "after": {},
+   "deaths": [],
+   "sends": []
+  }
+ ],
+ "goals": [
+  {
+   "id": "g1",
+   "p": 0.7,
+   "error": true,
+   "nodes": [
+    "n3",
+    "n3b"
+   ],
+   "steps": [
+    2,
+    3
+   ],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     1,
+     42
+    ],
+    "status": ""
+   },
+   "foe": {
+    "mon": 7,
+    "name": "Lopunny",
+    "hp": [
+     59,
+     59
+    ],
+    "status": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      1,
+      42
+     ],
+     "status": ""
+    },
+    {
+     "mon": 1,
+     "name": "Paras",
+     "hp": [
+      48,
+      48
+     ],
+     "status": ""
+    },
+    {
+     "mon": 2,
+     "name": "Togedemaru",
+     "hp": [
+      52,
+      52
+     ],
+     "status": ""
+    },
+    {
+     "mon": 3,
+     "name": "Buizel",
+     "hp": [
+      50,
+      50
+     ],
+     "status": ""
+    },
+    {
+     "mon": 4,
+     "name": "Grotle",
+     "hp": [
+      64,
+      64
+     ],
+     "status": ""
+    },
+    {
+     "mon": 5,
+     "name": "Timburr",
+     "hp": [
+      60,
+      60
+     ],
+     "status": ""
+    }
+   ],
+   "forced": false,
+   "afterDeath": false,
+   "conds": [],
+   "reason": null,
+   "parentCase": 13,
+   "ai": [
+    {
+     "move": "Retaliate",
+     "p": 0.89
+    },
+    {
+     "move": "Headbutt",
+     "p": 0.11
+    }
+   ],
+   "stub": "Masquerain 1-42 vs Lopunny -> ",
+   "try": [
+    {
+     "action": "Quick Attack",
+     "risk": 0.0,
+     "deaths": {},
+     "ko": 0.0,
+     "next": [
+      {
+       "p": 1.0,
+       "text": "Masquerain 36-40 vs Combusken full",
+       "forced": false
+      }
+     ]
+    },
+    {
+     "action": "switch Togedemaru",
+     "risk": 0.0,
+     "deaths": {},
+     "ko": 0.0,
+     "next": [
+      {
+       "p": 1.0,
+       "text": "Togedemaru 31-43 vs Lopunny 52",
+       "forced": false
+      }
+     ]
+    },
+    {
+     "action": "switch Paras",
+     "risk": 0.234,
+     "deaths": {
+      "Paras": 0.234
+     },
+     "ko": 0.0,
+     "next": [
+      {
+       "p": 0.766,
+       "text": "Paras 12-16 vs Lopunny 52-59",
+       "forced": false
+      }
+     ]
+    },
+    {
+     "action": "Gust",
+     "risk": 0.362,
+     "deaths": {
+      "Masquerain": 0.362
+     },
+     "ko": 0.0,
+     "next": [
+      {
+       "p": 0.638,
+       "text": "Masquerain 1-7 vs Poliwhirl full",
+       "forced": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "g2",
+   "p": 0.05,
+   "error": true,
+   "nodes": [
+    "n4"
+   ],
+   "steps": [
+    2,
+    2
+   ],
+   "me": {
+    "mon": 0,
+    "name": "Masquerain",
+    "hp": [
+     0,
+     0
+    ],
+    "status": ""
+   },
+   "foe": {
+    "mon": 6,
+    "name": "Kubfu",
+    "hp": [
+     2,
+     42
+    ],
+    "status": ""
+   },
+   "mons": [
+    {
+     "mon": 0,
+     "name": "Masquerain",
+     "hp": [
+      0,
+      0
+     ],
+     "status": ""
+    }
+   ],
+   "forced": true,
+   "afterDeath": true,
+   "conds": [],
+   "reason": null,
+   "parentCase": 13,
+   "ai": null,
+   "stub": "Masquerain fainted vs Kubfu 2-42 -> ",
+   "try": null
+  },
+  {
+   "id": "g3",
+   "p": 0.03,
+   "error": true,
+   "nodes": [
+    "n10"
+   ],
+   "steps": [
+    7,
+    7
+   ],
+   "me": {
+    "mon": 3,
+    "name": "Buizel",
+    "hp": [
+     0,
+     0
+    ],
+    "status": ""
+   },
+   "foe": {
+    "mon": 8,
+    "name": "Combusken",
+    "hp": [
+     1,
+     25
+    ],
+    "status": ""
+   },
+   "mons": [
+    {
+     "mon": 3,
+     "name": "Buizel",
+     "hp": [
+      0,
+      0
+     ],
+     "status": ""
+    }
+   ],
+   "forced": true,
+   "afterDeath": true,
+   "conds": [
+    "foe spe +4"
+   ],
+   "reason": null,
+   "parentCase": 17,
+   "ai": [],
+   "stub": "Buizel fainted vs Combusken 1-25 if foe spe +4 -> ",
+   "try": null
+  }
+ ],
+ "traces": [
+  {
+   "cause": "Masquerain: Kubfu Mega Punch (crit), step 1 (Masquerain in)",
+   "p": 0.05,
+   "mon": "Masquerain",
+   "steps": [
+    {
+     "node": "n1",
+     "edge": "e3",
+     "step": 1,
+     "turn": 1,
+     "case": 13,
+     "text": "Masquerain 66 vs Kubfu 60, Gust: Kubfu Mega Punch first, 64 crit (Masquerain 2)... Masquerain faints"
+    }
+   ]
+  },
+  {
+   "cause": "Buizel: Combusken Double Kick (crit), step 5 (Buizel in)",
+   "p": 0.01,
+   "mon": "Buizel",
+   "steps": [
+    {
+     "node": "n1",
+     "edge": "e1",
+     "step": 1,
+     "turn": 1,
+     "case": 13,
+     "text": "Masquerain 66 vs Kubfu 60, Gust: Kubfu Zen Headbutt first, 19 (Masquerain 47)"
+    },
+    {
+     "node": "n2",
+     "edge": "e6",
+     "step": 2,
+     "turn": 2,
+     "case": 13,
+     "text": "Masquerain 47 vs Kubfu 33, Gust: Zen Headbutt flinch"
+    },
+    {
+     "node": "n5",
+     "edge": "e8",
+     "step": 3,
+     "turn": 3,
+     "case": 14,
+     "text": "switch Togedemaru"
+    },
+    {
+     "node": "n6",
+     "edge": "e10",
+     "step": 4,
+     "turn": 4,
+     "case": 15,
+     "text": "Fake Out"
+    },
+    {
+     "node": "n8",
+     "edge": "e13",
+     "step": 5,
+     "turn": 5,
+     "case": 16,
+     "text": "switch Buizel: Combusken Double Kick crit, 50 (Buizel 0)"
+    }
+   ]
+  }
+ ]
+}

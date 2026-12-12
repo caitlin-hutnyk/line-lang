@@ -1,0 +1,49 @@
+# Brawly pair line. Every save re-runs the checker in the "Line checker" terminal tab.
+# Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
+#        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.
+# HP:    full | any | 40 | 20-45 | 30+ | fainted
+# Conds: <mon> dead|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk +1 (exact stage; !0 = anything else),
+#        <mon|me|foe> confused|substitute|no item, first turn, not first turn. Negate with no/not (not me confused).
+# Brawly: Kubfu leads; Lopunny, Combusken, Hitmontop, Poliwhirl, Scraggy come in by the switch AI and the Eject Button.
+
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Togedemaru@Oran Berry, Buizel@Oran Berry, Grotle@Oran Berry, Flaaffy@Oran Berry, Timburr@Oran Berry
+sacks: Buizel
+
+Masquerain vs Kubfu -> Gust
+  if Masquerain vs Combusken full -> switch Buizel
+Masquerain vs Lopunny full -> switch Togedemaru
+Togedemaru vs Lopunny if first turn -> Fake out
+Togedemaru vs Combusken -> switch Buizel
+Buizel vs Combusken -> Aqua Jet
+Buizel fainted vs Combusken -> send Flaaffy
+Flaaffy vs Combusken -> Shock Wave
+Flaaffy fainted vs Combusken -> steer
+
+Flaaffy vs Lopunny -> switch Togedemaru
+Togedemaru 12+ vs Lopunny -> switch Masquerain
+Masquerain vs Lopunny 12+ if Togedemaru 30+ -> switch Togedemaru
+Masquerain vs Lopunny -> switch Grotle
+Grotle vs Lopunny -> Razor Leaf
+  if Grotle vs Poliwhirl full -> switch Masquerain
+Grotle vs Hitmontop full -> switch Togedemaru
+Togedemaru vs Hitmontop if first turn -> Fake out
+Togedemaru vs Hitmontop if Masquerain 5+ -> switch Masquerain
+Masquerain vs Hitmontop if Togedemaru 8+ -> switch Togedemaru
+Togedemaru vs Hitmontop if Hitmontop 0-18 -> Spark
+
+# poliwhirl
+Flaaffy vs Poliwhirl -> Shock Wave
+any vs Poliwhirl -> switch Flaaffy
+Flaaffy fainted vs Poliwhirl -> switch Grotle
+Grotle vs Poliwhirl -> Razor Leaf
+
+# scraggy
+Timburr vs Scraggy -> switch Timburr
+any vs Scraggy -> switch Timburr
+
+
+
+
+

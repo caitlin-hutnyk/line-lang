@@ -1,0 +1,22 @@
+WARNING line 8: never runs, line 7 matches first (put the narrower case above it)
+WARNING line 10: never runs, line 9 matches first (put the narrower case above it)
+  6  Masquerain vs Kubfu -> Gust                                       x2.2  death 2.1%
+  7  Masquerain vs Lopunny -> Quick Attack                            92.9%
+  8  Masquerain vs Lopunny full -> Gust                              unused
+  9  Masquerain vs Combusken 0-34 -> Bubble Beam                     unused
+ 10  Masquerain vs Combusken 0-20 -> Gust                            unused
+  -  else steer                                                       31.8%
+
+STEER (what no case covers yet; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   27.4%  g1  ERROR Masquerain 1-31 vs Poliwhirl full   turn 4-6
+          party: Masquerain 1-31, Fletchinder full, Togedemaru full, Buizel full, Grotle full, Timburr full
+    2.4%  g2  ERROR Masquerain 40-42 vs Combusken full   turn 3
+    2.0%  g3  ERROR Masquerain fainted vs Kubfu 2-42  [send]   turn 5
+
+unplanned death 2.1% (in what the cases cover)   win 0%   steer 31.8%   too rare to follow 1.1%   COVERAGE ERRORS 3
+  Masquerain     2.1%
+    0.76%  Masquerain: Kubfu Mega Punch, step 4 (Masquerain in)
+    0.76%  Masquerain: Kubfu Zen Headbutt, step 4 (Masquerain in)
+    0.29%  Masquerain: Kubfu Sucker Punch, step 4 (Masquerain in)
+   0.089%  Masquerain: Kubfu Mega Punch (crit), step 4 (Masquerain in)
+0 runs, 28/28 reused, 0.82 s

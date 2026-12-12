@@ -1,0 +1,8 @@
+trainer: Black Belt Rhett & Marcos
+box: tool/checker/plans/rhett_marcos_box.txt
+party: Arcanine-Hisui@Wise Glasses, Parasect, Floatzel, Togedemaru
+
+# the open spot after this (turn 2) is mostly Tailwind from Crobat, but where turn 1 crit Floatzel, Crobat sees a Dual Wingbeat kill
+# (test.js "doubles steer: AI odds over every battle"; the panel said Tailwind 100% while it used only the spot's 3 likeliest battles)
+Arcanine-Hisui + Parasect vs Crabominable + Crobat full
+    -> Flamethrower > Crabominable | switch Floatzel

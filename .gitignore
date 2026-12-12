@@ -1,0 +1,12 @@
+# local Node, compilers and downloads (./setup puts them here)
+/tools/
+**/node_modules/
+# the fast engine's build output and generated data (./setup builds them)
+/engine/build/
+/engine/data/dex.json
+/engine/data/aidex.json
+/engine/src/ids.h
+# packaged editor extension
+*.vsix
+.vscode-test/
+.DS_Store

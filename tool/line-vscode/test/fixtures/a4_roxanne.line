@@ -1,0 +1,61 @@
+# Leader Roxanne (Rustboro Gym), singles, cap 25. Box: attempt 8 at Lv25 (box.txt next to this file).
+# Gym rules: no pre-damage or pre-status (full heal right before her).
+#
+# Roxanne, lead first:
+#   Bisharp Lv23 @Focus Sash, Defiant (any stat drop gives it +2 Atk): Iron Head, Knock Off (takes items), Brick Break, Grass Knot
+#   Zygarde-10% Lv23 @Soft Sand, 71 Spe (outspeeds the whole box): Thousand Arrows, Dragon Claw, Extreme Speed (priority), Skitter Smack
+#   Aurorus Lv24 @Lum Berry, Refrigerate (Body Slam turns Ice): Body Slam, Power Gem, Discharge, Earth Power
+#   Carracosta Lv24 @Rindo Berry, Solid Rock: Razor Shell, Ancient Power, Aqua Jet (priority), Zen Headbutt
+#   Lunatone Lv25 @Weakness Policy: Stored Power, Ancient Power, Icy Wind, Hypnosis
+#   Solrock Lv25 @Lum Berry: Rock Slide, Psycho Cut, Stomping Tantrum, Morning Sun
+#
+# Line, quick reference:
+#   Mon HP vs Foe HP if cond and cond -> Move | switch Mon | send Mon | steer | helper     (first match wins: narrow cases above wide ones)
+#   steer = a planned steer (you decide there by hand). A spot no case matches is an unplanned steer: there is no else line.
+#   send = after our mon faints (or our pivot); switch = instead of a move. HP: full | 40 | 20-45 | 30+ | fainted
+#   Conds (join with , or and): <mon> dead|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk -1,
+#     first turn, not first turn, <mon|me|foe> confused|substitute|no item, <move> left, <move> 2+ left, no <move> left,
+#     <move> spare (with save:), last-turn events: flinched, me crit, foe crit, <mon> ate <item>, <mon> came in, <mon> fainted
+#   Indented `if ...` lines under a case = what to do on branches out of that case; `def name:` = a phase, called with -> name
+#   Headers: trainer:, box:, party: (six, with @items), sacks:, turns: 40 (default), save: <mon> <move> for <foe>, <foe>
+
+trainer: Leader Roxanne
+box: /tmp/line-work/a4_box.txt
+party: Hitmonlee@Chesto Berry, Linoone-Galar@Oran Berry, Seadra@Oran Berry, Octillery@Oran Berry, Huntail@Oran Berry, Breloom@Oran Berry
+
+# Bisharp
+Hitmonlee vs Bisharp -> Double Kick
+
+# Solrock
+Hitmonlee vs Solrock -> switch Linoone-Galar
+Linoone-Galar vs Solrock if foe atk -2 -> Switch Seadra
+Linoone-Galar fainted vs Solrock -> send Seadra
+Linoone-Galar vs Solrock -> Baby-Doll Eyes
+Seadra vs Solrock -> Bubble Beam
+
+# Zygarde-10%
+Hitmonlee vs Zygarde-10% -> switch Breloom
+Seadra vs Zygarde-10% -> switch Breloom
+
+Breloom vs Zygarde-10% if foe par -> switch Huntail
+Breloom vs Zygarde-10% -> Stun Spore
+Breloom fainted vs Zygarde-10% -> send Huntail
+
+Huntail vs Zygarde-10% -> Ice Fang
+
+# Aurorus
+Seadra vs Aurorus -> switch Hitmonlee
+Huntail vs Aurorus -> switch Hitmonlee
+Hitmonlee vs Aurorus -> Low Kick
+
+# Carracosta
+Octillery vs Carracosta -> Octazooka
+Octillery fainted vs Carracosta 0-40 -> send Hitmonlee
+Hitmonlee vs Carracosta if first turn and Octillery fainted -> Fake Out
+Hitmonlee vs Carracosta if Octillery fainted -> Low Kick
+any vs Carracosta -> switch Octillery
+
+# Lunatone
+Hitmonlee vs Lunatone if first turn -> Fake Out
+Hitmonlee vs Lunatone -> Low Kick
+any vs Lunatone -> switch Hitmonlee

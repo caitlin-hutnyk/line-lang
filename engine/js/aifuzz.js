@@ -1,0 +1,169 @@
+// Randomized differential tests of the native AI (engine/src/ai) against the JS AI, beyond the corpus (engine/js/aicorpus.js): inputs the
+// corpus never had, each answered by both (the JS AI is the oracle). Any input the native side accepts must give the JS answer bit for bit.
+//   node engine/js/aifuzz.js calc [--n N] [--seed S]            random calc.calculate() battles (any species / ability / item / move / field)
+//   node engine/js/aifuzz.js score <corpus> [--n N] [--seed S]   'M' records with random changes (moves, abilities, items, HP, boosts, status, state)
+//   node engine/js/aifuzz.js switch <corpus> [--n N] [--seed S]  'S' records with random changes (candidates, player, options)
+'use strict';
+const path = require('path');
+const ENG = path.join(__dirname, '..'), ROOT = path.join(ENG, '..');
+const C = require('./aicorpus'), P = require('./aipack');
+const E = require(path.join(ENG, 'build', 'rnb_engine.node'));
+E.aiLoad(path.join(ENG, 'data', 'aidex.json'));
+const D = require(path.join(ROOT, 'tool/lib/data')), M = require(path.join(ROOT, 'tool/lib/mons')), AI = require(path.join(ROOT, 'tool/lib/ai'));
+const {calc, gen, toID} = D;
+const J = require(path.join(ENG, 'data', 'aidex.json'));
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? +process.argv[i + 1] : d; };
+const rnd = C.mulberry32(arg('seed', 1));
+const pick = a => a[Math.floor(rnd() * a.length)];
+const chance = p => rnd() < p;
+const MOVES = J.moves.map(m => m.name).filter(n => { const d = gen.moves.get(toID(n)); return d && !d.isZ && !d.isMax && D.moveInfo(n); });
+const ABILITIES = J.abilities.map(a => a.name), ITEMS = J.items.map(i => i.name), NATURES = J.natures.map(n => n.name);
+const SPECIES = J.species.map(s => s.name).filter(n => !/-(Mega|Primal|Gmax)/.test(n));
+const STATUSES = ['', 'brn', 'par', 'psn', 'tox', 'slp', 'frz'];
+const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => v + ' ' + k).join('; ');
+const count = (o, k) => { o[k] = (o[k] || 0) + 1; };
+const BOXPTS = arg('box', 0);   // --box K: K HP points inside each native answer's HP box, checked against the JS AI
+const withHP = (v, h) => { if (v.curHP() === h) return v; const q = M.withState(v, {curHP: h}); q.meta = v.meta; return q; };
+const sameMasked = (a, b) => { for (let i = 0; i < a.length; i++) if (i % P.VIEW_N !== 30 && !Object.is(a[i], b[i])) return false; return true; };
+const desc = p => `${p.name}@${p.item || '-'}[${p.ability}] ${p.curHP()}/${p.maxHP()} ${p.status || ''} ${JSON.stringify(p.boosts)} {${p.moves.map(m => m.name).join('/')}}`;
+
+// ---------------------------------------------------------------- the calc
+function randMon() {
+  const sp = pick(SPECIES), s = gen.species.get(toID(sp)), own = Object.values((s && s.abilities) || {}).filter(Boolean);
+  const boosts = {}; for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) if (chance(0.25)) boosts[k] = Math.floor(rnd() * 13) - 6;
+  const ev = () => (chance(0.5) ? 0 : 4 * Math.floor(rnd() * 64)), iv = () => (chance(0.7) ? 31 : Math.floor(rnd() * 32));
+  const p = new calc.Pokemon(gen, sp, {level: 1 + Math.floor(rnd() * 100), ability: own.length && chance(0.6) ? pick(own) : pick(ABILITIES), abilityOn: chance(0.3),
+    item: chance(0.3) ? undefined : pick(ITEMS), nature: pick(NATURES), boosts, status: pick(STATUSES), toxicCounter: chance(0.2) ? Math.floor(rnd() * 8) : 0,
+    ivs: {hp: iv(), atk: iv(), def: iv(), spa: iv(), spd: iv(), spe: iv()}, evs: {hp: ev(), atk: ev(), def: ev(), spa: ev(), spd: ev(), spe: ev()}});
+  p.originalCurHP = Math.max(1, Math.floor(p.maxHP() * rnd()));
+  return p;
+}
+function randSide() {
+  const s = {}; if (chance(0.2)) s.isReflect = true; if (chance(0.2)) s.isLightScreen = true; if (chance(0.05)) s.isAuroraVeil = true; if (chance(0.1)) s.isTailwind = true;
+  if (chance(0.1)) s.isHelpingHand = true; if (chance(0.1)) s.isSR = true; if (chance(0.1)) s.spikes = 1 + Math.floor(rnd() * 3); if (chance(0.05)) s.isFriendGuard = true;
+  if (chance(0.05)) s.isBattery = true; if (chance(0.05)) s.isPowerSpot = true; if (chance(0.05)) s.isSwitching = pick(['out', 'in']); if (chance(0.05)) s.isFlowerGift = true; return s;
+}
+function calcFuzz() {
+  const n = arg('n', 20000), A = new Float64Array(P.MON_N), B = new Float64Array(P.MON_N), Mv = new Float64Array(P.MOVE_N), F = new Float64Array(P.FIELD_N), O = new Float64Array(24);
+  const S = {tried: 0, jsThrew: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0}; let shown = 0;
+  for (let t = 0; t < n; t++) {
+    S.tried++;
+    const att = randMon(), def = randMon(), mn = pick(MOVES);
+    const ov = chance(0.5) ? Object.assign({rnbAIView: true}, chance(0.5) ? {rnbAIFails: true} : {}, chance(0.1) ? {rnbHalveDef: true} : {}) : undefined;
+    const mv = new calc.Move(gen, mn, Object.assign({ability: att.ability, item: att.item, species: att.name, isCrit: chance(0.15)}, ov ? {overrides: ov} : {}, chance(0.1) ? {hits: 2 + Math.floor(rnd() * 4)} : {}));
+    const field = new calc.Field({gameType: 'Singles', weather: chance(0.3) ? pick(['Sun', 'Rain', 'Sand', 'Hail', 'Harsh Sunshine', 'Heavy Rain', 'Strong Winds']) : undefined,
+      terrain: chance(0.25) ? pick(['Electric', 'Grassy', 'Misty', 'Psychic']) : undefined, isGravity: chance(0.05), isMagicRoom: chance(0.03), isWonderRoom: chance(0.03),
+      attackerSide: randSide(), defenderSide: randSide()});
+    try { A.fill(0); B.fill(0); Mv.fill(0); F.fill(0); P.packMon(att, A); P.packMon(def, B); P.packMove(mv, Mv); P.packField(field, F); }
+    catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message.replace(/ [A-Z].*$/, ' ...')); continue; }
+    const rc = E.aiCalc(A, B, Mv, F, O);
+    if (rc !== 0) { count(S.refused, E.aiWhy()); continue; }
+    let r; try { r = calc.calculate(gen, att, def, mv, field); } catch (e) { S.jsThrew++; continue; }
+    S.native++;
+    const want = r.damage; let ok;
+    if (typeof want === 'number') ok = O[0] === 1 && Object.is(O[1], want);
+    else if (Array.isArray(want) && want.length === 16 && typeof want[0] === 'number') { ok = O[0] === 2; for (let i = 0; ok && i < 16; i++) if (!Object.is(O[8 + i], want[i])) ok = false; }
+    else ok = false;
+    const ty = O[2] > 0 ? J.types[O[2] - 1].name : undefined;
+    if (ty !== r.move.type || O[3] !== r.move.hits) ok = false;
+    if (ok) S.same++; else { S.bad++; if (shown++ < 8) console.log('MISMATCH', desc(att), '->', desc(def), mn, JSON.stringify(ov || {}), JSON.stringify(field), '| JS', JSON.stringify(want), r.move.type, r.move.hits, '| native', O[0], O[1], ty, O[3], JSON.stringify([...O.slice(8)])); }
+  }
+  console.log(`calc fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}`);
+  console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
+  return S.bad;
+}
+
+// ---------------------------------------------------------------- AI views with random changes
+function keepMeta(p, ch) { const m0 = p.meta, q = M.withState(p, ch); q.meta = m0; return q; }
+function mutateView(p, moves) {
+  if (chance(0.5)) { const ms = p.moves.slice(), i = Math.floor(rnd() * Math.max(1, ms.length)), nm = chance(0.5) && moves.length ? pick(moves) : pick(MOVES);
+    if (!ms.some(m => m.name === nm)) { ms[Math.min(i, 3)] = new calc.Move(gen, nm, {ability: p.ability, item: p.item, species: p.name}); p = keepMeta(p, {}); p.moves = ms; } }
+  if (chance(0.2)) p = keepMeta(p, {ability: pick(ABILITIES)});
+  if (chance(0.25)) p = keepMeta(p, {item: chance(0.2) ? '' : pick(ITEMS)});
+  if (chance(0.4)) p = keepMeta(p, {curHP: 1 + Math.floor(rnd() * p.maxHP())});
+  if (chance(0.15)) { const b = {}; for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) if (chance(0.4)) b[k] = Math.floor(rnd() * 13) - 6; p = keepMeta(p, {boosts: b}); }
+  if (chance(0.15)) p = keepMeta(p, {status: pick(STATUSES)});
+  return p;
+}
+function corpusMoves(file, kind) { const s = new Set(); let k = 0;
+  for (const rec of C.records(file)) { if (rec.t !== kind || k++ % 20) continue; const a = C.dec(rec.i, rec.dict); const vs = kind === 'M' ? [a[0], a[1]] : [...a[0], a[1]]; for (const v of vs) for (const m of v.moves || []) s.add(m.name); }
+  return [...s]; }
+function scoreFuzz(file) {
+  const n = arg('n', 5000), moves = corpusMoves(file, 'M'), A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), St = new Float64Array(P.STATE_N), O = new Float64Array(16);
+  const recs = []; for (const rec of C.records(file)) if (rec.t === 'M') recs.push(rec);
+  const S = {tried: 0, jsThrew: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0, boxPts: 0, boxSame: 0, boxBad: 0}; let shown = 0;
+  for (let t = 0; t < n; t++) {
+    S.tried++;
+    const rec = pick(recs), [ai0, pl0, st0] = C.dec(rec.i, rec.dict);
+    const ai = mutateView(ai0, moves), pl = mutateView(pl0, moves), st = Object.assign({}, st0);
+    if (chance(0.2)) st.aiFirstTurn = !st.aiFirstTurn;
+    if (chance(0.15)) st.aiLastMove = chance(0.3) ? undefined : pick(ai.moves).name;
+    if (chance(0.15)) st.playerLastMove = chance(0.3) ? undefined : pick(pl.moves).name;
+    if (chance(0.1)) st.aiLastMoveFailed = pick([true, false, undefined]);
+    if (chance(0.1)) st.aiAteBerry = !st.aiAteBerry;
+    if (chance(0.1)) st.aiAlive = 1 + Math.floor(rnd() * 6);
+    if (chance(0.1)) st.playerAlive = 1 + Math.floor(rnd() * 6);
+    try { A.fill(0); B.fill(0); St.fill(0); P.packView(ai, A); P.packView(pl, B); P.packState(st, St); }
+    catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
+    const rc = E.aiScoreMoves(A, B, St, O);
+    if (rc !== 0) { count(S.refused, E.aiWhy()); continue; }
+    let js; try { js = C.fixed(() => AI.scoreMoves(ai, pl, Object.assign({}, st, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; continue; }
+    S.native++;
+    const nn = O[0], labels = ai.moves.map(m => m.name), pk = Object.keys(js.probs); let ok = nn === labels.length && pk.length === nn && pk.every((x, i) => x === labels[i]);
+    for (let i = 0; ok && i < nn; i++) { if (!Object.is(js.probs[labels[i]], O[2 + 3 * i])) ok = false;
+      const d = js.detail[i]; if (!d || d.move !== labels[i] || !d.scoreRange || d.scoreRange[0] !== O[3 + 3 * i] || d.scoreRange[1] !== O[4 + 3 * i]) ok = false; }
+    if (ok) S.same++; else { S.bad++; if (shown++ < 8) console.log('MISMATCH', desc(ai), 'vs', desc(pl), JSON.stringify(Object.assign({}, st, {f: undefined, aiBench: undefined})), '\n   JS', JSON.stringify(js.probs), JSON.stringify(js.detail.map(d => d.scoreRange)),
+      '\n   native', JSON.stringify(labels.map((l, i) => [l, O[2 + 3 * i], O[3 + 3 * i], O[4 + 3 * i]]))); }
+    // the HP box: the JS AI at HP points inside it gives the box's answer
+    if (BOXPTS) { const OB = new Float64Array(24); if (E.aiScoreMovesBox(A, B, St, OB, 0) !== 0) continue;
+      for (let j = 0; j < BOXPTS; j++) { const ha = OB[16] + Math.floor(rnd() * (OB[17] - OB[16] + 1)), hb = OB[18] + Math.floor(rnd() * (OB[19] - OB[18] + 1));
+        const a2 = withHP(ai, ha), p2 = withHP(pl, hb), A3 = new Float64Array(P.VIEW_N), B3 = new Float64Array(P.VIEW_N);
+        try { P.packView(a2, A3); P.packView(p2, B3); } catch (e) { continue; } if (!sameMasked(A3, A) || !sameMasked(B3, B)) continue;
+        S.boxPts++; let j2; try { j2 = C.fixed(() => AI.scoreMoves(a2, p2, Object.assign({}, st, {trials: 2000, exact: true}))); } catch (e) { continue; }
+        const lb = a2.moves.map(m => m.name); let ok2 = Object.keys(j2.probs).length === OB[0];
+        for (let i = 0; ok2 && i < OB[0]; i++) if (!Object.is(j2.probs[lb[i]], OB[2 + 3 * i]) || j2.detail[i].scoreRange[0] !== OB[3 + 3 * i] || j2.detail[i].scoreRange[1] !== OB[4 + 3 * i]) ok2 = false;
+        if (ok2) S.boxSame++; else { S.boxBad++; if (shown++ < 8) console.log('BOX MISMATCH', desc(ai), 'vs', desc(pl), 'box', [OB[16], OB[17], OB[18], OB[19]], 'at', ha, hb, '| JS', JSON.stringify(j2.probs), '| box', JSON.stringify([...OB.slice(0, 14)])); } } }
+  }
+  console.log(`scoreMoves fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}` + (BOXPTS ? `; HP box points ${S.boxPts}: JS same ${S.boxSame}, MISMATCH ${S.boxBad}` : ''));
+  console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
+  return S.bad;
+}
+function switchFuzz(file) {
+  const n = arg('n', 5000), moves = corpusMoves(file, 'S'), C6 = new Float64Array(6 * P.VIEW_N), B = new Float64Array(P.VIEW_N), F = new Float64Array(P.AFIELD_N), SO = new Float64Array(P.SWOPT_N), O = new Float64Array(6);
+  const recs = []; for (const rec of C.records(file)) if (rec.t === 'S') recs.push(rec);
+  const S = {tried: 0, jsThrew: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0, boxPts: 0, boxSame: 0, boxBad: 0}; let shown = 0;
+  for (let t = 0; t < n; t++) {
+    S.tried++;
+    const rec = pick(recs), [c0, pl0, so0] = C.dec(rec.i, rec.dict);
+    const cands = c0.map(c => (chance(0.5) ? mutateView(c, moves) : c)), pl = mutateView(pl0, moves), so = Object.assign({}, so0);
+    if (chance(0.3)) so.movedFirst = pick([undefined, 'you', 'ai', 'none']);
+    if (chance(0.3)) so.faintedAbility = chance(0.5) ? 'Skill Link' : pick(ABILITIES);
+    try { C6.fill(0); B.fill(0); F.fill(0); SO.fill(0); cands.forEach((c, i) => P.packView(c, C6, i * P.VIEW_N)); P.packView(pl, B); P.packSwOpts(so, SO, F); }
+    catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
+    const rc = E.aiSwitchIn(C6, cands.length, B, F, SO, O);
+    if (rc !== 0) { count(S.refused, E.aiWhy()); continue; }
+    let js; try { js = C.fixed(() => AI.switchIn(cands, pl, Object.assign({}, so, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; continue; }
+    S.native++;
+    const tally = new Map(), byIdx = cands.map((c, i) => { if (O[i] > 0) tally.set(c.name, (tally.get(c.name) || 0) + O[i]); return O[i]; });
+    let ok = js.probsByIndex.length === byIdx.length && js.probsByIndex.every((v, i) => Object.is(v, byIdx[i]));
+    const wk = Object.keys(js.probs), nk = [...tally.keys()]; if (wk.length !== nk.length || wk.some((x, i) => x !== nk[i] || !Object.is(js.probs[x], tally.get(x)))) ok = false;
+    if (ok) S.same++; else { S.bad++; if (shown++ < 8) console.log('MISMATCH', cands.map(desc).join(' | '), 'vs', desc(pl), JSON.stringify(Object.assign({}, so, {f: undefined})), '\n   JS', JSON.stringify(js.probsByIndex), '| native', JSON.stringify(byIdx)); }
+    if (BOXPTS) { const OB = new Float64Array(24), n = cands.length; if (E.aiSwitchInBox(C6, n, B, F, SO, OB, 0) !== 0) continue;
+      for (let j = 0; j < BOXPTS; j++) { const h = []; for (let s2 = 0; s2 <= n; s2++) h.push(OB[8 + 2 * s2] + Math.floor(rnd() * (OB[9 + 2 * s2] - OB[8 + 2 * s2] + 1)));
+        const c2 = cands.map((c, i) => withHP(c, h[i])), p2 = withHP(pl, h[n]); let skip = false;
+        try { const T3 = new Float64Array(6 * P.VIEW_N), B3 = new Float64Array(P.VIEW_N); c2.forEach((c, i) => P.packView(c, T3, i * P.VIEW_N)); P.packView(p2, B3); if (!sameMasked(T3.subarray(0, n * P.VIEW_N), C6.subarray(0, n * P.VIEW_N)) || !sameMasked(B3, B)) skip = true; } catch (e) { skip = true; }
+        if (skip) continue; S.boxPts++; let j2; try { j2 = C.fixed(() => AI.switchIn(c2, p2, Object.assign({}, so, {trials: 2000, exact: true}))); } catch (e) { continue; }
+        const ok2 = j2.probsByIndex.length === n && j2.probsByIndex.every((v, i) => Object.is(v, OB[i]));
+        if (ok2) S.boxSame++; else { S.boxBad++; if (shown++ < 8) console.log('BOX MISMATCH switch', cands.map(desc).join(' | '), 'box', JSON.stringify([...OB.slice(8, 10 + 2 * n)]), 'at', h, '| JS', JSON.stringify(j2.probsByIndex), '| box', JSON.stringify([...OB.slice(0, n)])); } } }
+  }
+  console.log(`switchIn fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}` + (BOXPTS ? `; HP box points ${S.boxPts}: JS same ${S.boxSame}, MISMATCH ${S.boxBad}` : ''));
+  console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
+  return S.bad;
+}
+if (require.main === module) {
+  const [cmd, file] = process.argv.slice(2);
+  if (cmd === 'calc') process.exitCode = calcFuzz() ? 1 : 0;
+  else if (cmd === 'score') process.exitCode = scoreFuzz(file) ? 1 : 0;
+  else if (cmd === 'switch') process.exitCode = switchFuzz(file) ? 1 : 0;
+  else { console.error('usage: aifuzz.js calc|score|switch [corpus] [--n N] [--seed S]'); process.exitCode = 2; }
+}

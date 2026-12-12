@@ -1,0 +1,50 @@
+ 27  Breloom vs Bisharp -> Mach Punch                                  x2.0
+ 30  Breloom vs Aurorus full -> switch Hitmontop                      99.5%
+ 31  Hitmontop vs Aurorus full -> Rolling Kick                        98.7%
+ 32  Huntail vs Aurorus full -> switch Breloom                         5.9%  death 0.1%
+ 35  Hitmontop vs Solrock full -> switch Togedemaru                   92.3%  death 0.0013%
+ 36  Togedemaru vs Solrock if first turn -> Fake Out                  96.3%
+ 37  Togedemaru vs Solrock if Linoone-Galar alive -> U-turn to Linoone-Galar   92.3%
+ 38  Togedemaru vs Solrock -> U-turn to Octillery                      3.8%
+ 39  Linoone-Galar vs Solrock -> Night Slash                           x2.4  death 4.5%
+ 40  Linoone-Galar fainted vs Solrock -> send Togedemaru               4.0%
+ 43  Breloom vs Zygarde-10% full -> switch Huntail                    95.9%
+ 44  Linoone-Galar vs Zygarde-10% full -> switch Breloom              81.9%  death 0.76%
+ 45  Hitmontop vs Zygarde-10% full -> switch Breloom                   5.8%  death 0.14%
+ 46  Octillery vs Zygarde-10% -> switch Breloom                        3.8%
+ 47  Huntail vs Zygarde-10% -> Ice Fang                               90.5%  death 3.3%
+ 48  Huntail fainted vs Zygarde-10% -> steer                           1.8%
+ 51  any vs Lunatone if foe atk +1 -> steer                            5.7%
+ 52  Huntail vs Lunatone full -> switch Togedemaru                    67.3%
+ 53  Togedemaru vs Lunatone if first turn -> Fake Out                 59.8%
+ 54  Togedemaru vs Lunatone 0-38 -> U-turn to Octillery               16.6%  death 0.25%
+ 55  Togedemaru vs Lunatone -> Spark                                 100.0%  death 0.052%
+ 58  Togedemaru vs Carracosta full -> switch Octillery               unused
+ 59  Linoone-Galar vs Carracosta -> switch Octillery                   3.1%
+ 60  Huntail vs Carracosta full -> switch Breloom                      2.9%  death 0.073%
+ 61  Breloom vs Carracosta -> switch Octillery                         2.2%
+ 62  Octillery vs Carracosta -> Octazooka                             29.0%  death <0.001%
+  -  unplanned steer (no case acts)                                    1.2%
+
+PLANNED STEERS (you steer here on purpose; g1.. = the goals of --tree; at 0.1% of fights or more a card still needs a case there):
+    5.7%  g1  planned, line 51  Togedemaru 7-58 vs Lunatone 31-87  [foe atk +1, foe def +1, foe spa +1, foe spd +1, foe spe +1]   turn 9-19
+          paste: Togedemaru 7-58 vs Lunatone 31-87 if foe atk +1, foe def +1, foe spa +1, foe spd +1, foe spe +1 -> 
+    1.8%  g2  planned, line 48  Huntail fainted vs Zygarde-10% full  [send]   turn 5-16
+          paste: Huntail fainted vs Zygarde-10% full -> send 
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   0.66%  g3  ERROR Octillery 30-48 vs Lunatone full   turn 17-19
+   0.46%  g4  ERROR Breloom fainted vs Zygarde-10% full  [send]   turn 12-14
+   0.11%  g5  ERROR Huntail 37-40 vs Solrock full  [me spa -1]   turn 8
+
+unplanned death 9.0% (in what the cases cover)   win 7.5%   planned steer 7.5%   unplanned steer 1.2%   too rare to follow 84.1%   COVERAGE ERRORS 5 (2 planned)
+  Linoone-Galar  4.5%
+  Huntail        3.3%
+  Breloom        1.1%
+  Togedemaru     0.3%
+  Octillery      <0.001%
+     1.8%  Linoone-Galar: Solrock Rock Slide (crit), step 9 (Linoone-Galar in)
+    0.96%  Linoone-Galar: Solrock Rock Slide (crit), step 10 (Linoone-Galar in)
+    0.95%  Huntail: Zygarde-10% Thousand Arrows (crit), step 13 (Huntail in)
+    0.77%  Linoone-Galar: Solrock Rock Slide (crit), step 11 (Linoone-Galar in)
+0 runs, 977/977 reused, 20.55 s

@@ -1,0 +1,53 @@
+WARNING line 17: when Paras is in, this switches Paras to itself; give Paras its own Combusken case above this line (line 19 is below it)
+WARNING line 52: this switches Timburr to itself (Timburr is the one in); pick a move or another mon
+WARNING line 55: else steer isn't needed any more: spots no case covers are unplanned steers; delete this line
+ 14  Masquerain vs Kubfu -> Gust                                       x2.0  death 0.006%
+ 17  any vs Combusken full -> switch Paras                            97.8%  can't act 97.1%: Paras is already in 57.8%, Paras has fainted 39.3%
+ 18  Paras vs Combusken if Combusken slp -> switch Sealeo            unused
+ 19  Paras vs Combusken -> Spore                                     unused  fits 57.8% where line 17 matches first
+ 20  Paras fainted vs Combusken -> send Sealeo                        39.3%
+ 21  Sealeo vs Combusken -> Brine                                    unused  fits 39.3% where line 17 matches first
+ 22  Sealeo fainted vs Combusken -> send Togedemaru                  unused
+ 23  Togedemaru vs Combusken if first turn -> Fake Out               unused
+ 24  Togedemaru vs Combusken if not first turn -> steer              unused
+ 27  Togedemaru vs Hitmontop if first turn -> Fake Out                12.5%
+ 28  Togedemaru vs Hitmontop if Hitmontop 0-18 -> Spark                2.1%  death 0.13%
+ 29  Togedemaru vs Hitmontop -> switch Masquerain                     10.4%
+ 30  Masquerain vs Hitmontop if Hitmontop 0-18 -> Gust               unused
+ 31  Masquerain vs Hitmontop -> switch Togedemaru                     13.4%  death 0.13%
+ 34  Masquerain vs Lopunny full -> Quick Attack                       70.3%
+ 35  Masquerain vs Lopunny -> switch Togedemaru                      unused
+ 36  Togedemaru vs Lopunny if first turn -> Fake Out                 unused
+ 37  Togedemaru vs Lopunny if not first turn -> switch Masquerain      1.5%  death 0.067%
+ 38  Togedemaru vs Lopunny if foe atk -2 -> switch Grotle            unused
+ 39  Grotle vs Lopunny -> Razor Leaf                                 unused
+ 40  any vs Lopunny -> switch Togedemaru                             unused
+ 43  Togedemaru vs Poliwhirl if first turn -> Fake Out               unused
+ 44  Togedemaru vs Poliwhirl if not first turn -> Spark              unused
+ 46  Grotle vs Poliwhirl full -> switch Togedemaru                   unused
+ 47  Masquerain vs Poliwhirl -> switch Togedemaru                    unused
+ 48  Timburr vs Poliwhirl -> switch Togedemaru                       unused
+ 49  Sealeo vs Poliwhirl -> switch Masquerain                        unused
+ 52  Timburr vs Scraggy -> switch Timburr                            unused
+ 53  any vs Scraggy -> switch Timburr                                unused
+  -  unplanned steer (no case acts)                                   97.1%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   52.2%  g1  ERROR Paras 30-38 vs Combusken full  [foe spe +1]   turn 4-21
+          line 17 matches but can't act: Paras is already in; line 19 fits this spot (put it above line 17)
+          party: Masquerain 1-43, Togedemaru 3-60, Sealeo full, Grotle full, Paras 30-38, Timburr full
+   39.3%  g2  ERROR Sealeo full vs Combusken full  [foe spe +1]   turn 5-22
+          line 17 matches but can't act: Paras has fainted; line 21 fits this spot (put it above line 17)
+          party: Masquerain 1-43, Togedemaru 3-60, Sealeo full, Grotle full, Paras fainted, Timburr full
+    5.6%  g3  ERROR Paras 30-38 vs Combusken full  [me par, foe spe +1]   turn 4-6
+          line 17 matches but can't act: Paras is already in; line 19 fits this spot (put it above line 17)
+
+unplanned death 0.33% (in what the cases cover)   win 0%   planned steer 0%   unplanned steer 97.1%   too rare to follow 3.3%   COVERAGE ERRORS 3
+  Paras          39.3%  (planned)
+  Togedemaru     0.26%
+  Masquerain     0.073%
+    0.12%  Togedemaru: Hitmontop Mach Punch (crit), step 15 (Masquerain in)
+    0.11%  Togedemaru: Hitmontop Mach Punch (crit), step 17 (Togedemaru in)
+   0.035%  Masquerain: Lopunny Retaliate (crit), step 18 (Togedemaru in)
+   0.032%  Masquerain: Lopunny Retaliate, step 18 (Togedemaru in)
+33651 runs, 0/112 reused, 22.83 s

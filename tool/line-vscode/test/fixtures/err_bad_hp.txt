@@ -1,0 +1,1 @@
+PLAN ERROR line 17: each mon needs an HP: full, any, 120, 100-169, 100+ or fainted

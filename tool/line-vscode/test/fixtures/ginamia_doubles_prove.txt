@@ -1,0 +1,13 @@
+  7  Parasect full + Togedemaru full vs Dedenne full + Clefairy full -> Spore > Dedenne | Fake Out > Clefairy  100.0%
+  -  unplanned steer (no case acts)                                 100.000%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   68.0%  g1  ERROR Parasect 26-56 + Togedemaru 49-64 vs Dedenne full + Clefairy 47-55  [Dedenne slp]   turn 2
+          AI: Dedenne: Dazzling Gleam 68%, Electroweb 32%; Clefairy: Follow Me 50%, Helping Hand 50%
+          party: Parasect 26-56, Togedemaru 49-64
+   32.0%  g2  ERROR Parasect 56-66 + Togedemaru 57-66 vs Dedenne full + Clefairy 47-55  [Parasect spe -1, Togedemaru spe -1, Dedenne slp]   turn 2
+          AI: Dedenne: Dazzling Gleam 68%, Electroweb 32%; Clefairy: Follow Me 50%, Helping Hand 50%
+          party: Parasect 56-66, Togedemaru 57-66
+
+unplanned death 0% (in what the cases cover)   win 0%   planned steer 0%   unplanned steer 100.000%   too rare to follow 0%   COVERAGE ERRORS 2
+307 runs, 0/1 reused, 0.95 s

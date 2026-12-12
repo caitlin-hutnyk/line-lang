@@ -1,0 +1,48 @@
+ 14  Masquerain vs Kubfu -> Gust                                       x2.0  death 0.006%
+ 17  any vs Combusken full -> switch Paras                            98.5%
+ 18  Paras vs Combusken if Combusken slp -> switch Sealeo            unused
+ 19  Paras vs Combusken -> Spore                                     unused
+ 20  Paras fainted vs Combusken -> send Sealeo                        38.9%
+ 21  Sealeo vs Combusken -> Brine                                    unused
+ 22  Sealeo fainted vs Combusken -> send Togedemaru                  unused
+ 23  Togedemaru vs Combusken if first turn -> Fake Out               unused
+ 24  Togedemaru vs Combusken if not first turn -> steer              unused
+ 27  Togedemaru vs Hitmontop if first turn -> Fake Out                 9.4%
+ 28  Togedemaru vs Hitmontop if Hitmontop 0-18 -> Spark                1.6%  death 0.1%
+ 29  Togedemaru vs Hitmontop -> switch Masquerain                      7.8%
+ 30  Masquerain vs Hitmontop if Hitmontop 0-18 -> Gust               unused
+ 31  Masquerain vs Hitmontop -> switch Togedemaru                     10.1%  death 0.094%
+ 34  Masquerain vs Lopunny full -> Quick Attack                       70.7%
+ 35  Masquerain vs Lopunny -> switch Togedemaru                      unused
+ 36  Togedemaru vs Lopunny if first turn -> Fake Out                 unused
+ 37  Togedemaru vs Lopunny if not first turn -> switch Masquerain      1.3%  death 0.041%
+ 38  Togedemaru vs Lopunny if foe atk -2 -> switch Grotle            unused
+ 39  Grotle vs Lopunny -> Razor Leaf                                 unused
+ 40  any vs Lopunny -> switch Togedemaru                             unused
+ 43  Togedemaru vs Poliwhirl if first turn -> Fake Out               unused
+ 44  Togedemaru vs Poliwhirl if not first turn -> Spark              unused
+ 46  Grotle vs Poliwhirl full -> switch Togedemaru                   unused
+ 47  Masquerain vs Poliwhirl -> switch Togedemaru                    unused
+ 48  Timburr vs Poliwhirl -> switch Togedemaru                       unused
+ 49  Sealeo vs Poliwhirl -> switch Masquerain                        unused
+ 52  Timburr vs Scraggy -> switch Timburr                            unused
+ 53  any vs Scraggy -> switch Timburr                                unused
+  -  else steer                                                       97.7%
+
+STEER (what no case covers yet; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   52.3%  g1  ERROR Paras 30-38 vs Combusken full  [foe spe +1, !! Paras is already in]   turn 4-6
+          party: Masquerain 2-43, Togedemaru full, Sealeo full, Grotle full, Paras 30-38, Timburr full
+   38.9%  g2  ERROR Sealeo full vs Combusken full  [foe spe +1, !! Paras has fainted]   turn 5-7
+          party: Masquerain 1-43, Togedemaru full, Sealeo full, Grotle full, Paras fainted, Timburr full
+    5.6%  g3  ERROR Paras 30-38 vs Combusken full  [me par, foe spe +1, !! Paras is already in]   turn 4-6
+5 case(s) still going after 20 turns
+
+unplanned death 0.24% (in what the cases cover)   win 0%   steer 97.7%   too rare to follow 2.7%   COVERAGE ERRORS 3
+  Paras          39.6%  (planned)
+  Togedemaru     0.19%
+  Masquerain     0.047%
+   0.087%  Togedemaru: Hitmontop Mach Punch (crit), step 15 (Masquerain in)
+   0.082%  Togedemaru: Hitmontop Mach Punch (crit), step 17 (Togedemaru in)
+   0.026%  Masquerain: Lopunny Retaliate (crit), step 18 (Togedemaru in)
+   0.019%  Togedemaru: Hitmontop Mach Punch (crit), step 14 (Togedemaru in)
+10 runs, 107/107 reused, 3.15 s

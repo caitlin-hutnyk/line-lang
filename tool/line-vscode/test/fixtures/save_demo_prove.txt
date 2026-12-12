@@ -1,0 +1,21 @@
+WARNING line 10: never runs, line 9 matches first (put the narrower case above it)
+WARNING line 9: this can spend the Fake Out saved for Combusken and Poliwhirl (save: on line 5); add "Fake Out spare" or a PP count
+  7  Masquerain vs Kubfu -> Gust                                       x2.0  death 0.006%
+  8  Togedemaru vs Combusken if first turn -> Fake Out               unused
+  9  Togedemaru vs Hitmontop if first turn -> Fake Out               unused
+ 10  Togedemaru vs Hitmontop if first turn and Fake Out spare -> Fake Out  unused
+ 11  Togedemaru vs Hitmontop -> Spark                                unused
+  -  else steer                                                       99.4%
+
+STEER (what no case covers yet; g1.. = the goals of --tree; ERROR = 0.1% of fights or more: each needs a case):
+   68.8%  g1  ERROR Masquerain 1-43 vs Lopunny full   turn 3-4
+          party: Masquerain 1-43, Togedemaru full, Sealeo full, Grotle full, Paras full, Timburr full
+   27.5%  g2  ERROR Masquerain 33-43 vs Combusken full   turn 3
+          party: Masquerain 33-43, Togedemaru full, Sealeo full, Grotle full, Paras full, Timburr full
+    3.0%  g3  ERROR Masquerain 42-50 vs Hitmontop full   turn 3
+
+unplanned death 0.006% (in what the cases cover)   win 0%   steer 99.4%   too rare to follow 0.54%   COVERAGE ERRORS 3
+  Masquerain     0.006%
+  0.0035%  Masquerain: Kubfu Sucker Punch (crit), step 3 (Masquerain in)
+  0.0025%  Masquerain: Kubfu Sucker Punch, step 3 (Masquerain in)
+16195 runs, 0/20 reused, 16.14 s

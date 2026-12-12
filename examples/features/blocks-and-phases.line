@@ -1,0 +1,93 @@
+# Feature: matchup blocks, if lines, last-turn events and a phase (def), on SmallAnt's Brawly line.
+# Same fight as ../youtube/smallant-brawly/brawly.line, with the Combusken part written as a phase. When Combusken
+# comes in some other way (not off the Eject Button), the phase isn't active and the cases at the bottom take over,
+# so the numbers differ a little from brawly.line.
+trainer: Leader Brawly
+box: ../youtube/smallant-brawly/box.txt
+party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Luxio
+turns: 60
+
+# A matchup block: one matchup written once, its cases indented under it and tried top to bottom.
+# Kubfu: Gust, then Scary Face on the turn Kubfu Sucker Punches (it fails into a status move), then Gust
+Masquerain vs Kubfu:
+  if foe full -> Gust
+  if foe spe +0 -> Scary Face
+  -> Gust
+Masquerain fainted vs Kubfu -> send Ponyta
+Ponyta vs Kubfu -> Bounce
+
+# Lopunny, first time: Quick Attack pops its Eject Button before Retaliate is boosted.
+# An if line hangs under the case it leaves from: it applies only right after that case acted. "Combusken came in" is a
+# last-turn event (the Eject Button brought it in), and "-> combusken" hands the fight to the phase below.
+Masquerain vs Lopunny full -> Quick Attack
+  if Combusken came in -> combusken
+
+# Lopunny, back with a boosted Retaliate: Masquerain's Intimidate, then Qwilfish's Intimidate and Revenge
+Masquerain vs Lopunny if Qwilfish alive -> switch Qwilfish
+Masquerain vs Lopunny -> Gust
+Qwilfish vs Lopunny -> Revenge
+any vs Lopunny if Masquerain 38+ -> switch Masquerain
+any vs Lopunny if Qwilfish alive -> switch Qwilfish
+Qwilfish fainted vs Lopunny -> send Luxio
+Luxio vs Lopunny -> Spark
+any fainted vs Lopunny if Masquerain 38+ -> send Masquerain
+any fainted vs Lopunny if Qwilfish alive -> send Qwilfish
+
+# Hitmontop: Fake Out on the way in, so bring in an Intimidate, then Grotle: Sand Tomb, then Razor Leaf
+Qwilfish vs Hitmontop if first turn and Masquerain 42+ -> switch Masquerain
+Qwilfish vs Hitmontop if first turn and Luxio 15+ -> switch Luxio
+Grotle vs Hitmontop:
+  if Grotle came in -> Sand Tomb
+  -> Razor Leaf
+any vs Hitmontop if Grotle alive -> switch Grotle
+
+# Poliwhirl: Qwilfish takes Ice Beam and Revenges once, then Luxio: Nuzzle, Spark
+Grotle vs Poliwhirl if Qwilfish alive -> switch Qwilfish
+Qwilfish vs Poliwhirl:
+  if Qwilfish came in -> Revenge
+  if Luxio alive -> switch Luxio
+  -> Poison Fang
+Luxio vs Poliwhirl if foe not par -> Nuzzle
+Luxio vs Poliwhirl -> Spark
+Timburr vs Poliwhirl if Wake-Up Slap left -> Wake-Up Slap
+
+# Scraggy: Qwilfish's Intimidate until Scraggy Rests, then Timburr's Wake-Up Slap on the sleeping Scraggy.
+# Qwilfish too low (a Feint Attack crit kills it at 18): Luxio or Grotle take the hits instead.
+Timburr vs Scraggy if no Wake-Up Slap left -> Low Kick
+Timburr vs Scraggy -> Wake-Up Slap
+any vs Scraggy if foe slp and Timburr 13+ -> switch Timburr
+Qwilfish vs Scraggy if Qwilfish 1-18 and Luxio 20+ -> switch Luxio
+Qwilfish vs Scraggy if no Revenge left -> Poison Fang
+Qwilfish vs Scraggy -> Revenge
+Luxio vs Scraggy if Qwilfish 19+ -> switch Qwilfish
+Grotle vs Scraggy if Qwilfish 19+ -> switch Qwilfish
+Masquerain vs Scraggy if Qwilfish 19+ -> switch Qwilfish
+Luxio vs Scraggy -> Spark
+Grotle vs Scraggy -> Razor Leaf
+any fainted vs Scraggy if foe slp and Timburr alive -> send Timburr
+
+# A phase: named cases at the left margin. Once the line hands over to it, its cases stay in reach on that branch;
+# whatever it doesn't cover falls through to the cases below the caller.
+# Combusken: Ponyta takes the switch-in hit, then Bounce (Combusken's moves miss while Ponyta is in the air)
+def combusken:
+  Masquerain vs Combusken if Ponyta alive -> switch Ponyta
+  Ponyta vs Combusken 1-16 -> Stomp
+  Ponyta vs Combusken -> Bounce
+  Ponyta fainted vs Combusken -> send Timburr
+  Timburr vs Combusken if Wake-Up Slap left -> Wake-Up Slap
+  Timburr fainted vs Combusken if Qwilfish alive -> send Qwilfish
+  Qwilfish vs Combusken -> Revenge
+
+# Anything the line above doesn't cover: send the next mon in this order, and attack with whoever is in
+any fainted vs any if Luxio alive -> send Luxio
+any fainted vs any if Grotle alive -> send Grotle
+any fainted vs any if Qwilfish alive -> send Qwilfish
+any fainted vs any if Timburr alive -> send Timburr
+any fainted vs any if Masquerain alive -> send Masquerain
+any fainted vs any if Ponyta alive -> send Ponyta
+Luxio vs any -> Spark
+Grotle vs any -> Razor Leaf
+Qwilfish vs any -> Poison Fang
+Timburr vs any -> Low Kick
+Masquerain vs any -> Gust
+Ponyta vs any -> Stomp

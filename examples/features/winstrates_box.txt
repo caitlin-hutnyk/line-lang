@@ -1,0 +1,59 @@
+Togedemaru
+Ability: Iron Barbs
+Level: 48
+Relaxed Nature
+IVs: 18 HP / 22 Atk / 29 Def / 12 SpA / 25 SpD / 16 Spe
+- Fake Out
+- Nuzzle
+- Iron Head
+- Zing Zap
+
+Arcanine-Hisui
+Ability: Rock Head
+Level: 48
+Modest Nature
+IVs: 8 HP / 31 Atk / 31 Def / 18 SpA / 11 SpD / 31 Spe
+- Rock Slide
+- Extreme Speed
+- Flamethrower
+- Fire Fang
+
+Masquerain
+Ability: Intimidate
+Level: 46
+Lax Nature
+IVs: 16 HP / 5 Atk / 28 Def / 24 SpA / 19 SpD / 31 Spe
+- Air Slash
+- Quick Attack
+- Bug Buzz
+- Scary Face
+
+Torterra
+Ability: Shell Armor
+Level: 48
+Jolly Nature
+IVs: 13 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 5 Spe
+- Earthquake
+- Growl
+- Synthesis
+- Seed Bomb
+
+Carracosta
+Ability: Swift Swim
+Level: 42
+Serious Nature
+IVs: 25 HP / 29 Atk / 22 Def / 1 SpA / 29 SpD / 22 Spe
+- Protect
+- Rock Slide
+- Razor Shell
+- Aqua Jet
+
+Floatzel
+Ability: Water Veil
+Level: 48
+Brave Nature
+IVs: 1 HP / 25 Atk / 29 Def / 6 SpA / 21 SpD / 0 Spe
+- Fake Out
+- Aqua Jet
+- Ice Punch
+- Liquidation

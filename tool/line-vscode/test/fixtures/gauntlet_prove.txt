@@ -1,0 +1,24 @@
+  7  Masquerain vs Toucannon -> Air Slash                              x2.7  death 32.9%   AI: drillpeck 30%, supersonic 18%, boomburst 7%
+  8  Masquerain vs Emolga -> Bug Buzz                                 89.7%  death 66.8%   AI: thunderbolt 58%, dualwingbeat 30%, irontail 12%
+  9  Masquerain fainted vs Toucannon -> send Togedemaru               32.9%
+ 10  Masquerain fainted vs Emolga -> send Arcanine-Hisui              66.8%
+ 11  Togedemaru vs Toucannon -> Zing Zap                              33.2%
+ 12  Togedemaru vs Emolga -> switch Arcanine-Hisui                    33.3%   AI: thunderbolt 100%
+ 13  Arcanine-Hisui vs Emolga -> Rock Slide                          >99.9%   AI: thunderbolt 100%
+ 16  Arcanine-Hisui vs Abomasnow -> Flamethrower                     unused
+  -  unplanned steer (no case acts)                                  100.0%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; ERROR = 0.1% of fights or more: each needs a case):
+  100.0%  ERROR Togedemaru full vs Abomasnow full  (after a death)   turn 1
+          party: Masquerain fainted, Togedemaru full, Arcanine-Hisui 1-111, Torterra full, Carracosta full, Floatzel full
+
+unplanned death 99.8% (+-5.7%)   win 0%   planned steer 0%   unplanned steer 0%   unplanned after a death 100.0%
+gauntlet: Winstrate Victor 100.0% > Winstrate Victoria 0%   (the share of all fights that won each one)
+  Masquerain     99.8%
+    19.6%  Masquerain: Emolga Thunderbolt, turn 4  [line 8]
+    15.3%  Masquerain: Emolga Dual Wingbeat, turn 4  [line 8]
+     9.8%  Masquerain: Toucannon Boomburst, turn 2  [line 7]
+     7.7%  Masquerain: Emolga Thunderbolt, turn 5  [line 8]
+     7.2%  Masquerain: Toucannon Drill Peck, turn 2  [line 7]
+       7%  Masquerain: Emolga Dual Wingbeat, turn 5  [line 8]
+2908 turns played, 0 reused, 3.79 s

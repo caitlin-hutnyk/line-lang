@@ -1,0 +1,4 @@
+#!/bin/sh
+d=$(cd "$(dirname "$0")" && pwd); n="$d/../../tools/node/bin/node"; [ -x "$n" ] || n="$n.exe"; [ -x "$n" ] || n=node
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) d=$(cygpath -m "$d") ;; esac
+exec "$n" "$d/card.js" "$@"

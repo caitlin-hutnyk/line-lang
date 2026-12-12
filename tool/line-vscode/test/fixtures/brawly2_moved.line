@@ -1,0 +1,55 @@
+# A copy of the line-tree session's reproduction of Caitlin's brawly2.line (2026-11-28), in the order that hid her Combusken cases: line 17 matches Paras and Sealeo but cannot act.
+# Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
+#        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.
+# HP:    full | any | 40 | 20-45 | 30+ | fainted
+# Conds: <mon> dead|alive|healthy|brn|par|psn|tox|slp|frz, <mon> <HP> (bench mon or foe), me|foe atk +1 (exact stage; !0 = anything else),
+#        <mon|me|foe> confused|substitute|no item, first turn, not first turn. Negate with no/not (not me confused).
+# Brawly: Kubfu leads; Lopunny, Combusken, Hitmontop, Poliwhirl, Scraggy come in by the switch AI and the Eject Button.
+
+trainer: Leader Brawly
+box: tool/checker/plans/brawly2_order_box.txt
+party: Masquerain@Oran Berry, Togedemaru@Oran Berry, Sealeo@Oran Berry, Grotle@Oran Berry, Paras@Oran Berry, Timburr@Oran Berry
+sacks: Paras, Sealeo
+
+Masquerain vs Kubfu -> Gust
+
+# Combusken
+Paras vs Combusken if Combusken slp -> switch Sealeo
+Paras vs Combusken -> Spore
+Sealeo vs Combusken -> Brine
+any vs Combusken full -> switch Paras
+Paras fainted vs Combusken -> send Sealeo
+Sealeo fainted vs Combusken -> send Togedemaru
+Togedemaru vs Combusken if first turn -> Fake Out
+Togedemaru vs Combusken if not first turn -> steer
+
+# Hitmontop
+Togedemaru vs Hitmontop if first turn -> Fake Out
+Togedemaru vs Hitmontop if Hitmontop 0-18 -> Spark
+Togedemaru vs Hitmontop -> switch Masquerain
+Masquerain vs Hitmontop if Hitmontop 0-18 -> Gust
+Masquerain vs Hitmontop -> switch Togedemaru
+
+# Lopunny
+Masquerain vs Lopunny full -> Quick Attack
+Masquerain vs Lopunny -> switch Togedemaru
+Togedemaru vs Lopunny if first turn -> Fake Out
+Togedemaru vs Lopunny if not first turn -> switch Masquerain 
+Togedemaru vs Lopunny if foe atk -2 -> switch Grotle
+Grotle vs Lopunny -> Razor Leaf
+any vs Lopunny -> switch Togedemaru
+
+# poliwhirl
+Togedemaru vs Poliwhirl if first turn -> Fake Out
+Togedemaru vs Poliwhirl if not first turn -> Spark
+
+Grotle vs Poliwhirl full -> switch Togedemaru
+Masquerain vs Poliwhirl -> switch Togedemaru
+Timburr vs Poliwhirl -> switch Togedemaru
+Sealeo vs Poliwhirl -> switch Masquerain
+
+# scraggy
+Timburr vs Scraggy -> switch Timburr
+any vs Scraggy -> switch Timburr
+
+else steer
