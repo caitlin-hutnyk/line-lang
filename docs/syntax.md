@@ -41,24 +41,29 @@ Optional header lines:
 | `sacks:` | `sacks: Kingdra, Pyroar` | mons you plan to lose: their deaths are reported as *planned* |
 | `save:` | `save: Togedemaru Fake Out for Combusken, Poliwhirl` | keep one PP of a move back for each listed foe (see `spare` below) |
 | `turns:` | `turns: 60` | how many decisions to follow per fight (default 40) |
-| `edit:` | `edit: Torterra level 40, Torterra learns Earthquake over Bulldoze` | change party mons for this fight without touching the box (see below) |
+| `edit:` | `edit: Torterra lvl: 40, Torterra Earthquake > Bulldoze` | change party mons for this fight without touching the box (see below) |
 
 ### Editing the box: `edit:`
 
 Plan a fight for the box you will have, not the one you have now: a level-up, a move tutor or TM, an evolution. `edit:` changes party
-mons for this line only; the box file stays as it is. Each change starts with a party mon, and commas separate them:
+mons for this line only; the box file stays as it is. Write one change per line, indented under `edit:`:
 
 ```
-edit: Torterra level 40, Torterra learns Earthquake over Bulldoze
-edit: Togedemaru learns Iron Head                 # fewer than 4 moves: added at the end
-edit: Hitmonlee moves Fake Out / Low Kick / Brick Break / Knock Off
-edit: Krokorok evolves into Krookodile, Krookodile ability Intimidate
-edit: Roserade nature Modest
+edit:
+  Torterra lvl: 40
+  Torterra Earthquake > Bulldoze                # Earthquake takes Bulldoze's slot
+  Togedemaru Iron Head                          # fewer than 4 moves: added at the end
+  Hitmonlee Fake Out / Low Kick / Brick Break / Knock Off      # the whole moveset
+  Roserade nature: Modest
+  Krokorok > Krookodile                         # evolves
+  Krookodile ability: Intimidate
 ```
+
+Short ones fit on one line with commas: `edit: Torterra lvl: 40, Torterra Earthquake > Bulldoze`. The colon after `lvl`, `ability`
+and `nature` is optional. After `Krokorok > Krookodile` either name works, in later changes and in cases.
 
 The checker plays the edited mons, completion offers their new moves, and the card lists the team as edited, with an `EDIT:` note
-on each changed mon. A move the mon doesn't know (`over Surf`) or a move that doesn't exist is a plan error on the `edit:` line.
-After an evolution the mon keeps its party name, so later changes still use the name on the `party:` line (`Krokorok ability ...`).
+on each changed mon. A move the mon doesn't know (`Earthquake > Surf`) or a move that doesn't exist is a plan error on the `edit:` line.
 The same changes also work as mods on the party line: `Torterra{lvl=40,learn=Earthquake>Bulldoze}`.
 
 Finding names: `./dex find brawly` lists trainers whose name, place or party matches; `./dex trainer "Leader Brawly"` prints the party
@@ -318,7 +323,7 @@ Medicham full + Golisopod full
 ```
 trainer: <name>              box: <file>          party: A@Item, B, ...
 start: A 120, B 60:brn       sacks: B             save: A Fake Out for X, Y        turns: 60
-edit: A level 40, A learns Move over Old, B moves W / X / Y / Z, C evolves into D
+edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X, C nature: Y
 
 A [HP] vs X [HP] [if c1, c2] -> Move | Move mega | switch B | send B | U-turn to B | steer | phase | trust name
 HP:    full | any | 40 | 20-45 | 30+ | fainted

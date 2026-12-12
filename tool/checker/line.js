@@ -121,7 +121,7 @@ function endsOf(text, party) {
 // Statements over several lines (user, 2026-12-02: long doubles cases scrolled sideways; no semicolons). A line indented deeper than the first
 // line of the statement above continues it when that statement is not finished (a case with no -> yet, or ending in -> | > + , vs if and) or when
 // the line starts with -> | > + , vs and. Headers (party:, start:, sacks:, ends: ...) go on after a trailing or before a leading comma, live: before
-// a leading --, plan: onto any deeper line. Block headers ending in : never continue. Comments are stripped per line first; the joined statement
+// a leading --, plan: and edit: onto any deeper line. Block headers ending in : never continue. Comments are stripped per line first; the joined statement
 // sits on its first line (its line number in every message), the lines it took become empty.
 //   Medicham full + Golisopod full
 //     vs Perrserker full + Meowstic full
@@ -131,12 +131,14 @@ const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|edit|plan|ends|
 const codeOf = raw => (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, ''));
 const indentOf = raw => /^[ \t]*/.exec(raw)[0].replace(/\t/g, '    ').length;
 function continues(stmt, next) {   // stmt: the statement so far (trimmed code), next: the next line's trimmed code; the caller checked next is deeper
-  const key = KEYLINE.exec(stmt); if (key) { const k = key[1].toLowerCase(); return /,$/.test(stmt) || /^,/.test(next) || (k === 'live' && /^--/.test(next)) || k === 'plan'; }
+  const key = KEYLINE.exec(stmt); if (key) { const k = key[1].toLowerCase(); return /,$/.test(stmt) || /^,/.test(next) || (k === 'live' && /^--/.test(next)) || k === 'plan' || k === 'edit'; }
   if (/:$/.test(stmt)) return false; return !/->/.test(stmt) || OPEN_TAIL.test(stmt) || LEAD.test(next); }
+// an edit: block's lines are one change each: joined with a comma (unless one is already there); everything else joins with a space
+const glue = (stmt, next) => (/^edit:/i.test(stmt) && !/[:,]$/.test(stmt) && !/^,/.test(next) ? ', ' : ' ');
 function joinLines(text) {   // physical lines -> the same number of lines, each statement whole on its first line
   const L = text.split('\n'), out = L.slice(); let at = -1, ind = 0, stmt = '';
   L.forEach((raw, k) => { const code = codeOf(raw).trim(); if (!code) { out[k] = ''; return; }
-    if (at >= 0 && indentOf(raw) > ind && continues(stmt, code)) { stmt += ' ' + code; out[at] = ' '.repeat(ind) + stmt; out[k] = ''; return; }
+    if (at >= 0 && indentOf(raw) > ind && continues(stmt, code)) { stmt += glue(stmt, code) + code; out[at] = ' '.repeat(ind) + stmt; out[k] = ''; return; }
     at = k; ind = indentOf(raw); stmt = code; out[k] = ' '.repeat(ind) + code; });
   return out; }
 const one = t => { const tr = /^trust\s+(\S+)$/i.exec(t); if (tr) return {kind: 'trust', name: tr[1]}; const a = /^(switch|send)\s+(.+)$/i.exec(t), pv = /^(.+?)\s+to\s+(.+)$/i.exec(t), b = /^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(t); return t.toLowerCase() === 'steer' ? {kind: 'steer'} : t === '-' ? {kind: '-'} : a ? {kind: a[1].toLowerCase(), to: a[2]} : pv ? {kind: 'move', move: pv[1], pivotTo: pv[2]} : {kind: 'move', move: b[1], target: b[2], mega: !!b[3]}; };   // "U-turn to Linoone-Galar": the move, then that send-in when it pivots
@@ -187,7 +189,7 @@ function parse(text) {
     if (/^save:/i.test(s)) { plan.errors.push(at + 'save: wants <mon> <move> for <foe>, <foe> (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); return; }
     if ((m = /^turns:\s*(.*)$/i.exec(s))) { const n = +m[1]; if (Number.isInteger(n) && n >= 1 && n <= 200) plan.horizon = n; else plan.errors.push(at + 'turns: wants a whole number of turns from 1 to 200 (default 40)'); return; }
     if ((m = /^edit:\s*(.*)$/i.exec(s))) { if (plan.fights && plan.fights.length > 1) return err('edit: goes above the second trainer: line (a gauntlet is one party all the way)');
-      if (!m[1].trim()) return err('edit: wants changes to party mons: edit: Torterra level 40, Torterra learns Earthquake over Bulldoze'); (plan.editRaw = plan.editRaw || []).push({text: m[1], line: k + 1, at}); return; }
+      if (!m[1].trim()) return err('edit: wants changes to party mons, indented under it, one per line (Torterra lvl: 40, Torterra Earthquake > Bulldoze)'); (plan.editRaw = plan.editRaw || []).push({text: m[1], line: k + 1, at}); return; }
     if ((m = /^(trainer|box|party|start|sacks|live):\s*(.*)$/i.exec(s))) { const L = m[2].split(/,(?![^{]*\})/).map(x => x.trim()).filter(Boolean); m[1] = m[1].toLowerCase();
       if (m[1] !== 'trainer' && plan.fights && plan.fights.length > 1) return err(`${m[1]}: goes above the second trainer: line (a gauntlet is one party all the way: no healing or swaps between its fights)`);
       if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) plan.trainer = m[2]; else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
@@ -344,26 +346,35 @@ function trustRows(plan) { const R = new Map(); for (const c of plan.cases || []
 function trustText(plan, pc) { const T = trustRows(plan); if (!T.length) return []; const tot = T.reduce((a, r) => a + r.death, 0);
   return [`TRUSTED (not checked): ${pc(tot)} of fights die inside trust blocks, by your own risk numbers (already in the death total above)`,
     ...T.map(r => `  trust ${r.name} (line ${r.line}): entered ${pc(Math.min(1, r.entered))} of fights${r.entered > 1.02 ? ` (x${r.entered.toFixed(1)} per fight)` : ''}, your risk ${pc(r.risk)}${r.risk === 0 ? ' (0%: really?)' : ''}; from ${r.from.map(f => 'line ' + f.line).join(', ')}`)]; }
-// edit: <mon> level 40, <mon> learns Earthquake over Bulldoze, <mon> learns Earthquake (fewer than 4 moves), <mon> moves A / B / C / D,
-// <mon> evolves into Krookodile, <mon> ability Shell Armor, <mon> nature Adamant: the box as it will be for this fight (a level-up, a move
-// tutor or TM, a Rare Candy evolution), without editing the box file. Several edit: lines and several changes per line (commas) are fine.
+// edit: the box as it will be for this fight (a level-up, a move tutor or TM, a Rare Candy evolution), without editing the box file.
+// One change per line in a block under edit:, or several on one line split by commas:
+//   edit:
+//     Torterra lvl: 40                      level
+//     Torterra Earthquake > Bulldoze        Earthquake takes Bulldoze's slot
+//     Togedemaru Iron Head                  added (fewer than 4 moves)
+//     Hitmonlee Fake Out / Low Kick / Brick Break / Knock Off     the whole moveset
+//     Krokorok > Krookodile                 evolution; later changes may call it Krookodile
+//     Krookodile ability: Intimidate        ability / nature (the colon is optional)
 // Each change becomes a party mod on that mon ({lvl=40,learn=Earthquake>Bulldoze}: sim.js playerSets, which checks the moves against the box).
-const EDIT_FORMS = 'write <mon> level 40, <mon> learns Earthquake over Bulldoze, <mon> moves A / B / C / D, <mon> evolves into Krookodile, <mon> ability Shell Armor or <mon> nature Adamant';
+const EDIT_FORMS = 'write <mon> lvl: 40, <mon> Earthquake > Bulldoze, <mon> Iron Head, <mon> A / B / C / D, <mon> > Krookodile, <mon> ability: X or <mon> nature: X';
+const NATURES = 'hardy lonely brave adamant naughty bold docile relaxed impish lax timid hasty serious jolly naive modest mild quiet bashful rash calm gentle sassy careful quirky'.split(' ');
 function applyEdits(plan) {
-  plan.edits = []; const party = plan.party || [], name = p => String(p).replace(/\{.*?\}/g, '').split('@')[0].trim();
+  plan.edits = []; const party = plan.party || [], name = p => String(p).replace(/\{.*?\}/g, '').split('@')[0].trim(), alias = [];   // alias: [evolved name, party slot]
   for (const r of plan.editRaw || []) for (const item of r.text.split(',').map(x => x.trim()).filter(Boolean)) {
-    const i = party.map((p, j) => [name(p), j]).filter(([n]) => n && (item.toLowerCase() === n.toLowerCase() || item.toLowerCase().startsWith(n.toLowerCase() + ' '))).sort((a, b) => b[0].length - a[0].length)[0];
+    const names = party.map((p, j) => [name(p), j]).concat(alias), low = item.toLowerCase();
+    const i = names.filter(([n]) => n && (low === n.toLowerCase() || low.startsWith(n.toLowerCase() + ' ') || low.startsWith(n.toLowerCase() + '>'))).sort((x, y) => y[0].length - x[0].length)[0];
     if (!i) { plan.errors.push(r.at + `edit: "${item}" doesn't start with a party mon (${EDIT_FORMS})`); continue; }
-    const rest = item.slice(i[0].length).trim(); let m, mod = null;
-    if ((m = /^(?:level|lvl|lv\.?)\s*(\d+)$/i.exec(rest))) mod = +m[1] >= 1 && +m[1] <= 100 ? 'lvl=' + +m[1] : null;
-    else if ((m = /^learns\s+(.+?)\s+over\s+(.+)$/i.exec(rest))) mod = `learn=${m[1].trim()}>${m[2].trim()}`;
-    else if ((m = /^learns\s+(.+)$/i.exec(rest))) mod = 'learn=' + m[1].trim();
-    else if ((m = /^moves\s+(.+)$/i.exec(rest))) { const mv = m[1].split('/').map(x => x.trim()).filter(Boolean); mod = mv.length >= 1 && mv.length <= 4 ? 'moves=' + mv.join('/') : null; }
-    else if ((m = /^evolves\s+into\s+(.+)$/i.exec(rest))) mod = 'species=' + m[1].trim();
-    else if ((m = /^(ability|nature)\s+(.+)$/i.exec(rest))) mod = `${m[1].toLowerCase()}=${m[2].trim()}`;
-    if (!mod) { plan.errors.push(r.at + `edit: "${item}": ${/^(level|lvl|lv)/i.test(rest) ? 'a level is a whole number from 1 to 100' : /^moves/i.test(rest) ? 'moves takes 1 to 4 moves split by /' : EDIT_FORMS}`); continue; }
+    const rest = item.slice(i[0].length).trim(); let m, mod = null, why = EDIT_FORMS;
+    if ((m = /^(?:lvl|level)\s*:?\s*(\S*)$/i.exec(rest))) { why = 'a level is a whole number from 1 to 100'; if (/^\d+$/.test(m[1]) && +m[1] >= 1 && +m[1] <= 100) mod = 'lvl=' + +m[1]; }
+    else if ((m = /^ability\s*:?\s*(.+)$/i.exec(rest))) mod = 'ability=' + m[1].trim();
+    else if ((m = /^nature\s*:?\s*(\S+)$/i.exec(rest)) && NATURES.includes(m[1].toLowerCase())) mod = 'nature=' + m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    else if ((m = /^>\s*(.+)$/.exec(rest))) { mod = 'species=' + m[1].trim(); alias.push([m[1].trim(), i[1]]); }
+    else if ((m = /^(.+?)\s*>\s*(.+)$/.exec(rest))) mod = `learn=${m[1].trim()}>${m[2].trim()}`;
+    else if (rest.includes('/')) { const mv = rest.split('/').map(x => x.trim()); why = 'a moveset is 1 to 4 moves split by /'; if (mv.length <= 4 && mv.every(Boolean)) mod = 'moves=' + mv.join('/'); }
+    else if (rest) mod = 'learn=' + rest;
+    if (!mod) { plan.errors.push(r.at + `edit: "${item}": ${why}`); continue; }
     const p = String(party[i[1]]); party[i[1]] = /\{[^}]*\}/.test(p) ? p.replace(/\{([^}]*)\}/, (_, b) => `{${b}${b.trim() ? ',' : ''}${mod}}`) : p + `{${mod}}`;
-    plan.edits.push({mon: i[0], text: rest, line: r.line});
+    plan.edits.push({mon: name(party[i[1]]), text: rest, line: r.line});
   }
   delete plan.editRaw;
 }

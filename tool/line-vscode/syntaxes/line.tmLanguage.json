@@ -785,34 +785,46 @@
       ]
     },
     "header-edit": {
-      "begin": "(?i:^\\s*(edit)\\s*(:))",
+      "comment": "edit: on one line (changes split by commas) or as a block: every deeper line under it is one change",
+      "begin": "(?i:^(\\s*)(edit)\\s*(:))",
       "beginCaptures": {
-        "1": {
+        "2": {
           "name": "keyword.other.header-key.line"
         },
-        "2": {
+        "3": {
           "name": "punctuation.separator.key-value.line"
         }
       },
-      "end": "$",
+      "while": "^(?=\\1[ \\t]+\\S)",
       "patterns": [
         {
           "include": "#comment"
         },
         {
-          "match": "(?i:\\b(level|lvl|learns|over|moves|evolves\\s+into|ability|nature)\\b)",
-          "name": "keyword.operator.edit.line"
+          "match": "(?i:\\b(lvl|level|ability|nature)\\b\\s*(:)?)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.edit.line"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.line"
+            }
+          }
         },
         {
           "match": "(?i:\\b\\d+\\b)",
           "name": "constant.numeric.level.line"
         },
         {
-          "match": "(?i:,)",
+          "match": ">",
+          "name": "keyword.operator.edit.line"
+        },
+        {
+          "match": ",",
           "name": "punctuation.separator.comma.line"
         },
         {
-          "match": "(?i:/)",
+          "match": "/",
           "name": "punctuation.separator.slash.line"
         }
       ]

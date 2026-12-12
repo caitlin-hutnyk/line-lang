@@ -59,18 +59,19 @@ const lastContentLine = lines => {
 /*
  * Statements over several lines, exactly as tool/checker/line.js joinLines reads them: a line indented deeper than the first line of the
  * statement above continues it when that statement is not finished (a case with no `->` yet, or ending in -> | > + , vs if and) or when the
- * line starts with -> | > + , vs and. Headers go on after a trailing or before a leading comma (`live:` before a leading --, `plan:` onto any
- * deeper line); block headers ending in `:` never continue.
+ * line starts with -> | > + , vs and. Headers go on after a trailing or before a leading comma (`live:` before a leading --, `plan:` and `edit:`
+ * onto any deeper line); block headers ending in `:` never continue. An `edit:` block's lines are one change each, joined with a comma.
  */
+const glue = (statement, next) => (/^edit:/i.test(statement) && !/[:,]$/.test(statement) && !/^,/.test(next) ? ', ' : ' ');
 const indentOf = line => line.replace(/\t/g, '    ').length - line.replace(/\t/g, '    ').trimStart().length;
-const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|plan|ends|risk):/i;
+const KEYLINE = /^(trainer|box|party|start|sacks|live|save|turns|edit|plan|ends|risk):/i;
 const OPEN_TAIL = /(->|\||>|\+|,|\bvs|\bif|\band)$/i;
 const LEAD = /^(->|\||>|\+|,|vs\b|and\b)/i;
 const continues = (statement, next) => {
   const key = KEYLINE.exec(statement);
   if (key) {
     const name = key[1].toLowerCase();
-    return /,$/.test(statement) || /^,/.test(next) || (name === 'live' && /^--/.test(next)) || name === 'plan';
+    return /,$/.test(statement) || /^,/.test(next) || (name === 'live' && /^--/.test(next)) || name === 'plan' || name === 'edit';
   }
   if (/:$/.test(statement)) return false;
   return !/->/.test(statement) || OPEN_TAIL.test(statement) || LEAD.test(next);
@@ -89,7 +90,7 @@ const statements = lines => {
     start[index] = index; end[index] = index;
     if (!code) { text[index] = ''; return; }
     if (at >= 0 && indentOf(raw) > indent && continues(statement, code)) {
-      statement += ` ${code}`;
+      statement += glue(statement, code) + code;
       text[at] = ' '.repeat(indent) + statement;
       text[index] = '';
       start[index] = at;
@@ -117,7 +118,8 @@ const statementPrefix = (lines, index) => {
     if (above >= 0 && indentOf(own) > indentOf(lines[above]) && continues(text[above].trim(), 'x')) first = above;
   }
   if (first === index) return { text: own, shift: 0 };
-  const indent = indentOf(lines[first]), head = ' '.repeat(indent) + lines.slice(first, index).map(line => stripComment(line).trim()).filter(Boolean).join(' ') + ' ';
+  const joined = lines.slice(first, index).map(line => stripComment(line).trim()).filter(Boolean).reduce((so, line) => (so ? so + glue(so, line) + line : line), '');
+  const indent = indentOf(lines[first]), head = ' '.repeat(indent) + joined + glue(joined, stripComment(own).trim() || 'x');
   const ownIndent = indentOf(own);
   return { text: head + own.replace(/\t/g, '    ').slice(ownIndent), shift: head.length - ownIndent };
 };
@@ -235,25 +237,30 @@ const savesFromLines = lines => {
 };
 
 /**
- * The `edit:` lines, read the way the checker reads them (tool/checker/line.js applyEdits): comma-separated changes, each starting with a
- * party mon: `<mon> level 40`, `<mon> learns Earthquake over Bulldoze`, `<mon> learns Earthquake`, `<mon> moves A / B / C / D`.
- * @returns {{mon: string, level?: number, learn?: string, over?: string, moves?: string[], line: number}[]}  line: 0-based
+ * The `edit:` changes, read the way the checker reads them (tool/checker/line.js applyEdits): one per line in a block under `edit:`, or split
+ * by commas, each starting with a party mon (or the name it evolved into): `<mon> lvl: 40`, `<mon> Earthquake > Bulldoze`, `<mon> Iron Head`,
+ * `<mon> A / B / C / D`, `<mon> > Krookodile`. Ability and nature changes don't touch completion and are left out.
+ * @returns {{mon: string, level?: number, learn?: string, over?: string, moves?: string[], species?: string, line: number}[]}  mon: the party name; line: 0-based
  */
 const editsFromLines = lines => {
-  const party = partyNamesFromLines(lines).sort((left, right) => right.length - left.length);
-  const edits = [];
+  const party = partyNamesFromLines(lines);
+  const edits = [], alias = [];
   logicalLines(lines).forEach((line, index) => {
     const match = /^\s*edit\s*:\s*(.*)$/i.exec(stripComment(line));
     if (!match) return;
     for (const piece of match[1].split(',').map(part => part.trim()).filter(Boolean)) {
-      const mon = party.find(name => piece.toLowerCase().startsWith(`${name.toLowerCase()} `));
-      if (!mon) continue;
-      const rest = piece.slice(mon.length).trim();
+      const names = [...party.map(name => [name, name]), ...alias].sort((left, right) => right[0].length - left[0].length);
+      const hit = names.find(([name]) => piece.toLowerCase().startsWith(`${name.toLowerCase()} `) || piece.toLowerCase().startsWith(`${name.toLowerCase()}>`));
+      if (!hit) continue;
+      const [written, mon] = hit;
+      const rest = piece.slice(written.length).trim();
       let found;
-      if ((found = /^(?:level|lvl|lv\.?)\s*(\d+)$/i.exec(rest))) edits.push({ mon, level: +found[1], line: index });
-      else if ((found = /^learns\s+(.+?)\s+over\s+(.+)$/i.exec(rest))) edits.push({ mon, learn: found[1].trim(), over: found[2].trim(), line: index });
-      else if ((found = /^learns\s+(.+)$/i.exec(rest))) edits.push({ mon, learn: found[1].trim(), line: index });
-      else if ((found = /^moves\s+(.+)$/i.exec(rest))) edits.push({ mon, moves: found[1].split('/').map(move => move.trim()).filter(Boolean), line: index });
+      if ((found = /^(?:lvl|level)\s*:?\s*(\d+)$/i.exec(rest))) edits.push({ mon, level: +found[1], line: index });
+      else if (/^(ability|nature)\b/i.test(rest)) continue;
+      else if ((found = /^>\s*(.+)$/.exec(rest))) { edits.push({ mon, species: found[1].trim(), line: index }); alias.push([found[1].trim(), mon]); }
+      else if ((found = /^(.+?)\s*>\s*(.+)$/.exec(rest))) edits.push({ mon, learn: found[1].trim(), over: found[2].trim(), line: index });
+      else if (rest.includes('/')) edits.push({ mon, moves: rest.split('/').map(move => move.trim()).filter(Boolean), line: index });
+      else if (rest) edits.push({ mon, learn: rest, line: index });
     }
   });
   return edits;
@@ -270,6 +277,7 @@ const applyEditsToBox = (boxMons, lines) => {
     const next = { ...mon, moves: [...(mon.moves || [])] };
     for (const edit of mine) {
       if (edit.level) next.level = edit.level;
+      if (edit.species) next.species = edit.species;
       if (edit.moves) next.moves = edit.moves.slice();
       if (edit.learn && edit.over) next.moves = next.moves.map(move => (id(move) === id(edit.over) ? edit.learn : move));
       else if (edit.learn && next.moves.length < 4) next.moves.push(edit.learn);

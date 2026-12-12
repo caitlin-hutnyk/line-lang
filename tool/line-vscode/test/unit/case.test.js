@@ -24,6 +24,8 @@ const {
   savesFromLines,
   editsFromLines,
   applyEditsToBox,
+  logicalLines,
+  statementPrefix,
   inheritedOurNames,
   trainerFromLines,
   boxPathFromLines
@@ -323,15 +325,23 @@ test('completion: after an HP word in capitals the next word is offered, as afte
   assert.equal(kindOfContext('Togedemaru vs Hitmontop FULL '), 'after-foe-hp');
 });
 
-test('edit: lines, read like the checker reads them, and the box they leave for completion', () => {
-  const plan = ['trainer: Leader Wattson', 'party: Torterra, Togedemaru@Rawst Berry', 'edit: Torterra level 40, Torterra learns Earthquake over Seed Bomb,', '  Togedemaru learns Iron Head, Pikachu level 3'];
+test('edit: changes, read like the checker reads them, and the box they leave for completion', () => {
+  const plan = ['trainer: Leader Wattson', 'party: Torterra, Togedemaru@Rawst Berry, Krokorok', 'edit:', '  Torterra lvl: 40', '  Torterra Earthquake > Seed Bomb  # TM',
+    '  Togedemaru Iron Head', '  Krokorok > Krookodile', '  Krookodile ability: Intimidate', '  Krookodile Earthquake', 'edit: Pikachu lvl: 3', 'Torterra vs Magnezone -> Earthquake'];
   assert.deepEqual(editsFromLines(plan), [
     { mon: 'Torterra', level: 40, line: 2 },
     { mon: 'Torterra', learn: 'Earthquake', over: 'Seed Bomb', line: 2 },
-    { mon: 'Togedemaru', learn: 'Iron Head', line: 2 }
+    { mon: 'Togedemaru', learn: 'Iron Head', line: 2 },
+    { mon: 'Krokorok', species: 'Krookodile', line: 2 },
+    { mon: 'Krokorok', learn: 'Earthquake', line: 2 }
   ]);
-  const box = [{ handle: 'Torterra', species: 'Torterra', level: 36, moves: ['Seed Bomb', 'Synthesis'] }, { handle: 'Togedemaru', species: 'Togedemaru', level: 35, moves: ['Zing Zap', 'Fake Out'] }];
+  const box = [{ handle: 'Torterra', species: 'Torterra', level: 36, moves: ['Seed Bomb', 'Synthesis'] }, { handle: 'Togedemaru', species: 'Togedemaru', level: 35, moves: ['Zing Zap', 'Fake Out'] },
+    { handle: 'Krokorok', species: 'Krokorok', level: 35, moves: ['Crunch'] }];
   const edited = applyEditsToBox(box, plan);
-  assert.deepEqual(edited.map(mon => [mon.level, mon.moves]), [[40, ['Earthquake', 'Synthesis']], [35, ['Zing Zap', 'Fake Out', 'Iron Head']]]);
+  assert.deepEqual(edited.map(mon => [mon.species, mon.level, mon.moves]), [['Torterra', 40, ['Earthquake', 'Synthesis']], ['Togedemaru', 35, ['Zing Zap', 'Fake Out', 'Iron Head']], ['Krookodile', 35, ['Crunch', 'Earthquake']]]);
   assert.deepEqual(box[0].moves, ['Seed Bomb', 'Synthesis'], 'the box itself is untouched');
+  // the block is one statement, its lines joined by commas; the case under it is not part of it
+  assert.equal(logicalLines(plan)[2], 'edit: Torterra lvl: 40, Torterra Earthquake > Seed Bomb, Togedemaru Iron Head, Krokorok > Krookodile, Krookodile ability: Intimidate, Krookodile Earthquake');
+  assert.equal(logicalLines(plan)[10], 'Torterra vs Magnezone -> Earthquake');
+  assert.equal(statementPrefix([...plan.slice(0, 5), '  Toge'], 5).text, 'edit: Torterra lvl: 40, Torterra Earthquake > Seed Bomb, Toge');
 });

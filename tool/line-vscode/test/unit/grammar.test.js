@@ -355,12 +355,24 @@ test('statements over several lines: every piece is coloured like the same piece
   assert.equal(scope(18, 'switch'), 'keyword.control.switch.line');
 });
 
-test('the edit: header', async () => {
+test('the edit: header, on one line and as a block', async () => {
   const grammar = await loadGrammar();
-  const list = tokens(grammar, 'edit: Torterra level 40, Torterra learns Earthquake over Bulldoze # prep');
+  const list = tokens(grammar, 'edit: Torterra lvl: 40, Torterra Earthquake > Bulldoze # prep');
   assert.equal(scopeOf(list, 'edit'), 'keyword.other.header-key.line');
-  assert.equal(scopeOf(list, 'learns'), 'keyword.operator.edit.line');
-  assert.equal(scopeOf(list, 'over'), 'keyword.operator.edit.line');
+  assert.equal(scopeOf(list, 'lvl'), 'keyword.operator.edit.line');
+  assert.equal(scopeOf(list, '>'), 'keyword.operator.edit.line');
   assert.equal(scopeOf(list, '40'), 'constant.numeric.level.line');
   assert.equal(scopeOf(list, '# prep'), 'comment.line.number-sign.line');
+  // a block: the deeper lines stay in it, the next line at the left margin is a case again
+  let state = vsctm.INITIAL;
+  const scopes = [];
+  for (const line of ['edit:', '  Krokorok > Krookodile', '  Krookodile ability: Intimidate', 'Torterra vs Magnezone -> Earthquake']) {
+    const result = grammar.tokenizeLine(line, state);
+    scopes.push(result.tokens.map(token => [line.slice(token.startIndex, token.endIndex), token.scopes[token.scopes.length - 1]]));
+    state = result.ruleStack;
+  }
+  assert.ok(scopes[1].some(([text, scope]) => text === '>' && scope === 'keyword.operator.edit.line'));
+  assert.ok(scopes[2].some(([text, scope]) => text === 'ability' && scope === 'keyword.operator.edit.line'));
+  assert.ok(!scopes[3].some(([, scope]) => scope === 'keyword.operator.edit.line'), 'the case below is out of the block');
+  assert.ok(scopes[3].some(([, scope]) => /mon/.test(scope)));
 });

@@ -1047,16 +1047,18 @@ test('send-in: the text report says the same, from the send tag and the fainted 
 
 test('completion: the edit header, step by step', () => {
   const top = completeWith('', completionData);
-  assert.ok(top.items.some(item => item.label === 'edit:' && /learns Earthquake over Bulldoze/.test(item.documentation)));
+  assert.ok(top.items.some(item => item.label === 'edit:' && /Earthquake > Bulldoze/.test(item.documentation)));
   const mon = completeWith('edit: ', completionData);
   assert.deepEqual([mon.context.kind, mon.items.map(item => item.label)], ['edit-mon', ['Togedemaru', 'Masquerain']]);
-  const second = completeWith('edit: Togedemaru level 40, Ma', completionData);
-  assert.deepEqual([second.context.kind, second.context.partial, second.context.start], ['edit-mon', 'Ma', 'edit: Togedemaru level 40, '.length]);
+  const second = completeWith('edit: Togedemaru lvl: 40, Ma', completionData);
+  assert.deepEqual([second.context.kind, second.context.partial, second.context.start], ['edit-mon', 'Ma', 'edit: Togedemaru lvl: 40, '.length]);
   const verb = completeWith('edit: Togedemaru ', completionData);
   assert.equal(verb.context.kind, 'edit-verb');
-  assert.deepEqual(verb.items.map(item => item.label), ['level', 'learns', 'moves', 'evolves into', 'ability', 'nature']);
-  assert.deepEqual(completeWith('edit: Togedemaru learns Iron Head ', completionData).items.map(item => item.label), ['over']);
-  const forgets = completeWith('edit: Togedemaru learns Iron Head over ', completionData);
+  assert.deepEqual(verb.items.map(item => item.label), ['lvl:', 'ability:', 'nature:', '>', 'Fake Out', 'Spark', 'Nuzzle']);
+  const set = completeWith('edit: Togedemaru Fake Out / Sp', completionData);
+  assert.deepEqual([set.context.kind, set.context.partial, set.items.map(item => item.label)], ['edit-verb', 'Sp', ['Fake Out', 'Spark', 'Nuzzle']]);
+  const forgets = completeWith('edit: Togedemaru Iron Head > ', completionData);
   assert.deepEqual([forgets.context.kind, forgets.items.map(item => item.label)], ['edit-move', ['Fake Out', 'Spark', 'Nuzzle']]);
-  assert.equal(completeWith('edit: Togedemaru learns Iron Head over Sp', completionData).context.partial, 'Sp');
+  assert.equal(completeWith('edit: Togedemaru Iron Head > Sp', completionData).context.partial, 'Sp');
+  assert.equal(completeWith('edit: Togedemaru lvl: ', completionData).context.kind, 'none');
 });

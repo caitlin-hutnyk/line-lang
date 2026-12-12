@@ -5,7 +5,9 @@ trainer: Leader Wattson
 box: ../youtube/smallant-wattson/box.txt
 party: Hitmonlee, Torterra, Roserade@Cheri Berry, Togedemaru@Rawst Berry, Meganium@Leppa Berry, Rapidash
 turns: 80
-edit: Torterra level 40, Torterra learns Earthquake over Mega Drain
+edit:
+  Torterra lvl: 40                     # Rare Candy
+  Torterra Earthquake > Mega Drain     # TM
 
 # Magnezone: Fake Out breaks Sturdy, Low Kick kills before the Custap Berry can matter
 Hitmonlee vs Magnezone:
