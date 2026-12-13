@@ -1,9 +1,10 @@
 {
   "name": "line-playground",
   "private": true,
-  "description": "Line in the browser: the checker in Web Workers, a Monaco editor, lines shared by link",
+  "description": "The Line playground: VS Code in the browser with the Line extension and the checker; lines shared by link",
   "scripts": {
-    "build": "node build.js"
+    "build": "node build.js --minify && vite build --config vite.config.mjs",
+    "dev": "node build.js && vite --config vite.config.mjs"
   },
   "devDependencies": {
     "@codingame/monaco-vscode-api": "^41.0.0",

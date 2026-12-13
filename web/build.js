@@ -31,7 +31,7 @@ const plugin = { name: 'line-browser', setup(b) {
   fs.mkdirSync(OUT, { recursive: true });
   const r = await esbuild.build({
     entryPoints: [path.join(__dirname, 'runtime/proc.js')], outfile: path.join(OUT, 'checker.js'), bundle: true, format: 'iife', platform: 'neutral',
-    mainFields: ['main'], conditions: ['require', 'default'], target: 'es2022', minify: process.argv.includes('--minify'), sourcemap: true, metafile: true, ignoreAnnotations: true, define: { global: 'globalThis' },
+    mainFields: ['main'], conditions: ['require', 'default'], target: 'es2022', minify: process.argv.includes('--minify'), keepNames: true, sourcemap: !process.argv.includes('--minify'), metafile: true, ignoreAnnotations: true, define: { global: 'globalThis' },
     nodePaths: [path.join(LL, 'tool/node_modules')], plugins: [plugin], inject: [shim('process'), shim('buffer')], logLevel: 'warning',
     alias: { fs: shim('fs'), path: require.resolve('path-browserify'), os: shim('os'), v8: shim('v8'), vm: shim('vm'), crypto: shim('crypto'), worker_threads: shim('worker_threads'), child_process: shim('child_process'), net: shim('net'), events: require.resolve('events/') }
   });
