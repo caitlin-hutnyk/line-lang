@@ -5,6 +5,7 @@ const HERE = import.meta.dirname
 export default defineConfig({
   root: path.join(HERE, 'workbench'),
   base: './',
+  publicDir: path.join(HERE, 'dist'),   // web/build.js output: the runtime bundle, its data, the extension bundle
   build: { target: 'esnext', outDir: path.join(HERE, 'dist-site'), emptyOutDir: true, chunkSizeWarningLimit: 100000 },
   worker: { format: 'es' },
   plugins: [{

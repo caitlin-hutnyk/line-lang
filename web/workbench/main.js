@@ -28,9 +28,8 @@ import getWorkingCopyServiceOverride from '@codingame/monaco-vscode-working-copy
 import '@codingame/monaco-vscode-theme-defaults-default-extension'
 import '@codingame/monaco-vscode-theme-seti-default-extension'
 import * as vscode from 'vscode'
-import grammarUrl from '../../tool/line-vscode/syntaxes/line.tmLanguage.json?url'
-import extUrl from './test-ext/extension.js?url'
 import sampleLine from '../../examples/youtube/smallant-brawly/brawly.line?raw'
+import sampleBox from '../../examples/youtube/smallant-brawly/box.txt?raw'
 
 const workers = {
   editorWorkerService: new URL('monaco-editor/esm/vs/editor/editor.worker.js', import.meta.url),
@@ -44,6 +43,7 @@ window.MonacoEnvironment = { getWorkerUrl: (_, label) => workers[label]?.toStrin
 // the workspace: an in-memory folder with one line file
 const files = new RegisteredFileSystemProvider(false)
 files.registerFile(new RegisteredMemoryFile(vscode.Uri.file('/workspace/brawly.line'), sampleLine))
+files.registerFile(new RegisteredMemoryFile(vscode.Uri.file('/workspace/box.txt'), sampleBox))
 registerFileSystemOverlay(1, files)
 
 await createIndexedDBProviders()
@@ -69,18 +69,15 @@ await initialize({
   productConfiguration: { nameShort: 'Line', nameLong: 'Line playground' }
 }, { userHome: vscode.Uri.file('/') })
 
-// the test extension, in the web-worker extension host
-const ext = registerExtension({
-  name: 'line-test', publisher: 'line', version: '0.0.1', engines: { vscode: '*' }, browser: './extension.js',
-  activationEvents: ['onLanguage:line', 'onView:lineTest.view'],
-  contributes: {
-    languages: [{ id: 'line', extensions: ['.line'], aliases: ['Line'] }],
-    grammars: [{ language: 'line', scopeName: 'source.line', path: './line.tmLanguage.json' }],
-    viewsContainers: { panel: [{ id: 'lineTest', title: 'Line test', icon: '$(beaker)' }] },
-    views: { lineTest: [{ id: 'lineTest.view', name: 'Webview test', type: 'webview' }] }
-  }
-}, ExtensionHostKind.LocalWebWorker)
-ext.registerFileUrl('extension.js', new URL(extUrl, location.href).toString())
-ext.registerFileUrl('line.tmLanguage.json', new URL(grammarUrl, location.href).toString())
+// the Line extension (tool/line-vscode, unchanged, bundled by web/build.js with the runtime's shims), in the web-worker extension host.
+// The runtime bundle and its data are static files (Vite's public folder is web/dist); web.json tells the extension where they are.
+const abs = u => new URL(u, location.href).toString()
+const lineManifest = await (await fetch(abs('ext/package.json'))).json()
+delete lineManifest.main; lineManifest.browser = './dist/extension.js'
+lineManifest.contributes.configuration.properties['line.checkerRoot'].default = '/line'   // the browser's checkout (runtime/ file table)
+const ext = registerExtension(lineManifest, ExtensionHostKind.LocalWebWorker)
+ext.registerFileUrl('dist/extension.js', abs('ext/extension.js'))
+for (const f of ['syntaxes/line.tmLanguage.json', 'language-configuration.json', 'media/infoview.js', 'media/infoview.css']) ext.registerFileUrl(f, abs('ext/' + f))
+ext.registerFileUrl('web.json', 'data:application/json,' + encodeURIComponent(JSON.stringify({ bundle: abs('checker.js'), data: abs('data.json') })))
 await ext.whenReady()
 window.__ready = true

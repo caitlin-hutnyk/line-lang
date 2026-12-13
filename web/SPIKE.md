@@ -68,3 +68,11 @@ Download: `checker.js` 2.1 MB gzip (12.6 MB minified), `data.json` 0.9 MB gzip (
   30 s budget before RESAMPLE, as in Node).
 - Memory: renderer peaks ~4.2 GB on this plan vs ~2.6 GB for the two Node servers. One tab crash seen (COI mode, 3rd run). To do: minify
   (code per worker 23 -> 12.6 MB), a heap figure for the servers' memory guard (workers have no performance.memory, so it never retires).
+
+## The real extension in the workbench (web/ext)
+
+- tool/line-vscode/src/extension.js bundled unchanged (ext/browser.js: file table with the checkout layout + a workspace mirror kept
+  current by a watcher; the process host as child_process). Code lenses, Problems, status bar, infoview (styled, CSP nonce OK) all as on
+  desktop. Brawly: 58-70 s per cold check on the JS path; the desktop editor takes ~28 s with the native engine (a WASM engine is the lever).
+- Fixed on the way: crypto.randomBytes returns a Buffer (the infoview's CSP nonce), fs.readdirSync withFileTypes (the tree check), the
+  extension's static files served raw from dist/ext (Vite dev turns CSS into a JS module).

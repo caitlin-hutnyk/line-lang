@@ -37,6 +37,22 @@ const plugin = { name: 'line-browser', setup(b) {
   });
   // the process host, for pages that start processes themselves (spike/runtime.html; the extension bundles runtime/host.js itself)
   await esbuild.build({ entryPoints: [path.join(__dirname, 'runtime/host.js')], outfile: path.join(OUT, 'host.js'), bundle: true, format: 'iife', globalName: 'NodeRuntime', platform: 'neutral', target: 'es2022', logLevel: 'warning' });
+  // the Line extension for the browser workbench (ext/browser.js): the unchanged tool/line-vscode with the same shims, node: built-ins included
+  const nodeShims = { fs: shim('fs'), path: require.resolve('path-browserify'), os: shim('os'), crypto: shim('crypto'), events: require.resolve('events/'), child_process: shim('child_process'), net: shim('net') };
+  const checkout = {};   // what the extension looks for in a checkout (core/root.js, service.js checkerMentionsTree)
+  for (const n of fs.readdirSync(path.join(LL, 'tool/checker'))) if (n.endsWith('.js')) checkout[VROOT + '/tool/checker/' + n] = n === 'tree_schema.js' ? fs.readFileSync(path.join(LL, 'tool/checker', n), 'utf8') : '';
+  for (const f of ['tool/checker/prove', 'tool/dex.js', 'tools/node/bin/node']) checkout[VROOT + '/' + f] = '';
+  fs.mkdirSync(path.join(OUT, 'ext'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'ext/checkout.json'), JSON.stringify(checkout));
+  await esbuild.build({
+    entryPoints: [path.join(__dirname, 'ext/browser.js')], outfile: path.join(OUT, 'ext/extension.js'), bundle: true, format: 'cjs', platform: 'neutral', target: 'es2022',
+    mainFields: ['browser', 'main'], conditions: ['require', 'default'], external: ['vscode'], define: { global: 'globalThis' }, inject: [shim('process'), shim('buffer')], sourcemap: 'inline', logLevel: 'warning',
+    plugins: [{ name: 'node-builtins', setup(b) { b.onResolve({ filter: /^node:/ }, a => { const n = a.path.slice(5); if (!nodeShims[n]) throw new Error('no browser shim for ' + a.path); return { path: nodeShims[n] }; }); } }],
+    alias: Object.assign({}, nodeShims)
+  });
+  // the extension's static files beside its bundle, served as they are (not through Vite, which turns CSS into a module in dev)
+  for (const f of ['package.json', 'language-configuration.json', 'syntaxes/line.tmLanguage.json', 'media/infoview.js', 'media/infoview.css']) {
+    const to = path.join(OUT, 'ext', f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(LL, 'tool/line-vscode', f), to);
+  }
   // the files the checker reads with fs (code and JSON are in the bundle): everything under data/, the calc's trainer sets, one source file
   const files = {}, add = f => { files[virt(f)] = fs.readFileSync(f, 'utf8'); };
   const walk = d => { for (const n of fs.readdirSync(d)) { const f = path.join(d, n); fs.statSync(f).isDirectory() ? walk(f) : add(f); } };

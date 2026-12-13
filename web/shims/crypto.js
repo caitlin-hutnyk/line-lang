@@ -49,4 +49,6 @@ exports.createHash = algo => {
   const f = { md5, sha1 }[String(algo).toLowerCase()]; if (!f) throw new Error('hash ' + algo + ' is not available in the browser');
   const parts = []; const h = { update(x) { parts.push(typeof x === 'string' ? utf8(x) : new Uint8Array(x)); return h; }, digest: enc => encode(f(cat(parts)), enc) }; return h;
 };
-exports.randomBytes = n => crypto.getRandomValues(new Uint8Array(n));
+exports.randomBytes = n => Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n)));   // a Buffer, as Node's: .toString('base64' | 'hex') works
+exports.randomUUID = () => globalThis.crypto.randomUUID();
+exports.getRandomValues = a => globalThis.crypto.getRandomValues(a);
