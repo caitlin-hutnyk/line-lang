@@ -47,3 +47,24 @@ Download: `checker.js` 2.1 MB gzip (12.6 MB minified), `data.json` 0.9 MB gzip (
 3. Box: paste or upload a Showdown export; kept in the browser (localStorage / IndexedDB).
 4. Share links: the line (and the box, or a reference to it) compressed into the URL fragment, so nothing is sent to a server.
 5. GitHub Pages: a workflow that builds `web/` and publishes it, with coi-serviceworker for the pool.
+
+## Workbench spike (monaco-vscode-api 41, Vite 8)
+
+- VS Code's workbench renders in the page (explorer, editor tabs, minimap, panels, status bar, command palette, Problems/Output).
+- A local extension runs in the web-worker extension host (ExtensionHostKind.LocalWebWorker, `browser` entry, registerFileUrl):
+  our real grammar colours .line files; completion provider, status bar item, webview view with scripts and two-way messages all work.
+- All of that with NO COOP/COEP headers and NO alternate domain (iframeAlternateDomain / webviewIframeAlternateDomains unset):
+  i.e. as GitHub Pages serves it.
+
+## Node runtime (web/runtime): the unchanged client + warm servers in workers
+
+- runtime/host.js (process host: spawn / kill / Unix sockets as MessageChannels), runtime/proc.js (process worker entry, natural exit via
+  runtime/loop.js refs), shims child_process / net / process / v8 (structured-clone-exact serialize for aishare.js) / buffer.
+- prove_client.js run as a process on SmallAnt's Brawly: starts prove.js --serve, gets RESAMPLE, starts the --sample server, prints the
+  report: byte-identical to Node's prove_client.js on the same file (sha256 of everything but the timing line), exit 0.
+  Cold: browser 70.1 s vs Node 63 s (crossOriginIsolated page, 4 jobs).
+- Without COOP/COEP (serve.js --no-coi, as GitHub Pages): SharedArrayBuffer polyfilled as a plain-buffer subclass, L10X_NOSHARE=1 set by
+  the runtime: report again byte-identical, 56.2 s cold. Warm re-check: "0 turns played, 17609 reused" (the exact server still spends its
+  30 s budget before RESAMPLE, as in Node).
+- Memory: renderer peaks ~4.2 GB on this plan vs ~2.6 GB for the two Node servers. One tab crash seen (COI mode, 3rd run). To do: minify
+  (code per worker 23 -> 12.6 MB), a heap figure for the servers' memory guard (workers have no performance.memory, so it never retires).
