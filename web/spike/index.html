@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Line checker in the browser: spike</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 24px; max-width: 1100px; color: #1d1d1f; }
+  pre { background: #f4f4f6; padding: 12px; border-radius: 6px; white-space: pre-wrap; max-height: 60vh; overflow: auto; font: 12px/1.4 ui-monospace, monospace; }
+  button { font: inherit; padding: 6px 14px; } label { margin-right: 12px; } #status { font-weight: 600; margin: 12px 0; }
+</style></head>
+<body>
+<h1>Line checker in the browser (spike)</h1>
+<p>Runs the unchanged <code>tool/checker/prove.js</code> in a Web Worker on SmallAnt's Brawly line: sampled mode, a fixed number of fights.</p>
+<label>Fights <input id="n" type="number" value="400" style="width:6em"></label>
+<label>Jobs <input id="jobs" type="number" value="1" style="width:4em"></label>
+<label>Plan <select id="plan"><option>smallant-brawly/brawly</option><option>smallant-wattson/wattson</option><option>moxi-roxanne/roxanne</option><option>pchal-flannery/flannery</option></select></label>
+<label><input id="exact" type="checkbox"> Exhaustive (eps 1e-3)</label>
+<button id="go">Run</button>
+<div id="status">isolated: <span id="iso"></span></div>
+<pre id="out"></pre>
+<script src="spike.js"></script>
+</body></html>

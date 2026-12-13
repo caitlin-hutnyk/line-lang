@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>runtime test</title>
+<style>body { font: 13px ui-monospace, monospace; margin: 16px; } pre { white-space: pre-wrap; background: #f4f4f4; padding: 8px; max-height: 70vh; overflow: auto; }</style></head>
+<body>
+<p>The checker the way the extension runs it: <b>prove_client.js</b> as a process, which starts its warm server (<b>prove.js --serve</b>) and talks to it over a socket. crossOriginIsolated: <span id="iso"></span></p>
+<p><input id="plan" value="smallant-brawly/brawly" size="40"> <button id="go">Check</button> <button id="again">Check again (warm)</button> <span id="status"></span></p>
+<pre id="out"></pre><pre id="log"></pre>
+<script src="../dist/host.js"></script><script src="runtime.js"></script>
+</body></html>
