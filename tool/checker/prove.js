@@ -112,6 +112,7 @@ function checkPlan(mx) {
   line._p1.forEach(s => { if (s.item && own && !/berry$/i.test(s.item) && !own.has(toID(s.item))) warn.push(`${s.species}: ${s.item} is not in docs/owned_items.txt`); });
   for (const k of PLAN.sacks || []) if (!P.includes(toID(sname(k)))) bad.push(`sacks: ${k} is not in the party`);
   for (const k of Object.keys(PLAN.start || {})) { const i = P.indexOf(toID(sname(k))); if (i >= 0) PLAN.start[k] = String(PLAN.start[k]).replace(/^full(?=:|$)/, mx[i]); }   // full:brn
+  for (const [k, v] of Object.entries(PLAN.start || {})) { const ss = LIN.startStatus(k, v); if (ss.err) { bad.push(ss.err); delete PLAN.start[k]; continue; } PLAN.start[k] = ss.v; }   // JSON plans / --set start= skip line.js
   for (const [k, v] of Object.entries(PLAN.start || {})) { const i = P.indexOf(toID(sname(k))), h = parseInt(v, 10); if (i < 0) bad.push(`start: ${k} is not in the party`); else if (h > mx[i]) bad.push(`start: ${k} ${h} HP, but its max is ${mx[i]}`); else if (!(h > 0)) bad.push(`start: ${k} "${v}" is not an HP value`); }
   // no pre-damage / pre-status in a gym (gym trainers and leaders; user 2026-12-01): every start: entry there must be full HP, no status
   if (!PLAN.live && Object.keys(PLAN.start || {}).length) { const doc = D.docEntryFor(line.trainer), at = PLAN.startLine ? `line ${PLAN.startLine}: ` : '';

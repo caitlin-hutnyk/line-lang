@@ -62,6 +62,13 @@ const PROTECTS = /(protect|detect|endure|kingsshield|spikyshield|banefulbunker|o
 const KEYWORDS = ['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn', 'flinched', 'me crit', 'foe crit', ...FIELD];
 const lev = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+// start: "Mon 140:tox": the status after the HP must be a real one. The sim stores any word as a status ("txc" became a status that did nothing yet
+// blocked burns and poison: Torkoal looked safer than it was; user 2026-12-13). Words (toxic, burned) are read as the status; none/ok/healthy = no status.
+const startStatus = (mon, v) => { const ps = String(v).split(':'); if (ps.length < 2) return {v}; const raw = ps[1].trim(), w = raw.toLowerCase();
+  let st = ST.includes(w) || /^slp[1-3]$/.test(w) ? w : ['', 'none', 'ok', 'healthy'].includes(w) ? '' : STATUS[id(w)] === 'healthy' ? '' : STATUS[id(w)];
+  if (st === undefined) { const dist = q => lev(w, q) <= 1 ? 1 : lev(w, q) === 2 && w[0] === q[0] ? 2 : 9, best = Math.min(...ST.map(dist)), near = best < 9 ? ST.filter(q => dist(q) === best) : [];
+    return {err: `start: ${mon} ${v}: "${raw}" is not a status (${ST.join(', ')}, slp1-slp3 for a sleep counter, none)` + (near.length ? `: did you mean ${near.map(q => `"${mon} ${[ps[0], q, ...ps.slice(2)].join(':')}"`).join(' or ')}?` : '')}; }
+  return {v: [ps[0], st, ...ps.slice(2)].join(':').replace(/:+$/, '')}; };
 function suggestCond(x, c) { const out = [], t = x.trim().replace(/\s+/g, ' '); let y;
   const sideOf = n => { const k = id(n); if (/^(me|foe)$/i.test(n)) return [n.toLowerCase()]; if ((c.our || []).some(q => id(q.n) === k)) return ['me']; if ((c.foes || []).some(q => id(q.n) === k)) return ['foe']; return ['me', 'foe']; };
   // stages: [subject] stat value, the value maybe glued on ("def-1")
@@ -193,7 +200,7 @@ function parse(text) {
     if ((m = /^(trainer|box|party|start|sacks|live):\s*(.*)$/i.exec(s))) { const L = m[2].split(/,(?![^{]*\})/).map(x => x.trim()).filter(Boolean); m[1] = m[1].toLowerCase();
       if (m[1] !== 'trainer' && plan.fights && plan.fights.length > 1) return err(`${m[1]}: goes above the second trainer: line (a gauntlet is one party all the way: no healing or swaps between its fights)`);
       if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) plan.trainer = m[2]; else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
-      else if (m[1] === 'box' || m[1] === 'live') plan[m[1]] = m[2]; else if (m[1] === 'start') { plan.start = {}; plan.startLine = k + 1; for (const x of L) { const y = /^(.*\S)\s+(\S+)$/.exec(x); if (!y) plan.errors.push(at + `start: ${x}`); else plan.start[y[1]] = /^\d+$/.test(y[2]) ? +y[2] : y[2]; } } else plan[m[1]] = L; return; }
+      else if (m[1] === 'box' || m[1] === 'live') plan[m[1]] = m[2]; else if (m[1] === 'start') { plan.start = {}; plan.startLine = k + 1; for (const x of L) { const y = /^(.*\S)\s+(\S+)$/.exec(x); if (!y) plan.errors.push(at + `start: ${x}`); else { const v = startStatus(y[1], y[2]); if (v.err) plan.errors.push(at + v.err); else plan.start[y[1]] = /^\d+$/.test(v.v) ? +v.v : v.v; } } } else plan[m[1]] = L; return; }
     // what this line sits in: the nearest block, then block or def above it (case lines only matter to an if / then)
     let body = s, parent = null, mu = null, inBlock = false, kw = null;
     if (box && box.t === 'def') parent = {line: box.line, depth: 0, helper: box.name, def: true}; else if (box) { parent = box.parent || null; mu = box.mu; inBlock = box.t === 'block'; }
@@ -396,4 +403,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {startStatus, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
