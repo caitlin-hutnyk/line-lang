@@ -24,7 +24,7 @@
 // if lines don't nest: an if / then directly under another if / then is a PLAN ERROR (hand that branch to a def); under any other case it is fine.
 // Doubles: name both sides (any order); one action per our mon in the order written; '-' = nothing to choose in that slot; none = an empty slot:
 //   Medicham full + Golisopod full vs Perrserker full + Meowstic full -> Fake Out > Perrserker | First Impression > Meowstic
-// HP: full | any | 120 | 100-169 | 100+ | fainted, or nothing.  Conditions: web, no web, rocks, no rocks, first turn, not first turn, <mon> fainted|alive|brn|par|psn|tox|slp|frz|healthy, <mon> <HP>,
+// HP: full | any | 120 | 100-169 | 100+ | fainted, or nothing.  Conditions: web, no web, rocks, no rocks, spikes [2|3], toxic spikes [2] (our side; no ... negates), first turn, not first turn, <mon> fainted|alive|brn|par|psn|tox|slp|frz|healthy, <mon> <HP>,
 // me/foe in place of a name works too, and me/foe <stat> +1 (exact stage; any other stage with !: me spe !0).
 // Any status can be negated (Heracross not brn, not me slp). <mon> fainted in a condition is a state (down now); there is no "dead" any more, and a
 // send-in is written "Octillery fainted vs Carracosta -> send Hitmonlee", never "Octillery vs Carracosta if Octillery fainted -> ..." (a PLAN ERROR).
@@ -59,11 +59,13 @@ const STATUS = {burn: 'brn', burned: 'brn', burnt: 'brn', paralyzed: 'par', para
   poison: 'psn', poisoned: 'psn', toxic: 'tox', toxiced: 'tox', badlypoisoned: 'tox', sleep: 'slp', asleep: 'slp', sleeping: 'slp', frozen: 'frz', freeze: 'frz',
   none: 'healthy', nostatus: 'healthy', fine: 'healthy'};
 const PROTECTS = /(protect|detect|endure|kingsshield|spikyshield|banefulbunker|obstruct|silktrap|burningbulwark)$/;   // the moves that share the streak, for did-you-mean (the checker asks the dex)
-const KEYWORDS = ['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn', 'flinched', 'me crit', 'foe crit', ...FIELD];
+const KEYWORDS = ['web', 'no web', 'rocks', 'no rocks', 'spikes', 'no spikes', 'spikes 2', 'spikes 3', 'toxic spikes', 'no toxic spikes', 'toxic spikes 2', 'first turn', 'not first turn', 'flinched', 'me crit', 'foe crit', ...FIELD];
 const lev = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 // start: "Mon 140:tox": the status after the HP must be a real one. The sim stores any word as a status ("txc" became a status that did nothing yet
 // blocked burns and poison: Torkoal looked safer than it was; user 2026-12-13). Words (toxic, burned) are read as the status; none/ok/healthy = no status.
+// a state's hazard layers on our side as the words a case writes: spikes, spikes 2, toxic spikes ... (report tags; the editor's Fill turns them into conditions)
+const hzTags = d => [d.spikes ? 'spikes' + (d.spikes > 1 ? ' ' + d.spikes : '') : '', d.tspikes ? 'toxic spikes' + (d.tspikes > 1 ? ' ' + d.tspikes : '') : ''].filter(Boolean);
 const startStatus = (mon, v) => { const ps = String(v).split(':'); if (ps.length < 2) return {v}; const raw = ps[1].trim(), w = raw.toLowerCase();
   let st = ST.includes(w) || /^slp[1-3]$/.test(w) ? w : ['', 'none', 'ok', 'healthy'].includes(w) ? '' : STATUS[id(w)] === 'healthy' ? '' : STATUS[id(w)];
   if (st === undefined) { const dist = q => lev(w, q) <= 1 ? 1 : lev(w, q) === 2 && w[0] === q[0] ? 2 : 9, best = Math.min(...ST.map(dist)), near = best < 9 ? ST.filter(q => dist(q) === best) : [];
@@ -95,6 +97,9 @@ function conds(str, c, noSuggest) {
     const ng = /^(not|no) (.+)$/i.exec(x), neg = ng && evParse(ng[2]), ev = neg || evParse(x);   // "not flinched" is a negation, not a mon called "not"
     if (ev) { if (neg) ev.not = true; c.conds.push(ev); c.events = true; continue; }
     if (['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn'].includes(xl)) c.conds.push({f: xl});
+    else if ((y = /^(no |not )?(toxic )?spikes(?: (\d+))?$/i.exec(x))) { const tx = !!y[2], lv = y[3] ? +y[3] : 1, top = tx ? 2 : 3;   // hazards on our side, as rocks: "spikes 2" = at least 2 layers (user, 2026-12-13)
+      if (lv < 1 || lv > top) return `${x}: ${tx ? 'toxic spikes' : 'spikes'} go up to ${top} layers (${tx ? 'toxic spikes, toxic spikes 2' : 'spikes, spikes 2, spikes 3'}; no ... = none, no ... 2 = fewer than 2)`;
+      c.conds.push(Object.assign({hz: tx ? 'tspikes' : 'spikes', lv}, y[1] ? {not: true} : {})); }
     else if (FIELD.has(xl.replace(/^no(t)? /, ''))) c.conds.push({fx: xl.replace(/^no(t)? /, ''), not: /^no/.test(xl)});
     else if ((y = /^(no |not )?(.+?)( not| no)? (confused|substitute|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
     else if ((y = /^(me|foe) (atk|def|spa|spd|spe) (!?)([+-]?\d)$/i.exec(x))) c.conds.push({b: y[2].toLowerCase(), who: y[1].toLowerCase(), not: !!y[3], v: +y[4]});
@@ -403,4 +408,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {startStatus, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

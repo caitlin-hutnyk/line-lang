@@ -24,7 +24,7 @@ const tagsToConditions = (tags, sides) => {
   const ignored = [];
   for (const tag of tags) {
     if (tag === 'send') continue;
-    if (tag === 'web' || tag === 'rocks') {
+    if (tag === 'web' || tag === 'rocks' || /^(toxic )?spikes( [23])?$/.test(tag)) {
       conditions.push(tag);
       continue;
     }

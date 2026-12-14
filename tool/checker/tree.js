@@ -154,7 +154,7 @@ module.exports = async function tree(x, print, opt) {
     const mon = i => { const p = F ? F.mons[i === d.me ? 0 : 1] : null, st = d.status[i] && d.status[i] !== 'fnt' ? d.status[i] : '', B = i === d.me ? d.boosts.me : i === d.foe ? d.boosts.foe : {}, spe = p ? p.spe : null;
       return {mon: i, name: nm(i), hp: n.hp[i], max: MAXHP[i], status: st, boosts: Object.fromEntries(Object.entries(B || {}).filter(z => z[1])), spe, item: p && p.item ? dex.items.get(p.item).name : null, ability: p ? dex.abilities.get(p.ability).name : null}; };
     n.me = mon(d.me); n.foe = mon(d.foe); n.mons = NAMES.map((_, i) => ({mon: i, name: nm(i), hp: n.hp[i], status: d.status[i] && d.status[i] !== 'fnt' ? d.status[i] : ''}));
-    const fx = (d.fx || []).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${nm(+m[1])} ${m[2]}` : f; }); if (d.web) fx.push('web'); if (d.rocks) fx.push('rocks'); n.field = fx;
+    const fx = (d.fx || []).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${nm(+m[1])} ${m[2]}` : f; }); if (d.web) fx.push('web'); if (d.rocks) fx.push('rocks'); fx.push(...require('./line').hzTags(d)); n.field = fx;
     // the AI's picks: the paths' AI labels, weighted
     const A = new Map(); let tot = 0; for (const e of n.out) for (const [o, p] of e.outs) { const a = aiPick(o); if (!a) continue; A.set(a, (A.get(a) || 0) + p); tot += p; }
     n.ai = [...A].map(([move, p]) => ({move, p: p / tot})).sort((a, b) => b.p - a.p);

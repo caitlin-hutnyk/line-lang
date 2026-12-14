@@ -50,7 +50,7 @@ const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const FIELD_SIDES = ['our', 'foe'];
 const SIDE_CONDITIONS = ['tailwind', 'reflect', 'light screen', 'aurora veil', 'safeguard'];
 const FIELDS = ['sun', 'rain', 'sand', 'hail', 'electric terrain', 'grassy terrain', 'misty terrain', 'psychic terrain', 'trick room'];
-const SIMPLE_CONDITIONS = ['web', 'no web', 'rocks', 'no rocks', 'first turn', 'not first turn'];
+const SIMPLE_CONDITIONS = ['web', 'no web', 'rocks', 'no rocks', 'spikes', 'no spikes', 'spikes 2', 'spikes 3', 'toxic spikes', 'no toxic spikes', 'toxic spikes 2', 'first turn', 'not first turn'];
 // berries are always fine in a plan (the checker warns about held items missing from docs/owned_items.txt, never about a berry; that file
 // names the renewable ones only in a comment): the renewable ones first, the owned items next, every other berry last (user, 2026-12-05:
 // "Cheri berry" was never offered)

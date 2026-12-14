@@ -139,6 +139,7 @@ test('fill: tags become conditions, names become me/foe', () => {
     'foe spe +4',
     'me atk -1'
   ]);
+  assert.deepEqual(tagsToConditions(['spikes 2', 'toxic spikes'], sides).conditions, ['spikes 2', 'toxic spikes']);
   const doubles = tagsToConditions(['Golisopod atk +1'], sides);
   assert.deepEqual(doubles, { conditions: [], ignored: ['Golisopod atk +1'] });
 });

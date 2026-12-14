@@ -156,6 +156,8 @@ electric terrain | grassy terrain | misty terrain | psychic terrain
 trick room
 our tailwind | foe reflect | our light screen | foe aurora veil | our safeguard
 web / no web       rocks / no rocks
+spikes / no spikes / spikes 2 / spikes 3       # layers on our side; "spikes 2" = at least 2
+toxic spikes / no toxic spikes / toxic spikes 2 # "no spikes 2" = fewer than 2
 ```
 
 **PP and moves:**
@@ -330,7 +332,7 @@ HP:    full | any | 40 | 20-45 | 30+ | fainted
 Turn:  first turn, flinched, X flinched, me crit, foe crit, A ate [Item], A came in
 Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|substitute|no item
 Stats: me|foe atk|def|spa|spd|spe +1  (exact; !0 = anything else)
-Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks
+Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks, spikes [2|3], toxic spikes [2]
 PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready
 Negate: not / no.  Join: , or and.  No "or": write two cases.
 

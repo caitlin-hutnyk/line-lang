@@ -409,7 +409,7 @@
           "name": "support.constant.event.line"
         },
         {
-          "match": "(?i:\\b(?:web|rocks|first turn|trick room|sun|rain|sand|hail|(?:electric|grassy|misty|psychic) terrain|(?:our|foe) (?:tailwind|reflect|light screen|aurora veil|safeguard))\\b(?=\\s*(?:,|\\band\\b|->|#|:|$)))",
+          "match": "(?i:\\b(?:web|rocks|(?:toxic )?spikes(?: [1-3])?|first turn|trick room|sun|rain|sand|hail|(?:electric|grassy|misty|psychic) terrain|(?:our|foe) (?:tailwind|reflect|light screen|aurora veil|safeguard))\\b(?=\\s*(?:,|\\band\\b|->|#|:|$)))",
           "name": "support.constant.field.line"
         },
         {
