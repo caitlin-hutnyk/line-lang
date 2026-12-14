@@ -128,7 +128,8 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
   Branches with different then-parents behind them stay separate situations. `next` keeps the parents it named per fight (`next x.line --new` at the start of an attempt; `--after 12,15` by hand).
 - **Joining conditions:** `if first turn, Fake Out left` and `if first turn and Fake Out left` mean the same.
 - **Pivots:** `Togedemaru vs Solrock -> U-turn to Linoone-Galar` uses U-turn and, at the send prompt it causes, sends Linoone-Galar (ahead of
-  any other send case, for that one decision only; if the move didn't switch, it lapses). Only moves that switch you out take `to` (U-turn,
+  any other send case, for that one decision only; if the move didn't switch, it lapses, and so it does when the pivoting mon fainted that
+  turn: a Dark Pulse before the Flip Turn or a Destiny Bond leaves an unplanned steer `Floatzel fainted vs Houndoom [send]`). Only moves that switch you out take `to` (U-turn,
   Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass). A plain `Togedemaru vs Solrock -> send X` still answers any other send prompt there.
 - **Saving a move:** `save: Togedemaru Fake Out for Combusken, Poliwhirl` keeps one Fake Out back for each listed foe that is still alive
   (list a foe twice to keep two). `Fake Out spare` is true when Togedemaru has PP left beyond that (the foe that's in now releases its own),
