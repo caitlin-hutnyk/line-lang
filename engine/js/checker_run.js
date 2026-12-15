@@ -607,7 +607,7 @@ const toIDc = t => ('' + t).toLowerCase().replace(/[^a-z0-9]+/g, '');   // the c
 const sameMove = (m, name) => { const a = toIDc(m.move), b = toIDc(name); return a === b || m.id === b || a.replace(/\d+$/, '') === b; };   // sim.js sameMove
 function leanOf(battle) {   // the cached answer and what the pick needs, or null (the full path)
   if (LEANOFF || !P.modelPeek || P.MODE !== 'model') return null;
-  const me = battle.p2.active[0], foe = battle.p1.active[0], ar = battle.p2.activeRequest, req = ar && ar.active && ar.active[0]; if (!me || !foe || !req || me.volatiles.perishsong) return null;
+  const me = battle.p2.active[0], foe = battle.p1.active[0], ar = battle.p2.activeRequest, req = ar && ar.active && ar.active[0]; if (!me || !foe || !req || me.volatiles.perishsong || P.S.struggling(req)) return null;   // (Struggle: the hard-switch gate is open whatever the cached scores say)
   const v = P.modelPeek('M'); if (!v || !v.probs) return null; const a = ansOf(v);
   if (!process.env.RNB_NO_AI_HARDSWITCH && !req.trapped && !req.maybeTrapped && battle.p2.pokemon.some(p => p.hp > 0 && !p.isActive) && !gateShut(v, a)) return null;   // aiMoveChoice's hard-switch block
   return {v, keys: a.keys, w: a.w, label: a.label, me, req};
@@ -659,7 +659,7 @@ function turnInfo(snap, key, fact) {
   const m = /^(move|switch) (.*?)( mega)?$/.exec(fact || ''), e = m && !m[3] ? prep(snap, key) : null;
   if (e) { HP.fill(0); E.ckOpen(e.id, HP, e.n1); setup(e); refresh();
     const r1 = FB.p1.activeRequest, r2 = FB.p2.activeRequest, q1 = r1 && r1.active && r1.active[0], q2 = r2 && r2.active && r2.active[0], me = FB.p2.active[0];
-    if (!FB.ended && FB.requestState === 'move' && q1 && q2 && !r1.wait && !r1.forceSwitch && !r2.wait && !r2.forceSwitch && me && FB.p1.active[0] && !me.volatiles.perishsong) {
+    if (!FB.ended && FB.requestState === 'move' && q1 && q2 && !r1.wait && !r1.forceSwitch && !r2.wait && !r2.forceSwitch && me && FB.p1.active[0] && !me.volatiles.perishsong && !P.S.struggling(q2)) {
       let p1c = null; try { p1c = P.S.toChoice(FB, m[1] === 'switch' ? {switch: m[2]} : {move: m[2], mega: false}); } catch (err) { p1c = null; }   // (a policy error: the run throws it)
       const ms = FB.monsByIdx; let frd0 = null; if (p1c && P.fieldReads) { P.FRD = null; frd0 = [...P.fieldReads(FB)]; }   // run0's fieldReads at the start (not HP-dependent)
       if (p1c) t = {e, frd0, meIdx: ms.indexOf(me), id: e.id, n1: e.n1, n: ms.length, act: ms.map(p => !!p.isActive), hp0: ms.map(p => p.hp), mx: ms.map(p => p.maxhp), side: ms.map(p => p.side.s), p1c, req: q2,

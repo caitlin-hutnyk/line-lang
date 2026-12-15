@@ -184,6 +184,8 @@ function pick(probs) {
   for (const [k, v] of Object.entries(probs)) { last = k; r -= v; if (r <= 0) return k; }
   return last;
 }
+// the AI can only Struggle (every move out of PP, disabled or locked out)
+const struggling = req => req.moves.length === 1 && req.moves[0].id === 'struggle';
 function aiMoveChoice(battle, mem) {
   const me = battle.p2.active[0], foe = battle.p1.active[0];
   const req = battle.p2.activeRequest.active[0];
@@ -270,6 +272,9 @@ function aiMoveChoice(battle, mem) {
     }
     if (AI.hardSwitchPossible) {
       const scores = {}; (res.detail || []).forEach((d, i) => { scores[d.move + '#' + i] = d.scoreRange ? d.scoreRange[1] : 0; });
+      // No usable move (Struggle): the ROM starts a limited move's score at 0 (SetupAIData 0x081541f0: no PP, Choice lock, Encore, Disable, Taunt...)
+      // and never raises it, so all 4 are <= 95 and the 50% switch is open (a choice-locked mon out of PP; 2026-12-15, Danielle's Emboar).
+      if (struggling(req)) for (const k of Object.keys(scores)) scores[k] = -100;
       const o = {aiVolatiles: st.aiVolatiles, playerVolatiles: st.playerVolatiles}, h = AI.hardSwitchPossibleLazy ? AI.hardSwitchPossibleLazy(scores, aiCalc, benchCalc, foeCalc, st.f, o) : AI.hardSwitchPossible(scores, aiCalc(), st.aiBench, foeCalc(), st.f, o);
       if (h.possible && Math.random() < 0.5) { const c = sw(h.pick ? h.pick() : h.target, 'all moves <= 95'); if (c) return c; }
     }
@@ -553,5 +558,5 @@ function planPolicy(plan) {
 }
 
 module.exports = {ctxTouch, aiSeed, battleSeed, retaliateTimer1, lastMoveWasBoom, run, runOne, deathPhases, DEFAULT_CORE, runChain, trainerSets, playerSets, trace, planPolicy,
-  aiMoveChoice, aiSwitchChoice, makeCtx, toChoice, mulberry32, romAiPlayerState, romAiSelfState, pickerContext, curTypesOverride, applyCurTypes, romProtectUses,
+  aiMoveChoice, struggling, aiSwitchChoice, makeCtx, toChoice, mulberry32, romAiPlayerState, romAiSelfState, pickerContext, curTypesOverride, applyCurTypes, romProtectUses,
   toCalc, calcName, sameMove, fieldOf};   // (engine/js/aifast.js, ainative.js)   // internals used by steer.js

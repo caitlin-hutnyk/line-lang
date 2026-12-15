@@ -1,0 +1,11 @@
+trainer: Battle Girl Danielle
+box: tool/checker/plans/danielle_box.txt
+party: Ursaluna@Soft Sand, Gyarados@Sitrus Berry, Masquerain
+edit: Masquerain lvl: 57
+
+# Emboar runs its choice-locked Superpower out of PP and is left with Struggle, at full HP
+Ursaluna vs Slowking-Galar -> High Horsepower
+Ursaluna vs Emboar -> switch Masquerain
+Masquerain vs Emboar if foe atk !-6 -> Scary Face
+Masquerain vs Emboar -> switch Gyarados
+Gyarados vs Emboar -> Waterfall

@@ -1,0 +1,29 @@
+Gyarados
+Ability: Intimidate
+Level: 57
+Rash Nature
+IVs: 31 HP / 4 Atk / 13 Def / 14 SpA / 10 SpD / 17 Spe
+- Waterfall
+- Crunch
+- Bounce
+- Ice Fang
+
+Masquerain
+Ability: Intimidate
+Level: 54
+Lax Nature
+IVs: 16 HP / 5 Atk / 28 Def / 24 SpA / 19 SpD / 31 Spe
+- Air Slash
+- Quick Attack
+- Bug Buzz
+- Scary Face
+
+Ursaluna
+Level: 57
+Jolly Nature
+Ability: Unnerve
+IVs: 0 HP / 5 Atk / 3 Def / 8 SpA / 7 SpD / 15 Spe
+- High Horsepower
+- Slash
+- Play Rough
+- Scary Face
