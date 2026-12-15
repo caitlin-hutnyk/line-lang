@@ -417,6 +417,22 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
 { const L = require('./line'), cs = t => { const p = L.parse('trainer: Kindler Axle\nparty: Arcanine-Hisui, Floatzel\n\nArcanine-Hisui vs Houndoom if ' + t + ' -> Extreme Speed\n'); return p.errors.length ? 'ERR ' + p.errors.join() : JSON.stringify(p.cases[0].conds); };   // Destiny Bond up (user, 2026-12-14: Axle's Houndoom)
   const got = ['foe destiny bond', 'not foe destiny bond', 'Houndoom destiny bond'].map(cs);
   ok('if: <mon|foe> destiny bond parses (the foe\'s Destiny Bond still up from its last move; not = down)', got[0] === '[{"mk":"destiny bond","n":"foe"}]' && got[1] === '[{"mk":"destiny bond","n":"foe","not":true}]' && got[2] === '[{"mk":"destiny bond","n":"Houndoom"}]', got.join(' | ')); }
+// a locked-in turn (Bounce's second turn) has no menu in the game: it plays itself, needs no case and no case is asked about it (Caitlin, 2026-12-15:
+// danielle.line). Solrock at 120+ only: before this the second turn was an open spot. Then the --try rows: only the open spot's fights count in
+// them (they took in the HPs the plan's own cases cover there: "KO 296.5%"), so nothing is above 100%.
+{ const box = fs0 => { const f = path.join(require('os').tmpdir(), `line_auto_box_${process.pid}.txt`); require('fs').writeFileSync(f, fs0); return f; };
+  const bx = box('Gyarados\nLevel: 57\nAdamant Nature\nAbility: Intimidate\n- Waterfall\n- Crunch\n- Bounce\n- Giga Impact\n\nUrsaluna\nLevel: 57\nAdamant Nature\nAbility: Guts\n- High Horsepower\n- Facade\n- Crunch\n- Protect\n');
+  const head = `trainer: Battle Girl Danielle\nbox: ${bx}\nparty: Gyarados, Ursaluna\n\n`, J = (tag, t, ...a) => { const f = tmpLine(tag, head + t), r = treeOf(f, ...a); require('fs').unlinkSync(f); return r; };
+  const b = J('auto1', 'Gyarados full vs Slowking-Galar full -> Bounce\nGyarados vs Slowking-Galar -> Crunch\n', '--goals', '0'), s2 = [...new Set(b.nodes.filter(n => n.step === 2).map(n => `${n.action}, line ${n.case}`))].join('/');
+  const errs = require('./tree_schema').validate(b);
+  ok('locked-in turn: Bounce\'s second turn plays itself under the case that started it', !errs.length && s2 === 'Bounce (automatic), line 5' && b.cases[0].uses < 1.2, `step 2: ${s2}; uses ${b.cases[0].uses}; ${errs.slice(0, 2).join('; ')}`);
+  const g = J('auto2', 'Gyarados full vs Slowking-Galar full -> Giga Impact\n', '--goals', '0'), r2 = [...new Set(g.nodes.filter(n => n.step === 2).map(n => n.action))].join('/');
+  ok('locked-in turn: recharging too, and no goal there', r2 === 'Recharge (automatic)' && g.goals.every(q => q.steps[0] > 2), `step 2: ${r2}; goals at ${g.goals.map(q => q.steps.join('-')).join()}`);
+  const f = tmpLine('auto3', head + 'Gyarados full vs Slowking-Galar full -> Bounce\n'), sm = cp.spawnSync(process.execPath, [P, f, '--sample'], {encoding: 'utf8', maxBuffer: 1e8}).stdout; require('fs').unlinkSync(f);
+  const turns = [...sm.matchAll(/ERROR .*?turn (\d+)/g)].map(m => +m[1]); ok('locked-in turn: sampled fights play it themselves too', turns.length > 0 && turns.every(t => t > 2), `open spots at turn ${turns.join()}`);
+  const w = J('auto4', 'Gyarados full vs Slowking-Galar full -> Crunch\nGyarados 100+ vs Slowking-Galar -> Crunch\n', '--goals', '3'), rows = w.goals.flatMap(q => q.try || []), top = Math.max(...rows.map(o => Math.max(o.ko, o.risk, ...o.next.map(z => z.p))));
+  ok('--try rows: shares of the open spot only (none above 100%)', rows.length > 0 && top <= 1 + 1e-6 && w.goals.some(q => q.steps[0] === 2), `${rows.length} rows, biggest share ${(100 * top).toFixed(1)}%`);
+  require('fs').unlinkSync(bx); }
 if (process.argv.includes('--audit')) for (const [p, mode, n] of [['edward.line', 'any', 3000], ['edward.line', 'model', 3000], ['edward', 'any', 3000], ['edward', 'model', 3000], ['magma_g5', 'model', 2000]]) {
   const f = run(p, '--ai', mode, '--fuzz', String(n), '--jobs', '4').split('\n').find(l => /FUZZ/.test(l)) || ''; ok(`fuzz ${p} ${mode}`, / 0 outside .* 0 with an unproven/.test(f), f.trim());
   const b = run(p, '--ai', mode, '--verify-bounds', '-v').split('\n').find(l => /bounds \{/.test(l)) || ''; ok(`bounds ${p} ${mode}`, /"mism":0/.test(b), b.trim()); }

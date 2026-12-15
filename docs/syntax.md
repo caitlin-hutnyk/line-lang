@@ -115,6 +115,11 @@ HP is in **hit points**, not percent, on both sides. `./dex trainer` shows the f
 | a phase | `-> lopunny_phase` | hand over to a `def` block (see [Phases](#phases-def)) |
 | trust | `-> trust kingdra_grind` | a trusted block (see [Trust blocks](#trust-blocks)) |
 
+**Turns you don't choose** need no case. After Bounce, Dig, Fly or Solar Beam goes up or charges, while Outrage or Rollout runs on, and when
+your mon has to recharge, the game shows no menu, so the checker plays that turn itself. Reports show it as `Bounce (automatic)` under the
+line that started the move. Your cases apply again as soon as you have a menu. In doubles, write the other mon's action as usual; whatever
+the case says for the locked mon is ignored that turn.
+
 ## Conditions
 
 Write them after `if`, joined with `,` or `and`. All of them must hold. There is no `or`: write two cases instead.

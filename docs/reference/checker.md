@@ -106,7 +106,7 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
   `planned steer X%   unplanned steer Y%`. Draft accuracy (eps 1e-3). JSON: `planned`, `plannedBy` `[{line, p}]`, `unplanned` (`--tree --json`: in `summary`).
 - `--try` (biggest uncovered spot) or `--try "Kingdra vs Dragapult"`: every legal move/switch one turn ahead: deaths, KO odds, what comes next, the AI's moves there. `--try "A vs X #2"` picks the next likeliest version. Reports list the AI's moves per case.
 - `--final` (eps 1e-5) before trusting the numbers; `--ai any` for a proof against any AI click.
-- First matching case wins. "xN" = turns spent in the case per fight. "too rare to follow" counts as unchecked, like steer.
+- First matching case wins. "xN" = turns spent in the case per fight (automatic turns not counted). "too rare to follow" counts as unchecked, like steer.
 - `if` / `then` cases: on a branch where their parent case acted, they are tried before the top-level list (latest parent first); elsewhere they never apply.
   An `if` line keeps its parent's matchup, except that a mon in a `came in` event takes its side's slot and the parent's foe named `fainted` frees the foe slot.
   When none matches, the parent repeats while it still matches.
@@ -138,6 +138,9 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
 - **PP:** `Fake Out left` / `no Fake Out left` is true when our active mon can / can't still use the move (out of PP, or disabled), e.g.
   `Togedemaru vs Hitmontop if first turn, Fake Out left -> Fake Out`. With a count it's the PP left, in the HP number style: `Fake Out 2+ left`
   (save the last one for later), `Fake Out 1 left`, `Fake Out 1-2 left`. A steer that comes from a move out of PP suggests the `no <move> left` case.
+- **Locked-in turns** (two-turn moves, Outrage / Rollout, recharging): the game has no menu there, so `pieces()` returns the automatic action
+  (`autoAct` in prove.js) before any case is tried: never a steer, never blocked. The step keeps the case that started the move (a death there
+  counts under it), is not counted in its "xN", and the tree calls it `Bounce (automatic)`. Struggle still needs a case. Same in sampled fights.
 - **Turns per fight:** a `.line` file is followed for 40 turns (decisions), enough for a six-mon fight with pivots; a `turns: 60` header line
   changes it for that file, and `--horizon N` on the command line wins over both. Fights still going at the cap show as "still going" (verdict UNFINISHED).
 - **Cases that never run:** a case that an earlier case in the same scope always beats (same mons or `any`, HP ranges that hold its ranges, a

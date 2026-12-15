@@ -29,9 +29,9 @@ The report has three parts.
    ```
     11  Masquerain vs Lopunny full -> Quick Attack                       92.5%
     14  Ponyta vs Combusken 1-16 -> Stomp                                49.7%  death 37.9%   AI: doublekick 71%, ...
-    15  Ponyta vs Combusken -> Bounce                                     x2.3  death 30.3%
+    15  Ponyta vs Combusken -> Bounce                                     x1.3  death 29.9%
    ```
-   `x2.3` means fights spend 2.3 turns on average in that case.
+   `x1.3` means fights use that case 1.3 times on average. A turn the game plays by itself (Bounce coming down) isn't counted.
 2. **The open spots.** **Unplanned steers** are situations no case covers. **Planned steers** are cases you ended with `-> steer` on purpose. Any spot reached in 0.1% of fights or more is marked `ERROR`, because it needs a case. Each row prints a case line you can paste in:
    ```
     93.5%  g1  ERROR Masquerain 1-46 vs Lopunny full   turn 2-4

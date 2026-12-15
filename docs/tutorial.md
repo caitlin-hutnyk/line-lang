@@ -112,20 +112,22 @@ Ponyta vs Combusken 1-16 -> Stomp
 Ponyta vs Combusken -> Bounce
 ```
 
+Bounce takes two turns, but you write it once: the game gives you no menu on the second turn, so the checker plays it for you.
+
 Order matters here. `Ponyta vs Combusken 1-16` (Combusken at 1 to 16 HP) has to sit above the plain `Ponyta vs Combusken`, or it would never run. The checker warns you when a case can never be reached.
 
 ```
- 14  Ponyta vs Combusken 1-16 -> Stomp                                49.7%  death 37.9%   AI: doublekick 71%, thunderpunch 23%, ...
- 15  Ponyta vs Combusken -> Bounce                                     x2.3  death 30.3%   AI: workup 55%, doublekick 38%, ...
+ 14  Ponyta vs Combusken 1-16 -> Stomp                                48.3%  death 40.2%   AI: doublekick 65%, thunderpunch 25%, ...
+ 15  Ponyta vs Combusken -> Bounce                                     x1.3  death 29.9%   AI: workup 56%, doublekick 36%, ...
 
 UNPLANNED STEERS (...):
-   68.2%  ERROR Ponyta fainted vs Combusken 12-60  (after a death)  [send, Combusken spe +2 or 4 other versions]   turn 7-11
-   23.2%  ERROR Ponyta 1-43 vs Lopunny 47-52   turn 8-10
+   70.1%  ERROR Ponyta fainted vs Combusken 12-60  (after a death)  [send, Combusken spe +2 or 5 other versions]   turn 7-11
+   21.0%  ERROR Ponyta 1-39 vs Lopunny 47-52   turn 8-12
    ...
-    36.2%  Ponyta: Combusken Double Kick, turn 8  [line 14]
+    32.6%  Ponyta: Combusken Double Kick, turn 8  [line 15]
 ```
 
-This is the checker doing its real job. Ponyta dies in about 68% of fights, almost all of it to Double Kick on turn 8. The video agrees: *"We won like three coin flips in a row."* From here you could:
+This is the checker doing its real job. Ponyta dies in about 70% of fights, most of it on turn 8 to Double Kick or Thunder Punch. The video agrees: *"We won like three coin flips in a row."* From here you could:
 - Keep going and write the rest of the fight (send Timburr, then Qwilfish's Revenge, and so on), as the finished line does.
 - Look for a safer plan: run `--try "Masquerain vs Combusken"` and compare the clicks.
 - Accept the risk on purpose with a `sacks: Ponyta` header, if Ponyta is a planned sacrifice.

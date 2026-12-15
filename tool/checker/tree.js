@@ -28,7 +28,7 @@ module.exports = async function tree(x, print, opt) {
     const via = (c.via || [])[0], repeat = !!(from && (from.c.cl === cl || (c.scope || []).includes(cl.line))); if (cl.helper) return {kind: 'helper', line: cl.line, helper: cl.helper, via: via ? via.line : null, goal: null, repeat};
     return {kind: cl.then != null ? 'if' : repeat ? 'repeat' : 'case', line: cl.line, helper: null, via: via ? via.line : null, goal: null, repeat}; };
   const decidedText = q => (!q ? '' : q.kind === 'goal' ? `GOAL ${q.goal}${q.line ? ` (planned steer, line ${q.line})` : ''}` : q.kind === 'helper' ? `helper ${q.helper}: ${q.line}${q.via ? ` (called by ${q.via})` : ''}` : q.kind === 'if' ? `if ${q.line}${q.repeat ? ' again' : ''}` : q.kind === 'repeat' ? `line ${q.line} again` : `line ${q.line}`);
-  const actText = n => { const a = n.c.fact; if (!a) return null; const m = /^(move|switch) (.*?)( mega)?$/.exec(a); return !m ? a : m[1] === 'switch' ? (n.c.d.forced ? 'send ' : 'switch ') + m[2] : moveName(m[2]) + (m[3] ? ' mega' : ''); };
+  const actText = n => { const a = n.c.fact; if (!a) return null; const m = /^(move|switch) (.*?)( mega)?$/.exec(a); return !m ? a : m[1] === 'switch' ? (n.c.d.forced ? 'send ' : 'switch ') + m[2] : (m[2] === 'recharge' ? 'Recharge' : moveName(m[2])) + (m[3] ? ' mega' : '') + (n.c.auto ? ' (automatic)' : ''); };   // automatic: the game plays the turn (prove.js autoAct)
 
   // ---------- nodes: one per decision point (a case of the checker after its split by the plan's cases) ----------
   const nodes = [], byCase = new Map(), piecesOf = new Map();
