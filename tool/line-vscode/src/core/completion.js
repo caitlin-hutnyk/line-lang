@@ -393,7 +393,7 @@ const conditionSuffixItems = (subject, leading) => {
     item('fainted', ItemKind.Condition, { detail: 'down now: this mon has fainted' }),
     item('alive', ItemKind.Condition, { detail: 'up: this mon has not fainted' }),
     ...['healthy', ...STATUSES].map(word => item(word, ItemKind.Condition)),
-    ...['not ' + STATUSES[0], 'confused', 'substitute', 'no item'].map(word => item(word, ItemKind.Condition)),
+    ...['not ' + STATUSES[0], 'confused', 'substitute', 'destiny bond', 'no item'].map(word => item(word, ItemKind.Condition)),
     ...HP_WORDS.filter(word => word !== 'fainted').map(word => item(word, ItemKind.Condition, { detail: 'HP of this mon' })),
     ...MON_EVENTS.map(eventItem)
   ];

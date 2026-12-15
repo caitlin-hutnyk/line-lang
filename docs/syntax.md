@@ -137,7 +137,7 @@ Grotle came in                     # sent or switched in last turn
 Kingdra fainted / Kingdra alive
 Kingdra 60+                        # HP, same forms as above
 Kingdra brn | par | psn | tox | slp | frz | healthy
-Kingdra confused | substitute | no item
+Kingdra confused | substitute | destiny bond | no item
 ```
 
 **Stat stages** (exact; `!` means anything but):
@@ -330,7 +330,7 @@ edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X,
 A [HP] vs X [HP] [if c1, c2] -> Move | Move mega | switch B | send B | U-turn to B | steer | phase | trust name
 HP:    full | any | 40 | 20-45 | 30+ | fainted
 Turn:  first turn, flinched, X flinched, me crit, foe crit, A ate [Item], A came in
-Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|substitute|no item
+Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|substitute|destiny bond|no item
 Stats: me|foe atk|def|spa|spd|spe +1  (exact; !0 = anything else)
 Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks, spikes [2|3], toxic spikes [2]
 PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready

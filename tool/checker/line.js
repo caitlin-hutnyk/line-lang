@@ -29,7 +29,7 @@
 // Any status can be negated (Heracross not brn, not me slp). <mon> fainted in a condition is a state (down now); there is no "dead" any more, and a
 // send-in is written "Octillery fainted vs Carracosta -> send Hitmonlee", never "Octillery vs Carracosta if Octillery fainted -> ..." (a PLAN ERROR).
 // Field: sun, rain, sand, hail, <electric|grassy|misty|psychic> terrain, trick room, <our|foe> tailwind|reflect|light screen|aurora veil|safeguard (no ... = not up).
-// <mon|me|foe> confused | substitute | no item (item gone or used up).
+// <mon|me|foe> confused | substitute | destiny bond (its Destiny Bond is up: it faints taking our attacker) | no item (item gone or used up).
 // [<our mon>] <Protect-like move> ready: that move is certain to work if clicked now (PP left, not disabled, no Protect streak): "Spiky Shield ready",
 // "not Protect ready" (it worked last turn, so it can fail now). Doubles: the mon of the case that knows it, or named: "Carracosta Protect ready".
 // Events of the step that led to this decision (the last turn only): flinched (our mon), <mon> flinched, me crit / foe crit (that side landed a crit),
@@ -101,7 +101,7 @@ function conds(str, c, noSuggest) {
       if (lv < 1 || lv > top) return `${x}: ${tx ? 'toxic spikes' : 'spikes'} go up to ${top} layers (${tx ? 'toxic spikes, toxic spikes 2' : 'spikes, spikes 2, spikes 3'}; no ... = none, no ... 2 = fewer than 2)`;
       c.conds.push(Object.assign({hz: tx ? 'tspikes' : 'spikes', lv}, y[1] ? {not: true} : {})); }
     else if (FIELD.has(xl.replace(/^no(t)? /, ''))) c.conds.push({fx: xl.replace(/^no(t)? /, ''), not: /^no/.test(xl)});
-    else if ((y = /^(no |not )?(.+?)( not| no)? (confused|substitute|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
+    else if ((y = /^(no |not )?(.+?)( not| no)? (confused|substitute|destiny bond|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
     else if ((y = /^(me|foe) (atk|def|spa|spd|spe) (!?)([+-]?\d)$/i.exec(x))) c.conds.push({b: y[2].toLowerCase(), who: y[1].toLowerCase(), not: !!y[3], v: +y[4]});
     else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign({pp: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
     else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? spare$/i.exec(x))) c.conds.push(Object.assign({spare: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP beyond what save: keeps back for foes still to come

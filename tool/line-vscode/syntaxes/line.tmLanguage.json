@@ -413,7 +413,7 @@
           "name": "support.constant.field.line"
         },
         {
-          "match": "(?i:\\b(?:brn|par|psn|tox|slp|frz|healthy|fainted|alive|confused|substitute|item)\\b)",
+          "match": "(?i:\\b(?:brn|par|psn|tox|slp|frz|healthy|fainted|alive|confused|substitute|destiny bond|item)\\b)",
           "name": "constant.language.status.line"
         },
         {

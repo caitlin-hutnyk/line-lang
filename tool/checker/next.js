@@ -33,7 +33,7 @@ function conds(D, c, me, foe, said) {
     else if (x.fx) { if (fieldOn(D.f, x.fx) === !!x.not) return false; }
     else if (x.rd) { const k = c.our.findIndex((q, i) => (x.on ? like(q.n, x.on) : true) && [me, ...D.mes].some(e => e && like(e.n, q.n === '*' ? e.n : q.n) && (e.moves || []).some(m => id(m) === x.rd))), e = [me, ...D.mes].find(m => m && k >= 0 && (c.our[k].n === '*' || like(c.our[k].n, m.n)) && (m.moves || []).some(z => id(z) === x.rd));
       if (readyNow(e, x, said) === !!x.not) return false; }
-    else if (x.mk) { const e = find(D, x.n, me, foe); const on = e && (x.mk === 'confused' ? (e.s2 & 7) > 0 : x.mk === 'substitute' ? (e.s2 & (1 << 24)) !== 0 : !e.item); if (!!on === !!x.not) return false; }
+    else if (x.mk) { const e = find(D, x.n, me, foe); const on = e && (x.mk === 'confused' ? (e.s2 & 7) > 0 : x.mk === 'substitute' ? (e.s2 & (1 << 24)) !== 0 : x.mk === 'destiny bond' ? (e.s2 & (1 << 25)) !== 0 : !e.item); if (!!on === !!x.not) return false; }
     else if (x.hz) { if (((D.f.sides[0][x.hz] || 0) >= x.lv) === !!x.not) return false; }
     else if (x.f) { const k = x.f.replace(/^no(t)? /, ''), v = k === 'web' ? !!D.f.sides[1].web : k === 'rocks' ? !!D.f.sides[0].sr : !!(me && me.first); if (v === /^no/.test(x.f)) return false; }
     else if (x.b) { const e = x.who === 'me' ? me : foe; if ((((e && e.boosts || {})[x.b] || 0) === x.v) === x.not) return false; }

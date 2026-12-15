@@ -414,6 +414,9 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     const r = JSON.parse(cp.spawnSync(process.execPath, [P, f, '--json'], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop()); require('fs').unlinkSync(f); return r.verdict; };
   const v = ['spikes', 'spikes 2', 'no spikes 3', 'spikes 3', 'no spikes', 'toxic spikes'].map(run1);
   ok('if: spikes conditions match the layers on our side (2 layers up: spikes, spikes 2, no spikes 3 hold; spikes 3, no spikes, toxic spikes do not)', v.slice(0, 3).every(x => x !== 'INCOMPLETE PLAN') && v.slice(3).every(x => x === 'INCOMPLETE PLAN'), v.join(' | ')); }
+{ const L = require('./line'), cs = t => { const p = L.parse('trainer: Kindler Axle\nparty: Arcanine-Hisui, Floatzel\n\nArcanine-Hisui vs Houndoom if ' + t + ' -> Extreme Speed\n'); return p.errors.length ? 'ERR ' + p.errors.join() : JSON.stringify(p.cases[0].conds); };   // Destiny Bond up (user, 2026-12-14: Axle's Houndoom)
+  const got = ['foe destiny bond', 'not foe destiny bond', 'Houndoom destiny bond'].map(cs);
+  ok('if: <mon|foe> destiny bond parses (the foe\'s Destiny Bond still up from its last move; not = down)', got[0] === '[{"mk":"destiny bond","n":"foe"}]' && got[1] === '[{"mk":"destiny bond","n":"foe","not":true}]' && got[2] === '[{"mk":"destiny bond","n":"Houndoom"}]', got.join(' | ')); }
 if (process.argv.includes('--audit')) for (const [p, mode, n] of [['edward.line', 'any', 3000], ['edward.line', 'model', 3000], ['edward', 'any', 3000], ['edward', 'model', 3000], ['magma_g5', 'model', 2000]]) {
   const f = run(p, '--ai', mode, '--fuzz', String(n), '--jobs', '4').split('\n').find(l => /FUZZ/.test(l)) || ''; ok(`fuzz ${p} ${mode}`, / 0 outside .* 0 with an unproven/.test(f), f.trim());
   const b = run(p, '--ai', mode, '--verify-bounds', '-v').split('\n').find(l => /bounds \{/.test(l)) || ''; ok(`bounds ${p} ${mode}`, /"mism":0/.test(b), b.trim()); }

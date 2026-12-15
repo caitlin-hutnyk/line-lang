@@ -34,7 +34,7 @@ const actives = (b, s) => s.active.map((p, i) => (p ? mons(b).indexOf(p) : -1));
 const WTH = {sunnyday: 'sun', desolateland: 'sun', raindance: 'rain', primordialsea: 'rain', sandstorm: 'sand', hail: 'hail', snow: 'hail'}, SC = {tailwind: 'tailwind', reflect: 'reflect', lightscreen: 'light screen', auroraveil: 'aurora veil', safeguard: 'safeguard'};
 // field, screens, and per-mon marks (index:mark) a case can ask about
 function fxOf(b) { const out = [WTH[b.field.weather], b.field.terrain && b.field.terrain.replace('terrain', ' terrain'), b.field.pseudoWeather.trickroom && 'trick room']; for (const [s, n] of [[b.p1, 'our'], [b.p2, 'foe']]) for (const k of Object.keys(SC)) if (s.sideConditions[k]) out.push(n + ' ' + SC[k]);
-  mons(b).forEach((p, i) => { if (p.volatiles.confusion) out.push(i + ':confused'); if (p.volatiles.substitute) out.push(i + ':substitute'); if (!p.item) out.push(i + ':no item'); }); return out.filter(Boolean); }
+  mons(b).forEach((p, i) => { if (p.volatiles.confusion) out.push(i + ':confused'); if (p.volatiles.substitute) out.push(i + ':substitute'); if (p.volatiles.destinybond) out.push(i + ':destiny bond'); if (!p.item) out.push(i + ':no item'); }); return out.filter(Boolean); }
 // per active slot of ours: its Protect-like moves that are certain to work now (PP left, not disabled, no streak: the stall volatile, which a failed
 // Protect or a turn of anything else clears); rdOf: does "<move> ready" hold for the case's mon (pm: the slot of each mon the case names)
 const rdyOf = b => b.p1.active.map(p => (p && p.hp > 0 && !p.volatiles.stall ? p.moveSlots.filter(m => m.pp > 0 && !m.disabled && b.dex.moves.get(m.id).stallingMove).map(m => m.id) : []));
