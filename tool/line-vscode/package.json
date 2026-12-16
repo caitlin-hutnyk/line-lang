@@ -162,7 +162,7 @@
         "line.party.autoAdd": {
           "type": "boolean",
           "default": true,
-          "description": "Typing a box mon on your side of a case (or switch/send/to X, start:, sacks:, save:) that is not in the party adds it to the end of the party: line while the party has fewer than 6."
+          "description": "Typing a box mon on your side of a case (or switch/send/to X, start:, sacks:, save:) that is not in the party adds it to the end of the party: line while the party has fewer than 6. Typing <move> mega gives that mon its mega stone."
         },
         "line.codeLens.enabled": {
           "type": "boolean",

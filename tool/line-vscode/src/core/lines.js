@@ -170,6 +170,13 @@ const remapLine = (snapshotLines, currentLines, index, maxDistance = 400) => {
 };
 
 
+/** The mons of one side of a matchup, HP words dropped: "Ampharos 74+ + Togedemaru" -> ["Ampharos", "Togedemaru"]. */
+const sideNames = side =>
+  side.split(/\s\+\s/).map(part => {
+    const match = /^\s*(.+?)(?:\s+(?:full|any|fainted|\d+(?:-\d+)?\+?))?\s*$/i.exec(part);
+    return match ? match[1] : part.trim();
+  });
+
 /**
  * Block lines (`first turn -> Fake Out` under a `Togedemaru vs Combusken:` header, or a `then` line) have no `vs` of
  * their own: they inherit the matchup of the nearest less-indented line that has one.
@@ -188,10 +195,7 @@ const inheritedOurNames = (physical, at) => {
     const switched = /->\s*(?:switch|send)\s+([^|>]+?)\s*$/i.exec(code);
     if (switched && !/\s\+\s/.test(code.slice(0, vs.index))) return [switched[1]];
     const left = code.slice(0, vs.index).replace(/^\s*(?:then|if)\b\s*/i, '');
-    return left.split(/\s\+\s/).map(part => {
-      const match = /^\s*(.+?)(?:\s+(?:full|any|fainted|\d+(?:-\d+)?\+?))?\s*$/i.exec(part);
-      return match ? match[1] : part.trim();
-    });
+    return sideNames(left);
   }
   return [];
 };
@@ -313,6 +317,7 @@ const headerValue = (lines, key) => {
 };
 
 module.exports = {
+  sideNames,
   HEADER_KEYS,
   editsFromLines,
   applyEditsToBox,

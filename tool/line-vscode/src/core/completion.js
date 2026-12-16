@@ -1,6 +1,7 @@
 'use strict';
 
 const { toId, speciesId, isPivotMove, stripComment } = require('./lines');
+const { megaStonesOf } = require('./mega');
 
 /*
  * Completion for .line files, split in two steps so both run under plain node:
@@ -38,6 +39,7 @@ const Kind = Object.freeze({
   Action: 'action',
   SwitchTarget: 'switch-target',
   PivotWord: 'pivot-word',
+  MegaWord: 'mega-word',
   PivotTarget: 'pivot-target',
   MoveTarget: 'move-target'
 });
@@ -314,6 +316,12 @@ const actionContext = (prefix, arrowIndex, data = {}) => {
 
   const verb = /^(switch|send)\s+(.*)$/i.exec(trimmed);
   if (verb) return { kind: Kind.SwitchTarget, partial: verb[2], start: prefix.length - verb[2].length, actionIndex, ourMon };
+  // `<move> m`, `<move> > <foe> m`: the word mega, for a mon that has a mega stone
+  const megaWord = /^(.+?)(?:\s*>\s*(.+?))?\s+(m|me|meg)$/i.exec(trimmed);
+  if (megaWord && isKnown(megaWord[1], movesOf([ourMon], data)) && (!megaWord[2] || isKnown(megaWord[2], [...(data.foes || []), 'ally']))) {
+    const stones = megaStonesOf(speciesForHandle(ourMon, data));
+    if (stones.length) return { kind: Kind.MegaWord, partial: megaWord[3], start: prefix.length - megaWord[3].length, actionIndex, ourMon, stones };
+  }
   const targeted = /^(.*?)\s*>\s*(.*)$/.exec(trimmed);
   if (targeted) return { kind: Kind.MoveTarget, partial: targeted[2], start: prefix.length - targeted[2].length, actionIndex, ourMon };
   // a switching move takes `to <mon>` ("U-turn to Linoone-Galar": the mon that comes in at the prompt the move causes)
@@ -568,6 +576,8 @@ const completionItems = (context, data = {}) => {
     }
     case Kind.PivotWord:
       return [item('to', ItemKind.Keyword, { insertText: 'to ', retrigger: true, detail: 'who comes in at the prompt this move causes: U-turn to Linoone-Galar' })];
+    case Kind.MegaWord:
+      return [item('mega', ItemKind.Keyword, { detail: `mega evolve this turn (${context.stones.join(' or ')})` })];
     case Kind.PivotTarget:
     case Kind.SwitchTarget:
       return uniqueBy(

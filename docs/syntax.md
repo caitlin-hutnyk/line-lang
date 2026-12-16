@@ -109,7 +109,7 @@ HP is in **hit points**, not percent, on both sides. `./dex trainer` shows the f
 | Action | Example | When |
 |---|---|---|
 | a move | `-> Gust` | |
-| a move + mega | `-> Flamethrower mega` | mega evolve this turn |
+| a move + mega | `-> Flamethrower mega` | mega evolve this turn; the mon has to hold its stone (`Ampharos@Ampharosite`), which the editor adds for you. With a target: `Thunderbolt > Gyarados mega` |
 | `switch` | `-> switch Torterra` | instead of a move |
 | `send` | `-> send Torterra` | after your mon faints (or after a pivot move) |
 | pivot | `-> U-turn to Linoone-Galar` | U-turn / Volt Switch / Flip Turn / Parting Shot / Teleport / Baton Pass, and who comes in |

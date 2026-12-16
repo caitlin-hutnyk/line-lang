@@ -23,6 +23,7 @@ Edit a `.line` battle plan and see, next to it, what the checker says and what i
 - **Completion** for mons and moves (from the plan's `box:` file), foes (from the trainer data), trainer names, held items, and the condition keywords. For v2: `if`, `then`, `then:`, `def` and `any` at the start of a line, the event words after `if` (`flinched`, `me crit`, `<mon> ate`, `<mon> came in`, ...), `<move> ready` for Protect-like moves, and the items after `ate`, and after `->` the helper names defined in the file and `steer`.
 
 - **Auto-add to the party**: type a box mon on your side that is not on the `party:` line yet and it goes on the end of that line, while the party has fewer than 6. Your side means left of `vs`, `switch X`, `send X`, `U-turn to X`, and the `start:`, `sacks:` and `save:` lines. Foes, conditions and move targets never add one, because a foe can share a species with a box mon. Only the lines you just edited count, so a mon you take off the party line by hand stays off. A name that ends at the cursor waits until you move on ("Grot" could still become "Grotle"). Editing the party line itself, undo and redo add nothing. Completion lists the box mons outside the party after the party's own (`box: adds it to the party`), and picking one adds it in the same edit. Setting `line.party.autoAdd`.
+- **Mega stones**: type `mega` after a move (`-> Discharge mega`, `-> Thunderbolt > Gyarados mega`) and that mon gets its stone on the `party:` line (`Ampharos@Ampharosite`). Without the stone the mega does nothing. It replaces another item only at the moment you type `mega`, so editing an old case never swaps one; undo brings the item back. Charizard and Mewtwo have two stones, so the status bar asks you to pick. Completion offers `mega` once you type `m` after a move of a mon that has a stone. Same setting, `line.party.autoAdd`.
 
 ## Install
 
@@ -68,7 +69,7 @@ The extension is installed once and runs against whichever checkout holds the op
 | `line.checkerRoot` | empty | Use this checkout instead of the file's |
 | `line.infoview.autoOpen` | `true` | Open the infoview when a `.line` file opens |
 | `line.codeLens.enabled` | `true` | Numbers above each case |
-| `line.party.autoAdd` | `true` | Add a box mon you type on your side to the `party:` line while it has fewer than 6 |
+| `line.party.autoAdd` | `true` | Add a box mon you type on your side to the `party:` line while it has fewer than 6, and its mega stone when you type `mega` |
 
 Commands (Cmd+Shift+P, "Line: ..."): Open Infoview, Check Now, Check Now (--final), Fill an Uncovered Situation, Show Checker Log.
 

@@ -2,7 +2,7 @@
 
 const path = require('node:path');
 const vscode = require('vscode');
-const { partyAdditions } = require('./core/party');
+const { partyEdits } = require('./core/party');
 const { boxPathFromLines } = require('./core/lines');
 const { splitLines } = require('./core/viewmodel');
 
@@ -11,6 +11,7 @@ const { splitLines } = require('./core/viewmodel');
  * adds it to the end of the `party:` line while the party has fewer than 6 (setting line.party.autoAdd). Only the lines just edited are
  * read, so a mon taken off the party line by hand is not put back; an edit of the party line itself, undo and redo add nothing. A name
  * that ends at the cursor waits until the cursor leaves it (it may still be growing: "Grot" -> "Grotle").
+ * `<move> mega` gives that mon its mega stone on the party line the same way; it takes the place of another item only as `mega` is typed.
  */
 class AutoParty {
   /**
@@ -39,6 +40,7 @@ class AutoParty {
     const lines = splitLines(document.getText());
     const partyLine = lines.findIndex(line => /^\s*party\s*:/i.test(line));
     const edited = new Set(this.pending.get(key) || []);
+    const typed = [];
     for (const change of event.contentChanges) {
       const first = change.range.start.line;
       const last = first + (change.text.match(/\n/g) || []).length;
@@ -47,9 +49,11 @@ class AutoParty {
         return;
       }
       for (let line = first; line <= last; line++) edited.add(line);
+      const tail = change.text.slice(change.text.lastIndexOf('\n') + 1).length;
+      typed.push({ line: last, character: last === first ? change.range.start.character + tail : tail });
     }
     this.pending.set(key, edited);
-    this.tryAdd(document, lines);
+    this.tryAdd(document, lines, typed);
   }
 
   onSelection(event) {
@@ -62,24 +66,29 @@ class AutoParty {
     this.pending.delete(key);
   }
 
-  async tryAdd(document, lines) {
+  async tryAdd(document, lines, typed = []) {
     const key = document.uri.toString();
     const root = this.service.rootFor(document.uri.fsPath);
     if (!root) return;
     const boxMons = this.data.boxMons(root, boxPathFromLines(lines), document && document.uri ? path.dirname(document.uri.fsPath) : undefined);
     const editor = vscode.window.visibleTextEditors.find(candidate => candidate.document === document);
     const cursor = editor ? { line: editor.selection.active.line, character: editor.selection.active.character } : null;
-    const result = partyAdditions(lines, boxMons, { cursor, onlyLines: this.pending.get(key) || [] });
-    if (!result) return;
+    const result = partyEdits(lines, boxMons, { cursor, onlyLines: this.pending.get(key) || [], typed });
+    const said = [
+      ...(result.added.length ? [`added ${result.added.join(', ')} to the party`] : []),
+      ...result.given.map(({ mon, item, was }) => `gave ${mon} ${item}${was ? ` in place of ${was}` : ''}`),
+      ...result.unclear.map(({ mon, stones }) => `${mon} needs ${stones.join(' or ')} to mega evolve: pick one on the party line`)
+    ];
+    if (said.length) vscode.window.setStatusBarMessage(`Line: ${said.join('; ')}`, 4000);
+    if (!result.edits.length) return;
     const edit = new vscode.WorkspaceEdit();
-    edit.replace(document.uri, new vscode.Range(result.line, 0, result.line, lines[result.line].length), result.text);
+    for (const { line, text } of result.edits) edit.replace(document.uri, new vscode.Range(line, 0, line, lines[line].length), text);
     this.applying = true;
     try {
       await vscode.workspace.applyEdit(edit);
     } finally {
       this.applying = false;
     }
-    vscode.window.setStatusBarMessage(`Line: added ${result.added.join(', ')} to the party`, 4000);
   }
 }
 

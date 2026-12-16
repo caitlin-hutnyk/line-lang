@@ -8,7 +8,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { partyAdditions, appendToParty, ourSegments } = require('../../src/core/party');
+const { partyAdditions, partyEdits, megaStoneEdits, appendToParty, ourSegments } = require('../../src/core/party');
 const { completionContext, completionItems } = require('../../src/core/completion');
 
 const box = [
@@ -95,4 +95,97 @@ test('a plan with no box: line gets the mons of the nearest box.txt, as the chec
   assert.deepEqual(names('other.txt', 'play'), ['Hariyama']);
   assert.deepEqual(names('nope.txt', 'play'), []);
   fs.rmSync(top, { recursive: true });
+});
+
+const megaBox = [
+  { species: 'Ampharos', handle: 'Ampharos', moves: ['Discharge', 'Thunderbolt'] },
+  { species: 'Ampharos-Mega', handle: 'Ampharos-Mega', moves: ['Discharge', 'Thunderbolt'] },
+  { species: 'Togedemaru', handle: 'Togedemaru', moves: ['Spiky Shield', 'Fake Out'] },
+  { species: 'Aggron', handle: 'Tank', nickname: 'Tank', moves: ['Iron Head'] },
+  { species: 'Charizard', handle: 'Charizard', moves: ['Flamethrower'] },
+  { species: 'Slowbro-Galar', handle: 'Slowbro-Galar', moves: ['Surf'] }
+];
+const partyAfter = (party, ...cases) => {
+  const lines = plan(party, ...cases);
+  return Object.assign(megaStoneEdits(lines, megaBox, {}), { lines });
+};
+
+test('mega: the mon whose move megas gets its stone; doubles by slot, with a target, over several lines', () => {
+  assert.deepEqual(partyAfter('Ampharos, Togedemaru', 'Ampharos vs A -> Discharge mega').edits, [{ line: 2, text: 'party: Ampharos@Ampharosite, Togedemaru' }]);
+  assert.equal(partyAfter('Togedemaru@Oran Berry, Ampharos   # six', 'Togedemaru + Ampharos 74+ vs A + B', '  -> Spiky Shield | Thunderbolt > B mega').edits[0].text, 'party: Togedemaru@Oran Berry, Ampharos@Ampharosite   # six');
+  assert.equal(partyAfter('Ampharos{hp=50}, Togedemaru', 'Ampharos + Togedemaru vs A + B -> Discharge mega | Spiky Shield').edits[0].text, 'party: Ampharos@Ampharosite{hp=50}, Togedemaru');
+  assert.equal(partyAfter('Tank', 'Aggron vs A -> Iron Head mega').edits[0].text, 'party: Tank@Aggronite');
+  // a block line and an if line take the mon of the matchup above them
+  assert.equal(partyAfter('Ampharos', 'Ampharos vs A:', '  first turn -> Discharge mega').edits[0].text, 'party: Ampharos@Ampharosite');
+  // a party over two lines
+  const two = ['trainer: X', 'party: Togedemaru,', '  Ampharos, Charizard', '', 'Ampharos vs A -> Discharge mega'];
+  assert.deepEqual(megaStoneEdits(two, megaBox).edits, [{ line: 2, text: '  Ampharos@Ampharosite, Charizard' }]);
+});
+
+test('mega: nothing for a plain move, the wrong mon, a regional form, a stone already held or an edit elsewhere', () => {
+  const none = (party, line, options) => assert.deepEqual(megaStoneEdits(plan(party, line), megaBox, options).edits, []);
+  none('Ampharos', 'Ampharos vs A -> Discharge');
+  none('Ampharos', 'Ampharos vs A -> Iron Head mega');
+  none('Togedemaru', 'Togedemaru vs A -> Fake Out mega');
+  none('Slowbro-Galar', 'Slowbro-Galar vs A -> Surf mega');
+  none('Ampharos@ampharosite', 'Ampharos vs A -> Discharge mega');
+  none('Charizard@Charizardite Y', 'Charizard vs A -> Flamethrower mega');
+  none('Ampharos', 'Ampharos vs A -> Discharge mega', { onlyLines: [1] });
+});
+
+test('mega: another item is replaced only as mega is typed; two stones are left to the user', () => {
+  const text = 'Ampharos vs A -> Discharge mega', lines = plan('Ampharos@Sitrus Berry{hp=50}, Togedemaru', text);
+  assert.deepEqual(megaStoneEdits(lines, megaBox, {}).edits, []);
+  assert.deepEqual(megaStoneEdits(lines, megaBox, { typed: [{ line: 4, character: 8 }] }).edits, []);
+  const swapped = megaStoneEdits(lines, megaBox, { typed: [{ line: 4, character: text.length }] });
+  assert.equal(swapped.edits[0].text, 'party: Ampharos@Ampharosite{hp=50}, Togedemaru');
+  assert.deepEqual(swapped.given, [{ mon: 'Ampharos', item: 'Ampharosite', was: 'Sitrus Berry' }]);
+  const fire = 'Charizard vs A -> Flamethrower mega', two = megaStoneEdits(plan('Charizard', fire), megaBox, { typed: [{ line: 4, character: fire.length }] });
+  assert.deepEqual([two.edits, two.unclear], [[], [{ mon: 'Charizard', stones: ['Charizardite X', 'Charizardite Y'] }]]);
+});
+
+test('mega: a mon not in the party yet is added with its stone in one edit', () => {
+  const result = partyEdits(plan('Togedemaru', 'Ampharos vs A -> Discharge mega'), megaBox);
+  assert.deepEqual(result.edits, [{ line: 2, text: 'party: Togedemaru, Ampharos@Ampharosite' }]);
+  assert.deepEqual(result.added, ['Ampharos']);
+});
+
+test('mega: completion offers it after a move of a mon that has a stone', () => {
+  const data = { boxMons: megaBox, foes: ['Seaking'], partyNames: ['Ampharos', 'Togedemaru'] };
+  const labels = text => completionItems(completionContext(text, text.length, data), data).map(entry => entry.label);
+  assert.deepEqual(labels('Ampharos vs Seaking -> Discharge m'), ['mega']);
+  assert.deepEqual(labels('Ampharos + Togedemaru vs Seaking + Seaking -> Thunderbolt > Seaking me'), ['mega']);
+  assert.ok(!labels('Togedemaru vs Seaking -> Fake Out m').includes('mega'));
+});
+
+test('mega: the stones are the ones in the game', () => {
+  const fs = require('node:fs');
+  const { STONES } = require('../../src/core/mega');
+  const id = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const rows = fs.readFileSync(require('node:path').join(__dirname, '../../../../data/rom/rom_items.tsv'), 'utf8').split('\n').filter(row => row.includes('HOLD_EFFECT_MEGA_STONE'));
+  assert.deepEqual(Object.values(STONES).flat().map(id).sort(), rows.map(row => id(row.split('\t')[2])).sort());
+});
+
+test('mega: typing it in the editor changes the party line (src/auto-party.js)', async () => {
+  const Module = require('node:module');
+  const edits = [], said = [];
+  const vscode = {
+    TextDocumentChangeReason: { Undo: 1, Redo: 2 },
+    Range: class { constructor(...at) { this.at = at; } },
+    WorkspaceEdit: class { constructor() { this.list = []; } replace(uri, range, text) { this.list.push([...range.at, text]); } },
+    workspace: { applyEdit: async edit => edits.push(...edit.list) },
+    window: { visibleTextEditors: [], setStatusBarMessage: text => said.push(text) }
+  };
+  const load = Module._load;
+  Module._load = function (name, ...rest) { return name === 'vscode' ? vscode : load.call(this, name, ...rest); };
+  let AutoParty;
+  try { delete require.cache[require.resolve('../../src/auto-party')]; ({ AutoParty } = require('../../src/auto-party')); } finally { Module._load = load; }
+  const auto = new AutoParty({ rootFor: () => '/' }, { boxMons: () => megaBox }, () => true);
+  const lines = plan('Ampharos@Sitrus Berry', 'Ampharos vs A -> Discharge mega');
+  const document = { uri: { fsPath: '/x.line', toString: () => 'x' }, getText: () => lines.join('\n') };
+  const at = lines[4].length - 1;
+  auto.onChange({ document, contentChanges: [{ text: 'a', range: { start: { line: 4, character: at }, end: { line: 4, character: at } } }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(edits, [[2, 0, 2, lines[2].length, 'party: Ampharos@Ampharosite']]);
+  assert.deepEqual(said, ['Line: gave Ampharos Ampharosite in place of Sitrus Berry']);
 });

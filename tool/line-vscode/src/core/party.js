@@ -5,9 +5,12 @@
  * `sacks:` and `save:` lines) that is not on the `party:` line yet goes on the end of it, while the party has fewer than 6 mons.
  * Foes are never added: the right side of `vs`, the move targets and the conditions are not read (a foe can share a species with a
  * box mon). A name that ends at the cursor is still being typed ("Grot" -> "Grotle") and waits until the cursor leaves it.
+ *
+ * Mega stones: `<move> mega` also gives that mon its stone on the party line, because without it the mega does nothing (megaStoneEdits).
  */
 
-const { toId, stripComment, statements } = require('./lines');
+const { toId, stripComment, statements, sideNames, inheritedOurNames, applyEditsToBox } = require('./lines');
+const { baseSpecies, megaStonesOf } = require('./mega');
 
 const PARTY_MAX = 6;
 const OUR_HEADERS = /^\s*(start|sacks|save)\s*:(.*)$/i;
@@ -90,6 +93,21 @@ const boxMonsOutsideParty = (lines, boxMons) => {
   return (boxMons || []).filter(mon => !have.includes(toId(mon.handle)) && !have.includes(toId(mon.species)));
 };
 
+/** Where the columns of a statement (lines first..last as one) are in the document: its pieces, and place(column) -> {line, character}. */
+const placesOf = (lines, first, last) => {
+  const pieces = [];
+  let offset = 0;
+  for (let k = first; k <= last; k++) {
+    const code = stripComment(lines[k]), lead = code.length - code.trimStart().length, body = code.trim();
+    if (!body) continue;
+    const at = k === first ? lead : offset;
+    pieces.push({ line: k, from: at, column: lead });
+    offset = at + body.length + 1;
+  }
+  const place = column => { let piece = pieces[0]; for (const next of pieces) if (next.from <= column) piece = next; return { line: piece.line, character: piece.column + (column - piece.from) }; };
+  return { pieces, place };
+};
+
 /**
  * The edit that adds the box mons the plan uses on our side to the party line, or null (nothing to add, no party line, party full).
  * @param {string[]} lines  the document's lines
@@ -108,17 +126,8 @@ const partyAdditions = (lines, boxMons, { cursor = null, onlyLines = null } = {}
   const { text, start: startOf, end: endOf } = statements(lines), partyFirst = startOf[party.index];
   lines.forEach((line, index) => {
     if (startOf[index] !== index || !text[index] || index === partyFirst) return;
-    const last = endOf[index], pieces = [];
-    let offset = 0;
-    for (let k = index; k <= last; k++) {
-      const code = stripComment(lines[k]), lead = code.length - code.trimStart().length, body = code.trim();
-      if (!body) continue;
-      const at = k === index ? lead : offset;
-      pieces.push({ line: k, from: at, column: lead });
-      offset = at + body.length + 1;
-    }
+    const { pieces, place } = placesOf(lines, index, endOf[index]);
     if (only && !pieces.some(piece => only.has(piece.line))) return;
-    const place = column => { let piece = pieces[0]; for (const next of pieces) if (next.from <= column) piece = next; return { line: piece.line, character: piece.column + (column - piece.from) }; };
     for (const [start, segment] of ourSegments(text[index])) {
       for (const mon of candidates) {
         for (const name of new Set([mon.handle, mon.species])) {
@@ -135,4 +144,85 @@ const partyAdditions = (lines, boxMons, { cursor = null, onlyLines = null } = {}
   return appendToParty(lines, found.map(entry => entry.mon.handle));
 };
 
-module.exports = { partyAdditions, appendToParty, boxMonsOutsideParty, ourSegments, PARTY_MAX };
+/** Every `<move> mega` of the plan: [{name: our mon, move, line, character}], the place being where the word `mega` ends. */
+const megaActions = (lines, onlyLines = null) => {
+  const only = onlyLines ? new Set(onlyLines) : null;
+  const { text, start: startOf, end: endOf } = statements(lines);
+  const found = [];
+  lines.forEach((line, index) => {
+    const code = text[index], arrow = code ? code.indexOf('->') : -1;
+    if (startOf[index] !== index || arrow < 0 || !/\smega\b/i.test(code)) return;
+    const { pieces, place } = placesOf(lines, index, endOf[index]);
+    if (only && !pieces.some(piece => only.has(piece.line))) return;
+    const match = code.slice(0, arrow).replace(/^\s*(?:if|then)\b\s*/i, ''), vs = /\svs\s/i.exec(match);
+    const ours = vs ? sideNames(match.slice(0, vs.index)) : inheritedOurNames(lines, index);
+    let column = arrow + 2;
+    code.slice(column).split('|').forEach((action, slot) => {
+      const mega = /^\s*(?!(?:switch|send|trust)\s)(.+?)(?:\s*>.*?)?\smega(?=\s*$)/i.exec(action);
+      if (mega && ours[slot]) found.push({ name: ours[slot], move: mega[1].trim(), ...place(column + mega[0].length) });
+      column += action.length + 1;
+    });
+  });
+  return found;
+};
+
+/** One party entry with this item: "Ampharos {lvl=40}" -> "Ampharos@Ampharosite {lvl=40}"; an item it already has is replaced. */
+const withItem = (entry, item) => {
+  const [, name, rest] = /^(\s*[^@{]*?)(\s*(?:[@{].*)?)$/.exec(entry);
+  const held = /^\s*@[^{]*?(?=\s*(?:\{|$))/.exec(rest);
+  return `${name}@${item}${held ? rest.slice(held[0].length) : rest}`;
+};
+
+/**
+ * The edits that give each mon with a `<move> mega` action its mega stone. A mon without an item gets it; one that holds something else
+ * only when the word `mega` was just typed (`typed`: where the last edits ended), so working on an old case never swaps an item. A mon
+ * with two stones (Charizard, Mewtwo) is left to the user: `unclear` names it. A move the mon does not know is still being written.
+ * @param {string[]} lines
+ * @param {{species: string, handle: string, moves?: string[]}[]} boxMons
+ * @param {{onlyLines?: Iterable<number>|null, typed?: {line: number, character: number}[]}} options
+ * @returns {{edits: {line: number, text: string}[], given: {mon: string, item: string, was: string}[], unclear: {mon: string, stones: string[]}[]}}
+ */
+const megaStoneEdits = (lines, boxMons, { onlyLines = null, typed = [] } = {}) => {
+  const result = { edits: [], given: [], unclear: [] }, party = readParty(lines);
+  const actions = party ? megaActions(lines, onlyLines) : [];
+  if (!actions.length) return result;
+  const box = applyEditsToBox(boxMons || [], lines), next = lines.slice(), last = party.index, first = statements(lines).start[last];
+  for (const action of actions) {
+    const is = name => toId(baseSpecies(name)) === toId(baseSpecies(action.name));
+    const mon = box.find(entry => toId(entry.handle) === toId(action.name) || toId(entry.species) === toId(action.name)) || box.find(entry => is(entry.species));
+    if (!mon) continue;
+    const stones = megaStonesOf(mon.species), moves = mon.moves || [];
+    if (!stones.length || (moves.length && !moves.some(move => toId(move) === toId(action.move)))) continue;
+    const justTyped = typed.some(end => end.line === action.line && end.character === action.character);
+    for (let index = first; index <= last; index++) {
+      const code = stripComment(next[index]), head = index === first ? /^\s*party\s*:/i.exec(code)[0] : '';
+      const entries = code.slice(head.length).split(/,(?![^{]*\})/);
+      const at = entries.findIndex(entry => { const name = entry.replace(/\{[^}]*\}/g, '').split('@')[0].trim(); return name && (is(name) || toId(name) === toId(mon.handle) || toId(name) === toId(mon.species)); });
+      if (at < 0) continue;
+      const was = (/@([^{]*)/.exec(entries[at].replace(/\{[^}]*\}/g, '')) || ['', ''])[1].trim();
+      if (stones.some(stone => toId(stone) === toId(was)) || (was && !justTyped)) break;
+      if (stones.length > 1) { if (justTyped && !result.unclear.some(entry => entry.mon === mon.species)) result.unclear.push({ mon: mon.species, stones }); break; }
+      entries[at] = withItem(entries[at], stones[0]);
+      next[index] = head + entries.join(',') + next[index].slice(code.length);
+      result.given.push({ mon: mon.handle, item: stones[0], was });
+      break;
+    }
+  }
+  next.forEach((text, line) => { if (text !== lines[line]) result.edits.push({ line, text }); });
+  return result;
+};
+
+/**
+ * Everything typing a case does to the party line: the mons it adds, then the stones for `mega`.
+ * @returns {{edits: {line: number, text: string}[], added: string[], given: object[], unclear: object[]}}
+ */
+const partyEdits = (lines, boxMons, { cursor = null, onlyLines = null, typed = [] } = {}) => {
+  const added = partyAdditions(lines, boxMons, { cursor, onlyLines });
+  const after = added ? lines.map((line, index) => (index === added.line ? added.text : line)) : lines;
+  const stones = megaStoneEdits(after, boxMons, { onlyLines, typed });
+  const edits = new Map(added ? [[added.line, added.text]] : []);
+  for (const edit of stones.edits) edits.set(edit.line, edit.text);
+  return { edits: [...edits].map(([line, text]) => ({ line, text })), added: added ? added.added : [], given: stones.given, unclear: stones.unclear };
+};
+
+module.exports = { partyEdits, megaStoneEdits, partyAdditions, appendToParty, boxMonsOutsideParty, ourSegments, PARTY_MAX };
