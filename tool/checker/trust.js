@@ -5,7 +5,7 @@
 // (both ends included), each equally likely. No time passes (timers, the turn count and EXP are not moved). Used by snap.js drive() in both the
 // exact checker (prove.js) and sampled mode (sample.js); dice = {chance(p, label) -> bool, die(n, label) -> 0..n-1}, the caller's dice.
 'use strict';
-const id = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+const {id, nameKey} = require('./line');
 const FX = {'electric terrain': 'electricterrain', 'grassy terrain': 'grassyterrain', 'misty terrain': 'mistyterrain', 'psychic terrain': 'psychicterrain'};
 const WX = {sun: 1, rain: 1, sand: 1, hail: 1};
 // our HP after the block: [lo, hi] clipped to the mon's max -> up to 4 points, both ends kept
@@ -14,8 +14,8 @@ function points(r, max) { if (r[0] === 'full') return [max]; const lo = Math.max
 function apply(b, T, dice) {
   const me = b.p1.active[0], foe = b.p2.active[0]; if (!me || !foe) throw new Error(`trust ${T.name}: needs our mon and the foe on the field`);
   const E = T.ends, label = T.name;
-  if (E.fainted !== 'foe' && id(E.fainted) !== id(foe.species.name) && id(E.fainted) !== id(foe.set.species) && id(E.fainted) !== id(String(foe.species.name).replace(/-.*/, '')))
-    throw new Error(`trust ${T.name}: ends says ${E.fainted} faints, but ${foe.species.name} is in`);
+  if (E.fainted !== 'foe' && id(E.fainted) !== id(foe.species.name) && id(E.fainted) !== id(foe.set.species) && nameKey(E.fainted) !== nameKey(foe.name) && id(E.fainted) !== id(String(foe.species.name).replace(/-.*/, '')))
+    throw new Error(`trust ${T.name}: ends says ${E.fainted} faints, but ${foe.name} is in`);
   if (E.mon && E.mon !== 'me' && id(E.mon) !== id(me.species.name) && id(E.mon) !== id(me.set.species) && id(E.mon) !== id(String(me.species.name).replace(/-.*/, '')))
     throw new Error(`trust ${T.name}: ends sets ${E.mon}'s HP, but ${me.species.name} is in`);
   // the author's risk: our mon dies inside the block; the fight is not followed past it (the battle ends, a loss with that mon fainted)

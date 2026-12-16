@@ -128,8 +128,8 @@ function drive(battle, line, mem) {
 // doubles: sim2's loop and per-battle hooks; mem.lastPartner / megaSeen travel on the battle object
 const S2 = require(ROOT + '/sim/sim2'), R2 = require(ROOT + '/sim/rnbmod2');
 function hook2(b, line) { R2.patchBattle(b, new Set()); S2.rnbRules(b); S2.ownerHooks(b, line); S2.refillHooks(b, line); return b; }
-function mem2(b) { const mem = {warnings: new Set(), notes: [], decisions: [], bugs: new Set(), lastPartner: (b.__pvLP || [null, null]).map(x => x && x.slice())}, all = b.p1.pokemon.concat(b.p2.pokemon); mem.megaSeen = new Set((b.__pvMS || []).map(([s, n]) => b[s].pokemon.find(p => p.set.species === n))); return mem; }
-function keep2(b, mem) { b.__pvLP = mem.lastPartner; b.__pvMS = [...(mem.megaSeen || [])].filter(Boolean).map(p => [p.side.id, p.set.species]); }
+function mem2(b) { const mem = {warnings: new Set(), notes: [], decisions: [], bugs: new Set(), lastPartner: (b.__pvLP || [null, null]).map(x => x && x.slice())}, all = b.p1.pokemon.concat(b.p2.pokemon); mem.megaSeen = new Set((b.__pvMS || []).map(([s, n]) => b[s].pokemon.find(p => p.set === b[s].team[n]))); return mem; }
+function keep2(b, mem) { b.__pvLP = mem.lastPartner; b.__pvMS = [...(mem.megaSeen || [])].filter(Boolean).map(p => [p.side.id, p.side.team.indexOf(p.set)]); }
 function drive2(b, line, mem) {
   let guard = 0; const ok = p => !!(p && !p.fainted && p.hp > 0);
   while (!b.ended && guard++ < 400) {

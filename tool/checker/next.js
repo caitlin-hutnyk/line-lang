@@ -1,18 +1,20 @@
 // Line at the table: which case covers the live board?   tool/checker/next x.line            reads the live battle (read-only), prints the case and what to press
 //   --json   machine form      --capture f.jsonl   replay a capture.jsonl (or a romline --dump file) and print the case per decision
 'use strict';
-const fs = require('fs'), path = require('path'), {parse, id, ordered, nextScope, helperCases, evParse} = require('./line'), ROOT = path.join(__dirname, '../..');
+const fs = require('fs'), path = require('path'), {parse, id, ordered, nextScope, helperCases, evParse, foeNames, nameKey, plainName} = require('./line'), ROOT = path.join(__dirname, '../..');
 // the live game comes through the RunAndBun mGBA bridge (autonomous/bridge, not part of line-lang): found from the current folder, then the checkout
 const BRIDGE = () => { const d = [process.cwd(), ROOT].map(r => path.join(r, 'autonomous', 'bridge')).find(d => fs.existsSync(path.join(d, 'capture.js')));
   if (!d) { console.error('next: reading the live game needs the mGBA bridge (autonomous/bridge/ in the RunAndBun repo); run this from a checkout that has it'); process.exit(2); } return d; };
 const bare = s => id(String(s).replace(/\{.*/, '').replace(/@.*/, '')), FIRST = 0x19;
-const like = (n, sp) => { const a = bare(n), b = bare(sp); return a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a))); };
+// sp may be a tagged name ("Luvdisc Lv80", one of several Luvdisc): a plan's plain Luvdisc is any of them, a tagged one only itself
+const like = (n, sp) => { if (plainName(n) !== String(n)) return nameKey(n) === nameKey(sp); sp = plainName(sp); const a = bare(n), b = bare(sp); return a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a))); };
 // snap = capture.js decodeSnap(); -> {forced, mes: [mon|null], foes, need, ours, theirs, fld}
 function board(s, forceSend) {
   const dbl = s.doubles, B = s.battlers, side = (idx, pt, en) => { const act = dbl ? (en ? [1, 3] : [0, 2]) : [en ? 1 : 0];
     const list = pt.map(p => ({n: p.toolSpecies || p.species, nick: p.nick, hp: p.hp, mx: p.maxHP, st: p.status || '', item: p.itemId, pid: p.pid, slot: p.slot, boosts: null}));
+    if (en) foeNames(pt.map(p => ({species: p.toolSpecies || p.species, level: p.level}))).forEach((n, i) => { if (n !== list[i].n) list[i].n = list[i].tag = n; });
     return {list, act: act.map(b => { const m = B.find(q => q.b === b); if (!m) return null; const e = list.find(p => p.pid === m.pid); if (!e) return null; if (m.hp > 0 || e.hp <= 0) { e.hp = m.hp; e.st = m.status || ''; e.item = m.itemId; }
-      e.boosts = m.stages || {}; e.s2 = m.status2; e.b = b; e.n = m.hp > 0 ? (m.toolSpecies || m.species) : e.n; e.moves = m.moves; e.pp = m.pp; const dis = Buffer.from(s.raw.dis, 'hex'); e.first = dis[0x28 * b + FIRST] !== 0; e.prot = dis[0x28 * b + 8]; return e; })}; };
+      e.boosts = m.stages || {}; e.s2 = m.status2; e.b = b; e.n = e.tag || (m.hp > 0 ? (m.toolSpecies || m.species) : e.n); e.moves = m.moves; e.pp = m.pp; const dis = Buffer.from(s.raw.dis, 'hex'); e.first = dis[0x28 * b + FIRST] !== 0; e.prot = dis[0x28 * b + 8]; return e; })}; };
   const us = side(0, s.party, false), th = side(1, s.enemyParty, true), benchAlive = us.list.filter(p => p.hp > 0 && !us.act.includes(p)).length;
   const menu = us.act.map((e, i) => s.ctrl[dbl ? i * 2 : 0] === '0x8071bd9'), fainted = us.act.map(e => !!e && e.hp <= 0);
   const forced = forceSend || menu.some(Boolean) || (fainted.some(Boolean) && benchAlive > 0 && (!dbl || !us.act.some((e, i) => e && e.hp > 0 && s.ctrl[i * 2] === 'action')));
@@ -22,7 +24,7 @@ function board(s, forceSend) {
 const WX = {sun: 'Sun', rain: 'Rain', sand: 'Sand', hail: 'Hail'}, SD = {tailwind: 'tailwind', reflect: 'reflect', 'light screen': 'ls', 'aurora veil': 'veil', safeguard: 'safeguard'};
 function fieldOn(f, x) { if (WX[x]) return f.weather === WX[x]; let m; if ((m = /^(\w+) terrain$/.exec(x))) return id(f.terrain || '') === m[1]; if (x === 'trick room') return f.trickRoom; m = /^(our|foe) (.+)$/.exec(x); return f.sides[m[1] === 'our' ? 0 : 1][SD[m[2]]] !== undefined; }
 const inR = (e, r) => { if (!e) return r[1] === 0; const [a, b] = r[0] === 'full' ? [e.mx, e.mx] : r; return e.hp >= a && e.hp <= b; };
-function find(D, n, me, foe) { if (n === 'me') return me; if (n === 'foe') return foe; return D.ours.find(e => bare(e.n) === bare(n)) || D.theirs.find(e => bare(e.n) === bare(n)) || D.ours.find(e => like(n, e.n)) || D.theirs.find(e => like(n, e.n)); }
+function find(D, n, me, foe) { if (n === 'me') return me; if (n === 'foe') return foe; if (foe && foe.tag && !D.ours.some(e => like(n, e.n)) && like(n, foe.n)) return foe; return D.ours.find(e => bare(e.n) === bare(n)) || D.theirs.find(e => bare(e.n) === bare(n)) || D.ours.find(e => like(n, e.n)) || D.theirs.find(e => like(n, e.n)); }
 const evSaid = (x, D, me, foe, said) => (said || []).some(e => e.ev && e.ev === x.ev && (x.ev === 'c' ? e.side === x.side : find(D, e.n, me, foe) === find(D, x.n, me, foe) && (x.ev !== 'a' || !x.item || (e.item || '').startsWith(x.item))));
 // "<move> ready" on the live board: PP left and the game's Protect counter (gDisableStructs.protectUses) at 0. Other moves do not clear that counter
 // (the next Protect does), so above 0 it only says a Protect worked at some point since the mon came in: counted as not ready unless --events says "Protect ready"

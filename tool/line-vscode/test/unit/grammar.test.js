@@ -376,3 +376,10 @@ test('the edit: header, on one line and as a block', async () => {
   assert.ok(!scopes[3].some(([, scope]) => scope === 'keyword.operator.edit.line'), 'the case below is out of the block');
   assert.ok(scopes[3].some(([, scope]) => /mon/.test(scope)));
 });
+
+test('one of several foes of a species: the level is part of the name', async () => {
+  const grammar = await loadGrammar();
+  const list = tokens(grammar, 'Primarina 40+ vs Luvdisc Lv80 1-50 if Luvdisc Lv70 fainted -> Moonblast');
+  assert.equal(scopeOf(list, 'Luvdisc Lv80'), 'entity.name.type.mon.line');
+  assert.equal(scopeOf(list, 'Moonblast'), 'support.function.move.line');
+});

@@ -167,7 +167,7 @@ module.exports = async function tree(x, print, opt) {
       for (const q of n.ai) { const m = dex.moves.get(q.move); if (m && m.exists && m.priority !== op && m.priority !== 0) why.push(`${m.name} ${m.priority > 0 ? '+' : ''}${m.priority}`); } }
     n.first = {who: w, why: why.join('; ')};
     // the last-turn events that some case here asks about, and which of them held (they are the same for every fight in the node)
-    if (PLAN.events) { const ix = q => (q === 'me' ? d.me : q === 'foe' ? d.foe : (NAMES.slice(0, N1).indexOf(q) >= 0 ? NAMES.slice(0, N1).indexOf(q) : fidxOf(q))); n.events = LIN.evTests(PLAN, c.scope).filter(t => LIN.evHolds(t, c.evt, ix, N1)).map(evWords); } else n.events = null;
+    if (PLAN.events) { const ix = q => x.monIx(d, q, true); n.events = LIN.evTests(PLAN, c.scope).filter(t => LIN.evHolds(t, c.evt, ix, N1)).map(evWords); } else n.events = null;
     // damage seen here, per attacker and move (non-crit), and hits to KO at this node's HP
     const H = new Map(); for (const e of n.out) for (const rd of e.reads || []) for (const b of rd.beats) if (b.k === 'hit' && !b.crit && b.lo !== undefined) { const k = b.by + '|' + b.move + '|' + b.target; H.set(k, hull(H.get(k), [b.lo, b.hi])); }
     n.dmg = [...H].map(([k, r]) => { const [by, move, t] = k.split('|'); return {by: +by, move, target: +t, dmg: r}; }); }

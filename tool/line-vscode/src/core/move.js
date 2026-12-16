@@ -46,8 +46,11 @@ const matchupOf = line => {
   return { ours: names(halves[0]), foes: names(halves[1]) };
 };
 
+/** "luvdisc lv80" -> "luvdisc": the plain name takes in each of a trainer's several Luvdisc. */
+const untagged = names => names.split('+').map(name => name.replace(/(?:[\s-]+lvl?\d+|-\d+)$/i, '')).join('+');
+
 /** Would a case with matchup `moved`, put above a case with matchup `other`, match everything `other` matches? (when in doubt, yes) */
-const mayHide = (moved, other) => (moved.ours === other.ours || moved.ours === 'any') && (moved.foes === other.foes || moved.foes === 'any');
+const mayHide = (moved, other) => (moved.ours === other.ours || moved.ours === 'any') && (moved.foes === other.foes || moved.foes === 'any' || moved.foes === untagged(other.foes));
 
 const sameMatchup = (one, other) => one.ours === other.ours && one.foes === other.foes;
 

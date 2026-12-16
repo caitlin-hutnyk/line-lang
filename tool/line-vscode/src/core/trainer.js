@@ -20,6 +20,25 @@ const parseTrainer = text => {
   return { name: header[1], kind: header[2], mons };
 };
 
+/**
+ * The names a plan can use for a trainer's mons, as the checker names them (tool/checker/line.js foeNames): the species, or, when the trainer
+ * has several of one, "Luvdisc Lv70", "Luvdisc Lv80" (by level when the levels differ) or "Dratini-1", "Dratini-2", then the plain name
+ * (any of them).
+ * @param {{species: string, level: number}[]} mons
+ * @returns {string[]}
+ */
+const foeNamesOf = mons => {
+  const plain = mon => mon.species.replace(/-Mega(?:-[XY])?$/i, '');
+  const groupOf = mon => mons.filter(other => plain(other) === plain(mon));
+  const several = mons.filter(mon => groupOf(mon).length > 1);
+  const named = mons.map(mon => {
+    const group = groupOf(mon);
+    if (group.length < 2) return mon.species;
+    return new Set(group.map(other => other.level)).size === group.length ? `${plain(mon)} Lv${mon.level}` : `${plain(mon)}-${group.indexOf(mon) + 1}`;
+  });
+  return [...new Set([...named, ...several.map(plain)])];
+};
+
 /** @returns {{id: number, name: string, note: string, mons: string[]}[]} */
 const parseFind = text => {
   const found = [];
@@ -36,4 +55,4 @@ const parseFind = text => {
   return found;
 };
 
-module.exports = { parseTrainer, parseFind };
+module.exports = { foeNamesOf, parseTrainer, parseFind };

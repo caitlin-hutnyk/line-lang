@@ -131,6 +131,10 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
   any other send case, for that one decision only; if the move didn't switch, it lapses, and so it does when the pivoting mon fainted that
   turn: a Dark Pulse before the Flip Turn or a Destiny Bond leaves an unplanned steer `Floatzel fainted vs Houndoom [send]`). Only moves that switch you out take `to` (U-turn,
   Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass). A plain `Togedemaru vs Solrock -> send X` still answers any other send prompt there.
+- **Several foes of one species** (Phil's three Luvdisc): `foeNames` (line.js) gives each its own name, `Luvdisc Lv80` when the levels all differ,
+  else `Dratini-2` by party order. `NAMES` and the battle's own log use it, so reports and events say which one. The plain name matches any of
+  them; where one mon is meant (a condition on another foe, `save:`) it is a PLAN ERROR that lists the names. `Lv80`, `lvl80` and `-Lv80` are
+  the same. A form works the same way: next to `Dugtrio-Alola`, `Dugtrio` is only the plain one.
 - **Saving a move:** `save: Togedemaru Fake Out for Combusken, Poliwhirl` keeps one Fake Out back for each listed foe that is still alive
   (list a foe twice to keep two). `Fake Out spare` is true when Togedemaru has PP left beyond that (the foe that's in now releases its own),
   so `Togedemaru vs Lopunny if first turn and Fake Out spare -> Fake Out` never spends one that's saved; `Fake Out 2+ spare` takes a count.

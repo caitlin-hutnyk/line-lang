@@ -69,6 +69,18 @@ The same changes also work as mods on the party line: `Torterra{lvl=40,learn=Ear
 Finding names: `./dex find brawly` lists trainers whose name, place or party matches; `./dex trainer "Leader Brawly"` prints the party
 with levels, items, abilities, stats and moves. Forms are written like Showdown: `Zygarde-10%`, `Ampharos-Mega`, `Arcanine-Hisui`.
 
+**Several of the same species.** When a trainer has more than one of a species, add the level to say which one: Fisherman Phil's are
+`Luvdisc Lv70`, `Luvdisc Lv80` and `Luvdisc Lv90`. If their levels don't all differ, they are numbered in the order `./dex trainer` lists them:
+`Dratini-1`, `Dratini-2`. The plain name (`vs Luvdisc`) still matches any of them, so put it below the specific cases:
+
+```
+Primarina vs Luvdisc Lv90 -> Flip Turn to Togedemaru
+Primarina vs Luvdisc -> Moonblast
+```
+
+Reports use the full names. In conditions, in `save:` and in doubles you need the full name too (`if Luvdisc Lv70 fainted`), unless it's the
+one you're facing.
+
 **Box paths** are relative to the line file: `box: box.txt` means the file next to it. If it isn't there, each folder above is tried.
 Without a `box:` line the checker uses `box.txt`, found the same way, so you only need the line for a box with another name or place. (In each
 folder `box/box.txt` is tried after `box.txt`.)

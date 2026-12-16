@@ -113,6 +113,22 @@ test('parseBox reads names, nicknames, items, levels and moves', () => {
   assert.deepEqual(sample[1].moves, ['Psychic']);
 });
 
+test('several foes of one species: the names the checker uses, then the plain name', () => {
+  const { foeNamesOf } = require('../../src/core/trainer');
+  const { parseSituation } = require('../../src/core/report');
+  const { moveCaseAbove } = require('../../src/core/move');
+  const mons = (...list) => list.map(([species, level]) => ({ species, level }));
+  assert.deepEqual(foeNamesOf(mons(['Luvdisc', 70], ['Luvdisc', 80], ['Luvdisc', 90])), ['Luvdisc Lv70', 'Luvdisc Lv80', 'Luvdisc Lv90', 'Luvdisc']);
+  assert.deepEqual(foeNamesOf(mons(['Dratini', 70], ['Kubfu', 70], ['Dratini', 70])), ['Dratini-1', 'Kubfu', 'Dratini-2', 'Dratini']);
+  assert.deepEqual(foeNamesOf(mons(['Gyarados', 90], ['Gyarados-Mega', 90])), ['Gyarados-1', 'Gyarados-2', 'Gyarados']);
+  assert.deepEqual(foeNamesOf(mons(['Dugtrio', 25], ['Dugtrio-Alola', 25], ['Gyarados-Mega', 30])), ['Dugtrio', 'Dugtrio-Alola', 'Gyarados-Mega']);
+  assert.deepEqual(parseSituation('Primarina 6-195 vs Luvdisc Lv80 27-183').foes, [{ name: 'Luvdisc Lv80', hp: '27-183' }]);
+  assert.deepEqual(parseSituation('Primarina vs Luvdisc Lv80').foes, [{ name: 'Luvdisc Lv80', hp: '' }]);
+  // the plain name above a named one would hide it; the other way round is fine
+  assert.equal(moveCaseAbove(['A vs Luvdisc Lv80 -> X', 'A vs Luvdisc -> Y'], 1, 0).ok, false);
+  assert.equal(moveCaseAbove(['A vs Luvdisc -> X', 'A vs Luvdisc Lv80 -> Y'], 1, 0).ok, true);
+});
+
 test('rnb trainer and rnb find output', () => {
   const trainer = parseTrainer(
     '== Leader Brawly ==  [Dewford Gym] [Boss]  -> SINGLE\n#0 Kubfu Lv20 @Iapapa Berry [Jolly|Inner Focus]\n    60 HP\n#1 Lopunny Lv19 @Eject Button [Jolly|Limber]\n#5 Gyarados-Mega Lv82 @Gyaradosite [Jolly|Mold Breaker]\n'

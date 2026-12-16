@@ -88,7 +88,8 @@ const parseSituation = text => {
   const side = half =>
     half.split(' + ').map(part => {
       const match = /^(.+?)\s+(\S+)$/.exec(part.trim());
-      return match ? { name: match[1], hp: match[2] } : { name: part.trim(), hp: '' };
+      // "Luvdisc Lv80" is a name (one of a trainer's several Luvdisc), not an HP
+      return match && !/^lv\d+$/i.test(match[2]) ? { name: match[1], hp: match[2] } : { name: part.trim(), hp: '' };
     });
   const ours = side(halves[0]);
   const foes = side(halves[1]);

@@ -38,6 +38,12 @@
 // First matching case wins.
 'use strict';
 const PIVOTS = new Set(['uturn', 'voltswitch', 'flipturn', 'partingshot', 'teleport', 'batonpass', 'shedtail', 'chillyreception']);   // moves that switch the user out ("<move> to <mon>")
+// A trainer with several of one species (Fisherman Phil's three Luvdisc): each gets a name of its own, by level when the levels differ
+// ("Luvdisc Lv70", "Luvdisc Lv80"), else by its place in the party ("Dratini-1", "Dratini-2"). The plain name still means any of them.
+function foeNames(sets) { const G = new Map(); for (const s of sets) { const k = id(s.species); if (!G.has(k)) G.set(k, []); G.get(k).push(s); }
+  return sets.map(s => { const g = G.get(id(s.species)); return g.length < 2 ? s.species : new Set(g.map(q => q.level)).size === g.length ? `${s.species} Lv${s.level}` : `${s.species}-${g.indexOf(s) + 1}`; }); }
+const DUPTAG = /(?:[\s-]+lvl?\d+|-\d+)$/i, nameKey = n => id(String(n).replace(/[\s-]+lvl?(\d+)$/i, ' lv$1')), plainName = n => String(n).replace(DUPTAG, '');   // "Luvdisc-lvl80" = "Luvdisc Lv80"; plainName: without the tag
+const within = (a, b) => nameKey(a) === nameKey(b) || (!DUPTAG.test(a) && nameKey(a) === nameKey(plainName(b)));   // does name a take in every mon name b does
 const id = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, ''), ST = ['brn', 'par', 'psn', 'tox', 'slp', 'frz'];
 const FIELD = new Set(['sun', 'rain', 'sand', 'hail', 'electric terrain', 'grassy terrain', 'misty terrain', 'psychic terrain', 'trick room', ...['our', 'foe'].flatMap(s => ['tailwind', 'reflect', 'light screen', 'aurora veil', 'safeguard'].map(q => s + ' ' + q))]);
 const ANYHP = [0, 1e9];   // no HP written: any HP, fainted included ("any" = any HP above 0)
@@ -266,7 +272,7 @@ function shadowed(plan) {
   const kind = c => (c.acts.some(a => a.kind === 'steer') ? 'any' : c.acts.some(a => a.kind === 'def') ? 'def' : c.acts.some(a => a.kind === 'send') ? 'send' : 'move');
   const rIn = (a, b) => (a[0] === 'full' ? b[0] === 'full' : b[0] === 'full' ? a[0] <= 1 && a[1] >= 1e9 : a[0] <= b[0] && b[1] <= a[1]);   // does HP range a hold all of b
   const live = c => (kind(c) === 'move' && c.our.length === 1 && c.our[0].n !== 'none' && c.our[0].r[0] !== 'full' ? [Object.assign({}, c.our[0], {r: [Math.max(1, c.our[0].r[0]), c.our[0].r[1]]})] : c.our);
-  const slotIn = (a, b) => (a.n === '*' ? b.n !== 'none' : a.n === 'none' ? b.n === 'none' : b.n !== '*' && b.n !== 'none' && id(a.n) === id(b.n)) && (a.n === 'none' || rIn(a.r, b.r));
+  const slotIn = (a, b) => (a.n === '*' ? b.n !== 'none' : a.n === 'none' ? b.n === 'none' : b.n !== '*' && b.n !== 'none' && within(a.n, b.n)) && (a.n === 'none' || rIn(a.r, b.r));
   const sideIn = (A, B) => A.length === B.length && (A.length === 1 ? slotIn(A[0], B[0]) : (slotIn(A[0], B[0]) && slotIn(A[1], B[1])) || (slotIn(A[0], B[1]) && slotIn(A[1], B[0])));
   const ck = x => JSON.stringify(Object.keys(x).sort().map(k => [k, k === 'n' && x[k] !== 'me' && x[k] !== 'foe' ? id(x[k]) : x[k]]));
   const monsIn = (a, b) => a.mons.every(m => { const n = id(m.n), pool = [...b.mons, ...(b.our.length === 1 ? [{n: 'me', r: b.our[0].r}, {n: b.our[0].n, r: b.our[0].r}, {n: 'foe', r: b.foes[0].r}, {n: b.foes[0].n, r: b.foes[0].r}] : [])];
@@ -411,4 +417,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

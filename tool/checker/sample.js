@@ -197,7 +197,7 @@ module.exports = x => {
   // --try: at the likeliest steer situation, every option, a few turns of dice each
   async function tryAll(print, o) {
     const T0 = Date.now(), pickN = /\s*#(\d+)$/.exec(o.try) || [0, 1], tq = o.try.replace(/\s*#\d+$/, '') || 'top', want = tq === 'top' ? null : /^(.+?)\s+vs\s+(.+)$/.exec(tq);
-    const pick = T => { const NAMES = x.NAMES, has = (L, s) => s.split('+').every(n => L.some(q => q >= 0 && LID(sname(NAMES[q])) === LID(sname(n.trim().replace(/ (full|any|[\d+-]+)$/, ''))))); return steers(T, false).filter(g => !g.hurt && (!want || (has(g.d.mes || [g.d.me], want[1]) && has(g.d.foes || [g.d.foe], want[2])))); };
+    const pick = T => { const NAMES = x.NAMES, has = (L, s) => s.split('+').every(n => L.some(q => q >= 0 && x.nameIs(n.trim().replace(/ (full|any|[\d+-]+)$/, ''), q))); return steers(T, false).filter(g => !g.hurt && (!want || (has(g.d.mes || [g.d.me], want[1]) && has(g.d.foes || [g.d.foe], want[2])))); };
     let T;
     if (gauntlet()) {   // the fight whose spot it is (top: the likeliest spot of any fight), then the fights up to it again (from the memo) to stand there
       let best = -1, bp = -1; const r = await runPhases(o, (Tk, k) => { const SG = pick(Tk); if (SG.length && SG[0].p > bp) { bp = SG[0].p; best = k; } }, true);

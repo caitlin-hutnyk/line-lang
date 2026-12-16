@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { parseBox } = require('./core/box');
-const { parseTrainer, parseFind } = require('./core/trainer');
+const { parseTrainer, parseFind, foeNamesOf } = require('./core/trainer');
 const { rnbCommand } = require('./core/root');
 
 /*
@@ -61,14 +61,14 @@ class EditorData {
     }
   }
 
-  /** Species of the trainer's party, in order. */
+  /** The names of the trainer's mons, in order (one of several of a species gets its level: core/trainer.js foeNamesOf). */
   async foes(root, trainerName) {
     if (!trainerName) return [];
     const key = `${root}|${trainerName}`;
     const cached = this.foeCache.get(key);
     if (cached && Date.now() - cached.at < TRAINER_TTL_MS) return cached.foes;
     const parsed = parseTrainer(await runRnb(root, ['trainer', trainerName]));
-    const foes = parsed ? [...new Set(parsed.mons.map(mon => mon.species))] : [];
+    const foes = parsed ? foeNamesOf(parsed.mons) : [];
     if (foes.length) this.foeCache.set(key, { at: Date.now(), foes });
     return foes;
   }
