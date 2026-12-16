@@ -23,16 +23,20 @@ const runRnb = (root, args) =>
     });
   });
 
-/** The checker's path rule (tool/checker/line.js findUp): the plan's folder, each folder above it, then the checkout root. */
+/** The checker's path rule (tool/checker/line.js findUp): the plan's folder, each folder above it, then the checkout root. Of several names, the nearest folder with any of them wins. */
 const findUp = (relative, fromDirectory, root) => {
-  if (path.isAbsolute(relative)) return relative;
+  const names = [].concat(relative);
+  const inDirectory = directory => names.map(name => path.resolve(directory, name)).find(file => fs.existsSync(file));
   for (let directory = path.resolve(fromDirectory); ; directory = path.dirname(directory)) {
-    const candidate = path.join(directory, relative);
-    if (fs.existsSync(candidate)) return candidate;
+    const found = inDirectory(directory);
+    if (found) return found;
     if (path.dirname(directory) === directory) break;
   }
-  return path.resolve(root, relative);
+  return inDirectory(root) || path.resolve(root, names[0]);
 };
+
+/** The box of a plan with no `box:` line (the checker's DEFAULT_BOX). */
+const DEFAULT_BOX = ['box.txt', 'box/box.txt'];
 
 class EditorData {
   constructor() {
@@ -42,9 +46,9 @@ class EditorData {
     this.itemCache = new Map();
   }
 
-  /** Mons of the box file named in the plan, found as the checker finds it: from the plan's folder upwards, then the checkout root (default box/box.txt). */
+  /** Mons of the box file named in the plan, found as the checker finds it: from the plan's folder upwards, then the checkout root. With no `box:` line: the nearest box.txt. */
   boxMons(root, boxPath, planDirectory) {
-    const file = findUp(boxPath || 'box/box.txt', planDirectory || root, root);
+    const file = findUp(boxPath || DEFAULT_BOX, planDirectory || root, root);
     try {
       const modified = fs.statSync(file).mtimeMs;
       const cached = this.boxCache.get(file);

@@ -26,7 +26,7 @@ death run to run).
 
 ## Plan file
     trainer   name as `./dex find` prints it
-    box       box export (default box/box.txt)
+    box       box export (default: the nearest box.txt or box/box.txt, from the plan's folder up)
     party     ["Mon@Item", ...], first = lead
     start     {"Mon": HP} or {"Mon": "HP:brn"}
     sacks     ["Mon", ...] planned deaths: shown, but not counted as risk

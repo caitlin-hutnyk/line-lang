@@ -437,6 +437,12 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
 { const t = run('danielle_struggle.line', '--eps', '1e-3');
   const fly = +(/([\d.]+)% .*vs Flygon full/.exec(t) || [])[1], bla = +(/([\d.]+)% .*vs Blaziken full/.exec(t) || [])[1];
   ok('Struggling AI can hard-switch (50%)', Math.abs(fly - 49.9) < 0.3 && Math.abs(bla - 49.9) < 0.3, `Flygon ${fly}% Blaziken ${bla}%`); }
+// no box: line = the nearest box.txt (or box/box.txt), from the plan's folder up; a box: line still names its own file
+{ const fs = require('fs'), L = require('./line'), top = fs.mkdtempSync(path.join(fs.realpathSync(require('os').tmpdir()), 'defbox-')), at = (...q) => path.join(top, ...q);
+  for (const d of ['box', 'play/deep', 'own', 'none']) fs.mkdirSync(at(d), {recursive: true}); for (const f of ['box/box.txt', 'play/box.txt', 'own/box.txt', 'own/other.txt']) fs.writeFileSync(at(f), '');
+  const was = process.env.LINE_PLAN_DIR; delete process.env.LINE_PLAN_DIR; const of = (dir, hd = '') => { const p = L.parse('trainer: Leader Brawly\n' + hd + 'party: Carracosta\n\nCarracosta vs any -> steer\n'), r = p.errors.length ? p.errors.join() : L.resolvePaths(p, at(dir, 'x.line'), top); return r && r === p.box ? path.relative(top, r) : String(r); };
+  const got = [of('own'), of('play/deep'), of('none'), of('own', 'box: other.txt\n'), of('own', 'box: nope.txt\n')].join(' '); if (was !== undefined) process.env.LINE_PLAN_DIR = was;
+  ok('default box', got === 'own/box.txt play/box.txt box/box.txt own/other.txt null'.split('/').join(path.sep), got); fs.rmSync(top, {recursive: true}); }
 if (process.argv.includes('--audit')) for (const [p, mode, n] of [['edward.line', 'any', 3000], ['edward.line', 'model', 3000], ['edward', 'any', 3000], ['edward', 'model', 3000], ['magma_g5', 'model', 2000]]) {
   const f = run(p, '--ai', mode, '--fuzz', String(n), '--jobs', '4').split('\n').find(l => /FUZZ/.test(l)) || ''; ok(`fuzz ${p} ${mode}`, / 0 outside .* 0 with an unproven/.test(f), f.trim());
   const b = run(p, '--ai', mode, '--verify-bounds', '-v').split('\n').find(l => /bounds \{/.test(l)) || ''; ok(`bounds ${p} ${mode}`, /"mism":0/.test(b), b.trim()); }

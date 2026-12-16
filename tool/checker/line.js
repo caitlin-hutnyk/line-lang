@@ -394,18 +394,20 @@ function applyEdits(plan) {
 // A plan's file paths (box:, the owned-items list) are found from the plan's own folder: that folder, then each folder above it, then the
 // checkout root. So "box: box.txt" works next to the plan, and "box: tool/checker/plans/early_box.txt" still works from a plan inside play/. LINE_PLAN_DIR (set by
 // the editor, which checks a copy of the file in a temp folder) names the plan's real folder.
+// rel may be a list of names: the nearest folder that has any of them wins, and the first name wins inside a folder.
 function findUp(rel, fromDir, root) {
-  const fs = require('fs'), path = require('path');
-  if (path.isAbsolute(rel)) return fs.existsSync(rel) ? rel : null;
-  for (let d = path.resolve(fromDir); ; d = path.dirname(d)) { const f = path.join(d, rel); if (fs.existsSync(f)) return f; if (path.dirname(d) === d) break; }
-  const f = path.resolve(root, rel); return fs.existsSync(f) ? f : null;
+  const fs = require('fs'), path = require('path'), names = [].concat(rel), inDir = d => names.map(n => path.resolve(d, n)).find(f => fs.existsSync(f));
+  for (let d = path.resolve(fromDir); ; d = path.dirname(d)) { const f = inDir(d); if (f) return f; if (path.dirname(d) === d) break; }
+  return inDir(root) || null;
 }
-// plan.box -> an absolute path (default box/box.txt), plan.ownedFile -> docs/owned_items.txt or owned_items.txt above the plan, if there is one.
+// A plan with no box: line uses the nearest box.txt (or box/box.txt): the one next to the plan, else the one in the closest folder above it.
+const DEFAULT_BOX = ['box.txt', 'box/box.txt'];
+// plan.box -> an absolute path (no box: line: DEFAULT_BOX), plan.ownedFile -> docs/owned_items.txt or owned_items.txt above the plan, if there is one.
 // Returns the box path, or null with plan.box left as written when it is not found.
 function resolvePaths(plan, planFile, root) {
   const path = require('path'), dir = process.env.LINE_PLAN_DIR || (planFile ? path.dirname(path.resolve(planFile)) : process.cwd());
-  const box = findUp(plan.box || 'box/box.txt', dir, root);
-  if (box) plan.box = box; else if (!plan.box) plan.box = 'box/box.txt';
+  const box = findUp(plan.box || DEFAULT_BOX, dir, root);
+  if (box) plan.box = box; else if (!plan.box) plan.box = 'box.txt';
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }

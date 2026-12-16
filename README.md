@@ -73,7 +73,7 @@ save takes a second or two. Keep your own lines anywhere inside the `line-lang` 
 
 ### 3. Write your own line
 
-Export your box from the game as Showdown text into `box.txt`, start a `.line` file with a `trainer:`, `box:` and `party:` header, and
+Export your box from the game as Showdown text into `box.txt`, start a `.line` file next to it with a `trainer:` and `party:` header, and
 save. Then keep covering the biggest open situation until there are none left. The [tutorial](docs/tutorial.md) walks through a whole
 fight, and the [syntax guide](docs/syntax.md) covers the language.
 

@@ -26,7 +26,7 @@ Contents: [Header](#header) · [Cases](#cases) · [HP](#hp) · [Actions](#action
 
 ```
 trainer: Leader Roxanne                 # the trainer, as ./dex find / ./dex trainer names it
-box: box.txt                            # your box: a Showdown export (default box/box.txt)
+box: box.txt                            # your box: a Showdown export (leave it out to use box.txt)
 party: Breloom, Hariyama@Chesto Berry, Eldegoss, Monferno, Mightyena, Crawdaunt
 ```
 
@@ -70,6 +70,8 @@ Finding names: `./dex find brawly` lists trainers whose name, place or party mat
 with levels, items, abilities, stats and moves. Forms are written like Showdown: `Zygarde-10%`, `Ampharos-Mega`, `Arcanine-Hisui`.
 
 **Box paths** are relative to the line file: `box: box.txt` means the file next to it. If it isn't there, each folder above is tried.
+Without a `box:` line the checker uses `box.txt`, found the same way, so you only need the line for a box with another name or place. (In each
+folder `box/box.txt` is tried after `box.txt`.)
 
 ## Cases
 
@@ -328,7 +330,7 @@ Medicham full + Golisopod full
 ## Cheat sheet
 
 ```
-trainer: <name>              box: <file>          party: A@Item, B, ...
+trainer: <name>              box: <file> (default box.txt)          party: A@Item, B, ...
 start: A 120, B 60:brn       sacks: B             save: A Fake Out for X, Y        turns: 60
 edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X, C nature: Y
 

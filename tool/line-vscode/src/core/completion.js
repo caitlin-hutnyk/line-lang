@@ -102,7 +102,7 @@ const fieldConditions = () => {
 
 const headerKeyDocs = {
   trainer: 'The trainer, as `./rnb find` names them.',
-  box: 'Box export (Showdown format) the party is taken from. Path from the repository root.',
+  box: 'Box export (Showdown format) the party is taken from, as a path from the line file. Leave it out to use the nearest `box.txt`: next to the line file, or in a folder above it.',
   party: 'Party, first mon leads: `Mon, Mon@Item`.',
   start: 'Starting HP and status: `Mon 214, Mon 124:brn`.',
   sacks: 'Planned deaths: shown, but not counted as risk.',

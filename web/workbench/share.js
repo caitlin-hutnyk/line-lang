@@ -8,11 +8,11 @@ export const decode = async s => JSON.parse(new TextDecoder().decode(await pipe(
 const BOX = /^(box:[ \t]*)(\S.*?)[ \t]*$/m;
 const dirname = p => p.replace(/\/[^/]*$/, '') || '/';
 const join = (dir, rel) => { const out = []; for (const part of (rel.startsWith('/') ? rel : dir + '/' + rel).split('/')) { if (part === '..') out.pop(); else if (part && part !== '.') out.push(part); } return '/' + out.join('/'); };
-// the payload for a document: its text and, when its box: file can be read, that file
+// the payload for a document: its text and, when its box can be read, that file (no box: line: the box.txt next to it, the checker's default)
 export const payloadFor = async (vscode, doc) => {
-  const text = doc.getText(), name = doc.uri.path.split('/').pop(), m = BOX.exec(text);
+  const text = doc.getText(), name = doc.uri.path.split('/').pop(), m = BOX.exec(text), rel = m ? m[2] : 'box.txt';
   let box = null;
-  if (m) try { box = { name: m[2].split('/').pop(), text: new TextDecoder().decode(await vscode.workspace.fs.readFile(doc.uri.with({ path: join(dirname(doc.uri.path), m[2]) }))) }; } catch (e) { box = null; }
+  try { box = { name: rel.split('/').pop(), text: new TextDecoder().decode(await vscode.workspace.fs.readFile(doc.uri.with({ path: join(dirname(doc.uri.path), rel) }))) }; } catch (e) { box = null; }
   return { v: 1, name, line: text, box };
 };
 // a received payload into the workspace (a fresh folder when one of that name holds something else); returns the line's Uri

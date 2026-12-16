@@ -25,7 +25,8 @@ party: Masquerain, Ponyta@Cheri Berry, Timburr, Qwilfish, Grotle@Oran Berry, Lux
 ```
 
 - `trainer:` is the name exactly as `./dex find brawly` prints it.
-- `box:` is your box as a Showdown export. The path is relative to the line file.
+- `box:` is your box as a Showdown export. The path is relative to the line file. If your box is `box.txt` next to the line file (or in a folder
+  above it), you can leave `box:` out.
 - `party:` is the six you bring, lead first, with `@Item` for held items.
 
 ```sh

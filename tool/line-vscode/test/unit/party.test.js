@@ -74,3 +74,25 @@ test('completion: box mons outside the party come after the party, each carrying
   const lead = completionItems(completionContext('', 0, data), data).map(entry => entry.label);
   assert.ok(lead.length > 0);
 });
+
+test('a plan with no box: line gets the mons of the nearest box.txt, as the checker does', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { EditorData } = require('../../src/data');
+  const top = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'line-box-'));
+  const write = (file, species) => {
+    fs.mkdirSync(path.dirname(path.join(top, file)), { recursive: true });
+    fs.writeFileSync(path.join(top, file), `${species}\nLevel: 20\n- Tackle\n`);
+  };
+  write('box/box.txt', 'Grotle');
+  write('play/box.txt', 'Ampharos');
+  write('play/other.txt', 'Hariyama');
+  fs.mkdirSync(path.join(top, 'none'));
+  const data = new EditorData();
+  const names = (boxPath, directory) => data.boxMons(top, boxPath, path.join(top, directory)).map(mon => mon.species);
+  assert.deepEqual(names('', 'play'), ['Ampharos']);
+  assert.deepEqual(names('', 'none'), ['Grotle']);
+  assert.deepEqual(names('other.txt', 'play'), ['Hariyama']);
+  assert.deepEqual(names('nope.txt', 'play'), []);
+  fs.rmSync(top, { recursive: true });
+});
