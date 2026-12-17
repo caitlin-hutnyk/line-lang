@@ -148,6 +148,9 @@ int getLocOf(const Battle& b, int user, int target);
 int getAtLoc(const Battle& b, int user, int loc);
 bool isAdjacent(const Battle& b, int a, int c);
 int canSwitch(const Battle& b, int s);
+int benchOf(const Battle& b, int s, int slot);   // unfainted benched mons of a side (slot >= 0: of the trainer who fills that slot)
+bool intimDefer(const Battle& b, int r);          // rnbmod rnbIntimDefer (S218)
+bool validTargetLoc(const Battle& b, int loc, int src, Tgt t);
 bool foePokemonLeft(const Battle& b, int s);
 void getMoveRequestData(Battle& b, int r, bool* trapped, std::vector<int>* moveSlots, MoveId* locked);
 MoveId getLockedMove(Battle& b, int r);

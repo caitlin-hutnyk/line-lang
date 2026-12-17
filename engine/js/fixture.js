@@ -18,14 +18,54 @@ const FOE = process.env.RNB_FIX_FOE ? process.env.RNB_FIX_FOE.split(',').map(x =
 const foeSets = () => (FOE ? S.playerSets(FOE) : S.trainerSets(D.findTrainer(TRAINER)));
 function sets() { return {p1: S.playerSets(PARTY), p2: foeSets()}; }
 // a fresh battle at turn 1's decision point (same calls as runOne before its loop)
-function makeBattle(seed = [1, 7, 13, 101], party = PARTY) {
-  const s = {p1: S.playerSets(party), p2: foeSets()};
-  const battle = new Battle({formatid: 'gen8customgame', seed: S.battleSeed(seed)});
-  battle.setPlayer('p1', {name: 'Player', team: s.p1});
-  battle.setPlayer('p2', {name: 'AI', team: s.p2});
-  R.fixPP(battle, FOE ? null : D.findTrainer(TRAINER));
-  R.locationField(battle, FOE ? null : D.findTrainer(TRAINER));
+// RNB_FIX_RANDOM=1 (test walks only): both sides are random sets, new ones for every seed, made of every ability / item / move the engine has
+// (or of RNB_FIX_POOL='a:moxie,i:lifeorb,m:surf'); RNB_FIX_FOCUS='a:..,m:..': each id is on about one mon in three. RNB_FIX_JSONLY=1: no engine check of the ids.
+const RANDOM = !!process.env.RNB_FIX_RANDOM;
+let POOL = null;
+function pool() {
+  if (POOL) return POOL; const ENG = require(path.join(__dirname, '..', 'build', 'rnb_engine.node')); ENG.load(path.join(__dirname, '..', 'data', 'dex.json'));
+  const dj = require('../data/dex.json'), CORE = require('./capcore').CORE, {Dex} = require(ROOT + '/node_modules/@pkmn/sim'), dex = Dex.forFormat('gen8customgame'), ok = p => !p.length;
+  const only = process.env.RNB_FIX_POOL ? process.env.RNB_FIX_POOL.split(',').map(x => x.trim()) : null, want = k => !only || only.includes(k);
+  const ids = (o, g) => Object.keys(o).filter(id => dex[g].get(id).exists);
+  POOL = {species: ids(dj.species, 'species').filter(id => { const s = dex.species.get(id); return !s.forme && s.num > 0 && !s.battleOnly && !['ditto', 'shedinja', 'castform', 'arceus', 'silvally', 'mimikyu', 'eiscue', 'aegislash', 'cramorant', 'morpeko', 'wishiwashi', 'zygarde', 'minior', 'darmanitan', 'cherrim', 'meloetta', 'genesect'].includes(id); }),
+    a: ids(dj.abilities, 'abilities').filter(id => want('a:' + id) && !CORE.has(id) && ok(ENG.capability([id], [], []))),
+    i: ids(dj.items, 'items').filter(id => want('i:' + id) && !CORE.has(id) && !dex.items.get(id).megaStone && ok(ENG.capability([], [id], []))),
+    m: ids(dj.moves, 'moves').filter(id => want('m:' + id) && !CORE.has(id) && id !== 'struggle' && !dex.moves.get(id).isZ && !dex.moves.get(id).isMax && ok(ENG.capability([], [], [id])))};
+  POOL.focus = (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean); POOL.dex = dex; return POOL;
+}
+function randomSets(seed, n = 6) {
+  const P = pool(), r = S.mulberry32(seed * 2654435761 + 99), at = a => a[Math.floor(r() * a.length)];
+  return [0, 1].map(side => Array.from({length: n}, (_, i) => { const f = P.focus.filter(() => r() < 0.34), of = k => f.filter(x => x.startsWith(k + ':')).map(x => x.slice(2));
+    const moves = new Set(of('m').slice(0, 4)); for (let t = 0; moves.size < 4 && t < 60; t++) { const m = at(P.m); if (m && (P.dex.moves.get(m).category !== 'Status' || r() < 0.5)) moves.add(m); }
+    const sp = P.dex.species.get(at(P.species));
+    return {name: (side ? 'F' : 'P') + i + sp.name.slice(0, 10), species: sp.name, ability: P.dex.abilities.get(of('a')[0] || at(P.a) || 'blaze').name, item: r() < 0.2 && !of('i').length ? '' : P.dex.items.get(of('i')[0] || at(P.i) || '').name, moves: [...moves].map(m => P.dex.moves.get(m).name),
+      nature: at(['Hardy', 'Adamant', 'Modest', 'Jolly', 'Timid', 'Bold', 'Calm']), level: 40 + Math.floor(r() * 12), gender: sp.gender || at(['M', 'F']), evs: {hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0}, ivs: {hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: Math.floor(r() * 32)}}; }));
+}
+// doubles (RNB_FIX_DOUBLES=1, or the trainer's own battle type): the same battle as tool/sim/sim2.js runOne sets up
+const DBL = !!process.env.RNB_FIX_DOUBLES || (!FOE && !RANDOM && /double/i.test(D.battleType(TRAINER).kind));
+const SN = DBL ? require(ROOT + '/checker/snap') : null;
+const LINE = seed => (RANDOM ? (([p1, p2]) => ({trainer: TRAINER, _p1: p1, _p2: p2, _p2order: null, _isT1: null}))(randomSets(seed[0])) : FOE ? {trainer: TRAINER, _p1: S.playerSets(PARTY), _p2: foeSets(), _p2order: null, _isT1: null} : SN.S2.prepare({party: PARTY, trainer: D.findTrainer(TRAINER)}));
+let line = null;
+const hook = b => (DBL ? SN.hook2(b, line) : b);   // a restored doubles battle's per-battle hooks
+function makeDouble(seed) {
+  line = LINE(seed); const battle = new Battle({formatid: 'gen8doublescustomgame', seed: S.battleSeed(seed)});
+  SN.hook2(battle, {});
+  battle.setPlayer('p1', {name: 'Player', team: line._p1}); battle.setPlayer('p2', {name: 'AI', team: line._p2});
+  SN.S2.ownerHooks(battle, line);
+  R.fixPP(battle, FOE || RANDOM ? null : line.trainer); R.locationField(battle, FOE || RANDOM ? null : line.trainer);
+  SN.S2.refillHooks(battle, line);
   if (battle.p1.activeRequest && battle.p1.activeRequest.teamPreview) { battle.choose('p1', 'default'); battle.choose('p2', 'default'); }
   return battle;
 }
-module.exports = {ROOT, FIX, S, R, D, Battle, PARTY, TRAINER, sets, makeBattle};
+function makeBattle(seed = [1, 7, 13, 101], party = PARTY) {
+  if (DBL) return makeDouble(seed);
+  const s = RANDOM ? (([p1, p2]) => ({p1, p2}))(randomSets(seed[0])) : {p1: S.playerSets(party), p2: foeSets()};
+  const battle = new Battle({formatid: 'gen8customgame', seed: S.battleSeed(seed)});
+  battle.setPlayer('p1', {name: 'Player', team: s.p1});
+  battle.setPlayer('p2', {name: 'AI', team: s.p2});
+  R.fixPP(battle, FOE || RANDOM ? null : D.findTrainer(TRAINER));
+  R.locationField(battle, FOE || RANDOM ? null : D.findTrainer(TRAINER));
+  if (battle.p1.activeRequest && battle.p1.activeRequest.teamPreview) { battle.choose('p1', 'default'); battle.choose('p2', 'default'); }
+  return battle;
+}
+module.exports = {DBL, hook, ROOT, FIX, S, R, D, Battle, PARTY, TRAINER, sets, makeBattle};

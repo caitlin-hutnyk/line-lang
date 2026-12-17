@@ -8,6 +8,7 @@
 //          (a mon mid-Fly / Dig: the snapshot check refuses that state, or the engine refuses the locked move)
 //   --restore: before every compared step the JS battle is a snapshot restore of itself (tool/checker/snap.js), as each of the checker's runs
 //          starts: rnbmod's per-battle hooks are installed again at the step's first action, not before (the engine gets that as rnb.hooks)
+//   --where: print where in the JS each die is rolled (with --seed0 S --seeds 1)
 //   --log: the engine also writes the full log (hooked like a --tree replay) and every line tool/checker/tree.js readLog reads must match the
 //          JS log (logx.js readView: the fields it reads; a difference in the rest of those lines' text is counted, not failed)
 'use strict';
@@ -26,6 +27,7 @@ const SN = flag('--restore') ? require(F.ROOT + '/checker/snap') : null;
 const {PRNG} = require(F.ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/prng');
 
 // ---------------- dice hook (prove.js semantics), active only while REC is set
+const WHERE = flag('--where');   // --where: the JS call stack of every die
 let REC = null, RNG = null, BAT = null, ROLLING = false;
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const pr0 = PRNG.prototype.random, rc0 = PRNG.prototype.randomChance;
@@ -33,6 +35,7 @@ const rz = Battle.prototype.randomizer; Battle.prototype.randomizer = function (
 function choose(n, w0, kind) {
   let v;
   if (kind === 'roll' || kind === 'die' || n > 2) v = Math.floor(RNG() * n); else v = RNG() < 0.5 ? 0 : 1;
+  if (WHERE) console.log(`die ${REC.length} ${kind} ${n}: ` + new Error().stack.split('\n').slice(3, 14).map(l => (/at (?:Battle\.|BattleActions\.|Pokemon\.|Side\.|Object\.)?([\w.$<> ]+).*[/]([\w-]+\.js:\d+)/.exec(l) || ['', l.trim(), '']).slice(1).join('@')).join(' < '));
   REC.push([kind, n, w0 === null ? null : Math.round(w0 * 1e6) / 1e6, v]);
   return v;
 }
@@ -71,6 +74,30 @@ function legalChoices(b, s) {
   if (USED && s === 0 && !mv.length && (a.trapped || !sw.length)) return ['NOPLAN'];
   return {moves: mv, switches: a.trapped ? [] : sw};
 }
+// doubles: one random choice string per side, each slot on its own (a random legal target; switches never to the same mon twice), or a stop word
+function choice2(b, s, r) {
+  const side = b.sides[s], req = side.activeRequest; if (!req || req.wait) return null;
+  const n = side.active.length, own = s === 1 && b.__rnbSlotOwnerIsT1, taken = new Set(), out = [];
+  const bench = pos => side.pokemon.map((p, i) => i).filter(i => i >= n && !side.pokemon[i].fainted && !taken.has(i) && (!own || own(side.pokemon[i]) === (pos === 0)));
+  const go = pos => { const i = pick(bench(pos), r); taken.add(i); return 'switch ' + (i + 1); };
+  if (req.forceSwitch) { const need = req.forceSwitch.map((f, i) => (f ? i : -1)).filter(i => i >= 0); let left = own ? 9 : side.pokemon.filter((p, i) => i >= n && !p.fainted).length;
+    if (!own && left < need.length && r() < 0.5) need.reverse();
+    const at = {}; for (const pos of need) if (left > 0 && bench(pos).length) { at[pos] = go(pos); left--; }
+    return req.forceSwitch.map((f, i) => (f && at[i]) || 'pass').join(', '); }
+  for (let pos = 0; pos < n; pos++) {
+    const p = side.active[pos], a = req.active[pos]; if (!p || p.fainted) { out.push('pass'); continue; }
+    if (a.moves.length === 1 && a.moves[0].id === 'struggle') return 'STRUGGLE';
+    const mv = []; a.moves.forEach((m, i) => { if (!m.disabled && !(USED && s === 0 && !USED.has(m.id))) mv.push([i, m]); });
+    const can = !a.trapped && bench(pos).length;
+    if (can && (!mv.length || r() < 0.15)) { out.push(go(pos)); continue; }
+    if (!mv.length) return 'NOPLAN';
+    const [i, m] = pick(mv, r); let loc = '';
+    if (a.moves.length > 1 || m.target) switch (m.target) { case 'normal': case 'any': loc = r() < 0.12 ? -(2 - pos) : pick([1, 2], r); break; case 'adjacentFoe': loc = pick([1, 2], r); break;
+      case 'adjacentAlly': loc = -(2 - pos); break; case 'adjacentAllyOrSelf': loc = pick([-1, -2], r); break; default: }
+    out.push('move ' + (i + 1) + (loc === '' ? '' : ' ' + loc)); }
+  return out.join(', ');
+}
+function choicesFor(b, r) { const out = []; for (let s = 0; s < 2; s++) { const c = choice2(b, s, r); if (c === null) continue; if (/^(STRUGGLE|NOPLAN)$/.test(c)) return c; out.push([s, c]); } return out; }
 function pick(arr, r) { return arr[Math.floor(r() * arr.length)]; }
 function perturb(b, r) {
   for (const side of b.sides) for (const p of side.pokemon) {
@@ -200,15 +227,17 @@ function runSeed(seed, steps, opt) {
   let b = F.makeBattle([seed, 7, 13, 101]);
   let compared = 0, unsupported = 0;
   for (let step = 0; step < steps && !b.ended; step++) {
+    if (F.DBL && step < opt.jsFirst) { const choices = choicesFor(b, r); if (typeof choices === 'string' || !choices.length) break; const js = stepJS(b, choices, seed * 100003 + step); if (js.err) return {seed, compared, stop: js.err}; continue; }
     if (step < opt.jsFirst) { const choices = [];   // JS only: no comparison
       for (let s = 0; s < 2; s++) { const lc = legalChoices(b, s); if (Array.isArray(lc)) { if (lc.length && !/^(STRUGGLE|NOPLAN)$/.test(lc[0])) choices.push([s, pick(lc, r)]); }
         else { const c = lc.moves.length ? pick(lc.moves, r) : pick(lc.switches, r); if (c) choices.push([s, c]); } }
       if (!choices.length) break; const js = stepJS(b, choices, seed * 100003 + step); if (js.err) return {seed, compared, stop: js.err}; continue; }
     if (opt.mutate && b.requestState === 'move' && r() < 0.5) perturb(b, r);
-    if (SN) b = SN.restore(SN.snapshot(b));
+    if (SN) b = F.hook(SN.restore(SN.snapshot(b)));
     const pb = C.problems(b, ENG); if (pb.length) return {seed, compared, stop: 'unsupported state ' + pb.join(', ')};
-    const choices = [];
-    for (let s = 0; s < 2; s++) {
+    const choices = F.DBL ? choicesFor(b, r) : [];
+    if (typeof choices === 'string') return {seed, compared, stop: choices === 'STRUGGLE' ? 'struggle' : 'no planned move'};
+    if (!F.DBL) for (let s = 0; s < 2; s++) {
       const lc = legalChoices(b, s);
       if (Array.isArray(lc)) { if (lc[0] === 'STRUGGLE') return {seed, compared, stop: 'struggle'}; if (lc[0] === 'NOPLAN') return {seed, compared, stop: 'no planned move'}; if (lc.length) choices.push([s, pick(lc, r)]); }
       else { const sw = lc.switches.length && r() < 0.2; const c = sw ? pick(lc.switches, r) : (lc.moves.length ? pick(lc.moves, r) : pick(lc.switches, r)); if (c) choices.push([s, c]); }

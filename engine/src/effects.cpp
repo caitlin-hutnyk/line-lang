@@ -130,6 +130,10 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
   // rnbmod: the intercepting Pursuit runs outside the ROM's normal move path (no gem, no Life Orb recoil): battle.__rnbPursuitIntercept
   const bool prev = b.rnbPursuitIntercept; b.rnbPursuitIntercept = true;
   removeVolatile(b, pokemon, V_DESTINYBOND);
+  if (b.dbl() && c.st->nSources) {   // S284: only the first valid user (the right foe first) that aims at the mon leaving; another Pursuit acts at its normal turn
+    int first = -1; for (int pos = b.nAct - 1; pos >= 0 && first < 0; pos--) for (int i = 0; i < c.st->nSources; i++) { const int q = c.st->sources[i]; if (q < 0 || b.M(q).position != pos || !b.M(q).hp || b.M(q).status == C_SLP || b.M(q).status == C_FRZ) continue;
+      const int a = willMove(b, q); if (a >= 0 && getAtLoc(b, q, b.queue[a].targetLoc) == pokemon) first = q; }
+    c.st->nSources = first >= 0 ? 1 : 0; c.st->sources[0] = (int8_t)first; }
   EffState st = *c.st;
   for (int i = 0; i < st.nSources; i++) {
     int source = st.sources[i];
@@ -142,13 +146,22 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
 
 // ---------------------------------------------------------------- abilities
 static Relay intimidateStart(Battle& b, HCtx& c) {
-  int pokemon = c.target;
-  int f = b.foeActive(pokemon);
-  bool adjacent = f >= 0 && b.M(f).hp > 0 && !b.M(f).fainted;
-  if (!adjacent) { b.M(pokemon).rnbIntimPending = true; return U(); }
-  if (hasVol(b, f, V_SUBSTITUTE)) { b.logImmune++; lxImmune(b, f); return U(); }
-  Boosts bo; bo.add(ATK, -1);
-  battleBoost(b, bo, f, pokemon, EffRef(), true, false, true, true, false);
+  const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
+  if (!nf || intimDefer(b, pokemon)) { b.M(pokemon).rnbIntimPending = true; return U(); }   // S72, S218
+  Boosts carry;   // the first target's reaction carries over to the second one (S111, Contrary, S214)
+  for (int i = 0; i < nf; i++) { const int f = fs[i];
+    if (hasVol(b, f, V_SUBSTITUTE)) { b.logImmune++; lxImmune(b, f); continue; }
+    Boosts bo; bo.add(ATK, -1); const AbilityId a = ignoringAbility(b, f) ? (AbilityId)0 : b.M(f).ability;
+    const bool prevented = a == A_CLEARBODY || a == A_HYPERCUTTER || a == A_WHITESMOKE || a == A_INNERFOCUS || a == A_SCRAPPY || a == A_OWNTEMPO || a == A_OBLIVIOUS;
+    if (carry.n && !prevented) { battleBoost(b, carry, f, f, EffRef(), false, false, true, true, false);
+      if (f >= 6 && (a == A_DEFIANT || a == A_COMPETITIVE)) { Boosts up; up.add(a == A_DEFIANT ? ATK : SPA, 2); battleBoost(b, up, f, f, {EK_ABILITY, (uint16_t)a}, false, false, true, true, true); }   // S165
+      continue; }
+    const int atk0 = b.M(f).boosts[ATK], spa0 = b.M(f).boosts[SPA];
+    battleBoost(b, bo, f, pokemon, EffRef(), true, false, true, true, false);
+    if (carry.n) continue;
+    if (a == A_CONTRARY && b.M(f).boosts[ATK] > atk0) carry.add(ATK, 1);
+    else if (f >= 6 && a == A_DEFIANT && b.M(f).boosts[ATK] == atk0 + 1) carry.add(ATK, 2);
+    else if (f >= 6 && a == A_COMPETITIVE && b.M(f).boosts[SPA] == spa0 + 2) carry.add(SPA, 2); }
   return U();
 }
 static Relay effectSporeDamagingHit(Battle& b, HCtx& c) {
@@ -361,7 +374,7 @@ static Relay ejectButtonAMS(Battle& b, HCtx& c) {
   if (!b.hasActiveMove) return U();
   if (source >= 0 && source != target && b.M(target).hp && b.activeMove.category != STATUS && !(b.activeMove.flags & F_FUTUREMOVE)) {
     if (!canSwitch(b, target / 6) || b.M(target).forceSwitchFlag || b.M(target).beingCalledBack) return U();
-    for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r >= 0 && !b.M(r).fainted && b.M(r).switchFlag == 1) return U(); }
+    { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) if (b.M(act[i]).switchFlag == 1) return U(); }
     b.M(target).switchFlag = 1;
     if (useItem(b, target)) { b.M(source).switchFlag = 0; b.M(source).switchFlagMove = M_NONE; } else b.M(target).switchFlag = 0;
   }
@@ -590,7 +603,9 @@ bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k 
 // getStatSpe), Thunder / Hurricane / Blizzard / Weather Ball (moves.cpp useMove), Synthesis & co (mons.cpp battleHeal), the sand / hail tick
 // (below), Rain Dish. Any other reader (Solar Beam, Growth, Forecast, Dry Skin, Utility Umbrella, Sand Veil...) is refused by the capability rule.
 static Relay fieldResidualWeather(Battle& b, HCtx& c) { (void)c; eachEvent(b, E_Weather); return U(); }
-static Relay weatherTick(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 16.0, -1, -1, EffRef(), false, false, false, false); return U(); }
+static Relay weatherTick(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 16.0, -1, -1, EffRef(), false, false, false, false);
+  if (b.rnbDeferFaint && !T(b, c).hp) { const Side& sd = b.side[c.target / 6]; bool out = true; for (int i = 0; i < sd.n; i++) out &= !sd.team[i].hp; if (out) faintMessages(b); }   // RNB_WEATHER_WIPE: a team wiped by the weather faints at once
+  return U(); }
 static Relay rainModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_WATER) b.chainModifyF(1.5); else if (b.activeMove.type == T_FIRE) b.chainModifyF(0.5); } return U(); }
 static Relay sunModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_FIRE) b.chainModifyF(1.5); else if (b.activeMove.type == T_WATER) b.chainModifyF(0.5); } return U(); }
 static Relay sandModifySpD(Battle& b, HCtx& c) { if (hasType(b, c.target, T_ROCK)) return Relay::num(b.modifyF((int)c.relay.n, 1.5)); return U(); }
@@ -603,7 +618,7 @@ static Relay setsWeather(Battle& b, HCtx& c) {
   if ((a == A_DRIZZLE && T(b, c).species == S_KYOGRE && T(b, c).item == I_BLUEORB) || (a == A_DROUGHT && T(b, c).species == S_GROUDON && T(b, c).item == I_REDORB)) return U();
   setWeather(b, w, c.target, {EK_ABILITY, a}); return U(); }
 static void hazardDamage(Battle& b, int r, double d) {   // (S221: the mon an Eject Button brought in: the last battler, the foe's active mon, is hit)
-  int t = r; if (b.M(r).rnbEjectIn) { t = b.activeRef(1); if (t < 0 || b.M(t).fainted || b.M(t).hp <= 0) return; }
+  int t = r; if (b.M(r).rnbEjectIn) { t = b.activeRef(1, b.nAct - 1); if (t < 0 || b.M(t).fainted || b.M(t).hp <= 0) return; }
   battleDamage(b, d, t, -1, EffRef(), false, true, false, false); }
 static Relay stickyWebSwitchIn(Battle& b, HCtx& c) {
   const int p = c.holder; if (isGrounded(b, p) <= 0 || hasItem(b, p, I_HEAVYDUTYBOOTS)) return U();
@@ -623,7 +638,7 @@ static Relay screenModifyDamage(Battle& b, HCtx& c) {   // Reflect / Light Scree
   const int src = c.target, tgt = c.source; if (!b.hasActiveMove || tgt < 0 || tgt == src || c.side != tgt / 6) return U();
   const bool phys = DEX.moves[b.activeMove.id].category == PHYSICAL; const MoveId mv = (MoveId)(b.effect.id & ~VMOVE);
   if (mv == M_REFLECT ? !phys : mv == M_LIGHTSCREEN ? DEX.moves[b.activeMove.id].category != SPECIAL : hasSideCond(b, c.side, (Vid)(VMOVE | (phys ? M_REFLECT : M_LIGHTSCREEN)))) return U();
-  if (!b.activeMove.crit[tgt]) b.chainModifyF(0.5);
+  if (!b.activeMove.crit[tgt]) { if (b.dbl()) b.chainModify(2703, 4096); else b.chainModifyF(0.5); }   // (doubles: the ROM's 0xa8f)
   return U(); }
 void breakScreens(Battle& b, int s) { for (MoveId m : {M_REFLECT, M_LIGHTSCREEN, M_AURORAVEIL}) removeSideCondition(b, s, (Vid)(VMOVE | m)); }
 static Relay itemTypeBasePower(Battle& b, HCtx& c) {   // the type items: x4915/4096
@@ -650,6 +665,17 @@ static Relay lightningRodTryHit(Battle& b, HCtx& c) {
   if (c.target == c.source || !b.hasActiveMove || b.activeMove.type != T_ELECTRIC) return U();
   Boosts bo; bo.add(SPA, 1); if (!battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false).truthy()) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_LIGHTNINGROD}); }
   return Relay::nul(); }
+static Relay anyRedirect(Battle& b, HCtx& c, uint8_t type) {   // onAnyRedirectTarget (Lightning Rod, Storm Drain)
+  if (!b.hasActiveMove || b.activeMove.type != type || c.holder < 0 || c.source < 0 || c.holder / 6 == c.source / 6) return U();   // (ROM: never an ally's move)
+  const Tgt t = b.activeMove.target == TG_RANDOMNORMAL || b.activeMove.target == TG_ADJFOE ? TG_NORMAL : b.activeMove.target;
+  if (!validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, t)) return U();
+  return Relay::obj(c.holder); }
+static Relay lightningRodRedirect(Battle& b, HCtx& c) { return anyRedirect(b, c, T_ELECTRIC); }
+static Relay followMeTry(Battle& b, HCtx& c) { (void)c; return b.dbl() ? Relay::t() : Relay::f(); }
+static Relay followMeRedirect(Battle& b, HCtx& c) {   // onFoeRedirectTarget
+  if (!b.hasActiveMove || c.holder < 0 || c.source < 0 || !validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, b.activeMove.target)) return U();
+  return Relay::obj(c.holder); }
+static Relay ragePowderRedirect(Battle& b, HCtx& c) { return c.source >= 0 && runStatusImmunity(b, c.source, "powder", false) ? followMeRedirect(b, c) : U(); }
 // Flash Fire: the volatile is the ability's own condition (c:flashfire); a status Fire move (Will-O-Wisp) is blocked without the boost (rnbmod S123).
 // (rnbmod S225's recoil of an absorbed recoil move needs a Fire one: Flare Blitz, refused.)
 static Relay flashFireTryHit(Battle& b, HCtx& c) {
@@ -765,6 +791,10 @@ static Relay airborneInvulnerability(Battle& b, HCtx& c) { (void)c; if (b.hasAct
 static Relay airborneSource2x(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.id == M_GUST || b.activeMove.id == M_TWISTER)) b.chainModifyF(2); return U(); }
 static Relay undergroundInvulnerability(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.id == M_EARTHQUAKE || b.activeMove.id == M_MAGNITUDE)) return U(); return Relay::f(); }
 static Relay undergroundSource2x(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.id == M_EARTHQUAKE || b.activeMove.id == M_MAGNITUDE)) b.chainModifyF(2); return U(); }
+static Relay helpingHandTryHit(Battle& b, HCtx& c) { return !b.M(c.target).newlySwitched && willMove(b, c.target) < 0 ? Relay::f() : U(); }
+static Relay helpingHandStart(Battle& b, HCtx& c) { (void)b; c.st->multiplier = 1.5; return U(); }
+static Relay helpingHandRestart(Battle& b, HCtx& c) { (void)b; c.st->multiplier *= 1.5; return U(); }
+static Relay helpingHandBasePower(Battle& b, HCtx& c) { b.chainModifyF(c.st->multiplier); return U(); }
 void registerHandlers() {
   static bool done = false; if (done) return; done = true;
   auto S = [](CondId id, Ev e, HFn f) { reg(EK_STATUS, id, e, PRE_ON, f); };
@@ -798,10 +828,8 @@ void registerHandlers() {
   V((Vid)(VMOVE | M_PROTECT), E_Start, noop); V((Vid)(VMOVE | M_PROTECT), E_TryHit, protectTryHit);   // (onStart: the '-singleturn' line)
   V((Vid)(VMOVE | M_ENDURE), E_Start, noop); V((Vid)(VMOVE | M_ENDURE), E_Damage, endureDamage);
   regUnreached(EK_COND, (Vid)(VMOVE | M_DEFENDORDER), "onStart"); regUnreached(EK_COND, (Vid)(VMOVE | M_DEFENDORDER), "onTryHit");
-  // Helping Hand targets an adjacent ally: singles has none, so the move ends with '-fail [notarget]' in useMove before any hit step (moves.cpp):
-  // neither its onTryHit nor its volatile can be reached
-  regUnreached(EK_MOVE, M_HELPINGHAND, "onTryHit");
-  for (const char* cb : {"onStart", "onRestart", "onBasePower"}) regUnreached(EK_COND, (Vid)(VMOVE | M_HELPINGHAND), cb);
+  // Helping Hand targets an adjacent ally (singles has none: the move ends with '-fail [notarget]' in useMove)
+  M(M_HELPINGHAND, E_TryHit, helpingHandTryHit); V((Vid)(VMOVE | M_HELPINGHAND), E_Start, helpingHandStart); V((Vid)(VMOVE | M_HELPINGHAND), E_Restart, helpingHandRestart); V((Vid)(VMOVE | M_HELPINGHAND), E_BasePower, helpingHandBasePower);
   // abilities
   A(A_INTIMIDATE, E_Start, intimidateStart);
   A(A_EFFECTSPORE, E_DamagingHit, effectSporeDamagingHit);
@@ -832,7 +860,8 @@ void registerHandlers() {
     if (!hasHandler({EK_ITEM, (uint16_t)it}, E_ModifyDamage, PRE_SOURCE)) { reg(EK_ITEM, it, E_ModifyDamage, PRE_SOURCE, resistBerryModifyDamage); I(it, E_Eat, noop); }
   A(A_HUGEPOWER, E_ModifyAtk, doubleAtk); A(A_PUREPOWER, E_ModifyAtk, doubleAtk); M(M_FACADE, E_BasePower, facadeBasePower); A(A_SERENEGRACE, E_ModifyMove, sereneGraceModifyMove);
   I(I_PECHABERRY, E_Update, pechaUpdate); I(I_PECHABERRY, E_Eat, pechaEat); I(I_ASPEARBERRY, E_Update, aspearUpdate); I(I_ASPEARBERRY, E_Eat, aspearEat);
-  A(A_LIGHTNINGROD, E_TryHit, lightningRodTryHit); regUnreached(EK_ABILITY, A_LIGHTNINGROD, "onAnyRedirectTarget");   // (redirection: doubles)
+  A(A_LIGHTNINGROD, E_TryHit, lightningRodTryHit); reg(EK_ABILITY, A_LIGHTNINGROD, E_RedirectTarget, PRE_ANY, lightningRodRedirect);
+  for (MoveId m : {M_FOLLOWME, M_RAGEPOWDER}) { M(m, E_Try, followMeTry); V((Vid)(VMOVE | m), E_Start, noop); reg(EK_COND, (uint16_t)(VMOVE | m), E_RedirectTarget, PRE_FOE, m == M_FOLLOWME ? followMeRedirect : ragePowderRedirect); }
   A(A_FLASHFIRE, E_TryHit, flashFireTryHit); A(A_FLASHFIRE, E_End, flashFireEnd); V(C_FLASHFIRE, E_Start, noop); V(C_FLASHFIRE, E_End, noop); V(C_FLASHFIRE, E_ModifyAtk, flashFireModify); V(C_FLASHFIRE, E_ModifySpA, flashFireModify);
   A(A_MOTORDRIVE, E_TryHit, motorDriveTryHit); regConst(EK_ABILITY, A_BATTLEARMOR, E_CriticalHit, PRE_ON, Relay::f());
   regUnreached(EK_ABILITY, A_SKILLLINK, "onModifyMove"); regUnreached(EK_MOVE, M_THUNDERWAVE, "onModifyMove");   // moves.cpp hitStepMoveHitLoop, useMove

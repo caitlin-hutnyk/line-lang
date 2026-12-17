@@ -109,8 +109,8 @@ bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) 
   }
   bool r = faintMessagesCore(b, lastFirst, forceCheck, doCheckWin);
   // rnbmod R2 S120 (Battle.prototype.faintMessages wrapper): a pivot user that fainted after its hit is replaced at once, mid-turn
-  for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q < 0) continue; Mon& p = b.M(q);
-    if (p.rnbPivotFaint) { p.rnbPivotFaint = false; if (p.fainted && !b.ended && canSwitch(b, s)) p.switchFlag = 1; } }
+  { int act[4]; const int n = b.allActive(act, true);
+    for (int i = 0; i < n; i++) { Mon& p = b.M(act[i]); if (p.rnbPivotFaint) { p.rnbPivotFaint = false; if (p.fainted && !b.ended && canSwitch(b, act[i] / 6)) p.switchFlag = 1; } } }
   return r;
 }
 static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
@@ -141,15 +141,15 @@ static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool d
   return false;
 }
 void checkFainted(Battle& b) {
-  for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r >= 0 && b.M(r).fainted) { b.M(r).statusFnt = true; b.M(r).status = C_NONE; b.M(r).switchFlag = 1; } }
+  int act[4]; const int n = b.allActive(act, true);
+  for (int i = 0; i < n; i++) { Mon& p = b.M(act[i]); if (p.fainted) { p.statusFnt = true; p.status = C_NONE; p.switchFlag = 1; } }
 }
 
 // ---------------------------------------------------------------- switching
 static void doRunSwitchCore(Battle& b, int pokemon) {   // original runSwitch
-  int act[2], n = 0;
-  for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r >= 0) act[n++] = r; }   // getAllActive(true)
+  int act[4]; const int n = b.allActive(act, true);   // getAllActive(true)
   speedSort(b, act, n, [&](int x, int y) { double d = b.M(y).speed - b.M(x).speed; return d < 0 ? -1 : d > 0 ? 1 : 0; });
-  for (int i = 0; i < n; i++) b.speedOrder[i] = (int8_t)((act[i] / 6) * 2 + b.M(act[i]).position);
+  for (int i = 0; i < n; i++) b.speedOrder[i] = (int8_t)b.bid(act[i]);   // getFieldPositionValue: side.n + 2 * position
   int tg[1] = {pokemon};
   fieldEvent(b, E_SwitchIn, tg, 1);
   if (b.M(pokemon).hp) b.M(pokemon).isStarted = true;
@@ -163,8 +163,27 @@ void runSwitch(Battle& b, int pokemon) {
   if (ej) b.M(pokemon).rnbEjectIn = false;
 }
 static void hazardFaintSkip(Battle& b, int r) {   // rnbmod S176: our switch-in fainted to hazards: the foe's queued moves are skipped
-  if (r / 6 != 0 || (b.M(r).hp && !b.M(r).fainted) || b.turn <= 0) return;
+  if (b.dbl() || r / 6 != 0 || (b.M(r).hp && !b.M(r).fainted) || b.turn <= 0) return;
   for (int i = b.nq - 1; i >= 0; i--) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon >= 6) queueRemove(b, i);
+}
+// rnbmod R6 S218 rnbIntimDefer: doubles: a foe slot holds a fainted mon its side will replace (from that slot's own trainer's bench, BUG-850)
+bool intimDefer(const Battle& b, int r) {
+  if (!b.dbl()) return false;
+  const int fs = 1 - r / 6; const Side& sd = b.side[fs];
+  for (int p = 0; p < b.nAct; p++) { const int f = b.activeRef(fs, p); if (f < 0 || !(b.M(f).fainted || b.M(f).hp <= 0)) continue;
+    for (int i = 0; i < sd.n; i++) { const Mon& q = sd.team[i]; if (!q.isActive && q.hp > 0 && !q.fainted && (!(fs == 1 && sd.split) || q.slotOwn == p)) return true; } }
+  return false;
+}
+// the rest of rnbmod's runSwitch wrappers, after one mon's entry effects: pending Intimidates (S72 / S218, battler order), then its held berries
+static void afterEntry(Battle& b, int pokemon) {
+  b.M(pokemon).rnbLMF = false; hazardFaintSkip(b, pokemon);   // W1 S198, S176
+  int act[4]; const int n = b.allByBid(act);
+  for (int i = 0; i < n; i++) { const int q = act[i]; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
+    if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
+    if (!b.anyFoe(q) || intimDefer(b, q)) continue;
+    m.rnbIntimPending = false; singleEvent(b, E_Start, {EK_ABILITY, m.ability}, &m.abilityState, q, -1, EffRef(), Relay::undef()); }
+  b.M(pokemon).rnbSwIn = false;   // W2: berries were held during the switch-in effects
+  Mon& p = b.M(pokemon); if (p.hp > 0 && !p.fainted && p.isActive && p.item && DEX.items[p.item].isBerry) singleEvent(b, E_Update, {EK_ITEM, p.item}, &p.itemState, pokemon, -1, EffRef(), Relay::undef());
 }
 static void runSwitch0(Battle& b, int pokemon) {
   // W3 (rnbmod R6 S236): after turn 0, queued runSwitch actions run one at a time in battler order
@@ -177,33 +196,20 @@ static void runSwitch0(Battle& b, int pokemon) {
     first = all[0];
     // the others go back to the front of the queue afterwards (as runSwitch actions, battler order)
     Action rest[4]; int nr = 0;
-    for (int i = 1; i < na; i++) { int pk = all[i]; Action a; bool found = false; for (int k = 0; k < nh; k++) if (held[k].pokemon == pk) { a = held[k]; found = true; } if (!found) { a = Action(); a.choice = CH_RUNSWITCH; a.pokemon = (int8_t)pk; a.order = 101; a.hasOrder = true; a.speed = getActionSpeed(b, pk); } rest[nr++] = a; }
+    for (int i = 1; i < na; i++) { int pk = all[i]; Action a; bool found = false; for (int k = 0; k < nh; k++) if (held[k].pokemon == pk) { a = held[k]; found = true; } if (!found) { a = Action(); a.choice = CH_RUNSWITCH; a.pokemon = (int8_t)pk; /* rnbmod re-queues the mon it was called for as a bare {choice, pokemon}: no order, no speed */ } rest[nr++] = a; }
     // W2/W1 for `first`
     int grp = first;
     doRunSwitchCore(b, grp);
-    b.M(grp).rnbLMF = false; hazardFaintSkip(b, grp);
-    // W1: pending Intimidate (S72)
-    for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q < 0) continue; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
-      if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
-      int f = b.foeActive(q); if (f < 0 || b.M(f).hp <= 0 || b.M(f).fainted) continue;
-      m.rnbIntimPending = false; singleEvent(b, E_Start, {EK_ABILITY, m.ability}, &m.abilityState, q, -1, EffRef(), Relay::undef()); }
-    b.M(grp).rnbSwIn = false;
-    { Mon& p = b.M(grp); if (p.hp > 0 && !p.fainted && p.isActive && p.item && DEX.items[p.item].isBerry) singleEvent(b, E_Update, {EK_ITEM, p.item}, &p.itemState, grp, -1, EffRef(), Relay::undef()); }
+    afterEntry(b, grp);
     queueInsertAt(b, 0, rest, nr);
     return;
   }
   doRunSwitchCore(b, pokemon);
-  b.M(pokemon).rnbLMF = false; hazardFaintSkip(b, pokemon);   // W1 S198, S176
-  for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q < 0) continue; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
-    if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
-    int f = b.foeActive(q); if (f < 0 || b.M(f).hp <= 0 || b.M(f).fainted) continue;
-    m.rnbIntimPending = false; singleEvent(b, E_Start, {EK_ABILITY, m.ability}, &m.abilityState, q, -1, EffRef(), Relay::undef()); }
-  b.M(pokemon).rnbSwIn = false;   // W2: berries were held during the switch-in effects
-  { Mon& p = b.M(pokemon); if (p.hp > 0 && !p.fainted && p.isActive && p.item && DEX.items[p.item].isBerry) singleEvent(b, E_Update, {EK_ITEM, p.item}, &p.itemState, pokemon, -1, EffRef(), Relay::undef()); }
+  afterEntry(b, pokemon);
 }
 Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag) {
   int s = pokemon / 6; Side& sd = b.side[s];
-  int old = sd.active < 0 ? -1 : s * 6 + sd.active;
+  const int old = b.activeRef(s, pos);
   if (b.M(pokemon).unported) { b.errors++; b.unsupported = "a mon comes in whose ability or item the engine lacks"; }   // (this run goes to JS)
   // rnbmod main wrapper: __rnbSwitchSrc; S83 inherit capture; __rnbSwIn
   int8_t prevSrc = b.rnbSwitchSrcMove; b.rnbSwitchSrcMove = (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitch) ? 1 : 0;
@@ -211,7 +217,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
     for (int i = 0; i < b.nq; i++) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon == old) {
       Mon& np = b.M(pokemon); np.rnbHasInherit = true; np.rnbInheritItem = np.item; np.rnbInheritWt = b.weather;
       int idx = -1; for (int k = 0; k < b.M(old).nmoves; k++) if (b.M(old).moves[k].id == b.queue[i].move) { idx = k; break; }
-      np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[s] = b.queue[i]; break; }
+      np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[s + 2 * pos] = b.queue[i]; break; }
   }
   b.M(pokemon).rnbSwIn = true;
   Relay result;
@@ -240,7 +246,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
       p.position = (int8_t)pos;
       sd.pokemon[p.position] = (int8_t)(pokemon % 6); sd.pokemon[o.position] = (int8_t)(old % 6); (void)oldPos;
     }
-    p.isActive = true; sd.active = (int8_t)(pokemon % 6);
+    p.isActive = true; sd.active[pos] = (int8_t)(pokemon % 6);
     p.activeTurns = 0; p.activeMoveActions = 0;
     for (int i = 0; i < p.nmoves; i++) p.moves[i].used = false;
     p.abilityState = EffState(); p.abilityState.id = p.ability; p.abilityState.effectOrder = p.ability ? b.effectOrder++ : 0; p.abilityState.instance = b.instanceCounter++;
@@ -259,18 +265,22 @@ after:
 
 // ---------------------------------------------------------------- requests / choices
 void fillMoveRequest(Battle& b, int s) {
-  Side& sd = b.side[s]; sd.reqLocked = sd.reqTrapped = false; sd.reqNMoves = 0; sd.reqLockedMove = M_NONE;
-  int r = b.activeRef(s); if (r < 0) return;
-  bool tr; std::vector<int> slots; MoveId l = M_NONE; getMoveRequestData(b, r, &tr, &slots, &l);
-  sd.reqLocked = l != M_NONE; sd.reqLockedMove = l; sd.reqTrapped = tr;
-  for (int i = 0; i < (int)slots.size() && i < 4; i++) sd.reqSlot[sd.reqNMoves++] = (int8_t)slots[i];
+  Side& sd = b.side[s];
+  for (int p = 0; p < b.nAct; p++) {
+    Side::Req& q = sd.req[p]; q = Side::Req();
+    int r = b.activeRef(s, p); if (r < 0) continue;
+    bool tr; std::vector<int> slots; MoveId l = M_NONE; getMoveRequestData(b, r, &tr, &slots, &l);
+    q.locked = l != M_NONE; q.lockedMove = l; q.trapped = tr;
+    for (int i = 0; i < (int)slots.size() && i < 4; i++) q.slot[q.nMoves++] = (int8_t)slots[i];
+  }
 }
 void makeRequest(Battle& b, ReqState t) {
   b.requestState = t;
-  for (int s = 0; s < 2; s++) { Side& sd = b.side[s]; sd.choiceDone = false; sd.choiceKind = 0; sd.choiceIdx = -1; sd.reqForceSwitch = sd.reqWait = sd.reqMove = false; }
+  for (int s = 0; s < 2; s++) { Side& sd = b.side[s]; sd.choiceDone = false; sd.req[0].force = sd.req[1].force = false; sd.reqForceSwitch = sd.reqWait = sd.reqMove = false; }
   for (int s = 0; s < 2; s++) {
     Side& sd = b.side[s];
-    if (t == RQ_SWITCH) { int r = b.activeRef(s); if (sd.pokemonLeft && r >= 0 && b.M(r).switchFlag) sd.reqForceSwitch = true; else sd.reqWait = true; }
+    if (t == RQ_SWITCH) { bool any = false; if (sd.pokemonLeft) for (int p = 0; p < b.nAct; p++) { const int r = b.activeRef(s, p); sd.req[p].force = r >= 0 && b.M(r).switchFlag; any |= sd.req[p].force; }
+      if (any) sd.reqForceSwitch = true; else sd.reqWait = true; }
     else if (t == RQ_MOVE) {
       if (!sd.pokemonLeft) { sd.reqWait = true; continue; }
       fillMoveRequest(b, s);
@@ -282,38 +292,70 @@ bool Battle::needsChoice(int s) const { return requestState != RQ_NONE && !side[
 bool Battle::choose(int s, const char* str) {
   Side& sd = side[s];
   if (requestState == RQ_NONE || sd.reqWait) return false;
-  int r = activeRef(s);
-  Action a;
+  // Side.clearChoice: forced switches / passes (a split side: only a slot whose own trainer still has a benched mon, sim2.js refillHooks)
+  int passes = 0, forced = 0;
+  if (requestState == RQ_SWITCH) { int out = 0; for (int p = 0; p < nAct; p++) { const int q = activeRef(s, p); if (q >= 0 && M(q).switchFlag) { out++; if (sd.split && benchOf(*this, s, p)) forced++; } }
+    if (!sd.split) forced = std::min(out, benchOf(*this, s, -1)); passes = out - forced; }
+  Action acts[2]; int na = 0; uint8_t used = 0;
+  auto autoPass = [&]() { while (na < nAct) { const int q = activeRef(s, na); if (requestState == RQ_MOVE ? !(q < 0 || M(q).fainted) : (q >= 0 && M(q).switchFlag)) break; acts[na] = Action(); acts[na++].choice = CH_PASS; } };
+  for (const char* at = str; *at;) {
+    while (*at == ' ' || *at == ',') at++;
+    if (!*at) break;
+    const char* end = at; while (*end && *end != ',') end++;
+    char tok[48]; const int tl = std::min<int>((int)(end - at), 47); memcpy(tok, at, tl); tok[tl] = 0; at = end;
+    if (!strncmp(tok, "pass", 4)) {
+      if (na >= nAct) return false; const int q = activeRef(s, na);
+      if (requestState == RQ_SWITCH ? (q >= 0 && M(q).switchFlag && --passes < 0) : (q >= 0 && !M(q).fainted)) return false;
+      acts[na] = Action(); acts[na++].choice = CH_PASS; continue; }
+    autoPass(); if (na >= nAct) return false;
+    Action a; if (!chooseOne(s, na, tok, a, used)) return false;
+    if (requestState == RQ_SWITCH && --forced < 0) return false;
+    acts[na++] = a;
+  }
+  if (requestState == RQ_SWITCH && forced > 0) return false;
+  autoPass(); if (na < nAct) return false;
+  nChoiceAct[s] = (uint8_t)na; for (int i = 0; i < na; i++) choiceAct[s][i] = acts[i];
+  sd.choiceDone = true;
+  bool all = true; for (int k = 0; k < 2; k++) all &= side[k].reqWait || side[k].choiceDone;
+  if (all) commitChoices();
+  return true;
+}
+// one slot's choice: "move N [targetLoc] [mega]" or "switch N" (Side.chooseMove / chooseSwitch)
+bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used) {
+  Side& sd = side[s]; const int r = activeRef(s, pos);
   if (!strncmp(str, "move ", 5)) {
     if (requestState != RQ_MOVE || r < 0) return false;
-    int n = atoi(str + 5) - 1;
+    char* e = nullptr; int n = (int)strtol(str + 5, &e, 10) - 1, loc = 0;
+    while (*e == ' ') e++;
+    if (*e == '-' || *e == '+' || (*e >= '0' && *e <= '9')) { loc = (int)strtol(e, &e, 10); while (*e == ' ') e++; }
+    if (*e) { errors++; unsupported = "mega evolution"; return false; }
     bool tr; std::vector<int> slots; MoveId locked; getMoveRequestData(*this, r, &tr, &slots, &locked);
     if (slots.empty()) { errors++; unsupported = "Struggle"; return false; }
     if (n < 0 || n >= (int)slots.size()) return false;
     Mon& m = M(r);
     MoveId lockedMove = getLockedMove(*this, r);
     a.choice = CH_MOVE; a.pokemon = (int8_t)r;
-    if (lockedMove) { a.move = lockedMove; a.targetLoc = m.lastMoveTargetLoc; }
-    else { int slot = slots[n]; if (slot < 0) return false; if (m.moves[slot].disabled || m.moves[slot].pp <= 0) return false; a.move = m.moves[slot].id; a.targetLoc = 0; }
+    if (lockedMove) { a.move = lockedMove; a.targetLoc = m.lastMoveTargetLoc; if (dbl()) { const EffState* v = getVol(*this, r, (Vid)(VMOVE | lockedMove)); if (v && v->hasTargetLoc && v->targetLoc) a.targetLoc = v->targetLoc; } }
+    else { int slot = slots[n]; if (slot < 0) return false; if (m.moves[slot].disabled || m.moves[slot].pp <= 0) return false; a.move = m.moves[slot].id; a.targetLoc = 0;
+      if (dbl()) { Tgt t = DEX.moves[a.move].target; if (a.move == M_CURSE && !hasType(*this, r, T_GHOST)) t = TG_SELF;   // targetTypeChoices: a target is needed exactly for these
+        const bool needs = t == TG_NORMAL || t == TG_ANY || t == TG_ADJALLY || t == TG_ADJALLYORSELF || t == TG_ADJFOE;
+        if (needs != (loc != 0) || (needs && !validTargetLoc(*this, loc, r, t))) return false; a.targetLoc = (int8_t)loc; } }
     if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks"; return false; }   // the used-moves rule's guard
   } else if (!strncmp(str, "switch ", 7)) {
     int slot = atoi(str + 7) - 1;
-    if (slot < 1 || slot >= sd.n) return false;
+    if (slot < nAct || slot >= sd.n || (used >> slot & 1)) return false;
     int tgt = s * 6 + sd.pokemon[slot];
     if (M(tgt).fainted) return false;
     if (requestState == RQ_MOVE) { bool tr; std::vector<int> slots; MoveId l; getMoveRequestData(*this, r, &tr, &slots, &l); if (tr) return false; }
-    a.choice = requestState == RQ_SWITCH ? CH_INSTASWITCH : CH_SWITCH; a.pokemon = (int8_t)r; a.target = (int8_t)tgt;
+    a.choice = requestState == RQ_SWITCH ? CH_INSTASWITCH : CH_SWITCH; a.pokemon = (int8_t)r; a.target = (int8_t)tgt; used |= (uint8_t)(1u << slot);
   } else return false;
-  choiceAct[s] = a; hasChoiceAct[s] = true; sd.choiceDone = true;
-  bool all = true; for (int k = 0; k < 2; k++) all &= side[k].reqWait || side[k].choiceDone;
-  if (all) commitChoices();
   return true;
 }
 void Battle::commitChoices() {
   Battle& b = *this;
   updateSpeed(b);
   Action oldQ[MAXQ]; int oldN = b.nq; memcpy(oldQ, b.queue, sizeof(Action) * oldN); b.nq = 0;
-  for (int s = 0; s < 2; s++) if (b.hasChoiceAct[s] && b.side[s].choiceDone) { addToQueue(b, b.choiceAct[s]); b.hasChoiceAct[s] = false; }
+  for (int s = 0; s < 2; s++) if (b.side[s].choiceDone) { for (int i = 0; i < b.nChoiceAct[s]; i++) addToQueue(b, b.choiceAct[s][i]); b.nChoiceAct[s] = 0; }
   b.requestState = RQ_NONE; for (int s = 0; s < 2; s++) { b.side[s].choiceDone = false; b.side[s].reqForceSwitch = b.side[s].reqWait = b.side[s].reqMove = false; }
   queueSort(b);
   for (int i = 0; i < oldN; i++) b.queue[b.nq++] = oldQ[i];
@@ -326,7 +368,8 @@ void endTurn(Battle& b) {
   b.turn++;
   b.lastSuccessfulMoveThisTurn = M_NONE;
   for (int s = 0; s < 2; s++) {
-    int r = b.activeRef(s); if (r < 0) { b.side[s].faintedLastTurn = b.side[s].faintedThisTurn; b.side[s].faintedThisTurn = -1; continue; }
+    for (int pos = 0; pos < b.nAct; pos++) {
+    int r = b.activeRef(s, pos); if (r < 0) continue;
     Mon& p = b.M(r);
     p.moveThisTurn = M_NONE; p.newlySwitched = false; p.moveLastTurnResult = p.moveThisTurnResult; p.moveThisTurnResult = TR_UNDEF;
     if (b.turn != 1) { p.usedItemThisTurn = false; p.statsRaisedThisTurn = false; p.statsLoweredThisTurn = false; p.hurtThisTurn = -1; }
@@ -336,8 +379,9 @@ void endTurn(Battle& b) {
     p.trapped = 0; p.maybeTrapped = 0;
     runEvent(b, E_TrapPokemon, r, -1, EffRef(), Relay::undef());
     if (!statusTypeImmune(b, r, "trapped")) runEvent(b, E_MaybeTrapPokemon, r, -1, EffRef(), Relay::undef());
-    if (p.fainted) { b.side[s].faintedLastTurn = b.side[s].faintedThisTurn; b.side[s].faintedThisTurn = -1; continue; }
+    if (p.fainted) continue;
     p.activeTurns++;
+    }
     b.side[s].faintedLastTurn = b.side[s].faintedThisTurn; b.side[s].faintedThisTurn = -1;
   }
   hkLog(b, LG_TURN, -1, b.turn);   // |turn| line
@@ -349,8 +393,7 @@ bool runAction(Battle& b, Action action) {
   if (action.choice == CH_MOVE && action.pokemon >= 0) {
     int t = getTarget(b, action.pokemon, action.move, action.targetLoc, -1); if (t >= 0) b.rnbTgt = b.bid(t);
   }
-  bool held = false; for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q >= 0 && !b.M(q).fainted) held |= b.M(q).rnbHoldBerry; }   // (Bad Dreams' EOT hold: refused)
-  for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q >= 0 && !b.M(q).fainted) b.M(q).rnbHoldBerry = false; }
+  bool held = false; { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { held |= b.M(act[i]).rnbHoldBerry; b.M(act[i]).rnbHoldBerry = false; } }   // (Bad Dreams' EOT hold: refused)
   if (held && action.choice == CH_RESIDUAL) eachEvent(b, E_Update);   // end of turn: the held berries are checked before the residual damage
   // a recoil move holds the berries from the start of its use (the ROM skips its whole move-end item step; Rock Head: no skip)
   if (action.choice == CH_MOVE && action.pokemon >= 0 && DEX.moves[action.move].recoilN && action.move != M_CHLOROBLAST && !hasAbility(b, action.pokemon, A_ROCKHEAD)) holdBerries(b);
@@ -372,8 +415,8 @@ bool runAction(Battle& b, Action action) {
       int target = getTarget(b, action.pokemon, action.move, action.targetLoc, -1);
       if (target < 0) goto epilogue_ret_false;
       if (action.move == M_PURSUIT) {   // beforeTurnCallback: every foe gets the 'pursuit' volatile with this source
-        int f = b.foeActive(action.pokemon);
-        if (f >= 0 && b.M(f).hp > 0 && !b.M(f).fainted) {
+        int fs[2]; const int nf = b.foes(action.pokemon, fs);
+        for (int i = 0; i < nf; i++) { const int f = fs[i];
           addVolatile(b, f, (Vid)(VMOVE | M_PURSUIT), -1, EffRef(), false, false);
           EffState* st = getVol(b, f, (Vid)(VMOVE | M_PURSUIT));
           if (st && st->nSources < 4) st->sources[st->nSources++] = action.pokemon;
@@ -407,18 +450,18 @@ bool runAction(Battle& b, Action action) {
   eachEvent(b, E_Update);
   {
     bool switches[2];
-    for (int s = 0; s < 2; s++) { int r = b.activeRef(s); switches[s] = r >= 0 && b.M(r).switchFlag; }
+    auto flagged = [&](int s) { for (int p = 0; p < b.nAct; p++) { const int r = b.activeRef(s, p); if (r >= 0 && b.M(r).switchFlag) return true; } return false; };
+    for (int s = 0; s < 2; s++) switches[s] = flagged(s);
     for (int s = 0; s < 2; s++) {
-      int r = b.activeRef(s);
-      if (switches[s] && !canSwitch(b, s)) { if (r >= 0) { b.M(r).switchFlag = 0; b.M(r).switchFlagMove = M_NONE; } switches[s] = false; }
-      else if (switches[s]) {
-        Mon& p = b.M(r);
+      if (switches[s] && !canSwitch(b, s)) { for (int k = 0; k < b.nAct; k++) { const int r = b.activeRef(s, k); if (r >= 0) { b.M(r).switchFlag = 0; b.M(r).switchFlagMove = M_NONE; } } switches[s] = false; }
+      else if (switches[s]) for (int k = 0; k < b.nAct; k++) {
+        const int r = b.activeRef(s, k); if (r < 0) continue; Mon& p = b.M(r);
         if (p.hp && p.switchFlag && !p.skipBeforeSwitchOutEventFlag) {
           runEvent(b, E_BeforeSwitchOut, r, -1, EffRef(), Relay::undef());
           p.skipBeforeSwitchOutEventFlag = true;
           faintMessages(b);
           if (b.ended) { b.rnbInResidual = false; return true; }
-          if (p.fainted) switches[s] = p.switchFlag != 0;
+          if (p.fainted) switches[s] = flagged(s);
         }
       }
     }
@@ -431,15 +474,15 @@ bool runAction(Battle& b, Action action) {
   }
 epilogue_ret_false:
   // ---- rnbmod epilogue: S83 inherit after a runSwitch action
-  if (action.choice == CH_RUNSWITCH) for (int s = 0; s < 2; s++) {
-    int q = b.activeRef(s); if (q < 0 || b.M(q).fainted) continue; Mon& m = b.M(q);
+  if (action.choice == CH_RUNSWITCH) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) {
+    const int q = act[i]; Mon& m = b.M(q);
     if (!m.rnbHasInherit) continue; m.rnbHasInherit = false;
     const bool wt = m.rnbInheritWt != b.weather && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING);   // S299
     if ((!wt && (!m.rnbInheritItem || m.item == m.rnbInheritItem)) || !m.hp || m.rnbInheritIdx < 0) continue;
     if (m.rnbInheritIdx >= m.nmoves) continue;
-    Action a = b.rnbInheritActs[s]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;
+    Action a = b.rnbInheritActs[b.bid(q)]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;
     getActionSpeedA(b, a); if (b.nq < MAXQ) b.queue[b.nq++] = a; queueSort(b);
-  }
+  } }
   if (inResidual) b.rnbInResidual = false;
   return false;
 epilogue_ret_true:

@@ -48,6 +48,7 @@ function extras(s, o) {
   if (s.id === 'substitute') o.subHp = s.hp;
   if (['disable', 'twoturnmove'].includes(s.id) && s.move) o.move = s.move;
   if (typeof s.targetLoc === 'number') o.targetLoc = s.targetLoc;
+  if (s.multiplier) o.multiplier = s.multiplier;   // Helping Hand
   if (s.id === 'gem' && s.gemTarget) o.gemTarget = ref(s.gemTarget);
 }
 const tri = v => (v === undefined ? 'undef' : v === null ? null : !!v);
@@ -76,15 +77,18 @@ function monFull(p, dex) {
   };
   return m;
 }
+// two trainers on the AI side: each slot refills from its own trainer's bench (sim2.js refillHooks' battle.__rnbSlotOwnerIsT1)
+const splitOf = side => side.n === 1 && !!side.battle.__rnbSlotOwnerIsT1;
+const slotOwn = p => (p.battle.__rnbSlotOwnerIsT1(p) ? 0 : 1);
 function sideFull(side, dex) {
   const req = side.activeRequest;
   return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
     faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
-    active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
+    active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
     retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2, retalPending: !!side.__rnbRetalPending,
     conds: Object.keys(side.sideConditions).map(id => Object.assign({id}, stateIn(side.sideConditions[id], dex, true))), ejectPend: !!side.__rnbEjectPend,
     reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait), reqMove: !!(req && req.active),
-    mons: side.team.map(set => monFull(side.pokemon.find(p => p.set === set), dex))};
+    split: splitOf(side), mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set), m = monFull(p, dex); if (splitOf(side)) m.slotOwn = slotOwn(p); return m; })};
 }
 const actionOut = (a, dex) => ({choice: a.choice, order: a.order, priority: typeof a.priority === 'number' ? a.priority : null, fractionalPriority: a.fractionalPriority || 0,
   speed: a.speed || 0, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1, move: a.move ? a.move.id : '',
@@ -100,7 +104,7 @@ function toState(b) {
   return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
     weather: b.field.weather || '', weatherState: Object.assign(stateIn(b.field.weatherState, b.dex, true), {hasOrder: 'effectOrder' in b.field.weatherState, hasSlot: 'sourceSlot' in b.field.weatherState}),
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
-    speedOrder: (b.speedOrder || [0, 1]).slice(0, 2),
+    speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
       hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks}};   // hooks: rnbmod's per-battle hooks are in
 }
@@ -124,7 +128,7 @@ function toCompare(b) {
   return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field),
     sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
-      active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
+      active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
       retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2,
       conds: Object.keys(side.sideConditions).map(id => Object.assign(stateCmp(side.sideConditions[id], dex), {id})), ejectPend: !!side.__rnbEjectPend,
       reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait),

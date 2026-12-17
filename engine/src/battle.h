@@ -1,4 +1,4 @@
-// Fast singles battle engine for the Line checker: a C++ port of @pkmn/sim 0.10.11 (gen 8) + the R&B layer (tool/sim/rnbmod.js),
+// Fast battle engine (singles and doubles) for the Line checker: a C++ port of @pkmn/sim 0.10.11 (gen 8) + the R&B layer (tool/sim/rnbmod.js),
 // for the mechanics a fight's capability check accepts. Design: docs/design/fast_engine.md.
 //
 // Rules of the port (they are what keeps parity):
@@ -54,7 +54,7 @@ struct MoveData {
   bool hasSelf = false; Boosts selfBoostsData; int selfChance = -1; uint16_t selfVolatile = 0;   // move.self
   int drainN = 0, drainD = 0, recoilN = 0, recoilD = 0, multihit = 0, multihitMax = 0;
   CondId status = C_NONE; uint16_t volatileStatus = 0; Boosts boosts; bool hasBoosts = false;
-  bool forceSwitch = false, selfSwitch = false, ohko = false, sleepUsable = false, thawsTarget = false, ignoreAbility = false, ignoreEvasion = false;
+  bool tracksTarget = false, forceSwitch = false, selfSwitch = false, ohko = false, sleepUsable = false, thawsTarget = false, ignoreAbility = false, ignoreEvasion = false;
   bool ignoreDefensive = false;   // getDamage: the defender's boosts count 0 (Sacred Sword, Chip Away, Darkest Lariat)
   bool offenseFromTarget = false; int8_t defStatOverride = -1;   // overrideOffensivePokemon 'target' (Foul Play), overrideDefensiveStat (Psyshock: def)
   int8_t willCrit = -1;   // -1 undefined
@@ -148,6 +148,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
+  double multiplier = 0;                                                             // Helping Hand: effectState.multiplier
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
   bool hasTime = false, hasStartTime = false, hasStage = false;
   bool hasCounter = false;                                                           // effectState.counter is set (the stall condition)
@@ -184,6 +185,7 @@ struct Mon {
   CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
   int8_t rnbInheritAct = -1;   // index of the inherited action's data in rnbInheritActs
   bool rnbKnockedOff = false;  // __rnbKnockedOff: lost its item to Knock Off this battle (rnbmod S140; Trick / Switcheroo / Magician read it)
+  int8_t slotOwn = -1;         // Side.split: the active slot this mon's trainer fills
   bool unported = false;       // its ability, item or a move's choice rule is not ported (checker_run.js monsBad): it cannot come in here
   bool rnbEjectIn = false;     // __rnbEjectIn: coming in for a mon its Eject Button sent out (S221: the rocks / spikes hit the last battler instead)
   bool rnbPivotFaint = false;  // __rnbPivotFaint: a U-turn user that fainted after its hit (rnbmod S120: replaced at once)
@@ -194,7 +196,8 @@ struct Mon {
 struct Side {
   Mon team[6]; uint8_t n = 0;
   int8_t pokemon[6] = {0, 1, 2, 3, 4, 5};   // side.pokemon order: position -> team index
-  int8_t active = -1;                       // team index of side.active[0]
+  int8_t active[2] = {-1, -1};              // team index of side.active[slot] (singles: slot 0 only)
+  bool split = false;                       // each slot refills only from its own trainer's bench (Mon.slotOwn): sim2.js refillHooks / tag battles
   int32_t pokemonLeft = 0, totalFainted = 0;
   int8_t faintedLastTurn = -1, faintedThisTurn = -1;
   EffState cond[MAXSC]; uint8_t ncond = 0;  // side.sideConditions, in the order they were set (id = VMOVE | move)
@@ -204,9 +207,9 @@ struct Side {
   // request
   bool reqForceSwitch = false, reqWait = false, reqMove = false;
   // the move request as made (getMoveRequestData at makeRequest): request.moves = slot indices (-1 = a locked move outside the slots)
-  bool reqLocked = false, reqTrapped = false; uint8_t reqNMoves = 0; int8_t reqSlot[4] = {-1, -1, -1, -1}; MoveId reqLockedMove = M_NONE;
+  struct Req { bool locked = false, trapped = false, force = false; uint8_t nMoves = 0; int8_t slot[4] = {-1, -1, -1, -1}; MoveId lockedMove = M_NONE; } req[2];   // per active slot (force: request.forceSwitch[slot])
   // choice
-  bool choiceDone = false; int8_t choiceKind = 0; int8_t choiceIdx = -1;   // 1 move (slot index in request.moves), 2 switch (position)
+  bool choiceDone = false;
 };
 struct SideChoice;
 enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS };
@@ -233,7 +236,7 @@ struct ActiveMove {
   int8_t hitTargets = -1;
   EffRef typeChangerBoosted;     // move.typeChangerBoosted (Refrigerate & co: the ability that changed the type)
   bool hasAuraBreak = false;     // move.hasAuraBreak (Aura Break's onAnyTryPrimaryHit; read only by the auras)
-  int8_t knockPend[4] = {-1, -1, -1, -1}; uint8_t nKnockPend = 0;   // rnbmod move.__rnbKnockPending (Knock Off: targets whose item goes after the hit)
+  int8_t rnbFirstTgt = -1; int8_t knockPend[4] = {-1, -1, -1, -1}; uint8_t nKnockPend = 0;   // rnbmod move.__rnbKnockPending (Knock Off: targets whose item goes after the hit)
   // per-target move hit data (getMoveHitData), by mon ref
   bool crit[12] = {}; int8_t typeMod[12] = {};
   // R&B per-move bookkeeping
@@ -253,8 +256,10 @@ struct Battle {
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;
   MoveId lastSuccessfulMoveThisTurn = M_NONE;
-  int8_t speedOrder[2] = {0, 1};   // speedOrder (field position values, runSwitch)
+  int8_t nAct = 1;                 // active mons per side: 1 singles, 2 doubles (activePerHalf)
+  int8_t speedOrder[4] = {0, 1, 2, 3};   // speedOrder (field position values, runSwitch)
   // R&B battle state
+  uint8_t rnbDying = 0;            // __rnbSpreadDying: battler ids this spread move has KO'd so far (one bit each)
   int32_t rnbTgt = -1;             // __rnbTgt (gBattlerTarget), battler id or -1 (undefined)
   bool rnbPursuitIntercept = false;   // __rnbPursuitIntercept: an intercepting Pursuit is running (pursuit's onBeforeSwitchOut; no Life Orb recoil)
   bool rnbHooks = false;           // __rnbHooks: rnbmod's per-battle action hooks are in (installActionHooks, at the battle's first runAction;
@@ -266,10 +271,10 @@ struct Battle {
   bool rnbHazardOwn = false;       // __rnbHazardOwn (rnbmod S144), during a runMove
   int32_t rnbResidualTurn = -1;    // __rnbResidualTurn
   bool rnbDeferFaint = false, rnbResidual = false, rnbInResidual = false;
-  int16_t rnbEOTRank[2] = {9, 9}; bool rnbHasEOTRank = false;
+  int16_t rnbEOTRank[4] = {9, 9, 9, 9}; bool rnbHasEOTRank = false;
   int8_t rnbSwitchSrcMove = 0;     // __rnbSwitchSrc set (a move with selfSwitch)
-  Action rnbInheritActs[2];        // S83 inherited pending actions (per side)
-  Action choiceAct[2]; bool hasChoiceAct[2] = {false, false};   // side.choice.actions (one per side in singles)
+  Action rnbInheritActs[4];        // S83 inherited pending actions (per battler id)
+  Action choiceAct[2][2]; uint8_t nChoiceAct[2] = {0, 0};   // side.choice.actions
   // battle.log facts read by rnbmod movedFirstLast (1 = p1 'you', 2 = p2 'ai', 0 = none): first |move| side since the last |turn|,
   // first |move| or |switch| side since the last |turn|, the same for the previous turn, number of |turn| lines (saturates at 2)
   int8_t mflCur = 0, mflCurAny = 0, mflPrevAny = 0; uint8_t mflTurns = 0;
@@ -290,7 +295,8 @@ struct Battle {
   int32_t errors = 0; const char* unsupported = nullptr;
 
   // ------------------------------------------------ API
-  bool choose(int s, const char* choiceStr);   // "move N" / "switch N" / "default"
+  bool choose(int s, const char* choiceStr);   // per active slot, comma-separated: "move N [targetLoc]" / "switch N" / "pass"
+  bool chooseOne(int s, int pos, const char* str, Action& out, uint8_t& used);
   void commitChoices();
   bool needsChoice(int s) const;
   // ------------------------------------------------ helpers
@@ -298,10 +304,18 @@ struct Battle {
   const Mon& M(int ref) const { return side[ref / 6].team[ref % 6]; }
   int ref(int s, int teamIdx) const { return s * 6 + teamIdx; }
   int sideOf(int r) const { return r / 6; }
-  int activeRef(int s) const { return side[s].active < 0 ? -1 : s * 6 + side[s].active; }
-  int foeActive(int r) const { return activeRef(1 - r / 6); }
+  bool dbl() const { return nAct > 1; }
+  int activeRef(int s, int pos = 0) const { return side[s].active[pos] < 0 ? -1 : s * 6 + side[s].active[pos]; }
+  // getAllActive(includeFainted): p1a, p1b, p2a, p2b
+  int allActive(int* out, bool includeFainted = false) const { int n = 0; for (int s = 0; s < 2; s++) for (int p = 0; p < nAct; p++) { const int r = activeRef(s, p); if (r >= 0 && (includeFainted || !M(r).fainted)) out[n++] = r; } return n; }
+  // allActive in battler-id order (p1a, p2a, p1b, p2b)
+  int allByBid(int* out, bool includeFainted = false) const { int n = 0; for (int p = 0; p < nAct; p++) for (int s = 0; s < 2; s++) { const int r = activeRef(s, p); if (r >= 0 && (includeFainted || !M(r).fainted)) out[n++] = r; } return n; }
+  int alliesAndSelf(int s, int* out, bool all = false) const { int n = 0; for (int p = 0; p < nAct; p++) { const int r = activeRef(s, p); if (r >= 0 && (all || M(r).hp)) out[n++] = r; } return n; }   // side.allies(all)
+  int foes(int r, int* out, bool all = false) const { return alliesAndSelf(1 - r / 6, out, all); }   // pokemon.foes(all)
+  int partner(int r) const { if (nAct < 2) return -1; const int p = activeRef(r / 6, 1 - M(r).position); return p == r ? -1 : p; }   // the mon in the other slot of its side (fainted too)
+  bool anyFoe(int r) const { int f[2]; return foes(r, f) > 0; }
   int bid(int r) const { return r < 0 ? -1 : (r / 6 == 0 ? 0 : 1) + 2 * M(r).position; }   // ROM battler id (singles: p1 0, p2 1)
-  int monAtBid(int b) const { int s = b & 1; int pos = b >> 1; if (pos != 0) return -1; return activeRef(s); }
+  int monAtBid(int b) const { const int pos = b >> 1; return b < 0 || pos >= nAct ? -1 : activeRef(b & 1, pos); }
   void trace1(const std::string& s) { if (trace) { *trace += s; *trace += '\n'; } }
 
   // dice (prove.js PRNG.random / randomChance semantics)

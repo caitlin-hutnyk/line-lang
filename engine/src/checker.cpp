@@ -118,7 +118,8 @@ enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER
 constexpr int Q_OFF = H_SIZE, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
        S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_NCOND, S_CONDS,
-       C_SIZE = 5, S_SIZE = S_CONDS + MAXSC * C_SIZE };   // a side condition: id, effectOrder, duration (-1 none), sourceSlot (-1 none), layers
+       C_SIZE = 5, S_ACTIVE2 = S_CONDS + MAXSC * C_SIZE, S_REQ_FORCE, S_REQ2_FORCE, S_REQ2,   // the second slot (doubles): its request, laid out as S_REQ .. S_REQ_LOCKEDMOVE (its own S_REQ is unused)
+       S_SIZE = S_REQ2 + (S_REQ_LOCKEDMOVE - S_REQ) + 1 };   // a side condition: id, effectOrder, duration (-1 none), sourceSlot (-1 none), layers
 constexpr int SIDE_OFF = Q_OFF + MAXQ * Q_SZ;
 enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTER, V_BOUND, V_TOTAL, V_SOURCE, V_HITS, V_CHITS, V_SUBHP, V_MOVE, V_LOC, V_SIZE };
 enum { M_SPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
@@ -154,16 +155,15 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; int32_t* o = v + SIDE_OFF + s * S_SIZE;
-    o[S_N] = sd.n; o[S_ACTIVE] = sd.active; for (int i = 0; i < 6; i++) o[S_ORDER + i] = i < sd.n ? sd.pokemon[i] : -1;
+    o[S_N] = sd.n; o[S_ACTIVE] = sd.active[0]; o[S_ACTIVE2] = b.dbl() ? sd.active[1] : -2; o[S_REQ_FORCE] = sd.req[0].force; o[S_REQ2_FORCE] = sd.req[1].force; for (int i = 0; i < 6; i++) o[S_ORDER + i] = i < sd.n ? sd.pokemon[i] : -1;
     o[S_LEFT] = sd.pokemonLeft; o[S_FAINTED_THIS] = sd.faintedThisTurn; o[S_FAINTED_LAST] = sd.faintedLastTurn; o[S_RETAL] = sd.retalTimer;
     o[S_REQ] = b.requestState == RQ_NONE ? 0 : sd.reqWait ? 3 : sd.reqForceSwitch ? 2 : sd.reqMove ? 1 : 0;
-    o[S_REQ_LOCKED] = sd.reqLocked; o[S_REQ_N] = sd.reqNMoves; o[S_REQ_LOCKEDMOVE] = sd.reqLockedMove;
-    int r = b.activeRef(s);
-    for (int i = 0; i < 4; i++) { o[S_REQ_SLOT + i] = sd.reqSlot[i];
-      int k = sd.reqSlot[i]; o[S_REQ_DIS + i] = (r >= 0 && i < sd.reqNMoves && k >= 0) ? (b.M(r).moves[k].disabled || b.M(r).moves[k].pp <= 0) : 0; }
+    for (int pos = 0; pos < b.nAct; pos++) { int32_t* w = pos ? o + S_REQ2 - S_REQ : o; const Side::Req& rq = sd.req[pos]; const int r = b.activeRef(s, pos);
+      w[S_REQ_LOCKED] = rq.locked; w[S_REQ_N] = rq.nMoves; w[S_REQ_LOCKEDMOVE] = rq.lockedMove; w[S_REQ_TRAPPED] = rq.trapped;
+      w[S_REQ_MAYBETRAPPED] = (r >= 0 && !rq.locked && canSwitch(b, s) > 0 && b.M(r).trapped != 1 && b.M(r).maybeTrapped) ? 1 : 0;
+      for (int i = 0; i < 4; i++) { const int k = rq.slot[i]; w[S_REQ_SLOT + i] = k;
+        w[S_REQ_DIS + i] = (r >= 0 && i < rq.nMoves && k >= 0) ? (b.M(r).moves[k].disabled || b.M(r).moves[k].pp <= 0) : 0; } }
     o[S_NCOND] = sd.ncond; for (int i = 0; i < sd.ncond; i++) { const EffState& c = sd.cond[i]; int32_t* q = o + S_CONDS + i * C_SIZE; q[0] = c.id; q[1] = c.effectOrder; q[2] = c.duration; q[3] = c.sourceSlot; q[4] = c.layers; }
-    o[S_REQ_TRAPPED] = sd.reqTrapped;
-    o[S_REQ_MAYBETRAPPED] = (r >= 0 && !sd.reqLocked && canSwitch(b, s) > 0 && b.M(r).trapped != 1 && b.M(r).maybeTrapped) ? 1 : 0;
     for (int i = 0; i < 6; i++) {
       int32_t m[M_SIZE]; std::memset(m, 0, sizeof m); if (i >= sd.n) m[M_SPECIES] = -1; else writeMon(b, s, i, m);
       const int slot = s * 6 + i; int32_t* lm = last + MON_OFF + slot * M_SIZE; int d = 0;
@@ -225,7 +225,7 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   set("H_TURN", H_TURN); set("H_MIDTURN", H_MIDTURN); set("H_ENDED", H_ENDED); set("H_WINNER", H_WINNER); set("H_REQSTATE", H_REQSTATE); set("H_MFL", H_MFL); set("H_NQ", H_NQ);
   set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
   set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC);
-  set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
+  set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ACTIVE2", S_ACTIVE2); set("S_REQ2", S_REQ2); set("S_REQ_FORCE", S_REQ_FORCE); set("S_REQ2_FORCE", S_REQ2_FORCE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);
   set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE);
   set("V_ID", V_ID); set("V_ORDER", V_ORDER); set("V_DUR", V_DUR); set("V_SLOT", V_SLOT); set("V_FLAGS", V_FLAGS); set("V_TIME", V_TIME); set("V_START", V_START);

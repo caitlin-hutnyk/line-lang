@@ -71,7 +71,7 @@ bool loadDex(const std::string& path, std::string* err) {
     if (!m["volatileStatus"].str_or("").empty()) { std::string v = m["volatileStatus"].str_or(""); int c = indexIn(DEX.condIds, v); md.volatileStatus = c ? (Vid)c : (Vid)(VMOVE | indexIn(DEX.moveIds, v)); }
     if (m["boosts"].kind == json::Value::Obj) { md.hasBoosts = true; md.boosts = boostsOf(m["boosts"]); }
     md.forceSwitch = m["forceSwitch"].truthy(); md.selfSwitch = m["selfSwitch"].truthy(); md.ohko = m["ohko"].truthy(); md.sleepUsable = m["sleepUsable"].truthy();
-    md.thawsTarget = m["thawsTarget"].truthy(); md.ignoreAbility = m["ignoreAbility"].truthy(); md.ignoreEvasion = m["ignoreEvasion"].truthy();
+    md.tracksTarget = m["tracksTarget"].truthy();     md.thawsTarget = m["thawsTarget"].truthy(); md.ignoreAbility = m["ignoreAbility"].truthy(); md.ignoreEvasion = m["ignoreEvasion"].truthy();
     md.ignoreDefensive = m["ignoreDefensive"].truthy(); md.breaksProtect = m["breaksProtect"].truthy();
     for (size_t i = 0; i < m["subCallbacks"].size(); i++) md.subCbNames.push_back(m["subCallbacks"][i].str_or(""));
     if (m["self"].kind == json::Value::Obj && m["self"]["sideCondition"].truthy()) md.unmodelledData = true;   // self.sideCondition (Baddy Bad, Glitzy Glow)

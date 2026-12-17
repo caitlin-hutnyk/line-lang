@@ -40,6 +40,7 @@ static void stateIn(EffState& s, const Value& v) {
   if (v.has("move")) s.move = (MoveId)std::max(0, idx(DEX.moveIds, v["move"].str_or("")));
   if (v.has("targetLoc")) { s.targetLoc = (int8_t)v["targetLoc"].int_or(0); s.hasTargetLoc = true; }
   s.layers = (int16_t)v["layers"].int_or(0);
+  if (v.has("multiplier")) s.multiplier = v["multiplier"].num_or(0);
   if (v.has("gemTarget")) s.gemTarget = (int8_t)v["gemTarget"].int_or(-1);
   { const Value& rt = v["rnbTypes"]; if (rt.kind == Value::Arr) { s.hasRnbTypes = true; s.rnbNTypes = 0; for (size_t i = 0; i < rt.size() && i < 2; i++) s.rnbTypes[s.rnbNTypes++] = (uint8_t)DEX.typeIndex(rt[i].str_or("")); } }
   s.lastDamageSource = (int8_t)v["lastDamageSource"].int_or(-1);
@@ -62,6 +63,7 @@ static Value stateOut(const EffState& s, bool withOrder) {
   if (s.move) o.set("move", Value::str(nameOf(DEX.moveIds, s.move)));
   if (s.hasTargetLoc) o.set("targetLoc", Value::num(s.targetLoc));
   if (s.layers) o.set("layers", Value::num(s.layers));
+  if (s.multiplier) o.set("multiplier", Value::num(s.multiplier));
   if (s.gemTarget >= 0) o.set("gemTarget", Value::num(s.gemTarget));
   if (s.nSources) { Value a = Value::arr(); for (int i = 0; i < s.nSources; i++) a.push(Value::num(s.sources[i])); o.set("sources", a); }
   return o;
@@ -81,7 +83,8 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
     const Value& sv = v["sides"][s]; Side& sd = b.side[s];
     sd.pokemonLeft = sv["pokemonLeft"].int_or(0); sd.totalFainted = sv["totalFainted"].int_or(0);
     sd.faintedLastTurn = (int8_t)sv["faintedLastTurn"].int_or(-1); sd.faintedThisTurn = (int8_t)sv["faintedThisTurn"].int_or(-1);
-    sd.active = (int8_t)sv["active"].int_or(-1);
+    for (size_t k = 0; k < sv["active"].size() && k < 2; k++) sd.active[k] = (int8_t)sv["active"][k].int_or(-1);
+    b.nAct = std::max(b.nAct, (int8_t)std::min<size_t>(2, sv["active"].size())); sd.split = sv["split"].truthy();
     sd.retalTimer = sv["retalTimer"].kind == Value::Num ? (int16_t)sv["retalTimer"].n : -128; sd.retal2 = sv["retal2"].truthy(); sd.retalPending = sv["retalPending"].truthy();
     sd.reqForceSwitch = sv["reqForceSwitch"].truthy(); sd.reqWait = sv["reqWait"].truthy(); sd.reqMove = sv["reqMove"].truthy();
     sd.rnbEjectPend = sv["ejectPend"].truthy();
@@ -90,7 +93,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
     const Value& mons = sv["mons"];
     if (mons.size() > 6) { if (err) *err += "more than 6 mons on a side; "; return false; }   // team[6] / pokemon[6]: never write past them
     sd.n = (uint8_t)mons.size();
-    if (sd.active < -1 || sd.active >= sd.n) { if (err) *err += "active mon out of range; "; return false; }
+    if (sd.active[0] < -1 || sd.active[0] >= sd.n || sd.active[1] < -1 || sd.active[1] >= sd.n) { if (err) *err += "active mon out of range; "; return false; }
     for (int i = 0; i < sd.n; i++) { const int o = sv["order"][i].int_or(i); if (o < 0 || o >= sd.n) { if (err) *err += "side order out of range; "; return false; } sd.pokemon[i] = (int8_t)o; }
     for (int i = 0; i < sd.n; i++) {
       const Value& m = mons[i]; Mon& p = sd.team[i];
@@ -102,7 +105,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       for (int k = 0; k < 5; k++) p.stats[k] = (int16_t)m["stats"][k].int_or(0);
       p.ntypes = (uint8_t)std::min<size_t>(2, m["types"].size()); for (int k = 0; k < p.ntypes; k++) p.types[k] = (uint8_t)std::max(0, idx(DEX.typeIds, m["types"][k].str_or("")));
       p.hpType = (uint8_t)std::max(0, idx(DEX.typeIds, m["hpType"].str_or(""))); p.weighthg = (int16_t)m["weighthg"].int_or(1);
-      p.unported = m["unported"].truthy();
+      p.unported = m["unported"].truthy(); p.slotOwn = (int8_t)m["slotOwn"].int_or(-1);
       p.ability = (AbilityId)need(idx(DEX.abilityIds, m["ability"].str_or("")), "ability", m["ability"].str_or(""));
       p.baseAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, m["baseAbility"].str_or(m["ability"].str_or(""))));
       p.item = (ItemId)need(idx(DEX.itemIds, m["item"].str_or("")), "item", m["item"].str_or("")); p.lastItem = (ItemId)std::max(0, idx(DEX.itemIds, m["lastItem"].str_or("")));
@@ -155,7 +158,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
   b.rnbResidualTurn = rb["residualTurn"].kind == Value::Num ? (int32_t)rb["residualTurn"].n : -1;
   b.rnbHpDealt = rb["hpDealt"].int_or(0);
   b.rnbLastDealt = rb["lastDealt"].int_or(0); b.rnbHasLastDealt = rb["lastDealt"].kind == Value::Num;
-  b.speedOrder[0] = (int8_t)v["speedOrder"][0].int_or(0); b.speedOrder[1] = (int8_t)v["speedOrder"][1].int_or(1);
+  for (int i = 0; i < 4; i++) b.speedOrder[i] = (int8_t)v["speedOrder"][i].int_or(i);
   return !err || err->empty();
 }
 Value stateToJson(const Battle& b, bool withOrder) {
@@ -170,7 +173,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
     const Side& sd = b.side[s]; Value so = Value::obj();
     so.set("pokemonLeft", Value::num(sd.pokemonLeft)); so.set("totalFainted", Value::num(sd.totalFainted));
     so.set("faintedLastTurn", Value::num(sd.faintedLastTurn)); so.set("faintedThisTurn", Value::num(sd.faintedThisTurn));
-    so.set("active", Value::num(sd.active));
+    { Value a = Value::arr(); for (int k = 0; k < b.nAct; k++) a.push(Value::num(sd.active[k])); so.set("active", a); }
     Value ord = Value::arr(); for (int i = 0; i < sd.n; i++) ord.push(Value::num(sd.pokemon[i])); so.set("order", ord);
     so.set("retalTimer", sd.retalTimer == -128 ? Value::null() : Value::num(sd.retalTimer)); so.set("retal2", Value::boolean(sd.retal2));
     so.set("reqForceSwitch", Value::boolean(sd.reqForceSwitch)); so.set("reqWait", Value::boolean(sd.reqWait));

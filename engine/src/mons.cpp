@@ -40,7 +40,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   return sp;
 }
 int getActionSpeed(Battle& b, int r) { int sp = getStatSpe(b, r); return (int)(((uint32_t)sp) % 8192); }
-void updateSpeed(Battle& b) { for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r >= 0 && !b.M(r).fainted) b.M(r).speed = getActionSpeed(b, r); } }
+void updateSpeed(Battle& b) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) b.M(act[i]).speed = getActionSpeed(b, act[i]); }
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser) {
   (void)statUser;
   static const double T[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4};
@@ -307,16 +307,18 @@ bool removeVolatile(Battle& b, int r, Vid v) {
 // - romProtectUses: a Protect-family use whose volatile never landed resets the count (the AI reads it as aiProtectCount).
 // Returns whether the state changed.
 bool romAiDecision(Battle& b, const uint8_t* romEff) {
-  int ai = b.activeRef(1); if (ai < 0) return false;
-  Mon& me = b.M(ai); bool changed = false;
+  bool changed = false;
+  for (int pos = 0; pos < b.nAct; pos++) {
+  int ai = b.activeRef(1, pos); if (ai < 0) continue;
+  Mon& me = b.M(ai);
   auto bump = [&](int r, int n) {
     Mon& p = b.M(r);
     if (!n || p.status != C_TOX || hasAbility(b, r, A_MAGICGUARD) || hasAbility(b, r, A_POISONHEAL)) return;
     int st = std::min(15, (p.statusState.hasStage ? (int)p.statusState.stage : 0) + n);
     if (!p.statusState.hasStage || p.statusState.stage != st) { p.statusState.stage = (int16_t)st; p.statusState.hasStage = true; changed = true; } };
   if (romEff && me.isActive && !me.fainted && me.hp > 0) {
-    int f = b.activeRef(0), nAi = 0;
-    if (f >= 0 && !b.M(f).fainted && b.M(f).hp > 0) {
+    int nAi = 0;
+    for (int fp = 0; fp < b.nAct; fp++) { const int f = b.activeRef(0, fp); if (f < 0 || b.M(f).fainted || b.M(f).hp <= 0) continue;
       const Mon& d = b.M(f);
       bool defrost = false; for (int k = 0; k < d.nmoves; k++) if (DEX.moves[d.moves[k].id].flags & F_DEFROST) defrost = true;
       // (Truant's loafing volatile is the ability's own condition: Truant is refused, capcore.js CORE)
@@ -326,12 +328,13 @@ bool romAiDecision(Battle& b, const uint8_t* romEff) {
         uint8_t e = romEff[ms.id];
         if (e == 1) { if (me.hp != 1) nAi++; }
         else if (e == 2) { if (!incap) nAi++; }
-        else if (e == 3) bump(f, 1);
+        else if (e == 3 && !b.dbl()) bump(f, 1);
       }
     }
     bump(ai, nAi);
   }
   if (me.rnbProtTry) { me.rnbProtUses = 0; me.rnbProtTry = false; changed = true; }
+  }
   return changed;
 }
 void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
@@ -355,7 +358,7 @@ static bool isHPBerry(ItemId it) { switch (it) { case I_SITRUSBERRY: case I_ORAN
   case I_IAPAPABERRY: case I_LIECHIBERRY: case I_GANLONBERRY: case I_SALACBERRY: case I_PETAYABERRY: case I_APICOTBERRY: case I_STARFBERRY: case I_LANSATBERRY: case I_MICLEBERRY:
   case I_CUSTAPBERRY: case I_ENIGMABERRY: return true; default: return false; } }
 bool itemHasCb(ItemId it, const char* cb) { for (auto& s : DEX.items[it].cbNames) if (s == cb) return true; return false; }
-void holdBerries(Battle& b) { for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q >= 0 && !b.M(q).fainted) b.M(q).rnbHoldBerry = true; } }
+void holdBerries(Battle& b) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) b.M(act[i]).rnbHoldBerry = true; }
 bool eatItem(Battle& b, int r, bool force, int source, EffRef srcEff) {
   Mon& m = b.M(r);
   if (m.rnbHoldBerry && !force && !(b.activePokemon >= 0 && b.activePokemon != r && m.rnbMoveHitTurn == b.turn && isHPBerry(m.item)) &&
@@ -559,11 +562,18 @@ bool checkMoveMakesContact(Battle& b, uint64_t flags, int attacker, int defender
 }
 // ---------------------------------------------------------------- positions / requests
 int getLocOf(const Battle& b, int user, int target) { int pos = b.M(target).position + 1; return (user / 6) == (target / 6) ? -pos : pos; }
-int getAtLoc(const Battle& b, int user, int loc) { int s = loc < 0 ? user / 6 : 1 - user / 6; int a = std::abs(loc); if (a != 1) return -1; return b.activeRef(s); }
+int getAtLoc(const Battle& b, int user, int loc) { int s = loc < 0 ? user / 6 : 1 - user / 6; int a = std::abs(loc); if (a < 1 || a > b.nAct) return -1; return b.activeRef(s, a - 1); }
 bool isAdjacent(const Battle& b, int a, int c) { (void)b; (void)a; (void)c; return true; }
 int canSwitch(const Battle& b, int s) {
-  const Side& sd = b.side[s]; if (!sd.pokemonLeft) return 0; int n = 0;
-  for (int i = 1; i < sd.n; i++) if (!sd.team[sd.pokemon[i]].fainted) n++;
+  const Side& sd = b.side[s]; if (!sd.pokemonLeft) return 0;
+  if (!b.dbl() || !sd.split) return benchOf(b, s, -1);
+  // two trainers (sim2.js refillHooks): only the slots that must refill and whose own trainer still has a benched mon; with none flagged, every slot's bench
+  int n = 0; bool flagged = false; for (int p = 0; p < b.nAct; p++) { const int r = b.activeRef(s, p); if (r >= 0 && (b.M(r).switchFlag || b.M(r).fainted)) { flagged = true; n += benchOf(b, s, p); } }
+  return flagged ? n : benchOf(b, s, -1);
+}
+int benchOf(const Battle& b, int s, int slot) {
+  const Side& sd = b.side[s]; int n = 0;
+  for (int i = b.nAct; i < sd.n; i++) { const Mon& m = sd.team[sd.pokemon[i]]; if (!m.fainted && (slot < 0 || m.slotOwn == slot)) n++; }
   return n;
 }
 MoveId getLockedMove(Battle& b, int r) {

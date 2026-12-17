@@ -211,15 +211,16 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   if (switchIn) { EffState* s = h.stKind == 0 ? nullptr : (h.stKind == 2 || h.stKind >= 5 ? &h.tmp : stateOf(b, h.holder, h.eff)); h.effectOrder = s ? s->effectOrder : 0; }
   if (h.holder >= 0) {
     h.speed = holderSpeed(b, h.holder);
-    if (switchIn) { int fpv = (h.holder / 6) * 2 + b.M(h.holder).position; int idx = -1; for (int i = 0; i < 2; i++) if (b.speedOrder[i] == fpv) idx = i; h.speed -= idx / 2.0; }
+    if (switchIn) { const int fpv = b.bid(h.holder); int idx = -1; for (int i = 0; i < 2 * b.nAct; i++) if (b.speedOrder[i] == fpv) idx = i; h.speed -= idx / (b.nAct * 2.0); }
   }
 }
+constexpr int HCAP = 48;
 struct HList {   // fixed capacity, uninitialized storage (RH is trivially copyable): no per-event construction or allocation
-  alignas(RH) unsigned char raw[24 * sizeof(RH)]; int n = 0;
+  alignas(RH) unsigned char raw[HCAP * sizeof(RH)]; int n = 0;
   RH* h() { return reinterpret_cast<RH*>(raw); }
-  void push_back(const RH& x) { if (n < 24) memcpy((void*)&h()[n++], &x, sizeof(RH)); }
+  void push_back(const RH& x) { if (n < HCAP) memcpy((void*)&h()[n++], &x, sizeof(RH)); }
   RH* data() { return h(); } int size() const { return n; } RH* begin() { return h(); } RH* end() { return h() + n; } RH& operator[](int i) { return h()[i]; }
-  void insertFront(const RH& x) { if (n < 24) { memmove((void*)&h()[1], (void*)&h()[0], n * sizeof(RH)); memcpy((void*)&h()[0], &x, sizeof(RH)); n++; } } };
+  void insertFront(const RH& x) { if (n < HCAP) { memmove((void*)&h()[1], (void*)&h()[0], n * sizeof(RH)); memcpy((void*)&h()[0], &x, sizeof(RH)); n++; } } };
 // findPokemonEventHandlers(pokemon, callbackName, getKey='duration' when dur)
 static void findPokemonHandlers0(Battle& b, int r, Ev ev, Pre pre, bool dur, HList& out);
 static inline void findPokemonHandlers(Battle& b, int r, Ev ev, Pre pre, bool dur, HList& out) {   // (most calls end here: no effect handles it)
@@ -271,8 +272,8 @@ static void findEventHandlers(Battle& b, int target, Ev ev, int source, HList& o
       findPokemonHandlers(b, target, ev, PRE_ON, false, out);
       if (prefixed(ev)) {
         int s = target / 6;
-        int al = b.activeRef(s); if (al >= 0 && b.M(al).hp > 0 && !b.M(al).fainted) { findPokemonHandlers(b, al, ev, PRE_ALLY, false, out); findPokemonHandlers(b, al, ev, PRE_ANY, false, out); }
-        int fo = b.activeRef(1 - s); if (fo >= 0 && b.M(fo).hp > 0 && !b.M(fo).fainted) { findPokemonHandlers(b, fo, ev, PRE_FOE, false, out); findPokemonHandlers(b, fo, ev, PRE_ANY, false, out); }
+        for (int p = 0; p < b.nAct; p++) { const int al = b.activeRef(s, p); if (al >= 0 && b.M(al).hp > 0 && !b.M(al).fainted) { findPokemonHandlers(b, al, ev, PRE_ALLY, false, out); findPokemonHandlers(b, al, ev, PRE_ANY, false, out); } }
+        for (int p = 0; p < b.nAct; p++) { const int fo = b.activeRef(1 - s, p); if (fo >= 0 && b.M(fo).hp > 0 && !b.M(fo).fainted) { findPokemonHandlers(b, fo, ev, PRE_FOE, false, out); findPokemonHandlers(b, fo, ev, PRE_ANY, false, out); } }
       }
     }
   }
@@ -381,12 +382,11 @@ double numEvent(Battle& b, Ev e, int target, int source, EffRef srcEff, double v
   return r.k == Relay::NUM ? r.n : (r.truthy() ? v : 0);
 }
 void eachEvent(Battle& b, Ev ev) {
-  int act[2], n = 0;
-  for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r >= 0 && !b.M(r).fainted) act[n++] = r; }
+  int act[4]; const int n = b.allActive(act);
   EffRef eff = b.effect;
   if (ev == E_Weather && b.rnbHasEOTRank && b.rnbResidualTurn == b.turn) {   // rnbmod S234b: the end-of-turn order, until a side has nobody left
-    auto rk = [&](int r) { const int i = b.bid(r); return i >= 0 && i < 2 ? (int)b.rnbEOTRank[i] : 9; };
-    if (n == 2 && rk(act[1]) < rk(act[0])) std::swap(act[0], act[1]);
+    auto rk = [&](int r) { const int i = b.bid(r); return i >= 0 && i < 4 ? (int)b.rnbEOTRank[i] : 9; };
+    std::stable_sort(act, act + n, [&](int x, int y) { return rk(x) < rk(y); });
     for (int i = 0; i < n; i++) { bool out = false; for (int s = 0; s < 2; s++) { bool all = true; for (int k = 0; k < b.side[s].n; k++) all &= b.side[s].team[k].hp <= 0 || b.side[s].team[k].fainted; out |= all; }
       if (out) break; runEvent(b, ev, act[i], -1, eff, Relay::undef()); }
     eachEvent(b, E_Update); return;
@@ -416,8 +416,8 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt);
 // the 'rnbic5'..'rnbic17' volatiles (in that order: addVolatile, so effectOrder advances as on JS), and loses them after (no End event)
 void fieldEvent(Battle& b, Ev ev, const int* targets, int nt) {
   static const CondId ICK[7] = {C_RNBIC5, C_RNBIC7, C_RNBIC9, C_RNBIC11, C_RNBIC13, C_RNBIC15, C_RNBIC17};
-  int on[2]; int non = 0;
-  if (ev == E_Residual) for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r < 0) continue; Mon& m = b.M(r);
+  int on[4]; int non = 0; int act[4]; const int nact = ev == E_Residual ? b.allActive(act) : 0;
+  for (int i = 0; i < nact; i++) { const int r = act[i]; Mon& m = b.M(r);
     if (m.fainted || m.hp <= 0 || m.item != I_BLACKSLUDGE || hasType(b, r, T_POISON)) continue;
     on[non++] = r; for (CondId k : ICK) addVolatile(b, r, (Vid)k, -1, EffRef(), false, false); }
   fieldEventCore(b, ev, targets, nt);
@@ -434,26 +434,28 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
   if (residual) findWeatherHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs);
   for (int s = 0; s < 2; s++) {
     if (residual) findSideHandlers(b, s, E_SideResidual, PRE_ON, true, -1, hs);
-    int r = b.activeRef(s); if (r < 0) continue;
+    for (int pos = 0; pos < b.nAct; pos++) {
+    int r = b.activeRef(s, pos); if (r < 0) continue;
     if (ev == E_SwitchIn) findPokemonHandlers(b, r, E_SwitchIn, PRE_ANY, false, hs);
     if (targets) { bool in = false; for (int i = 0; i < nt; i++) in |= targets[i] == r; if (!in) continue; }
     findPokemonHandlers(b, r, ev, PRE_ON, residual, hs);
     findSideHandlers(b, s, ev, PRE_ON, false, r, hs);
     findWeatherHandlers(b, ev, PRE_ON, false, r, hs);
+    }
   }
   if (!residual) speedSort(b, hs.data(), (int)hs.size(), cmpRH);
   else {
     // rnbmod speedSort override for the Residual handler list: Showdown's sort first (ties shuffle), then the ROM battler-major order
     speedSort(b, hs.data(), (int)hs.size(), cmpRH);
-    struct A { int r; double priority, speed; } act[2]; int na = 0;
-    for (int s = 0; s < 2; s++) { int r = b.activeRef(s); if (r < 0 || b.M(r).fainted) continue; Mon& m = b.M(r);
+    struct A { int r; double priority, speed; } act[4]; int ar[4]; const int na = b.allActive(ar);
+    for (int i = 0; i < na; i++) { const int r = ar[i]; Mon& m = b.M(r);
       double pr = 0; if (m.rnbEotTurn == b.turn) { double fr = m.rnbEotFrac, base = m.rnbEotPrio - fr; pr = base + (fr < 0 ? fr : 0); }
-      act[na++] = {r, pr, (double)getActionSpeed(b, r)}; }
+      act[i] = {r, pr, (double)getActionSpeed(b, r)}; }
     speedSort(b, act, na, [](const A& x, const A& y) { double d = y.priority - x.priority; if (d != 0) return d < 0 ? -1 : 1; d = y.speed - x.speed; return d < 0 ? -1 : d > 0 ? 1 : 0; });
     int rank[12]; for (int i = 0; i < 12; i++) rank[i] = 9;
     for (int i = 0; i < na; i++) rank[act[i].r] = i;
-    b.rnbHasEOTRank = true; b.rnbEOTRank[0] = b.rnbEOTRank[1] = 9;
-    for (int i = 0; i < na; i++) { int bid = b.bid(act[i].r); if (bid >= 0 && bid < 2) b.rnbEOTRank[bid] = (int16_t)i; }
+    b.rnbHasEOTRank = true; for (int i = 0; i < 4; i++) b.rnbEOTRank[i] = 9;
+    for (int i = 0; i < na; i++) { int bid = b.bid(act[i].r); if (bid >= 0 && bid < 4) b.rnbEOTRank[bid] = (int16_t)i; }
     struct K { int k0, k1, k2, k3; } ; std::vector<std::pair<K, RH>> ks;
     for (int i = 0; i < hs.size(); i++) { RH& h = hs[i]; K k;
       if (h.stKind == 6) k = {0, 2, 0, (int)i}; else if (h.holder < 0) k = {0, h.stKind == 5 ? 0 : 3, 0, (int)i};
