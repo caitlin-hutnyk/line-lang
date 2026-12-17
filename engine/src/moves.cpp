@@ -152,6 +152,8 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
   switch (move.id) {
     case M_WAKEUPSLAP: return (b.M(target).status == C_SLP || hasAbility(b, target, A_COMATOSE)) ? move.basePower * 2 : move.basePower;
     case M_LOWKICK: case M_GRASSKNOT: { int w = getWeight(b, target); return w >= 2000 ? 120 : w >= 1000 ? 100 : w >= 500 ? 80 : w >= 250 ? 60 : w >= 100 ? 40 : 20; }
+    case M_HEAVYSLAM: case M_HEATCRASH: { const int tw = getWeight(b, target), pw = getWeight(b, source);
+      return pw >= tw * 5 ? 120 : pw >= tw * 4 ? 100 : pw >= tw * 3 ? 80 : pw >= tw * 2 ? 60 : 40; }
     case M_ACROBATICS: return b.M(source).item ? move.basePower : move.basePower * 2;   // x2 without a held item (the raw item: Klutz / Embargo do not count)
     case M_HEX: return target >= 0 && (b.M(target).status || hasAbility(b, target, A_COMATOSE)) ? move.basePower * 2 : move.basePower;
     case M_STOREDPOWER: { int pb = 0; for (int i = 0; i < 7; i++) if (b.M(source).boosts[i] > 0) pb += b.M(source).boosts[i]; return move.basePower + 20 * pb; }   // positiveBoosts()
@@ -172,7 +174,7 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
   }
 }
 bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
-  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX; }
+  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH; }
 bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG; }   // the ported damageCallbacks (the capability check refuses the others)
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
   *undefinedOut = false;
@@ -331,10 +333,16 @@ static bool stepTryHit(Battle& b, int pokemon, ActiveMove& move, int* tg, int n,
       if (b.M(t).hp && sec && b.random(100) < sec->chance * move.chanceMul) trySetStatus(b, t, sec->status, pokemon, effMove(move.id)); } }
   return true;
 }
+void breakScreens(Battle& b, int s);
 static bool stepTypeImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {
   (void)pokemon;
   if (move.ignoreImmunity < 0) move.ignoreImmunity = move.category == STATUS ? 1 : 0;
   for (int i = 0; i < n; i++) res[i] = Relay::b(runImmunityType(b, tg[i], move.type, true, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes));
+  // rnbmod ROM-DIFF C10: Brick Break / Psychic Fangs into a type-immune target still shatter its side's screens (not through a Protect volatile)
+  if (move.id == M_BRICKBREAK || move.id == M_PSYCHICFANGS) for (int i = 0; i < n; i++) {
+    const int t = tg[i]; if (res[i].k != Relay::FALSE_ || t < 0) continue;
+    bool prot = false; for (MoveId v : {M_PROTECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT}) if (hasVol(b, t, (Vid)(VMOVE | v))) prot = true;
+    if (!prot) breakScreens(b, t / 6); }
   return true;
 }
 static bool stepTryImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {

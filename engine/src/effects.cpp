@@ -626,6 +626,28 @@ static Relay endureDamage(Battle& b, HCtx& c) {
   if (effIsMoveLike(c.srcEff) && c.relay.k == Relay::NUM && c.relay.n >= t.hp) { b.trace1("-activate " + monName(b, c.target) + " move: Endure"); return Relay::num(t.hp - 1); }
   return U(); }
 
+
+// ---- batch 3 (2026-12-17): Aftermath, Heavy / Light Metal, Float Stone, Water Bubble (R&B), Cheek Pouch, Venoshock, Freeze-Dry, Psychic Fangs,
+// Iron Ball (R&B effectiveness), Shed Shell
+static Relay aftermathDamagingHit(Battle& b, HCtx& c) {
+  int target = c.target, source = c.source;
+  if (!T(b, c).hp && checkMoveMakesContact(b, b.hasActiveMove ? b.activeMove.flags : 0, source, target)) battleDamage(b, b.M(source).baseMaxhp / 4.0, source, target, EffRef(), false, true, true, false);
+  return U(); }
+static Relay heavyMetalWeight(Battle& b, HCtx& c) { (void)b; return Relay::num(c.relay.n * 2); }
+static Relay halfWeight(Battle& b, HCtx& c) { (void)b; return Relay::num(std::trunc(c.relay.n / 2)); }   // Light Metal / Float Stone: this.trunc(w / 2)
+static Relay waterBubbleBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_WATER) b.chainModifyF(2); return U(); }   // rnbmod: BP x2 (priority 21)
+static Relay waterBubbleSourceBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_FIRE) b.chainModifyF(0.5); return U(); }   // rnbmod: Fire BP x0.5 (priority 18)
+static Relay waterBubbleSetStatus(Battle& b, HCtx& c) { return blockStatus(b, c, C_BRN, A_WATERBUBBLE); }
+static Relay cheekPouchEatItem(Battle& b, HCtx& c) { battleHeal(b, T(b, c).baseMaxhp / 3.0, -1, -1, EffRef(), false, false, false); return U(); }
+static Relay venoshockBasePower(Battle& b, HCtx& c) { if (c.source >= 0) { const CondId s = b.M(c.source).status; if (s == C_PSN || s == C_TOX) b.chainModifyF(2); } return U(); }
+static Relay freezeDryEffectiveness(Battle& b, HCtx& c) { (void)b; if (c.typeArg && !strcmp(c.typeArg, "Water")) return Relay::num(1); return U(); }
+static Relay ironBallEffectiveness(Battle& b, HCtx& c) {   // rnbmod (ROM-DIFF I013): only the Flying type's Ground immunity goes (0), the other type counts
+  if (c.target < 0 || hasVol(b, c.target, (Vid)(VMOVE | M_INGRAIN)) || hasVol(b, c.target, (Vid)(VMOVE | M_SMACKDOWN))) return U();   // (Gravity: not in the supported set)
+  if (b.hasActiveMove && b.activeMove.type == T_GROUND && c.typeArg && !strcmp(c.typeArg, "Flying")) return Relay::num(0);
+  return U(); }
+static Relay shedShellTrap(Battle& b, HCtx& c) { T(b, c).trapped = 0; return U(); }
+static Relay shedShellMaybeTrap(Battle& b, HCtx& c) { T(b, c).maybeTrapped = 0; return U(); }
+
 // callbacks implemented inline (moves.cpp / flow.cpp / mons.cpp), by (effect key, callback)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
@@ -633,6 +655,7 @@ static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|base
   "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
+  "m:heavyslam|basePowerCallback", "m:heatcrash|basePowerCallback",
   "mc:reflect|durationCallback", "mc:lightscreen|durationCallback", "mc:auroraveil|durationCallback", "mc:tailwind|durationCallback"};
 bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return false; }
 
@@ -995,6 +1018,13 @@ void registerHandlers() {
   M(M_KNOCKOFF, E_BasePower, knockOffBasePower); M(M_KNOCKOFF, E_AfterSubDamage, knockOffAfterSubDamage);
   M(M_GRASSKNOT, E_TryHit, grassKnotTryHit);
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
+  A(A_AFTERMATH, E_DamagingHit, aftermathDamagingHit); A(A_HEAVYMETAL, E_ModifyWeight, heavyMetalWeight); A(A_LIGHTMETAL, E_ModifyWeight, halfWeight); I(I_FLOATSTONE, E_ModifyWeight, halfWeight);
+  A(A_WATERBUBBLE, E_BasePower, waterBubbleBasePower); reg(EK_ABILITY, A_WATERBUBBLE, E_BasePower, PRE_SOURCE, waterBubbleSourceBasePower);
+  A(A_WATERBUBBLE, E_Update, waterVeilUpdate); A(A_WATERBUBBLE, E_SetStatus, waterBubbleSetStatus); A(A_CHEEKPOUCH, E_EatItem, cheekPouchEatItem);
+  M(M_VENOSHOCK, E_BasePower, venoshockBasePower); M(M_FREEZEDRY, E_Effectiveness, freezeDryEffectiveness); M(M_PSYCHICFANGS, E_TryHit, brickBreakTryHit);
+  M(M_HEAVYSLAM, E_TryHit, noop); M(M_HEATCRASH, E_TryHit, noop);   // (onTryHit: Dynamax only)
+  I(I_IRONBALL, E_Effectiveness, ironBallEffectiveness); regUnreached(EK_ITEM, I_IRONBALL, "onModifySpe");   // (speed: rnbmod's getStat, mons.cpp getStatSpe)
+  reg(EK_ITEM, I_SHEDSHELL, E_TrapPokemon, PRE_ON, shedShellTrap); reg(EK_ITEM, I_SHEDSHELL, E_MaybeTrapPokemon, PRE_ON, shedShellMaybeTrap);
   for (MoveId m : {M_MORNINGSUN, M_SYNTHESIS, M_MOONLIGHT}) M(m, E_Hit, morningSunHit); M(M_CLEARSMOG, E_Hit, clearSmogHit); M(M_PSYCHUP, E_Hit, psychUpHit);
   M(M_WORRYSEED, E_TryImmunity, worrySeedTryImmunity); M(M_WORRYSEED, E_TryHit, worrySeedTryHit); M(M_WORRYSEED, E_Hit, worrySeedHit);
 }

@@ -49,7 +49,9 @@ int calculateStat(Battle& b, int r, int stat, int boost, int statUser) {
   if (boost >= 0) v = (int)std::floor(v * T[boost]); else v = (int)std::floor(v / T[-boost]);
   return b.modify(v, 1);
 }
-int getWeight(Battle& b, int r) { return std::max(1, (int)b.M(r).weighthg); }
+int getWeight(Battle& b, int r) {   // runEvent('ModifyWeight', this, null, null, this.weighthg) (Heavy / Light Metal, Float Stone)
+  Relay w = runEvent(b, E_ModifyWeight, r, -1, EffRef(), Relay::num(b.M(r).weighthg));
+  return std::max(1, w.k == Relay::NUM ? (int)w.n : (int)b.M(r).weighthg); }
 
 // ---------------------------------------------------------------- type chart
 int typeEffectiveness(int atk, int def) { if (!def || !atk) return 0; uint8_t d = DEX.types[def].damageTaken[atk]; return d == 1 ? 1 : d == 2 ? -1 : 0; }
