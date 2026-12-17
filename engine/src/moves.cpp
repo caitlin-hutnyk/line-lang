@@ -320,6 +320,15 @@ static bool stepTryHit(Battle& b, int pokemon, ActiveMove& move, int* tg, int n,
   }
   for (int i = 0; i < n; i++) res[i] = Relay::f();
   for (int k = 0; k < ns; k++) res[idx[k]] = rr[k];
+  // rnbmod r6absrec (ABS_REC): a recoil move a Flash Fire target absorbs still costs the user recoil of the last gHpDealt (Lightning Rod / Sap
+  // Sipper: MoveStatDrain, none), and the recoil-with-status script rolls its status on the absorber
+  if (DEX.moves[move.id].recoilN && n == 1 && !res[0].truthy() && b.M(pokemon).hp > 0) {
+    const int t = tg[0], sv = b.rnbHpDealt; const MoveData& d = DEX.moves[move.id];
+    if (t >= 0 && t != pokemon && b.M(t).ability == A_FLASHFIRE && move.type == T_FIRE && sv > 0 && !hasAbility(b, pokemon, A_MOLDBREAKER) && !hasAbility(b, pokemon, A_TERAVOLT) && !hasAbility(b, pokemon, A_TURBOBLAZE)) {
+      const int dmg = std::max(1, (int)std::floor(sv / std::round((double)d.recoilD / d.recoilN)));
+      if (!hasAbility(b, pokemon, A_ROCKHEAD)) battleDamage(b, dmg, pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
+      const SecData* sec = nullptr; if (d.hasSecondaries && !move.secondariesDeleted) for (auto& x : d.secondaries) if (x.status) { sec = &x; break; }
+      if (b.M(t).hp && sec && b.random(100) < sec->chance * move.chanceMul) trySetStatus(b, t, sec->status, pokemon, effMove(move.id)); } }
   return true;
 }
 static bool stepTypeImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {
@@ -538,6 +547,8 @@ static void secondaries(Battle& b, int* targets, int n, int source, ActiveMove& 
   for (int i = 0; i < n; i++) {
     int target = targets[i];
     if (target == -1) continue;
+    // R2 S135: Flare Blitz thaws a frozen target before its burn roll (EFFECT_RECOIL_33_STATUS sets the status in MOVEEND_RECOIL, after MOVEEND_DEFROST)
+    if (target >= 0 && move.id == M_FLAREBLITZ && b.M(target).status == C_FRZ && b.M(target).hp) cureStatus(b, target);
     // runEvent('ModifySecondaries'): no handlers in the supported set (Shield Dust not supported)
     if (target >= 0) runEvent(b, E_ModifySecondaries, target, source, effMove(move.id), Relay::obj(0));
     if (b.dfr.sec) {   // a deferred multi-hit's flinch: one die on the last hit, "any of the hits flinched" (prove.js random)
@@ -782,7 +793,13 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   int32_t c0 = b.logCant, i0 = b.logImmune, m0 = b.logMiss, p0 = b.logProtect, f0 = b.logFailHeal;
   u.activeMoveActions++;
   int target = getTarget(b, pokemon, moveId, targetLoc, originalTarget);
+  int prio0 = -999;
+  if (moveId != M_STRUGGLE && !externalMove) {   // runEvent('OverrideAction'): Encore's onOverrideAction (the move keeps the chosen move's priority)
+    Relay ch = runEvent(b, E_OverrideAction, pokemon, target, effMove(moveId), Relay::obj(moveId));
+    if (ch.k == Relay::OBJ && (MoveId)(int)ch.n != moveId) { prio0 = DEX.moves[moveId].priority; moveId = (MoveId)(int)ch.n; target = getRandomTarget(b, pokemon, DEX.moves[moveId].target); }
+  }
   ActiveMove move = makeActiveMove(moveId);
+  if (prio0 != -999) move.priority = prio0;
   move.isExternal = externalMove;
   setActiveMove(b, &move, pokemon, target);
   ActiveMove& am = b.activeMove;

@@ -46,7 +46,7 @@ const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.
 function extras(s, o) {
   if (s.layers) o.layers = s.layers;
   if (s.id === 'substitute') o.subHp = s.hp;
-  if (['disable', 'twoturnmove'].includes(s.id) && s.move) o.move = s.move;
+  if (['disable', 'twoturnmove', 'encore'].includes(s.id) && s.move) o.move = s.move;
   if (typeof s.targetLoc === 'number') o.targetLoc = s.targetLoc;
   if (s.multiplier) o.multiplier = s.multiplier;   // Helping Hand
   if (s.id === 'gem' && s.gemTarget) o.gemTarget = ref(s.gemTarget);

@@ -200,13 +200,16 @@ Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ign
   EffRef argEff = effGiven ? srcEff : EffRef();
   if (!m.hp) return Relay::f();
   if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || srcEff.none()) srcEff = b.effect; }
+  // rnbmod (galecorr): Corrosion poisons a Poison / Steel type only with a status move; a damaging move's secondary fails silently
+  if ((st == C_PSN || st == C_TOX) && source >= 0 && source != r && hasAbility(b, source, A_CORROSION) && srcEff.k == EK_MOVE && DEX.moves[srcEff.id].category != STATUS &&
+      (hasType(b, r, T_POISON) || hasType(b, r, T_STEEL))) return Relay::f();
   if (source < 0) source = r;
   if (m.status == st) {   // -fail messages only: a status move's own status again -> |-fail|target|st; another status move -> |-fail|source + [still]
     if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status == m.status) lxFail(b, r, LF2_STATUS, m.status);
     else if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status) { lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
     return Relay::f();
   }
-  if (!ignoreImm && st) {
+  if (!ignoreImm && st && !((st == C_PSN || st == C_TOX) && hasAbility(b, source, A_CORROSION))) {   // (Corrosion: no poison immunity)
     const char* nm = st == C_TOX ? "psn" : DEX.condIds[st - 1].c_str();
     if (!runStatusImmunity(b, r, nm, false)) { if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status) { b.logImmune++; lxImmune(b, r); } return Relay::f(); }
   }

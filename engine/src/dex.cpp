@@ -21,7 +21,8 @@ static uint64_t flagOf(const std::string& f) {
     {"powder", F_POWDER}, {"bypasssub", F_BYPASSSUB}, {"heal", F_HEAL}, {"defrost", F_DEFROST}, {"pulse", F_PULSE}, {"slicing", F_SLICING}, {"wind", F_WIND}, {"distance", F_DISTANCE},
     {"charge", F_CHARGE}, {"recharge", F_RECHARGE}, {"futuremove", F_FUTUREMOVE}, {"snatch", F_SNATCH}, {"reflectable", F_REFLECTABLE}, {"nosleeptalk", F_NOSLEEPTALK},
     {"failinstruct", F_FAILINSTRUCT}, {"cantusetwice", F_CANTUSETWICE}, {"dance", F_DANCE}, {"gravity", F_GRAVITY}, {"nonsky", F_NONSKY}, {"mustpressure", F_MUSTPRESSURE},
-    {"allyanim", F_ALLYANIM}, {"metronome", F_METRONOME}, {"noparentalbond", F_NOPARENTALBOND}, {"bullet", F_BULLET}};
+    {"allyanim", F_ALLYANIM}, {"metronome", F_METRONOME}, {"noparentalbond", F_NOPARENTALBOND}, {"bullet", F_BULLET},
+    {"pledgecombo", F_PLEDGECOMBO}, {"failencore", F_FAILENCORE}, {"failcopycat", F_FAILCOPYCAT}, {"failmefirst", F_FAILMEFIRST}, {"failmimic", F_FAILMIMIC}, {"noassist", F_NOASSIST}, {"nosketch", F_NOSKETCH}};
   for (auto& p : F) if (f == p.first) return p.second; return 0; }
 static void meta(const std::string& key, const json::Value& cbs, std::vector<std::string>* names) {
   if (cbs.kind != json::Value::Obj) return;

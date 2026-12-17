@@ -30,7 +30,8 @@ enum MoveFlag : uint64_t {
   F_WIND = 1ull << 12, F_DISTANCE = 1ull << 13, F_CHARGE = 1ull << 14, F_RECHARGE = 1ull << 15, F_FUTUREMOVE = 1ull << 16,
   F_SNATCH = 1ull << 17, F_REFLECTABLE = 1ull << 18, F_NOSLEEPTALK = 1ull << 19, F_FAILINSTRUCT = 1ull << 20, F_CANTUSETWICE = 1ull << 21,
   F_DANCE = 1ull << 22, F_GRAVITY = 1ull << 23, F_NONSKY = 1ull << 24, F_MUSTPRESSURE = 1ull << 25, F_ALLYANIM = 1ull << 26,
-  F_METRONOME = 1ull << 27, F_NOPARENTALBOND = 1ull << 28, F_BULLET = 1ull << 29 };
+  F_METRONOME = 1ull << 27, F_NOPARENTALBOND = 1ull << 28, F_BULLET = 1ull << 29,
+  F_PLEDGECOMBO = 1ull << 30, F_FAILENCORE = 1ull << 31, F_FAILCOPYCAT = 1ull << 32, F_FAILMEFIRST = 1ull << 33, F_FAILMIMIC = 1ull << 34, F_NOASSIST = 1ull << 35, F_NOSKETCH = 1ull << 36 };
 enum Stat : uint8_t { ATK, DEF, SPA, SPD, SPE, ACC, EVA };   // boost order = Showdown's boost table key order
 
 struct Boosts {   // a JS boost object: keys in insertion order (battle.boost iterates them)

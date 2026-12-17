@@ -194,6 +194,13 @@ static Relay staticDamagingHit(Battle& b, HCtx& c) {   // abilities.js static: c
   if (checkMoveMakesContact(b, b.hasActiveMove ? b.activeMove.flags : 0, source, target)) { if (b.randomChance(3, 10)) trySetStatus(b, source, C_PAR, target, EffRef()); }
   return U();
 }
+// Leppa Berry (items.js leppaberry): eaten once a move has 0 PP; +10 PP (Ripen: refused, capcore CORE) to the first 0-PP move, else the first one below its max
+static Relay leppaUpdate(Battle& b, HCtx& c) { const Mon& p = T(b, c); if (!p.hp) return U(); for (int i = 0; i < p.nmoves; i++) if (p.moves[i].pp == 0) { eatItem(b, c.target); break; } return U(); }
+static Relay leppaEat(Battle& b, HCtx& c) { Mon& p = T(b, c); MoveSlot* ms = nullptr;
+  for (int i = 0; i < p.nmoves && !ms; i++) if (p.moves[i].pp == 0) ms = &p.moves[i];
+  for (int i = 0; i < p.nmoves && !ms; i++) if (p.moves[i].pp < p.moves[i].maxpp) ms = &p.moves[i];
+  if (!ms) return U(); ms->pp = (int8_t)std::min(ms->pp + 10, (int)ms->maxpp);
+  b.trace1("-activate " + monName(b, c.target) + " item: Leppa Berry " + DEX.moves[ms->id].name + " [consumed]"); return U(); }
 static Relay cheriUpdate(Battle& b, HCtx& c) { if (T(b, c).status == C_PAR) eatItem(b, c.target); return U(); }   // items.js cheriberry
 static Relay cheriEat(Battle& b, HCtx& c) { if (T(b, c).status == C_PAR) cureStatus(b, c.target); return U(); }
 // Roost (moves.js roost.condition + rnbmod S152): onStart keeps the types (effectState.rnbTypes), onType (inline in getTypes) drops Flying,
@@ -598,6 +605,13 @@ static Relay protectTryHit(Battle& b, HCtx& c) {
   b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect");
   if (c.source >= 0) { EffState* lm = getVol(b, c.source, C_LOCKEDMOVE); if (lm && lm->duration == 2) deleteVol(b, c.source, C_LOCKEDMOVE); }
   return Relay::notFail(); }
+// Spiky Shield's volatile: Protect's onTryHit, and a contact move takes 1/8 of the attacker's max HP (this.damage(source.baseMaxhp / 8, source, target): the condition is the effect)
+static Relay spikyShieldTryHit(Battle& b, HCtx& c) {
+  if (!b.hasActiveMove || !(b.activeMove.flags & F_PROTECT)) return U();
+  b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect");
+  if (c.source >= 0) { EffState* lm = getVol(b, c.source, C_LOCKEDMOVE); if (lm && lm->duration == 2) deleteVol(b, c.source, C_LOCKEDMOVE); }
+  if (c.source >= 0 && checkMoveMakesContact(b, b.activeMove.flags, c.source, c.target)) battleDamage(b, b.M(c.source).baseMaxhp / 8.0, c.source, c.target, EffRef(), false, true, true, false);
+  return Relay::notFail(); }
 // the endure volatile's onDamage (priority -10): a move's (or confusion's) damage that would KO leaves 1 HP ('-activate|X|move: Endure')
 static Relay endureDamage(Battle& b, HCtx& c) {
   Mon& t = T(b, c);
@@ -752,6 +766,17 @@ static Relay disableBeforeMove(Battle& b, HCtx& c) {
   if (!b.hasActiveMove || !c.st || b.activeMove.id != c.st->move) return U();
   b.logCant++; b.trace1("cant " + monName(b, c.target) + " Disable"); lxCant(b, c.target, LC_DISABLE, b.activeMove.id); return Relay::f(); }
 static Relay disableDisableMove(Battle& b, HCtx& c) { Mon& p = T(b, c); for (int k = 0; k < p.nmoves; k++) if (c.st && p.moves[k].id == c.st->move) p.moves[k].disabled = true; return U(); }
+// Encore (moves.js encore.condition; rnbmod: the timer is 3 even when the target already moved this turn, no +1; ROM_EOT 23)
+static Relay encoreStart(Battle& b, HCtx& c) {
+  const Mon& p = T(b, c); const MoveId mv = p.lastMove; if (!mv) return Relay::f();
+  const MoveSlot* ms = nullptr; for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == mv) ms = &p.moves[k];
+  if ((DEX.moves[mv].flags & F_FAILENCORE) || !ms || ms->pp <= 0) return Relay::f();
+  c.st->move = mv; return U(); }   // (Showdown's duration++ when the target already moved, undone by rnbmod)
+static Relay encoreOverrideAction(Battle& b, HCtx& c) { (void)b; if (c.st && c.st->move && c.relay.k == Relay::OBJ && (MoveId)(int)c.relay.n != c.st->move) return Relay::obj(c.st->move); return U(); }
+static Relay encoreResidual(Battle& b, HCtx& c) { const Mon& p = T(b, c); const MoveSlot* ms = nullptr; for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == c.st->move) ms = &p.moves[k];
+  if (!ms || ms->pp <= 0) removeVolatile(b, c.target, (Vid)(VMOVE | M_ENCORE)); return U(); }
+static Relay encoreDisableMove(Battle& b, HCtx& c) { Mon& p = T(b, c); if (!c.st || !c.st->move) return U(); bool has = false; for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == c.st->move) has = true;
+  if (!has) return U(); for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id != c.st->move) p.moves[k].disabled = true; return U(); }
 // Substitute (moves.js; rnbmod: the drain of a Substitute hit, the recoil-with-status moves' roll when the hit broke it, gHpDealt)
 static Relay substituteTryHit(Battle& b, HCtx& c) {
   const Mon& p = T(b, c);
@@ -842,6 +867,8 @@ void registerHandlers() {
   for (MoveId m : {M_PROTECT, M_DETECT, M_ENDURE, M_DEFENDORDER}) { M(m, E_PrepareHit, stallingPrepareHit); M(m, E_Hit, stallingHit); }
   V(C_STALL, E_Start, stallStart); V(C_STALL, E_StallMove, stallStallMove); V(C_STALL, E_Restart, stallRestart);
   V((Vid)(VMOVE | M_PROTECT), E_Start, noop); V((Vid)(VMOVE | M_PROTECT), E_TryHit, protectTryHit);   // (onStart: the '-singleturn' line)
+  M(M_SPIKYSHIELD, E_PrepareHit, stallingPrepareHit); M(M_SPIKYSHIELD, E_Hit, stallingHit);
+  V((Vid)(VMOVE | M_SPIKYSHIELD), E_Start, noop); V((Vid)(VMOVE | M_SPIKYSHIELD), E_TryHit, spikyShieldTryHit); regUnreached(EK_COND, (Vid)(VMOVE | M_SPIKYSHIELD), "onHit");   // (onHit: Z / Max moves only)
   V((Vid)(VMOVE | M_ENDURE), E_Start, noop); V((Vid)(VMOVE | M_ENDURE), E_Damage, endureDamage);
   regUnreached(EK_COND, (Vid)(VMOVE | M_DEFENDORDER), "onStart"); regUnreached(EK_COND, (Vid)(VMOVE | M_DEFENDORDER), "onTryHit");
   // Helping Hand targets an adjacent ally (singles has none: the move ends with '-fail [notarget]' in useMove)
@@ -923,6 +950,7 @@ void registerHandlers() {
   I(I_CHARCOAL, E_BasePower, charcoalBasePower); I(I_MYSTICWATER, E_BasePower, mysticWaterBasePower); I(I_MIRACLESEED, E_BasePower, miracleSeedBasePower);
   I(I_IAPAPABERRY, E_Update, iapapaUpdate); I(I_IAPAPABERRY, E_TryEatItem, iapapaTryEat); I(I_IAPAPABERRY, E_Eat, iapapaEat);
   I(I_LUMBERRY, E_AfterSetStatus, lumAfterSetStatus); I(I_LUMBERRY, E_Update, lumUpdate); I(I_LUMBERRY, E_Eat, lumEat);
+  I(I_LEPPABERRY, E_Update, leppaUpdate); I(I_LEPPABERRY, E_Eat, leppaEat);
   I(I_CHERIBERRY, E_Update, cheriUpdate); I(I_CHERIBERRY, E_Eat, cheriEat);
   I(I_EJECTBUTTON, E_AfterMoveSecondary, ejectButtonAMS);
   I(I_EXPERTBELT, E_ModifyDamage, expertBeltModifyDamage);
@@ -948,6 +976,7 @@ void registerHandlers() {
   reg(EK_COND, (uint16_t)(VMOVE | M_DIG), E_ModifyDamage, PRE_SOURCE, undergroundSource2x); V((Vid)(VMOVE | M_DIG), E_Immunity, sandHailImmune);
   V(C_TWOTURNMOVE, E_Start, twoTurnStart); V(C_TWOTURNMOVE, E_End, twoTurnEnd); V(C_TWOTURNMOVE, E_LockMove, twoTurnLockMove); V(C_TWOTURNMOVE, E_MoveAborted, twoTurnMoveAborted);
   const Vid dis = (Vid)(VMOVE | M_DISABLE);
+  { const Vid enc = (Vid)(VMOVE | M_ENCORE); V(enc, E_Start, encoreStart); V(enc, E_OverrideAction, encoreOverrideAction); V(enc, E_Residual, encoreResidual); V(enc, E_End, noop); V(enc, E_DisableMove, encoreDisableMove); }
   M(M_DISABLE, E_TryHit, disableTryHit); V(dis, E_Start, disableStart); V(dis, E_End, noop); V(dis, E_BeforeMove, disableBeforeMove); V(dis, E_DisableMove, disableDisableMove);
   // moves
   M(M_BUGBITE, E_Hit, bugBiteHit); M(M_FAKEOUT, E_Try, fakeOutTry); M(M_WAKEUPSLAP, E_Hit, wakeUpSlapHit); M(M_LOWKICK, E_TryHit, lowKickTryHit);
@@ -1015,8 +1044,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)
     // recoil (moves.cpp hitStepMoveHitLoop: the ROM's max(1, floor(dealt * n / d)) + the R&B berry hold); what touches it and is not ported is
     // refused on its own (Rock Head, Shell Bell, Life Orb, Disguise, Soul-Heart, Flash Fire, Substitute, Emergency Exit / Wimp Out). Flare Blitz
-    // stays refused: rnbmod S135 thaws a frozen target before its burn roll (secondaries), not ported
-    if (m == M_FLAREBLITZ) out.push_back(effKey(effMove(m)) + " recoil + rnbmod's thaw before the burn roll");
+    // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
     if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && !d.sideCondition && !d.weather) out.push_back(effKey(effMove(m)) + " field/side target");
     if (d.forceSwitch || d.selfSwitchCopy || d.ohko || (d.flags & (F_RECHARGE | F_FUTUREMOVE))) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)

@@ -7,7 +7,7 @@
 // Dropped once ported, because what is left of them in the core is unreachable in singles: defiant (rnbmod's Intimidate carry needs a second
 // target), focussash and sturdy (rnbmod's spread-KO check: doubles; ai.js's Sturdy check is the AI's own), noguard (rnbmod's Memento rule), poisonheal (romAiProbe, which engine runs skip), gluttony (Custap Berry; the pinch
 // berries read abilityState.gluttony, ported with Iapapa).
-const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranecroziumz stalwart propellertail prankster powerherb multitype megasol eelevate dancer corrosion ' +
+const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranecroziumz stalwart propellertail prankster powerherb multitype megasol eelevate dancer ' +
   'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive cottondown covertcloak custapberry disguise ' +
   'download ejectpack emergencyexit fullmetalbody hypercutter iceface liquidooze magicguard magician magnetpull metronome mirrorarmor moldbreaker teravolt ' +
   'turboblaze overcoat pressure rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +

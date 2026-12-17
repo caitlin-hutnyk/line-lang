@@ -407,6 +407,7 @@ static int romEot(EffRef e) {
     }
     if (e.id == (Vid)(VMOVE | M_ROOST)) return 35;   // rnbmod ROM_EOT roost
     if (e.id == (Vid)(VMOVE | M_DISABLE)) return 22;
+    if (e.id == (Vid)(VMOVE | M_ENCORE)) return 23;
     return -1;
   }
   if (e.k == EK_ITEM) { switch (e.id) { case I_LEFTOVERS: case I_BLACKSLUDGE: return 3; case I_STICKYBARB: case I_TOXICORB: case I_FLAMEORB: return 34; default: return -1; } }
