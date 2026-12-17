@@ -115,6 +115,7 @@ const char* stateFromPack(const double* a, SState& s) {
   s.nRevealed = (int)a[54]; for (int i = 0; i < 8 && i < s.nRevealed; i++) s.revealed[i] = (int)a[55 + i];
   s.nAiUsed = (int)a[63]; for (int i = 0; i < 4 && i < s.nAiUsed; i++) s.aiUsed[i] = (int)a[64 + i];
   s.nPlayerPP = (int)a[68]; for (int i = 0; i < 4 && i < s.nPlayerPP; i++) s.playerPP[i] = (int)a[69 + i];
+  s.aiSub = (int)a[73] & 1; s.plSub = (int)a[74] & 1; s.plAir = (int)a[74] & 2;
   if (s.nRevealed > 8 || s.nAiUsed > 4 || s.nPlayerPP > 4) return "state lists";
   return nullptr;
 }

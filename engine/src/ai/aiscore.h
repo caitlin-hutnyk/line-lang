@@ -13,7 +13,7 @@ struct SState {   // the state object the AI is handed (sim.js aiMoveChoice st +
   int revealed[8] = {0}; int nRevealed = -1;   // playerRevealed (-1 = undefined)
   int aiUsed[4] = {0}; int nAiUsed = -1;
   int aiAlive = 0, playerAlive = 0; bool aiAliveDef = false, playerAliveDef = false;
-  int aiProtectCount = 0;
+  int aiProtectCount = 0; bool aiSub = false, plSub = false, plAir = false;   // a Substitute up; you are in the air (Fly / Bounce)
   int playerPP[4] = {0}; int nPlayerPP = -1;
   bool benchIsArray = false;   // Array.isArray(state.aiBench) (the bench views themselves are not read by the ported effects)
 };

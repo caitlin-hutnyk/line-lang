@@ -4,6 +4,7 @@
 // usage: tools/node/bin/node engine/gen/export.js
 'use strict';
 const fs = require('fs'), path = require('path');
+for (const k of Object.keys(process.env)) if (k.startsWith('RNB_')) delete process.env[k];   // a rebuild started inside a check inherits that plan's RNB_BOX (the fixture's party is not in it) and any rule switches
 const F = require('../js/fixture');
 const b = F.makeBattle();   // a real battle: its dex is the patched gen8 dex with every rnbmod change
 const dex = b.dex, toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -12,7 +13,7 @@ const NOT_CB = new Set(['onDrive', 'onMemory', 'onPlate', 'onType']);   // item/
 // a callback's Order / SubOrder (also with no callback: onResidualOrder orders a duration's end) or Priority (onTryHitPriority: onTryHit's), not an
 // event of its own. onModifyPriority (Gale Wings, Triage, Grassy Glide) and onFractionalPriority (Quick Draw, Stall, Lagging Tail) are events:
 // dropped as meta before, so their effects passed the capability check unported
-const isMeta = (o, k) => /(SubOrder|Order)$/.test(k) || (/Priority$/.test(k) && k.replace(/Priority$/, '') in o);
+const isMeta = (o, k) => /(SubOrder|Order)$/.test(k) || (/Priority$/.test(k) && k.replace(/Priority$/, '') in o) || k === 'onSwitchInPriority';   // (read with the ability's / item's onStart: switchInPriority below)
 function callbacks(o, isCond) {   // every event callback (functions and constant handlers) with its Order / Priority / SubOrder
   const out = {}; const seen = new Set();
   for (let x = o; x && x !== Object.prototype; x = Object.getPrototypeOf(x)) for (const k of Object.getOwnPropertyNames(x)) {
@@ -44,17 +45,21 @@ for (const id of Object.keys(dex.data.Moves)) { const m = dex.moves.get(id); if 
     stallingMove: !!m.stallingMove, breaksProtect: !!m.breaksProtect, tracksTarget: !!m.tracksTarget, smartTarget: !!m.smartTarget, multiaccuracy: !!m.multiaccuracy,
     hasCrashDamage: !!m.hasCrashDamage, struggleRecoil: !!m.struggleRecoil, overrideOffensiveStat: m.overrideOffensiveStat || '', overrideDefensiveStat: m.overrideDefensiveStat || '',
     overrideOffensivePokemon: m.overrideOffensivePokemon || '', overrideDefensivePokemon: m.overrideDefensivePokemon || '', rnbHalved: !!m.rnbHalved,
-    romSheerForce: rm ? rm.flags.has('sheerforce') : null, callbacks: callbacks(m), subCallbacks: subCallbacks(m), stealsBoosts: !!m.stealsBoosts, condition: m.condition ? {duration: m.condition.duration, residualOrder: m.condition.onResidualOrder, callbacks: callbacks(m.condition, true)} : null};
+    romSheerForce: rm ? rm.flags.has('sheerforce') : null, callbacks: callbacks(m), subCallbacks: subCallbacks(m), stealsBoosts: !!m.stealsBoosts, condition: m.condition ? {duration: m.condition.duration, residualOrder: m.condition.onResidualOrder, sideResidualOrder: m.condition.onSideResidualOrder, sideResidualSubOrder: m.condition.onSideResidualSubOrder, callbacks: callbacks(m.condition, true)} : null};
 }
 for (const id of Object.keys(dex.data.Species)) { const s = dex.species.get(id); if (!s.exists) continue;
   species[id] = {num: s.num, name: s.name, baseSpecies: s.baseSpecies, types: s.types, baseStats: s.baseStats, weighthg: s.weighthg, nfe: !!s.nfe, gender: s.gender || '',
     abilities: s.abilities, callbacks: callbacks(s)}; }
 for (const id of Object.keys(dex.data.Abilities)) { const a = dex.abilities.get(id); if (!a.exists) continue;
-  abilities[id] = {num: a.num, name: a.name, flags: Object.keys(a.flags || {}).filter(f => a.flags[f]), callbacks: callbacks(a), condition: a.condition ? callbacks(a.condition) : null}; }
+  abilities[id] = {num: a.num, name: a.name, switchInPriority: a.onSwitchInPriority, flags: Object.keys(a.flags || {}).filter(f => a.flags[f]), callbacks: callbacks(a), condition: a.condition ? callbacks(a.condition) : null}; }
 for (const id of Object.keys(dex.data.Items)) { const it = dex.items.get(id); if (!it.exists) continue;
-  items[id] = {num: it.num, name: it.name, isBerry: !!it.isBerry, isGem: !!it.isGem, isChoice: !!it.isChoice, ignoreKlutz: !!it.ignoreKlutz, megaStone: it.megaStone || null,
+  items[id] = {num: it.num, name: it.name, switchInPriority: it.onSwitchInPriority, isBerry: !!it.isBerry, isGem: !!it.isGem, isChoice: !!it.isChoice, ignoreKlutz: !!it.ignoreKlutz, megaStone: it.megaStone || null,
     naturalGift: it.naturalGift || null, fling: it.fling || null, boosts: it.boosts || null, callbacks: callbacks(it), condition: it.condition ? callbacks(it.condition) : null}; }
 for (const id of Object.keys(dex.data.Conditions)) { const c = dex.conditions.get(id); if (!c.exists) continue;
+  conditions[id] = {name: c.name, effectType: c.effectType, duration: c.duration, counterMax: c.counterMax, residualOrder: c.onResidualOrder, callbacks: callbacks(c)}; }
+// an ability's / item's own condition (Unburden, Flash Fire, the Metronome item...): Showdown's dex.conditions.getByID finds it under the ability's / item's id
+for (const tb of ['Abilities', 'Items']) for (const id of Object.keys(dex.data[tb])) { const a = dex.data[tb][id]; if (!a || !a.condition || conditions[id] || (dex.data.Moves[id] && dex.data.Moves[id].condition)) continue;
+  const c = dex.conditions.getByID(id); if (!c.exists) continue;
   conditions[id] = {name: c.name, effectType: c.effectType, duration: c.duration, counterMax: c.counterMax, residualOrder: c.onResidualOrder, callbacks: callbacks(c)}; }
 for (const t of dex.types.all()) { types[t.id] = {name: t.name, damageTaken: t.damageTaken}; }
 const natures = {}; for (const n of dex.natures.all()) natures[n.id] = {name: n.name, plus: n.plus || '', minus: n.minus || ''};

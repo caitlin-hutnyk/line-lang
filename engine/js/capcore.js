@@ -10,8 +10,8 @@
 const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranecroziumz stalwart propellertail prankster powerherb multitype megasol eelevate dancer corrosion ' +
   'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive contrary cottondown covertcloak custapberry disguise ' +
   'download ejectpack emergencyexit fullmetalbody hypercutter iceface liquidooze magicguard magician magnetpull metronome mirrorarmor moldbreaker teravolt ' +
-  'turboblaze overcoat pressure quickclaw rattled redcard ripen rockhead runaway safetygoggles shadowtag shellbell shielddust skilllink smokeball soulheart ' +
-  'symbiosis throatspray truant unnerve whiteherb whitesmoke wimpout airballoon').split(' '));
+  'turboblaze overcoat pressure quickclaw rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +
+  'symbiosis throatspray truant whiteherb whitesmoke wimpout airballoon').split(' '));
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {
   const all = theirs.concat(ours), out = [];

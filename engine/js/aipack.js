@@ -148,11 +148,15 @@ const ST_KEYS = new Set(['f', 'trials', 'exact', 'exactPass', 'aiFirstTurn', 'ai
   'playerAteBerry', 'playerRecharging', 'playerTruantLoafing', 'aiStockpile', 'aiUsedItem', 'aiWish', 'aiChoiceLocked', 'aiBench']);
 const UNDEF_KEYS = ['aiPerishCount', 'playerLockedMove', 'playerEncoredMove', 'playerDisabledMove', 'aiChoiceLocked', 'exactPass'];
 const mvIx = (n, what) => { if (n === undefined || n === null) return 0; const i = idx().mvId.get(toID(n)); if (i === undefined) no('unknown ' + what + ' ' + n); return i; };
+// volatiles the JS AI (ai.js, aiexact.js) never reads: its answer is the same with and without them (aifuzz.js adds them at random)
+const INERT_VOLS = new Set(['twoturnmove', 'stall', 'unburden', 'choicelock', 'flinch', 'mustrecharge', 'roost', 'furycutter']);
+const AI_VOLS = {substitute: 1}, PL_VOLS = {substitute: 1, bounce: 2, fly: 2};   // the ones the port reads (pack.cpp stateFromPack)
 function packState(st, out, o = 0) {
   for (const k of Object.keys(st)) if (!ST_KEYS.has(k)) no('state key ' + k);
   if (st.exact !== true) no('not exact');
   for (const k of UNDEF_KEYS) if (st[k] !== undefined && st[k] !== false) no('state ' + k);
-  for (const k of ['aiVolatiles', 'playerVolatiles']) if (st[k] !== undefined && !(Array.isArray(st[k]) && st[k].length === 0)) no('volatiles');
+  for (const k of ['aiVolatiles', 'playerVolatiles']) if (st[k] !== undefined) { if (!Array.isArray(st[k])) no('volatiles');
+    let m = 0; for (const v of st[k]) if (!INERT_VOLS.has(v)) m |= (k === 'aiVolatiles' ? AI_VOLS : PL_VOLS)[v] || no('volatile ' + v); out[o + (k === 'aiVolatiles' ? 73 : 74)] = m; }
   if (st.aiStockpile) no('stockpile');
   packAField(st.f || {}, out, o);
   const fl = (st.aiFirstTurn ? 1 : 0) | (st.aiAteBerry ? 2 : 0) | (st.aiLastMoveFailed ? 4 : 0) | (st.aiLastMoveFailed !== undefined ? 8 : 0) | (st.playerAteBerry ? 16 : 0) |
@@ -176,7 +180,7 @@ const SLOT_STATUS3 = new Set(['leechseed', 'minimize', 'charge', 'ingrain', 'yaw
 function packSwOpts(so, out, F) {
   for (const k of Object.keys(so)) if (!SW_KEYS.has(k)) no('switch option ' + k);
   if (so.exact !== true) no('not exact');
-  if (so.playerVolatiles !== undefined && !(Array.isArray(so.playerVolatiles) && so.playerVolatiles.length === 0)) no('player volatiles');
+  if (so.playerVolatiles !== undefined && !(Array.isArray(so.playerVolatiles) && so.playerVolatiles.every(v => INERT_VOLS.has(v)))) no('player volatiles');
   if (so.slotVolatiles !== undefined) { if (!Array.isArray(so.slotVolatiles)) no('slot volatiles'); for (const v of so.slotVolatiles) if (SLOT_STATUS3.has(v)) no('slot volatile ' + v); }
   packAField(so.f || {}, F);
   const mf = so.movedFirst;
@@ -186,4 +190,4 @@ function packSwOpts(so, out, F) {
   out[2] = mb === undefined || mb === null || mb === false ? 0 : mb === 'player' ? 1 : mb === 'candidate' ? 2 : mb === true || mb === 'move' ? 3 : no('moldBreaker ' + mb);
   return out;
 }
-module.exports = {idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};
+module.exports = {INERT_VOLS, AI_VOLS, PL_VOLS, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};

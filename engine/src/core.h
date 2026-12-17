@@ -31,14 +31,15 @@ enum Ev : uint8_t {
   E_AfterFaint, E_Flinch, E_TrapPokemon, E_MaybeTrapPokemon, E_DisableMove, E_LockMove, E_SemiLockMove, E_DeductPP, E_FractionalPriority,
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
-  E_TryImmunity, E_SetAbility, E_StallMove, E_COUNT };
+  E_TryImmunity, E_SetAbility, E_StallMove,
+  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
 constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
 
 struct HCtx {   // what a Showdown handler sees: args, this.effect, this.effectState (+ effectState.target = holder), this.event
   Relay relay; bool hasRelay = false;
-  int target = -1, source = -1; EffRef srcEff; int holder = -1; EffState* st = nullptr; Ev ev = E_COUNT;
+  int target = -1, source = -1; EffRef srcEff; int holder = -1; int side = -1; EffState* st = nullptr; Ev ev = E_COUNT;
   const char* typeArg = nullptr;   // Effectiveness: the type name (source arg)
 };
 using HFn = Relay (*)(Battle& b, HCtx& c);
@@ -115,6 +116,13 @@ bool itemHasCb(ItemId it, const char* cb);
 void computeMoveSupport();
 bool moveSupported(MoveId m);
 void holdBerries(Battle& b);
+EffState* getSideCond(Battle& b, int s, Vid v);   // side.sideConditions[v]
+bool hasSideCond(const Battle& b, int s, Vid v);
+Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff);
+bool removeSideCondition(Battle& b, int s, Vid v);
+bool setWeather(Battle& b, CondId w, int source, EffRef srcEff);
+bool clearWeather(Battle& b);
+void directDamage(Battle& b, double d, int target, int source, EffRef eff);   // battle.directDamage (no Damage event)
 int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
 bool hasDamageCallback(MoveId id);
 bool eatItem(Battle& b, int r, bool force = false, int source = -1, EffRef srcEff = {});

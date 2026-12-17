@@ -105,7 +105,10 @@ DView viewDamage(Bail& b, const AMon& att0, const AMon& def0, const std::string&
   const bool rawMB = hasAb(att, {AB("Mold Breaker"), AB("Teravolt"), AB("Turboblaze")}); const int rawDefAb = def.c.ability;
   int absType = mv->type;
   if (hasAb(att, {AB("Normalize")})) absType = TY("Normal");
-  else if (mv->id == "weatherball" || mv->id == "terrainpulse") { b.set("Weather Ball / Terrain Pulse"); return d; }
+  else if (mv->id == "weatherball") {   // ai.js dynMoveType: the type by the weather (no weather change for an umbrella holder in rain / sun)
+    const bool umb = hasIt(att, {IT("Utility Umbrella")});
+    absType = f.weather == W_SUN && !umb ? TY("Fire") : f.weather == W_RAIN && !umb ? TY("Water") : f.weather == W_SAND ? TY("Rock") : f.weather == W_HAIL ? TY("Ice") : TY("Normal"); }
+  else if (mv->id == "terrainpulse") { b.set("Terrain Pulse"); return d; }
   auto absorbs = [&](int t, int ab) { if (!ab) return false;
     if (t == TY("Fire")) return ab == AB("Flash Fire"); if (t == TY("Water")) return ab == AB("Water Absorb") || ab == AB("Dry Skin") || ab == AB("Storm Drain");
     if (t == TY("Grass")) return ab == AB("Sap Sipper"); if (t == TY("Electric")) return ab == AB("Volt Absorb") || ab == AB("Motor Drive") || ab == AB("Lightning Rod"); return false; };
@@ -119,8 +122,10 @@ DView viewDamage(Bail& b, const AMon& att0, const AMon& def0, const std::string&
   if (att.c.abilityOn && hasAb(att, {AB("Plus"), AB("Minus")}) && mv->cat == CAT_PHYS) { b.set("Plus / Minus"); return d; }
   if (f.magicRoom) { b.set("Magic Room"); return d; }
   if (hasIt(def, {IT("Ring Target")})) { b.set("Ring Target"); return d; }
+  if (extra.air && (mv->id == "gust" || mv->id == "twister")) { b.set("Gust / Twister into the air"); return d; }
   if (f.terrain) { b.set("terrain"); return d; }
-  if (f.weather) { b.set("weather"); return d; }
+  if (f.weather > W_HAIL) { b.set("primal weather / snow"); return d; }
+  if (f.weather == W_RAIN && (mv->id == "solarbeam" || mv->id == "solarblade") && hasIt(att, {IT("Utility Umbrella")})) { b.set("Solar Beam with an umbrella in rain"); return d; }
   if (((mode == MODE_SWITCH || att.meta.realBoosts) && hasAb(att, {AB("Download"), AB("Intrepid Sword")})) ||
       ((mode == MODE_SWITCH_PLAYER || def.meta.realBoosts) && hasAb(def, {AB("Dauntless Shield")}))) { b.set("Download / Intrepid Sword / Dauntless Shield"); return d; }
   // the post-KO picker reads the stale AI_DATA ability of the fainted mon: a 2-5-hit move is 3 hits, 5 under a stale Skill Link (Parental Bond: refused)

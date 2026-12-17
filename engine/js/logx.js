@@ -5,7 +5,7 @@
 'use strict';
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
 const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14};   // hooks.h LogX
-const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
+const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 // the records in order; an attribute record goes on the last |move| line rendered so far (battle.attrLastMove; [still] also blanks its target)
 function renderLines(recs, ctx) {
   const out = []; let mv = -1;
@@ -48,7 +48,7 @@ function renderX(k, p, ctx) {
   const fe = c => effX(c, ctx).fullname;
   switch (k) {
     case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}`;
-    case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] === 4 ? '|' + N.move[p[3] - 1] : ''}`;
+    case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 ? '|' + N.move[p[3] - 1] : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;
       if (f & 1) s += `|[from] ${from}|[partiallytrapped]`; else if (f & 2) s += '|[silent]'; else if (f & 4) s += '|[from] confusion'; else if (f & 8) s += `|[from] drain|[of] ${monX(p[6], ctx)}`;
@@ -59,11 +59,12 @@ function renderX(k, p, ctx) {
     case LX.CURE: return `|-curestatus|${who}|${st(p[2])}|${p[3] ? '[from] ' + fe(p[3]) : p[4] ? '[silent]' : '[msg]'}`;
     case LX.BOOST: return `|${p[4] ? '-unboost' : '-boost'}|${who}|${BOOSTS[p[2]]}|${p[3]}${p[5] ? '|[from] ' + fe(p[5]) : ''}`;
     case LX.ENDITEM: return `|-enditem|${who}|${N.item[p[2] - 1]}` + ['', '|[from] gem', `|[from] move: Knock Off|[of] ${monX(p[4], ctx)}`, '|[from] move: Incinerate', `|[from] stealeat|[move] Bug Bite|[of] ${monX(p[4], ctx)}`, '|[weaken]'][p[3]];
-    case LX.START: return `|-start|${who}|confusion${p[4] ? '|[fatigue]' : p[2] ? `|[from] ${fe(p[2])}|[of] ${monX(p[3], ctx)}` : ''}`;
+    case LX.START: return p[4] === 2 ? `|-start|${who}|Substitute` : `|-start|${who}|confusion${p[4] ? '|[fatigue]' : p[2] ? `|[from] ${fe(p[2])}|[of] ${monX(p[3], ctx)}` : ''}`;
     case LX.FAIL: switch (p[2]) {
       case 1: return `|-fail|${who}|heal`; case 2: return `|-fail|${who}|${st(p[3])}`;
       case 3: return `|-fail|${who}|unboost|Attack|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`; case 4: return `|-fail|${who}|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`;
       case 5: return `|-fail|${who}|unboost|accuracy|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`;
+      case 6: return `|-fail|${who}|move: Substitute`; case 7: return `|-fail|${who}|move: Substitute|[weak]`;
       default: return `|-fail|${who}`; }
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
   }

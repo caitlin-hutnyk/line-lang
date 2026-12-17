@@ -85,6 +85,7 @@ bool copyFlags(napi_env env, napi_value o, const char* k, size_t want, std::vect
 constexpr int32_t NOVAL = INT32_MIN;
 int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
   Inst* I = (Inst*)h->user; napi_env env = I->env;
+  if (b.errors || b.unsupported) return 0;   // an effect the engine lacks: the step ends with status 2 (no die, stop or JS exception after it)
   napi_value args[10];
   int moveId = b.hasActiveMove ? b.activeMove.id : 0, crit = b.hasActiveMove ? b.activeMove.critRatio : 0;
   int ev = b.eventDepth > 0 ? b.frames[b.eventDepth - 1].id : -1;
@@ -113,12 +114,13 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 }
 
 // ---------------- view layout (int32 slots; ckLayout exports these)
-enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_SIZE = 16 };
+enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_SIZE = 16 };
 constexpr int Q_OFF = H_SIZE, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
-       S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_SIZE = 32 };
+       S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_NCOND, S_CONDS,
+       C_SIZE = 5, S_SIZE = S_CONDS + MAXSC * C_SIZE };   // a side condition: id, effectOrder, duration (-1 none), sourceSlot (-1 none), layers
 constexpr int SIDE_OFF = Q_OFF + MAXQ * Q_SZ;
-enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTER, V_BOUND, V_TOTAL, V_SOURCE, V_HITS, V_CHITS, V_SIZE = 14 };
+enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTER, V_BOUND, V_TOTAL, V_SOURCE, V_HITS, V_CHITS, V_SUBHP, V_MOVE, V_LOC, V_SIZE };
 enum { M_SPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
        M_ABILITY, M_LASTITEM, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
        M_MOVES, M_NVOL = M_MOVES + 20, M_ETYPES, M_VOLS = M_ETYPES + 3, M_SIZE = M_VOLS + MAXV * V_SIZE };   // M_ETYPES: n, t0, t1 = getTypes() (Type event)
@@ -138,7 +140,8 @@ int mflCode(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'you',
 }
 void writeEff(const EffState& s, int32_t* v) {
   v[V_ID] = s.id; v[V_ORDER] = s.effectOrder; v[V_DUR] = s.duration; v[V_SLOT] = s.sourceSlot;
-  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0);
+  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0);
+  v[V_SUBHP] = s.subHp; v[V_MOVE] = s.move; v[V_LOC] = s.targetLoc;
   v[V_HITS] = s.hitCount; v[V_CHITS] = s.contactHitCount;
   v[V_TIME] = s.time; v[V_START] = s.startTime; v[V_STAGE] = s.stage; v[V_COUNTER] = s.counter; v[V_BOUND] = s.boundDivisor; v[V_TOTAL] = s.totalDamage; v[V_SOURCE] = s.source;
 }
@@ -147,6 +150,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   std::memset(v, 0, sizeof(int32_t) * MON_OFF);
   v[H_TURN] = b.turn; v[H_MIDTURN] = b.midTurn; v[H_ENDED] = b.ended; v[H_WINNER] = b.winner; v[H_REQSTATE] = b.requestState; v[H_MFL] = mflCode(b);
   v[H_NQ] = b.nq; v[H_EFFORDER] = b.effectOrder;
+  v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder;
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; int32_t* o = v + SIDE_OFF + s * S_SIZE;
@@ -157,6 +161,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
     int r = b.activeRef(s);
     for (int i = 0; i < 4; i++) { o[S_REQ_SLOT + i] = sd.reqSlot[i];
       int k = sd.reqSlot[i]; o[S_REQ_DIS + i] = (r >= 0 && i < sd.reqNMoves && k >= 0) ? (b.M(r).moves[k].disabled || b.M(r).moves[k].pp <= 0) : 0; }
+    o[S_NCOND] = sd.ncond; for (int i = 0; i < sd.ncond; i++) { const EffState& c = sd.cond[i]; int32_t* q = o + S_CONDS + i * C_SIZE; q[0] = c.id; q[1] = c.effectOrder; q[2] = c.duration; q[3] = c.sourceSlot; q[4] = c.layers; }
     o[S_REQ_TRAPPED] = sd.reqTrapped;
     o[S_REQ_MAYBETRAPPED] = (r >= 0 && !sd.reqLocked && canSwitch(b, s) > 0 && b.M(r).trapped != 1 && b.M(r).maybeTrapped) ? 1 : 0;
     for (int i = 0; i < 6; i++) {
@@ -218,6 +223,8 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   auto set = [&](const char* k, int v) { napi_set_named_property(env, o, k, num(env, v)); };
   set("VIEW_SIZE", VIEW_SIZE); set("Q_OFF", Q_OFF); set("Q_SZ", Q_SZ); set("SIDE_OFF", SIDE_OFF); set("S_SIZE", S_SIZE); set("MON_OFF", MON_OFF); set("M_SIZE", M_SIZE); set("V_SIZE", V_SIZE);
   set("H_TURN", H_TURN); set("H_MIDTURN", H_MIDTURN); set("H_ENDED", H_ENDED); set("H_WINNER", H_WINNER); set("H_REQSTATE", H_REQSTATE); set("H_MFL", H_MFL); set("H_NQ", H_NQ);
+  set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
+  set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC);
   set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);
   set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE);
@@ -295,7 +302,7 @@ napi_value CkStep(napi_env env, napi_callback_info info) {
   if (I->stopped) { I->cur = I->frozen; h.len = I->frozenLen; h.overflow = I->frozenOverflow; h.pos = I->frozenPos; }   // the state at the die
   b.hooks = nullptr; b.tape = nullptr; h.out[h.len] = O_END; I->out[0] = h.len; I->out[1] = h.pos;
   if (aborted) return nullptr;   // the dice callback's exception is pending: it is thrown in JS
-  if (I->stopped) return num(env, 4);
+  if (I->stopped && !I->cur.errors && !I->cur.unsupported) return num(env, 4);
   return num(env, h.overflow ? 3 : (b.errors || b.unsupported) ? 2 : ok ? 0 : 1);
 }
 napi_value CkView(napi_env env, napi_callback_info) {

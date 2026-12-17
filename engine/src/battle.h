@@ -70,7 +70,10 @@ struct MoveData {
                                 // pseudoWeather on a single target, smartTarget, multiaccuracy): the capability rule refuses the move
   int8_t romSheerForce = -1;    // R&B ROM flag 'sheerforce' (-1: move not in the ROM table)
   bool hasHeal = false; int healN = 0, healD = 0;
+  uint16_t sideCondition = 0;   // move.sideCondition (a Vid)
+  CondId weather = C_NONE;      // move.weather
   int conditionDuration = 0; int condResidualOrder = 0;   // move.condition.onResidualOrder (0 = none)
+  int condSideOrder = 0, condSideSub = 0;   // move.condition.onSideResidualOrder / SubOrder
   uint32_t cbMask = 0;   // which move callbacks exist (see MoveCb)
   std::vector<std::string> cbNames, condCbNames;
   bool hasCondition = false;   // move.condition exists (a volatile of this id is the move's; see volatileProblems)
@@ -79,7 +82,7 @@ struct MoveData {
 };
 struct SpeciesData { bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
 enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1 };
-struct NamedData { bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
+struct NamedData { double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -127,6 +130,7 @@ struct Tape {
 };
 
 // ---------------------------------------------------------------- state (plain data)
+constexpr int MAXSC = 8;    // side conditions per side
 constexpr int MAXV = 10;    // volatiles per mon
 constexpr int MAXQ = 24;    // queued actions
 enum Tri : int8_t { TR_UNDEF = -1, TR_NULL = 2, TR_FALSE = 0, TR_TRUE = 1 };
@@ -137,6 +141,11 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   int16_t time = 0, startTime = 0, stage = 0, counter = 0, boundDivisor = 0;
   uint8_t rnbTypes[2] = {0, 0}; uint8_t rnbNTypes = 0; bool hasRnbTypes = false;   // rnbmod Roost: effectState.rnbTypes (types at onStart)
   int16_t hitCount = 0, contactHitCount = 0; bool hasHitCount = false;               // Rollout: effectState.hitCount / contactHitCount
+  bool unnerved = false;                                                             // Unnerve: abilityState.unnerved
+  int16_t subHp = 0;                                                                 // Substitute: effectState.hp
+  MoveId move = M_NONE; int8_t targetLoc = 0; bool hasTargetLoc = false;             // Disable / twoturnmove: effectState.move; a charging move's own volatile: targetLoc
+  int16_t layers = 0;                                                                // Spikes / Toxic Spikes: effectState.layers (0 = none)
+  int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
@@ -161,6 +170,7 @@ struct Mon {
   uint8_t switchFlag = 0; MoveId switchFlagMove = M_NONE;   // 0 false, 1 true, 2 = a move id (U-turn...)
   bool forceSwitchFlag = false;
   int32_t activeTurns = 0, activeMoveActions = 0, previouslySwitchedIn = 0;
+  MoveId rnbChargeNoTgt = M_NONE;   // rnbmod __rnbChargeNoTgt (S271)
   MoveId lastMove = M_NONE; int8_t lastMoveTargetLoc = 0; MoveId moveThisTurn = M_NONE;
   int8_t moveThisTurnResult = TR_UNDEF, moveLastTurnResult = TR_UNDEF;
   double speed = 0;                        // Pokemon.speed (cached by updateSpeed; event handlers sort by it)
@@ -171,8 +181,11 @@ struct Mon {
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
+  CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
   int8_t rnbInheritAct = -1;   // index of the inherited action's data in rnbInheritActs
   bool rnbKnockedOff = false;  // __rnbKnockedOff: lost its item to Knock Off this battle (rnbmod S140; Trick / Switcheroo / Magician read it)
+  bool unported = false;       // its ability, item or a move's choice rule is not ported (checker_run.js monsBad): it cannot come in here
+  bool rnbEjectIn = false;     // __rnbEjectIn: coming in for a mon its Eject Button sent out (S221: the rocks / spikes hit the last battler instead)
   bool rnbPivotFaint = false;  // __rnbPivotFaint: a U-turn user that fainted after its hit (rnbmod S120: replaced at once)
   // sim.js e2e E-04, the ROM's gDisableStructs.protectUses (the AI reads it as aiProtectCount): __rnbProtUses, __rnbProtTry (a Protect-family
   // move was used and its volatile not yet added), __rnbLastProt (the last move used was one)
@@ -184,6 +197,8 @@ struct Side {
   int8_t active = -1;                       // team index of side.active[0]
   int32_t pokemonLeft = 0, totalFainted = 0;
   int8_t faintedLastTurn = -1, faintedThisTurn = -1;
+  EffState cond[MAXSC]; uint8_t ncond = 0;  // side.sideConditions, in the order they were set (id = VMOVE | move)
+  bool rnbEjectPend = false;                // __rnbEjectPend: an Eject Button went off during a move (rnbmod S221)
   // R&B retaliate timer (rnbmod: __rnbRetalTimer / __rnbRetal2 / __rnbRetalPending); retalTimer -128 = undefined
   int16_t retalTimer = -128; bool retal2 = false, retalPending = false;
   // request
@@ -208,6 +223,7 @@ struct ActiveMove {
   uint8_t type = 0; Cat category = PHYSICAL; int basePower = 0; int accuracy = 0; int priority = 0, critRatio = 1; Tgt target = TG_NORMAL; uint64_t flags = 0;
   int8_t hit = 0; bool lastHit = false; int32_t totalDamage = 0; bool spreadHit = false, hasSheerForce = false, selfDropped = false;
   bool secondariesDeleted = false, selfDeleted = false;
+  uint8_t chanceMul = 1;         // Serene Grace: secondary (and self) chances x2
   int8_t ignoreImmunity = -1; bool ignoreAbility = false, ignoreAccuracy = false, ignoreEvasion = false, isExternal = false;
   EffRef sourceEffect; bool hasSourceEffect = false;
   int fixedDamage = -1;          // moveData.damage (Bide release)
@@ -232,6 +248,8 @@ struct Battle {
   int32_t turn = 0; bool midTurn = false, ended = false; int8_t winner = -1;   // winner: -1 none, 0 p1, 1 p2, 2 tie
   ReqState requestState = RQ_NONE;
   Action queue[MAXQ]; uint8_t nq = 0;
+  CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
+  bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;
   MoveId lastSuccessfulMoveThisTurn = M_NONE;
@@ -245,6 +263,7 @@ struct Battle {
   int32_t rnbLastDealt = 0; bool rnbHasLastDealt = false;   // __rnbLastDealt
   int32_t rnbHpDealt = 0;          // __rnbHpDealt
   bool rnbHitReset = false;
+  bool rnbHazardOwn = false;       // __rnbHazardOwn (rnbmod S144), during a runMove
   int32_t rnbResidualTurn = -1;    // __rnbResidualTurn
   bool rnbDeferFaint = false, rnbResidual = false, rnbInResidual = false;
   int16_t rnbEOTRank[2] = {9, 9}; bool rnbHasEOTRank = false;

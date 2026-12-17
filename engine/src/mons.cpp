@@ -23,7 +23,8 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   static const int STAGE[13][2] = {{10, 40}, {10, 35}, {10, 30}, {10, 25}, {10, 20}, {10, 15}, {10, 10}, {15, 10}, {20, 10}, {25, 10}, {30, 10}, {35, 10}, {40, 10}};
   Mon& m = b.M(r);
   int sp = m.stats[SPE];
-  // (the weather speed abilities come first: weather is refused) then Quick Feet x1.5 with any status (this.status: 'fnt' counts, so a fainted
+  if (b.weather == C_RAINDANCE ? m.ability == A_SWIFTSWIM : b.weather == C_SUNNYDAY ? m.ability == A_CHLOROPHYLL : b.weather == C_SANDSTORM ? m.ability == A_SANDRUSH : b.weather == C_HAIL && m.ability == A_SLUSHRUSH) sp *= 2;
+  // (the weather speed abilities come first) then Quick Feet x1.5 with any status (this.status: 'fnt' counts, so a fainted
   // Quick Feet mon's switch action is faster too); the raw ability (getAbility), as rnbmod reads it
   if (m.ability == A_QUICKFEET && (m.status != C_NONE || m.statusFnt)) sp = (int)std::floor(sp * 150 / 100.0);
   int bo = m.boosts[SPE];   // runEvent('ModifyBoost') has no handlers in the supported set
@@ -33,6 +34,8 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
     switch (m.item) { case I_MACHOBRACE: case I_POWERANKLET: case I_POWERBAND: case I_POWERBELT: case I_POWERBRACER: case I_POWERLENS: case I_POWERWEIGHT: case I_IRONBALL: sp = sp / 2; break;
       case I_CHOICESCARF: sp = (int)std::floor(sp * 150 / 100.0); break; default: break; }
   }
+  if (hasSideCond(b, r / 6, (Vid)(VMOVE | M_TAILWIND))) sp *= 2;
+  if (hasVol(b, r, C_UNBURDEN)) sp *= 2;
   if (m.status == C_PAR && m.ability != A_QUICKFEET) sp = sp / 4;
   return sp;
 }
@@ -112,6 +115,7 @@ int pokemonFaint(Battle& b, int r, int source, EffRef eff) {
   // rnbmod Pokemon.faint wrapper: retaliate timer; an exploding user's (selfdestruct 'always') waits: the next action's start or the Residual
   Side& sd = b.side[r / 6];
   if (b.hasActiveMove && b.activePokemon == r && b.activeMove.selfdestruct == 1) sd.retalPending = true; else { sd.retal2 = true; sd.retalTimer = 2; }
+  if (!b.hasActiveMove && b.rnbResidualTurn == b.turn && b.effect.k == EK_COND && b.effect.id == b.weather && b.weather) { sd.retal2 = false; sd.retalTimer = 1; }   // fainted to sand / hail: the timer ran down after it
   // rnbmod R2 S120: a U-turn / Volt Switch / Flip Turn user that faints after its hit (switchFlag already set) is replaced at once (faintMessages)
   if (b.hasActiveMove && DEX.moves[b.activeMove.id].selfSwitch && !DEX.moves[b.activeMove.id].selfSwitchCopy && b.activePokemon == r && m.switchFlag && !m.fainted) m.rnbPivotFaint = true;
   if (m.fainted || m.faintQueued) return 0;
@@ -138,6 +142,45 @@ int monDamage(Battle& b, int r, double d, int source, EffRef eff) {
   if (res > 0) b.rnbHpDealt = res;
   if (res && ((eff.k == EK_MOVE && DEX.moves[eff.id].category != STATUS && source != r) || false)) m.rnbMoveHitTurn = b.turn;
   return res;
+}
+// ---------------------------------------------------------------- side conditions and weather (side.js, field.js, rnbmod)
+EffState* getSideCond(Battle& b, int s, Vid v) { Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) return &sd.cond[i]; return nullptr; }
+bool hasSideCond(const Battle& b, int s, Vid v) { const Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) return true; return false; }
+Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
+  Side& sd = b.side[s]; const MoveId mv = (MoveId)(v & ~VMOVE); const int maxLayers = mv == M_SPIKES ? 3 : mv == M_TOXICSPIKES ? 2 : 0;
+  if (EffState* st = getSideCond(b, s, v)) {   // onSideRestart: another layer
+    if (!maxLayers || st->layers >= maxLayers) return Relay::f();
+    st->layers++; return Relay::t(); }
+  if (sd.ncond >= MAXSC) { b.errors++; b.unsupported = "too many side conditions"; return Relay::f(); }
+  EffState& st = sd.cond[sd.ncond++]; st = EffState(); st.id = v; st.effectOrder = b.effectOrder++; st.instance = b.instanceCounter++;
+  st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); (void)srcEff; if (maxLayers) st.layers = 1;
+  switch (mv) {
+    case M_REFLECT: case M_LIGHTSCREEN: case M_AURORAVEIL: st.duration = source >= 0 && hasItem(b, source, I_LIGHTCLAY) ? 8 : 5; break;
+    case M_TAILWIND: st.duration = 4; break;
+    default: break; }
+  return Relay::t();
+}
+bool removeSideCondition(Battle& b, int s, Vid v) {
+  Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--; return true; }
+  return false;
+}
+bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
+  if (b.weather == w) return false;
+  b.weather = w; EffState& s = b.weatherState; s = EffState(); s.id = w; s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); b.wHasOrder = true; b.wHasSlot = source >= 0;
+  const ItemId rock = w == C_RAINDANCE ? I_DAMPROCK : w == C_SUNNYDAY ? I_HEATROCK : w == C_SANDSTORM ? I_SMOOTHROCK : I_ICYROCK;
+  s.duration = srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, rock) ? 8 : 5;   // R&B: an ability's weather is permanent
+  eachEvent(b, E_WeatherChange);
+  return true;
+}
+bool clearWeather(Battle& b) {
+  if (!b.weather) return false;
+  b.weather = C_NONE; b.weatherState = EffState(); b.wHasSlot = false;
+  eachEvent(b, E_WeatherChange);
+  return true;
+}
+void directDamage(Battle& b, double d, int target, int source, EffRef eff) {
+  if (target < 0 || !b.M(target).hp || !d) return;
+  monDamage(b, target, std::max(1.0, std::floor(d)), source, eff); lxHP(b, LX_DAMAGE, target, EffRef(), -1, 0);
 }
 int monHeal(Battle& b, int r, double d) {
   Mon& m = b.M(r);
@@ -181,7 +224,8 @@ Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ign
     if (!a.truthy()) return Relay::f();   // (rnbmod's S290 wrapper only acts on a truthy result)
   }
   // rnbmod S290: sleep / freeze from a move cancels the target's multi-turn moves (bide, lockedmove, ...); no End event
-  if ((m.status == C_FRZ || m.status == C_SLP)) { EffRef e = !argEff.none() ? argEff : b.effect; if (e.k == EK_MOVE && r != b.activePokemon) { deleteVol(b, r, C_LOCKEDMOVE); deleteVol(b, r, (Vid)(VMOVE | M_ROLLOUT)); deleteVol(b, r, (Vid)(VMOVE | M_BIDE)); } }
+  if ((m.status == C_FRZ || m.status == C_SLP)) { EffRef e = !argEff.none() ? argEff : b.effect; if (e.k == EK_MOVE && r != b.activePokemon) { if (const EffState* tt = getVol(b, r, C_TWOTURNMOVE)) { const MoveId mid = tt->move; deleteVol(b, r, C_TWOTURNMOVE); if (mid) deleteVol(b, r, (Vid)(VMOVE | mid)); }
+    deleteVol(b, r, C_LOCKEDMOVE); deleteVol(b, r, (Vid)(VMOVE | M_ROLLOUT)); deleteVol(b, r, (Vid)(VMOVE | M_BIDE)); } }
   return Relay::t();
 }
 Relay trySetStatus(Battle& b, int r, CondId st, int source, EffRef srcEff) {
@@ -222,7 +266,7 @@ Relay addVolatile(Battle& b, int r, Vid v, int source, EffRef srcEff, bool srcGi
 }
 static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bool srcGiven, bool effGiven) {
   Mon& m = b.M(r);
-  if (!m.hp) return Relay::f();
+  if (!m.hp && v != C_GEM) return Relay::f();   // (the gem condition: affectsFainted)
   if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || srcEff.none()) srcEff = b.effect; }
   if (source < 0) source = r;
   if (hasVol(b, r, v)) {
@@ -237,8 +281,8 @@ static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bo
   s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); s.sourceEffect = srcEff;
   // duration / durationCallback
   if (v & VMOVE) { int dur = DEX.moves[v & ~VMOVE].conditionDuration; if (dur) s.duration = (int16_t)dur; }
-  else if (v == C_FLINCH) s.duration = 1;
-  else if (v == C_STALL) s.duration = 2;
+  else if (v == C_FLINCH || v == C_GEM) s.duration = 1;
+  else if (v == C_STALL || v == C_TWOTURNMOVE) s.duration = 2;
   else if (v == C_PARTIALLYTRAPPED) { s.duration = 5; s.duration = (int16_t)((source >= 0 && hasItem(b, source, I_GRIPCLAW)) ? 7 : b.random(4, 6)); }
   uint32_t inst = s.instance;
   Relay st = singleEvent(b, E_Start, effCond(v), getVol(b, r, v), r, source, srcEff, Relay::undef());
@@ -346,6 +390,7 @@ bool useItem(Battle& b, int r, int source, EffRef srcEff) {
   b.trace1("-enditem " + monName(b, r) + " " + DEX.items[it].name); if (!DEX.items[it].isGem) hkLog(b, LG_ENDITEM, r, it); else lxEndItem(b, r, it, LE_GEM, -1);
   if (DEX.items[it].hasBoosts) battleBoost(b, DEX.items[it].boosts, r, source, {EK_ITEM, it}, false, false, true, source >= 0, true);   // item.boosts (Weakness Policy)
   singleEvent(b, E_Use, {EK_ITEM, it}, &m.itemState, r, source, srcEff, Relay::undef());
+  if (it == I_EJECTBUTTON && b.hasActiveMove) b.side[r / 6].rnbEjectPend = true;   // rnbmod S221
   m.lastItem = it; m.item = I_NONE; m.itemState = EffState(); m.usedItemThisTurn = true;
   runEvent(b, E_AfterUseItem, r, -1, EffRef(), Relay::obj(it));
   return true;
@@ -429,6 +474,7 @@ int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool
   if (!(dmg.truthy() || (dmg.k == Relay::NUM && dmg.n == 0))) { *out = dmg; return 0; }
   if (target < 0 || !b.M(target).hp) { *out = Relay::num(0); return 0; }
   if (!b.M(target).isActive) { *out = Relay::f(); return 0; }
+  if (eff.k == EK_COND && (eff.id == C_SANDSTORM || eff.id == C_HAIL) && !runStatusImmunity(b, target, DEX.condIds[eff.id - 1].c_str(), false)) { *out = Relay::num(0); return 0; }
   double td = dmg.k == Relay::NUM ? dmg.n : 1;   // `true` damage only reaches here via move effects that pass `true` (never with a number)
   if (dmg.k == Relay::TRUE_) { *out = dmg; return 0; }
   if (td != 0) td = std::max(1.0, std::floor(td));
@@ -477,7 +523,7 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
   if (eff.k == EK_MOVE && target >= 0 && b.M(target).baseMaxhp) {   // rnbmod heal wrapper (RNB_HEAL_SHOWDOWN off)
     const MoveData& md = DEX.moves[eff.id]; double mx = b.M(target).baseMaxhp;
     if (effGiven && md.hasHeal) dmg = std::max(1.0, std::floor(mx * md.healN / md.healD));   // ROM Cmd_tryhealhalfhealth (move heal data)
-    else if (eff.id == M_SYNTHESIS || eff.id == M_MOONLIGHT || eff.id == M_MORNINGSUN) dmg = std::max(1.0, std::floor(mx / 2));   // Cmd_recoverbasedonsunlight (no weather: refused)
+    else if (eff.id == M_SYNTHESIS || eff.id == M_MOONLIGHT || eff.id == M_MORNINGSUN) dmg = std::max(1.0, std::floor(!b.weather ? mx / 2 : b.weather == C_SUNNYDAY ? 20 * mx / 30 : mx / 4));   // Cmd_recoverbasedonsunlight
   }
   if (b.ended) return Relay::f();   // rnbmod S124 (prototype wrapper)
   if (dmg && dmg <= 1) dmg = 1;

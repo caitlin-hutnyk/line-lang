@@ -1,7 +1,7 @@
 // @pkmn/sim battle (with the R&B layer) -> the engine's state JSON.
 //   toState(battle)   : full engine input (engine/src/io.cpp stateFromJson)
 //   toCompare(battle) : exactly the fields engine/src/io.cpp stateToJson writes, for a deep-equal parity check
-// Mon references are side*6 + team index (side.team order). Unsupported state (side conditions, weather, unknown volatiles) is reported by problems().
+// Mon references are side*6 + team index (side.team order). Unsupported state (terrain, other side conditions and weathers, unknown volatiles) is reported by problems().
 'use strict';
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const teamIdx = p => p.side.team.indexOf(p.set);
@@ -33,10 +33,22 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   if (s.boundDivisor) o.boundDivisor = s.boundDivisor;
   if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
+  if (s.unnerved) o.unnerved = true;   // Unnerve: abilityState.unnerved
   if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  extras(s, o);
   if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
   return o;
+}
+// fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
+const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind']);
+const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.weatherState.duration : null);
+function extras(s, o) {
+  if (s.layers) o.layers = s.layers;
+  if (s.id === 'substitute') o.subHp = s.hp;
+  if (['disable', 'twoturnmove'].includes(s.id) && s.move) o.move = s.move;
+  if (typeof s.targetLoc === 'number') o.targetLoc = s.targetLoc;
+  if (s.id === 'gem' && s.gemTarget) o.gemTarget = ref(s.gemTarget);
 }
 const tri = v => (v === undefined ? 'undef' : v === null ? null : !!v);
 function monFull(p, dex) {
@@ -54,7 +66,7 @@ function monFull(p, dex) {
     trapped: p.trapped === 'hidden' ? 2 : p.trapped ? 1 : 0, maybeTrapped: p.maybeTrapped ? 1 : 0, position: p.position,
     switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, forceSwitchFlag: !!p.forceSwitchFlag,
     activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions, previouslySwitchedIn: p.previouslySwitchedIn || 0,
-    lastMove: p.lastMove ? p.lastMove.id : '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
+    lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
     moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult),
     speed: p.speed, lastDamage: p.lastDamage || 0, hurtThisTurn: typeof p.hurtThisTurn === 'number' ? p.hurtThisTurn : null, timesAttacked: p.timesAttacked || 0,
     rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry,
@@ -70,6 +82,7 @@ function sideFull(side, dex) {
     faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
     active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
     retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2, retalPending: !!side.__rnbRetalPending,
+    conds: Object.keys(side.sideConditions).map(id => Object.assign({id}, stateIn(side.sideConditions[id], dex, true))), ejectPend: !!side.__rnbEjectPend,
     reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait), reqMove: !!(req && req.active),
     mons: side.team.map(set => monFull(side.pokemon.find(p => p.set === set), dex))};
 }
@@ -85,6 +98,7 @@ function mflOf(log) { let cur = 0, curAny = 0, prevAny = 0, turns = 0;
   return [cur, curAny, prevAny, turns]; }
 function toState(b) {
   return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
+    weather: b.field.weather || '', weatherState: Object.assign(stateIn(b.field.weatherState, b.dex, true), {hasOrder: 'effectOrder' in b.field.weatherState, hasSlot: 'sourceSlot' in b.field.weatherState}),
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: (b.speedOrder || [0, 1]).slice(0, 2),
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
@@ -101,21 +115,23 @@ function stateCmp(s, dex) {
   if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  extras(s, o);
   if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
   return o;
 }
 function toCompare(b) {
   const dex = b.dex;
-  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field),
     sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
       active: side.active[0] ? teamIdx(side.active[0]) : -1, order: side.pokemon.map(teamIdx),
       retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2,
+      conds: Object.keys(side.sideConditions).map(id => Object.assign(stateCmp(side.sideConditions[id], dex), {id})), ejectPend: !!side.__rnbEjectPend,
       reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait),
       mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
         usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
         abilityOrder: (p.abilityState && p.abilityState.effectOrder) || 0, itemOrder: (p.itemState && p.itemState.effectOrder) || 0,
-        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony)};
+        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved)};
         if (p.status && p.status !== 'fnt') m.statusState = stateCmp(p.statusState, dex);
         m.boosts = BOOSTS.map(k => p.boosts[k] || 0);
         m.moves = p.moveSlots.map(s => ({id: s.id, pp: s.pp, disabled: !!s.disabled, used: !!s.used}));
@@ -124,7 +140,7 @@ function toCompare(b) {
           skipBeforeSwitchOutEventFlag: !!p.skipBeforeSwitchOutEventFlag, newlySwitched: !!p.newlySwitched, statsRaisedThisTurn: !!p.statsRaisedThisTurn,
           statsLoweredThisTurn: !!p.statsLoweredThisTurn, trapped: p.trapped === 'hidden' ? 2 : p.trapped ? 1 : 0, position: p.position,
           switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
-          lastMove: p.lastMove ? p.lastMove.id : '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
+          lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
           rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
             knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt}});
@@ -139,10 +155,10 @@ function problems(b, eng) {
   const out = [];
   if (eng && eng.capabilityVolatiles) { const ids = new Set(); for (const s of b.sides) for (const p of s.pokemon) for (const id of Object.keys(p.volatiles)) ids.add(id);
     if (ids.size) out.push(...eng.capabilityVolatiles([...ids].sort())); }
-  if (b.field.weather) out.push('weather ' + b.field.weather);
+  if (b.field.weather && !WEATHERS.has(b.field.weather)) out.push('weather ' + b.field.weather);
   if (b.field.terrain) out.push('terrain ' + b.field.terrain);
   if (Object.keys(b.field.pseudoWeather).length) out.push('pseudoWeather ' + Object.keys(b.field.pseudoWeather));
-  for (const s of b.sides) { if (Object.keys(s.sideConditions).length) out.push(s.id + ' sideConditions ' + Object.keys(s.sideConditions));
+  for (const s of b.sides) { const sc = Object.keys(s.sideConditions).filter(k => !SIDECONDS.has(k)); if (sc.length) out.push(s.id + ' sideConditions ' + sc);
     s.slotConditions.forEach((sc, i) => { if (Object.keys(sc).length) out.push(s.id + ' slotConditions ' + Object.keys(sc)); }); }
   return out;
 }

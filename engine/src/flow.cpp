@@ -99,7 +99,7 @@ bool checkWin(Battle& b, int faintSide) {
   for (int s = 0; s < 2; s++) if (!foePokemonLeft(b, s)) { win(b, s); return true; }
   return false;
 }
-static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && e.id == C_PARTIALLYTRAPPED); }
+static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && (e.id == C_PARTIALLYTRAPPED || e.id == C_SANDSTORM || e.id == C_HAIL)); }
 static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
 bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
   if (b.rnbDeferFaint) {   // rnbmod EOT faint deferral: only a team wiped by poison / burn / trap damage ends the battle at once
@@ -154,7 +154,19 @@ static void doRunSwitchCore(Battle& b, int pokemon) {   // original runSwitch
   fieldEvent(b, E_SwitchIn, tg, 1);
   if (b.M(pokemon).hp) b.M(pokemon).isStarted = true;
 }
+static void runSwitch0(Battle& b, int pokemon);
+// rnbmod S221: the mon that replaces one whose Eject Button went off during a move takes its Stealth Rock / Spikes on the last battler
 void runSwitch(Battle& b, int pokemon) {
+  Side& sd = b.side[pokemon / 6]; const bool ej = sd.rnbEjectPend; sd.rnbEjectPend = false;
+  if (ej) b.M(pokemon).rnbEjectIn = true;
+  runSwitch0(b, pokemon);
+  if (ej) b.M(pokemon).rnbEjectIn = false;
+}
+static void hazardFaintSkip(Battle& b, int r) {   // rnbmod S176: our switch-in fainted to hazards: the foe's queued moves are skipped
+  if (r / 6 != 0 || (b.M(r).hp && !b.M(r).fainted) || b.turn <= 0) return;
+  for (int i = b.nq - 1; i >= 0; i--) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon >= 6) queueRemove(b, i);
+}
+static void runSwitch0(Battle& b, int pokemon) {
   // W3 (rnbmod R6 S236): after turn 0, queued runSwitch actions run one at a time in battler order
   Action held[4]; int nh = 0;
   if (b.turn != 0) while (b.nq && b.queue[0].choice == CH_RUNSWITCH && nh < 4) { held[nh++] = b.queue[0]; queueRemove(b, 0); }
@@ -169,7 +181,7 @@ void runSwitch(Battle& b, int pokemon) {
     // W2/W1 for `first`
     int grp = first;
     doRunSwitchCore(b, grp);
-    b.M(grp).rnbLMF = false;
+    b.M(grp).rnbLMF = false; hazardFaintSkip(b, grp);
     // W1: pending Intimidate (S72)
     for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q < 0) continue; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
       if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
@@ -181,7 +193,7 @@ void runSwitch(Battle& b, int pokemon) {
     return;
   }
   doRunSwitchCore(b, pokemon);
-  b.M(pokemon).rnbLMF = false;   // W1 S198
+  b.M(pokemon).rnbLMF = false; hazardFaintSkip(b, pokemon);   // W1 S198, S176
   for (int s = 0; s < 2; s++) { int q = b.activeRef(s); if (q < 0) continue; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
     if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
     int f = b.foeActive(q); if (f < 0 || b.M(f).hp <= 0 || b.M(f).fainted) continue;
@@ -192,11 +204,12 @@ void runSwitch(Battle& b, int pokemon) {
 Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag) {
   int s = pokemon / 6; Side& sd = b.side[s];
   int old = sd.active < 0 ? -1 : s * 6 + sd.active;
+  if (b.M(pokemon).unported) { b.errors++; b.unsupported = "a mon comes in whose ability or item the engine lacks"; }   // (this run goes to JS)
   // rnbmod main wrapper: __rnbSwitchSrc; S83 inherit capture; __rnbSwIn
   int8_t prevSrc = b.rnbSwitchSrcMove; b.rnbSwitchSrcMove = (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitch) ? 1 : 0;
   if (b.midTurn && old >= 0 && old != pokemon) {
     for (int i = 0; i < b.nq; i++) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon == old) {
-      Mon& np = b.M(pokemon); np.rnbHasInherit = true; np.rnbInheritItem = np.item;
+      Mon& np = b.M(pokemon); np.rnbHasInherit = true; np.rnbInheritItem = np.item; np.rnbInheritWt = b.weather;
       int idx = -1; for (int k = 0; k < b.M(old).nmoves; k++) if (b.M(old).moves[k].id == b.queue[i].move) { idx = k; break; }
       np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[s] = b.queue[i]; break; }
   }
@@ -282,7 +295,7 @@ bool Battle::choose(int s, const char* str) {
     a.choice = CH_MOVE; a.pokemon = (int8_t)r;
     if (lockedMove) { a.move = lockedMove; a.targetLoc = m.lastMoveTargetLoc; }
     else { int slot = slots[n]; if (slot < 0) return false; if (m.moves[slot].disabled || m.moves[slot].pp <= 0) return false; a.move = m.moves[slot].id; a.targetLoc = 0; }
-    if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks (the plan never names it)"; return false; }   // the used-moves rule's guard
+    if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks"; return false; }   // the used-moves rule's guard
   } else if (!strncmp(str, "switch ", 7)) {
     int slot = atoi(str + 7) - 1;
     if (slot < 1 || slot >= sd.n) return false;
@@ -309,6 +322,7 @@ void Battle::commitChoices() {
 
 // ---------------------------------------------------------------- turn
 void endTurn(Battle& b) {
+  b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
   b.turn++;
   b.lastSuccessfulMoveThisTurn = M_NONE;
   for (int s = 0; s < 2; s++) {
@@ -420,7 +434,8 @@ epilogue_ret_false:
   if (action.choice == CH_RUNSWITCH) for (int s = 0; s < 2; s++) {
     int q = b.activeRef(s); if (q < 0 || b.M(q).fainted) continue; Mon& m = b.M(q);
     if (!m.rnbHasInherit) continue; m.rnbHasInherit = false;
-    if (!m.rnbInheritItem || m.item == m.rnbInheritItem || !m.hp || m.rnbInheritIdx < 0) continue;
+    const bool wt = m.rnbInheritWt != b.weather && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING);   // S299
+    if ((!wt && (!m.rnbInheritItem || m.item == m.rnbInheritItem)) || !m.hp || m.rnbInheritIdx < 0) continue;
     if (m.rnbInheritIdx >= m.nmoves) continue;
     Action a = b.rnbInheritActs[s]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;
     getActionSpeedA(b, a); if (b.nq < MAXQ) b.queue[b.nq++] = a; queueSort(b);

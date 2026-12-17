@@ -11,7 +11,7 @@ struct AField { bool doubles = false; int weather = 0, terrain = 0; bool trickRo
 struct DView { bool ok = false; double rolls[16] = {0}; double min = 0, max = 0, minPct = 0, maxPct = 0; bool crit = false, realZero = false; int moveType = 0; int hits = 1; double killsCur = 0; };
 struct Bail { const char* why = nullptr; void set(const char* w) { if (!why) why = w; } };
 enum { MODE_BATTLE = 0, MODE_SWITCH = 1, MODE_SWITCH_PLAYER = 2 };
-struct VExtra { bool lmf = false; bool postKO = false; int staleAbility = 0; };   // (semi / revealed / volatiles: refused by the caller when present)
+struct VExtra { bool lmf = false; bool air = false; bool postKO = false; int staleAbility = 0; };   // (air: the target is in Fly / Bounce; other semi / revealed / volatiles: refused by the caller when present)
 // viewDamage(att, def, moveName, f, mode, extra) for a move the AI reads by name; ok = false when D.moveInfo has no such move
 DView viewDamage(Bail& b, const AMon& att, const AMon& def, const std::string& moveName, const AField& f, int mode, const VExtra& extra);
 int aiSpeed(Bail& b, const AMon& p, const AField& f);   // ai.js speedOf -> engine.js speed (the ROM order of speed modifiers)

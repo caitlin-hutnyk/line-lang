@@ -531,15 +531,9 @@
   onModifyType read only the weather (Thunder and Hurricane never miss in rain and have 50% in sun, Blizzard never misses in hail or snow,
   Weather Ball takes the weather's type and 100 BP), and no weather ever starts on the engine: every weather move, ability and item is
   refused, and a snapshot with weather is refused (convert.js problems). So they are registered unreached, in one list.
-  Weather readers (PORTING WEATHER MEANS IMPLEMENTING EVERY ENTRY; effects.cpp WEATHER_READERS, above registerHandlers, has the same list):
-  - registered unreached (WEATHER_READERS): Thunder, Hurricane and Blizzard onModifyMove; Weather Ball onModifyType and onModifyMove; Swift
-    Swim onModifySpe (rnbmod's getStat('spe') replaces the ModifySpe event; mons.cpp getStatSpe skips the weather speed abilities);
-  - written as their no-weather branch: Morning Sun's onHit (morningSunHit) and the heal wrapper's 1/2 for Synthesis / Moonlight / Morning
-    Sun (mons.cpp battleHeal: Cmd_recoverbasedonsunlight); the WeatherModifyDamage event (moves.cpp: no weather condition has handlers);
-  - held but inert: Damp Rock, Heat Rock, Smooth Rock, Icy Rock (no handlers of their own: the weather moves' durationCallback reads them).
-  Every other weather reader is refused (Chlorophyll, Sand Rush, Slush Rush, Solar Power, Rain Dish, Hydration, Leaf Guard, Sand Veil, Snow
-  Cloak, Sand Force, Dry Skin, Ice Body, Forecast, Flower Gift, Protosynthesis, Overcoat, Safety Goggles, Utility Umbrella, Synthesis,
-  Moonlight, Shore Up, Solar Beam, Solar Blade, Electro Shot, Aurora Veil, Growth).
+  Weather readers: ported with the weather itself on 2026-12-16 (see "Turn by turn" below; effects.cpp "weather and side conditions"). Still
+  refused: Chlorophyll-style abilities not registered there, Solar Power, Hydration, Leaf Guard, Sand Veil, Snow Cloak, Sand Force, Dry Skin, Ice
+  Body, Forecast, Flower Gift, Overcoat, Safety Goggles, Utility Umbrella, Shore Up, Solar Beam / Blade, Growth, primal weather, snow.
   Checked (out/cov13): both-sides walks with Thunder (Quick Feet Jolteon), Sheer Force Hurricane (Braviary, Gyarados), Blizzard (Walrein,
   Aurorus) and Weather Ball users (Walrein; Levitate Mismagius, whose Normal Weather Ball cannot touch a Ghost; Refrigerate Aurorus, whose
   Weather Ball stays Normal while Hyper Voice turns Ice) (600 each way): the Body Press build refuses the moves in all 1,200; this build 0 of
@@ -559,6 +553,24 @@
   Knock Off vs our Gyarados (Knock Off first), Swampert, Milotic): json and tree identical engine on vs off, NATIVECHECK + LOGCHECK 0, shadow
   0; --json 6.8 s on JS -> 3.1 s, --tree 5.0 -> 3.3. Caitlin's four plans and the covered plans still entirely on the engine; existing
   plans identical; test.js 84/84 off and on. Capability survey: still 20 of 445 (Acrobatics is never a trainer's only missing effect).
+
+## Turn by turn: one missing effect no longer sends a whole fight to JS (2026-12-16)
+Bug Catcher Greg (rain, Sticky Web, Unnerve, Ice Scales, Substitute, Bounce) took 36 s + 13 s of tree in the editor. Three causes:
+- **The capability check was per fight.** One effect the engine lacked, anywhere in either party, put every turn on JS (129 of 133 of Caitlin's
+  singles plans). Now checker_run.js stateOf() asks per snapshot: an ACTIVE mon with an ability or item that is not ported -> that snapshot runs on JS;
+  a benched one is marked (`unported` in the state, battle.h Mon.unported) and a run in which it comes in is refused in switchIn (flow.cpp) and
+  falls back to JS; a move that is not ported is refused when chosen, as before. CkStep must report status 2 (not 4, a pending die) once
+  b.errors / b.unsupported is set, and takeDie asks for no more dice after that. The notice says which effects still run on JS.
+- **The native AI was off.** engine/src/ai/PORTED_FROM had not matched since the move to this repo, so every AI question was answered by JS
+  (~1 ms each), silently. `engine/js/aistats.js` shows it ("the JS AI changed since the native AI was checked"). After ANY edit to a mirrored file
+  (aipack.js included): `node engine/js/aidiff.js all <corpus> --stamp`.
+- **The native AI refused weather, Weather Ball, Substitute and a target in the air**, i.e. every question in Greg's fight. Ported: rain / sun / sand /
+  hail (primal weather and snow stay refused), dynMoveType for Weather Ball, CheckBadMove + viability of Substitute, both sides' Substitute, Fly /
+  Bounce on our side, the plain damaging effects without a CheckBadMove case; volatiles ai.js never reads are ignored (aipack.js INERT_VOLS).
+  aifuzz.js now draws the weather and volatiles at random. Still refused: terrain, rooms, pivot moves (escapeBlocked), most status moves' viability.
+New in the simulator core: the four weathers and their setters / speed abilities, hazards, screens, Tailwind, Substitute, the two-turn moves, Unnerve, Ice
+Scales, Sniper, Focus Energy, Disable, Psych Up, gems, the type items, the resist berries, Skill Link, Serene Grace, Huge Power, Facade, Hex, Thunder
+Wave, Motor Drive, Battle Armor, Pecha and Aspear. Mega evolution is not ported: turns with a mega stone holder out run on JS.
 
 ## Next coverage
 

@@ -111,7 +111,7 @@ Entry aiMoveEntry(Ctx& c, const std::string& label) {
   if (toID(label) == "naturepower") { c.b->set("Nature Power"); return m; }
   m.info = infoOf(toID(m.name)); m.id = toID(m.name);
   if (m.info) m.priority = fieldPriority(m.info, c.ai, *c.f);
-  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
+  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; x.air = c.st->plAir; m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
   if (m.id == "stompingtantrum" && !c.st->lmfDefined && c.st->aiLastMove) { c.b->set("Stomping Tantrum without the LMF flag"); return m; }
   m.rm = romMove(m.name);
   if (m.info && m.info->cat != CAT_STATUS && m.hasDmg) { m.hasSim = true; for (int i = 0; i < 16; i++) m.sim[i] = m.rm && m.rm->power == 0 ? 0 : std::max(1.0, m.dmg.rolls[i]); }
@@ -186,9 +186,10 @@ std::vector<Row> healRows(const Ctx& c, int pct = 85, int pen = -6) {
   const bool full = hpEQ(c.ai.c, c.ai.maxHP()); const int mx = c.ai.maxHP();
   return {{full, -20, true}, {!full && hpMono(c.ai.c, [mx, pct](int h) { return (int)std::floor(100.0 * h / mx) >= pct; }), pen, false}};
 }
+bool subBlocks(const Ctx& c, const Entry& m) { return c.st->plSub && !(m.rm && (m.rm->flags & MF_SOUND)) && !hasAb(c.ai, {AB("Infiltrator")}); }   // DoesSubstituteBlockMove
 bool cbmEffect(Ctx& c, const Entry& m, const RomAI& rm, Bad& r) {   // false = an effect case the port does not have
   const int e = rm.effect;
-  if (e == EF("SLEEP")) { r = one(!aiCanSleepP(c.player, *c.f, c.f->player), -20); return true; }
+  if (e == EF("SLEEP")) { r = one(!aiCanSleepP(c.player, *c.f, c.f->player) || subBlocks(c, m), -20); return true; }
   if (e == EF("ATTACK_UP") || (e == EF("ATTACK_UP_HIT") && rm.chance == 100)) {
     std::vector<Row> rows; bool phys = false; for (int i = 0; i < c.ai.nmoves; i++) if (c.ai.moves[i].cat == CAT_PHYS) phys = true;
     rows.push_back({!canRise(c.ai, ATK) || !phys, -20, false}); if (!rows[0].cond) rows.push_back({!belowPlus2(c.ai, ATK), -5, false});
@@ -198,13 +199,19 @@ bool cbmEffect(Ctx& c, const Entry& m, const RomAI& rm, Bad& r) {   // false = a
   if (e == EF("FAKE_OUT")) { r = one(!c.st->aiFirstTurn, -50); return true; }
   if (e == EF("REST")) { std::vector<Row> rows = {{!aiCanSleepP(c.ai, *c.f, c.f->ai), -20, false}}; for (auto& x : healRows(c)) rows.push_back(x); r = accRows(rows); return true; }
   if (e == EF("MORNING_SUN") || e == EF("SYNTHESIS") || e == EF("MOONLIGHT") || e == EF("RESTORE_HP") || e == EF("SOFTBOILED") || e == EF("ROOST")) { r = accRows(healRows(c)); return true; }
+  if (e == EF("SUBSTITUTE")) {
+    if (c.st->aiSub || hasAb(c.player, {AB("Infiltrator")})) { r = one(true, -20); return true; }
+    const int mx = c.ai.maxHP(); if (hpMono(c.ai.c, [mx](int h) { return (int)std::floor(100.0 * h / mx) <= 50; })) { r = one(true, -20); return true; }
+    bool snd = false; for (int i = 0; i < c.player.nmoves; i++) { const RomAI* x = romMove(c.player.moves[i].name); if (x && (x->flags & MF_SOUND)) snd = true; }
+    r = one(snd, -8); return true; }
   if (e == EF("SUCKER_PUNCH")) { if (c.st->aiLastMove && dex().mv[c.st->aiLastMove].id == "suckerpunch") { r.d = 0; r.rand = 1; r.has = true; } return true; }
   // damaging effects with no CheckBadMove case in ai.js (CBM_EFFECT has no entry for them)
   static const int NONE[] = {EF("HIT"), EF("ALL_STATS_UP_HIT"), EF("STORED_POWER"), EF("SPEED_DOWN_HIT"), EF("FLINCH_HIT"), EF("PURSUIT"), EF("RETALIATE"), EF("ABSORB"),
     EF("STOMPING_TANTRUM"), EF("INCINERATE"), EF("PARALYZE_HIT"), EF("DEFENSE_DOWN_HIT"), EF("BRICK_BREAK"), EF("FREEZE_HIT"), EF("HIDDEN_POWER"), EF("SUPERPOWER"),
     EF("SMACK_DOWN"), EF("SPECIAL_ATTACK_DOWN_HIT"), EF("SPECIAL_DEFENSE_DOWN_HIT"), EF("KNOCK_OFF"), EF("LOW_KICK"), EF("BURN_HIT"), EF("POISON_HIT"), EF("ATTACK_DOWN_HIT"),
     EF("CONFUSE_HIT"), EF("HIGH_CRITICAL"), EF("RECOIL_25"), EF("RECOIL_33"), EF("RECOIL_50"), EF("DOUBLE_HIT"), EF("MULTI_HIT"), EF("ACCURACY_DOWN_HIT"),
-    EF("PRIORITY"), EF("ALWAYS_HIT"), EF("VITAL_THROW"), EF("FACADE"), EF("SPECIAL_DEFENSE_DOWN_HIT_2")};
+    EF("PRIORITY"), EF("ALWAYS_HIT"), EF("VITAL_THROW"), EF("FACADE"), EF("SPECIAL_DEFENSE_DOWN_HIT_2"),
+    EF("PAY_DAY"), EF("GUST"), EF("RECOIL_IF_MISS"), EF("RAMPAGE"), EF("SOLAR_BEAM"), EF("THUNDER"), EF("EARTHQUAKE"), EF("RAGE"), EF("TRI_ATTACK"), EF("SUPER_FANG"), EF("FLAIL"), EF("FALSE_SWIPE"), EF("FURY_CUTTER"), EF("DEFENSE_UP_HIT"), EF("RAPID_SPIN"), EF("TWISTER"), EF("UPROAR"), EF("FOCUS_PUNCH"), EF("SMELLINGSALT"), EF("REVENGE"), EF("ERUPTION"), EF("POISON_FANG"), EF("WEATHER_BALL"), EF("OVERHEAT"), EF("SKY_UPPERCUT"), EF("RECOIL_33_STATUS"), EF("WAKE_UP_SLAP"), EF("HAMMER_ARM"), EF("GYRO_BALL"), EF("BRINE"), EF("FEINT"), EF("BUG_BITE"), EF("HIT_ESCAPE"), EF("CLOSE_COMBAT"), EF("PAYBACK"), EF("ASSURANCE"), EF("PUNISHMENT"), EF("FLINCH_STATUS"), EF("PSYSHOCK"), EF("VENOSHOCK"), EF("ALWAYS_CRIT"), EF("FLAME_BURST"), EF("HEAT_CRASH"), EF("ELECTRO_BALL"), EF("FOUL_PLAY"), EF("SCALD"), EF("HEX"), EF("ACROBATICS"), EF("BULLDOZE"), EF("HURRICANE"), EF("V_CREATE"), EF("FUSION_COMBO"), EF("FREEZE_DRY"), EF("DEFENSE_UP2_HIT"), EF("HIT_PREVENT_ESCAPE"), EF("THROAT_CHOP"), EF("PLASMA_FISTS"), EF("BODY_PRESS"), EF("GRAV_APPLE"), EF("STEEL_BEAM"), EF("LASH_OUT"), EF("DYNAMAX_DOUBLE_DMG"), EF("SNIPE_SHOT"), EF("JAW_LOCK"), EF("BOLT_BEAK"), EF("SONICBOOM"), EF("DRAGON_RAGE"), EF("SCALE_SHOT"), EF("TRIPLE_KICK")};
   for (int x : NONE) if (x > 0 && e == x) return true;
   return false;
 }
@@ -222,6 +229,7 @@ Bad checkBadMove(Ctx& c, const Entry& m) {
   if (!(tgt & 0x10)) {
     if ((fl & MF_POWDER) && (hasTy(pl, TY("Grass")) || hasAb(pl, {AB("Overcoat")}))) return one(true, -20);
     if (type == TY("Ground") && !engineGrounded(pl, *c.f) && (hasAb(pl, {AB("Levitate")}) && ignoreAb) && m.id != "thousandarrows") return one(true, -20);
+    if (c.st->plAir && !(fl & MF_INAIR) && eff != EF("SEMI_INVULNERABLE") && c.aiFaster) return one(true, -20);   // romSemiInvulnerable
     if (!status && aiEffZero(m, c)) return one(true, -20);
     if (!ignoreAb) {
       const int ab = pl.c.ability; int pen = 0;   // 0 none, 1 = -20, 2 = -40, 3 = zero
@@ -266,7 +274,7 @@ Bad checkBadMove(Ctx& c, const Entry& m) {
 // ---------------------------------------------------------------- CheckViability (staticScoreInner) for the ported moves
 enum { XK_CONST = 0, XK_RND, XK_CHANCE };
 struct XRule { int kind; double p; int a, b; };
-enum { FR_NONE = 0, FR_SLOW, FR_SLEEP, FR_RECOVER, FR_REST };
+enum { FR_NONE = 0, FR_SLOW, FR_SLEEP, FR_RECOVER, FR_REST, FR_SUB };
 struct SScore {
   bool unusable = false; Bad bad;
   bool hasFixed = false; int fixed = 0; int fixRand = FR_NONE; double fixP = 0; int fixH = 0; double recPct = 0.5; bool restCures = false;
@@ -281,7 +289,7 @@ bool aiCanKO(Ctx& c) {
 }
 bool hasEffectMove(const AMon& p, int eff) { for (int i = 0; i < p.nmoves; i++) { const RomAI* r = romMove(p.moves[i].name); if (r && r->effect == eff && eff > 0) return true; } return false; }
 int sleepHelp(Ctx& c, const Entry& m) {
-  (void)m; if (aiCanKO(c) || !aiCanSleepP(c.player, *c.f, c.f->player)) return 0;
+  if (aiCanKO(c) || !aiCanSleepP(c.player, *c.f, c.f->player) || subBlocks(c, m)) return 0;
   bool hex = false; for (int i = 0; i < c.ai.nmoves; i++) if (c.ai.moves[i].key == "hex") hex = true;
   return 1 + ((hasEffectMove(c.ai, EF("DREAM_EATER")) || hasEffectMove(c.ai, EF("NIGHTMARE"))) && !(hasEffectMove(c.player, EF("SNORE")) || hasEffectMove(c.player, EF("SLEEP_TALK"))) ? 1 : 0) + (hex ? 1 : 0);
 }
@@ -303,8 +311,10 @@ SScore statusScore(Ctx& c, const Entry& m) {
       o.restCures = (hasIt(ai, {IT("Lum Berry"), IT("Chesto Berry")}) && holdOn(ai)) || hasAb(ai, {AB("Shed Skin"), AB("Early Bird")}) ||
         (hasAb(ai, {AB("Hydration")}) && (c.f->weather == W_RAIN || c.f->weather == W_HEAVYRAIN) && !(hasIt(ai, {IT("Utility Umbrella")}) && holdOn(ai)));
       o.hasFixed = true; o.fixed = 0; o.fixRand = FR_REST; o.recPct = 1; return o; }
-    o.hasFixed = true; o.fixed = 0; o.fixRand = FR_RECOVER; o.recPct = 0.5; return o;   // (no weather: the sun 67% check never applies here)
+    if (c.f->weather == W_SUN && inIds(id, {"morningsun", "synthesis", "moonlight"})) { c.b->set("sun recovery (67% check)"); return o; }
+    o.hasFixed = true; o.fixed = 0; o.fixRand = FR_RECOVER; o.recPct = 0.5; return o;
   }
+  if (id == "substitute") { o.hasFixed = true; o.fixed = 6 + (c.player.c.status == ST_SLP ? 2 : 0); o.fixRand = FR_SUB; return o; }
   if (inIds(id, {"yawn", "darkvoid", "sing", "grasswhistle", "hypnosis", "sleeppowder", "spore", "lovelykiss"})) {
     o.hasFixed = true; o.fixed = 6; o.fixRand = FR_SLEEP; o.fixP = 64.0 / 255; o.fixH = sleepHelp(c, m); return o; }
   c.b->set("status move viability not ported"); return o;
@@ -406,7 +416,7 @@ bool scoreMovesExact(Bail& b, AMon ai, AMon player, const SState& st, ScoreOut& 
   Ctx c; c.b = &b; c.st = &st; c.f = &st.f;
   fixMoveCats(ai); fixMoveCats(player);
   if (st.f.doubles) { b.set("doubles"); return false; }
-  if (st.f.weather || st.f.terrain || st.f.trickRoom || st.f.gravity || st.f.magicRoom || st.f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
+  if (st.f.weather > W_HAIL || st.f.terrain || st.f.trickRoom || st.f.gravity || st.f.magicRoom || st.f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
   if (!ai.nmoves) { b.set("no moves"); return false; }
   if ((hasAb(ai, {AB("Forecast")}) && ai.c.name == SP("Castform")) || (hasAb(player, {AB("Forecast")}) && player.c.name == SP("Castform"))) { b.set("Forecast"); return false; }
   c.ai = ai; c.player = player;
@@ -481,6 +491,7 @@ bool scoreMovesExact(Bail& b, AMon ai, AMon player, const SState& st, ScoreOut& 
         const int tf = m.rm && m.rm->power > 0 && killing[i] && !noFaint(m.rm->effect) && m.rm->effect != EF("OHKO") ? ((c.aiFaster || m.priority > 0) ? 6 : 3) : 0;
         int rnd = 0;
         if (s.fixRand == FR_SLOW) rnd = chance(X, s.fixP) ? -5 : 0;
+        else if (s.fixRand == FR_SUB) rnd = X.below(0.5) ? -1 : 0;
         else if (s.fixRand == FR_SLEEP) rnd = X.below(s.fixP) ? s.fixH : 0;
         else if (s.fixRand == FR_RECOVER) rnd = shouldRecover(c, X, L, s.recPct, m.name) ? 7 : 5;
         else if (s.fixRand == FR_REST) rnd = shouldRecover(c, X, L, s.recPct, m.name) ? (s.restCures ? 8 : 7) : 5;
@@ -519,7 +530,7 @@ bool scoreMovesExact(Bail& b, AMon ai, AMon player, const SState& st, ScoreOut& 
 bool switchInExact(Bail& b, std::vector<AMon> cands, AMon player, const SwOpts& o, SwOut& out) {
   const AField& f = o.f;
   if (f.doubles) { b.set("doubles"); return false; }
-  if (f.weather || f.terrain || f.trickRoom || f.gravity || f.magicRoom || f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
+  if (f.weather > W_HAIL || f.terrain || f.trickRoom || f.gravity || f.magicRoom || f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
   if (cands.size() > 6) { b.set("candidates"); return false; }
   for (AMon& c : cands) fixMoveCats(c); fixMoveCats(player);
   const int pSpe = aiSpeed(b, player, f);

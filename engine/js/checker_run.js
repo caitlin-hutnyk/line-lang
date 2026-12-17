@@ -196,10 +196,10 @@ function prep(snap, key) {
   const ps = JSON.parse(snap), b = P.SN.restore(Object.assign({}, ps, {log: ps.log.slice()}));
   if (!INIT) init(b.dex);
   if (!DEX0) { DEX0 = b.dex; DEXF = fmtOf(b); } else if (b.dex !== DEX0 && fmtOf(b) === DEXF) SHAREOK = false;   // one dex per format, or no sharing
-  e = null; const probs = C.problems(b, E).concat(capProblems(b));
-  if (probs.length) { STAT.snapIneligible++; why('snapshot: ' + probs[0]); }
+  e = null; const st = stateOf(b);
+  if (st.why) { STAT.snapIneligible++; why('snapshot: ' + st.why); }
   else {
-    e = entryOf(snap, E.ckReg(JSON.stringify(C.toState(b))), ps.log.length, b); STAT.snapshots++;
+    e = entryOf(snap, E.ckReg(st.json), ps.log.length, b); STAT.snapshots++;
     if (key && SHAREOK && !NOSHARE && b.dex === DEX0) { STAT.prepKeyed++; publish(key, e, b); }
   }
   SNAPS.set(snap, e); return e;
@@ -215,9 +215,9 @@ function preload0(snap, key, getB) {
   const b = getB(); if (!b) return;
   if (!INIT) init(b.dex);
   if (!DEX0) { DEX0 = b.dex; DEXF = fmtOf(b); } else if (b.dex !== DEX0) { if (fmtOf(b) === DEXF) SHAREOK = false; return; }
-  if (C.problems(b, E).length || capProblems(b).length) return;   // (a thread that runs it finds out itself)
+  const st = stateOf(b); if (st.why) return;   // (a thread that runs it finds out itself)
   if (SNAPS.size > SNAPMAX) clearStates();
-  const e = entryOf(snap, E.ckReg(JSON.stringify(C.toState(b))), b.log.length, b), js = publish(key, e, b); STAT.snapshots++; STAT.preloads++;
+  const e = entryOf(snap, E.ckReg(st.json), b.log.length, b), js = publish(key, e, b); STAT.snapshots++; STAT.preloads++;
   if (js) SNAPS.set(snap, sharedEntry(snap, e.id, js));   // (its own objects, not the template's)
 }
 // what ckShare carries for the JS side: plain data that survives JSON exactly (checked), the species as ids of this dex's own objects
@@ -239,28 +239,37 @@ function sharedEntry(snap, id, js) {
   return {id, snap, logLen: o.logLen, dex: DEX0, n1: o.n1, sides: o.sides.map(sd => ({name: sd.name, team: sd.team, mons: sd.mons.map((m, k) => ({set: sd.team[k], name: m.name, gender: m.gender,
     level: m.level, hpType: m.hpType, baseSpecies: DEX0.species.get(m.baseSpecies), details: m.details}))})), weatherState: o.weatherState, terrainState: o.terrainState, aiSendN: o.aiSendN};
 }
-// parties: every effect ported (capcore.js). (rnbmod romAiProbe, the AI's toxic counter bumps for Protect / Endure / Attract, runs on the engine
-// at every AI move decision: aiProbe.)
-// Checked once per plan from line._p1 / _p2 and again per snapshot from its own sets (a live start can differ); cached by the sets.
-// Our side only ever uses the moves the plan's actions name (prove.js decide: a named move that is not usable is an error, never another move),
-// so our other moves' effects need not be ported: unless a move of ours calls others (Sleep Talk, Assist, Metronome, Copycat, Mirror Move,
-// Me First, Nature Power) or a foe can copy our moveset (Transform, Imposter). The foes' moves all count (the AI picks among them).
-const CALLERS = new Set(['sleeptalk', 'assist', 'metronome', 'copycat', 'mirrormove', 'mefirst', 'naturepower']), USEDM = new WeakMap();
-function usedMoves() { const pl = P.PLAN; if (!pl || !pl.cases) return null; let u = USEDM.get(pl);
-  if (!u) { u = new Set(); for (const c of pl.cases) for (const q of c.acts) if (q.kind === 'move' && q.move) u.add(toID(q.move)); USEDM.set(pl, u); }
-  return u; }
-const CAPC = new Map();
+// What the engine lacks is refused where it matters, turn by turn (capcore.js says what it lacks):
+// - a mon whose ability or item is not ported (or a foe that can mega evolve, or a move whose choice rule is not ported: Belch) cannot be in play:
+//   a snapshot with it active runs on JS, and a run in which it comes in falls back to JS (battle.h Mon.unported, flow.cpp switchIn);
+// - a move that is not ported is refused when it is chosen (flow.cpp choose): that run falls back to JS.
+// So a fight with a few unported effects runs on the engine except for the turns that have them. monBad: cached by what it reads.
+const BADM = new Map();
+function monBad(p, foe) {
+  const s = {species: p.species.id === p.baseSpecies.id ? p.set.species : p.species.name, ability: toID(p.ability), item: toID(p.item), nature: p.set.nature, moves: p.moveSlots.map(m => m.id)};
+  const key = foe + '|' + s.species + '|' + s.ability + '|' + p.baseAbility + '|' + s.item + '|' + s.nature + '|' + s.moves; let r = BADM.get(key); if (r !== undefined) return r;
+  const D = require(path.join(P.ROOT, 'lib', 'data')), sets = [...new Set([s.ability, toID(p.baseAbility)])].map(ability => Object.assign({}, s, {ability, moves: []}));
+  r = CAP.checkSets(foe ? sets : [], foe ? [] : sets, 'Singles', D, E).concat(E.capability([], [], s.moves).filter(x => /^m:.* on(Foe)?DisableMove$/.test(x)));
+  BADM.set(key, r = r[0] || ''); return r;
+}
+// the engine's state of a snapshot's battle with its unported mons marked; or why this snapshot runs on JS (a string)
+function stateOf(b) {
+  const probs = C.problems(b, E); if (probs.length) return {why: probs[0]};
+  const st = C.toState(b);
+  for (const sd of b.sides) for (const p of sd.pokemon) { const bad = monBad(p, sd.n === 1); if (!bad) continue;
+    if (p.isActive && p.hp > 0 && !p.fainted) return {why: bad}; st.sides[sd.n].mons[p.side.team.indexOf(p.set)].unported = true; }
+  return {json: JSON.stringify(st)};
+}
+// what a plan's fight needs that the engine lacks (the notice): the foes' effects and those of ours the plan can use
+const CALLERS = new Set(['sleeptalk', 'assist', 'metronome', 'copycat', 'mirrormove', 'mefirst', 'naturepower']);
+function usedMoves() { const pl = P.PLAN, u = new Set(); for (const c of pl.cases) for (const q of c.acts) if (q.kind === 'move' && q.move) u.add(toID(q.move)); return u; }
 function partyProblems(p1, p2) {
   if (!INIT) { E.load(path.join(ENGDIR, 'data', 'dex.json')); }
   const sets = list => list.map(s => ({species: s.species, ability: toID(s.ability), item: toID(s.item || ''), moves: (s.moves || []).map(toID), nature: s.nature}));
   let a = sets(p1); const b = sets(p2), used = usedMoves();
-  if (used && ![...used].some(m => CALLERS.has(m)) && !b.some(s => s.moves.includes('transform') || s.ability === 'imposter')) a = a.map(s => Object.assign({}, s, {moves: s.moves.filter(m => used.has(m))}));
-  const key = JSON.stringify([a, b]); if (CAPC.has(key)) return CAPC.get(key);
-  const D = require(path.join(P.ROOT, 'lib', 'data'));
-  const out = a.length > 6 || b.length > 6 ? ['a party of more than 6 mons'] : CAP.checkSets(b, a, 'Singles', D, E);   // (the engine's sides hold 6: io.cpp refuses more)
-  CAPC.set(key, out); return out;
+  if (![...used].some(m => CALLERS.has(m))) a = a.map(s => Object.assign({}, s, {moves: s.moves.filter(m => used.has(m))}));
+  return CAP.checkSets(b, a, 'Singles', require(path.join(P.ROOT, 'lib', 'data')), E);
 }
-const capProblems = b => partyProblems(b.p1.team, b.p2.team);
 function setup(e) {   // bind the facade to a snapshot's static data
   FB.st = e; FB.dex = e.dex; FB.field.weatherState = e.weatherState; FB.field.terrainState = e.terrainState; FB.__aiSendN = e.aiSendN; FB.__bf = undefined; FB.win = undefined;
   FB.monsByIdx = [];
@@ -277,6 +286,8 @@ function refresh() {
   E.ckView(); const v = VIEW;
   FB.turn = v[L.H_TURN]; FB.midTurn = !!v[L.H_MIDTURN]; FB.ended = !!v[L.H_ENDED]; const w = v[L.H_WINNER];
   FB.winner = w === 0 ? FB.p1.name : w === 1 ? FB.p2.name : w === 2 ? '' : undefined;
+  { const wi = v[L.H_WEATHER], w0 = wi ? IDS.conditions[wi - 1] : '', ws = {id: w0}; if (v[L.H_WFLAGS] & 1) ws.effectOrder = v[L.H_WORDER]; if (v[L.H_WSLOT] >= 0) ws.sourceSlot = slotName(v[L.H_WSLOT]);
+    if (v[L.H_WDUR] >= 0) ws.duration = v[L.H_WDUR]; FB.field.weather = w0; FB.field.weatherState = ws; }
   FB.requestState = ['', 'move', 'switch'][v[L.H_REQSTATE]]; FB.mfl = v[L.H_MFL];
   const nq = v[L.H_NQ], list = FB.queue.list; list.length = 0;
   for (let i = 0; i < nq; i++) { const q = L.Q_OFF + i * L.Q_SZ, r = v[q + 2]; list.push({choice: CHOICES[v[q]], move: v[q + 1] ? moveOf(v[q + 1]) : undefined, pokemon: r >= 0 ? FB.sides[(r / 6) | 0].mons[r % 6] : undefined, targetLoc: v[q + 3]}); }
@@ -288,6 +299,9 @@ function refresh() {
     sd.pokemonLeft = v[o + L.S_LEFT]; const ft = v[o + L.S_FAINTED_THIS], fl = v[o + L.S_FAINTED_LAST];
     sd.faintedThisTurn = ft >= 0 ? sd.mons[ft] : null; sd.faintedLastTurn = fl >= 0 ? sd.mons[fl] : null;
     const rt = v[o + L.S_RETAL]; sd.__rnbRetalTimer = rt === -128 ? undefined : rt;   // (undefined, not delete: delete turns the object into a slow dictionary)
+    const sc = {}; for (let k = 0, q = o + L.S_CONDS; k < v[o + L.S_NCOND]; k++, q += L.C_SIZE) { const id = volName(v[q]).id, c = {id, effectOrder: v[q + 1]};
+      if (v[q + 2] >= 0) c.duration = v[q + 2]; if (v[q + 3] >= 0) c.sourceSlot = slotName(v[q + 3]); if (v[q + 4]) c.layers = v[q + 4]; sc[id] = c; }
+    sd.sideConditions = sc;
     sd.activeRequest = requestOf(sd, o);
   }
 }
@@ -334,6 +348,7 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
       if (v[q + L.V_SLOT] >= 0) o.sourceSlot = slotName(v[q + L.V_SLOT]); if (v[q + L.V_DUR] >= 0) o.duration = v[q + L.V_DUR];
       if (vf & 1) o.time = v[q + L.V_TIME]; if (vf & 2) o.startTime = v[q + L.V_START]; if (vf & 4) o.stage = v[q + L.V_STAGE]; if (vf & 16) o.counter = v[q + L.V_COUNTER];
       if (v[q + L.V_BOUND]) o.boundDivisor = v[q + L.V_BOUND]; if (nmx.id === 'bide') o.totalDamage = v[q + L.V_TOTAL];
+      if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE]) o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC];
       if (vf & 8) { o.hitCount = v[q + L.V_HITS]; o.contactHitCount = v[q + L.V_CHITS]; }   // Rollout
       vol[nmx.id] = o; }
     p.volatiles = vol; }
@@ -375,8 +390,7 @@ function planOK() {
   else if (bad.length) PLANWHY = bad[0] + ' is set (it changes the simulator)';
   else if (process.argv.includes('--slow-events')) PLANWHY = 'off with --slow-events';
   else if (stale()) PLANWHY = 'engine/data/dex.json is older than tool/sim/rnbmod.js or tool/lib/data.js (rebuild: cd engine && make)';
-  else { const cp = partyProblems(P.line._p1 || [], P.line._p2 || []);
-    if (cp.length) PLANWHY = `${P.PLAN.trainer || 'this fight'} needs ${cp.length} effect${cp.length > 1 ? 's' : ''} the engine does not have yet (${cp.slice(0, 3).join(', ')}${cp.length > 3 ? ', ...' : ''})`; }
+  else if ((P.line._p1 || []).length > 6 || (P.line._p2 || []).length > 6) PLANWHY = 'a party of more than 6 mons';   // (the engine's sides hold 6)
   PLANOK = !PLANWHY; if (!PLANOK) why(PLANWHY);
   return PLANOK;
 }
@@ -385,7 +399,11 @@ let STALE = null;
 function stale() { if (STALE === null) { let d = null; try { d = JSON.parse(fs.readFileSync(path.join(ENGDIR, 'data', 'dex.json'), 'utf8')).sources; } catch (e) {}
   STALE = d !== require('./sources').hash(); } return STALE; }
 // the one-line notice prove.js prints at the top of a check when the engine is on but cannot run this plan ('' when it can)
-function notice() { return planOK() ? '' : `(engine: ${PLANWHY}; this check runs on JS)`; }
+function notice() {
+  if (!planOK()) return `(engine: ${PLANWHY}; this check runs on JS)`;
+  const cp = partyProblems(P.line._p1 || [], P.line._p2 || []); if (!cp.length) return '';
+  return `(engine: ${cp.length} effect${cp.length > 1 ? 's' : ''} of this fight not ported yet (${cp.slice(0, 3).join(', ')}${cp.length > 3 ? ', ...' : ''}); the turns with ${cp.length > 1 ? 'them' : 'it'} run on JS)`;
+}
 const HP = new Int32Array(12);
 function open(snap, hp) {
   if (isTok(snap)) return tokOpen(snap, hp);
