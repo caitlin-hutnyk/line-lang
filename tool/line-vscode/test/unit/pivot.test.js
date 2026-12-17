@@ -114,6 +114,19 @@ test('completion: after a switching move comes to, and after to the party mons b
   assert.equal(complete('Togedemaru vs Solrock -> switch ').context.kind, 'switch-target');
 });
 
+test('completion in doubles: a named mon takes stages and first turn, and its own moves take left', () => {
+  const start = 'Togedemaru + Masquerain vs Solrock + Combusken if ';
+  const ours = complete(`${start}Masquerain `).items.map(item => item.label);
+  for (const word of ['atk +N', 'first turn', 'fainted']) assert.ok(ours.includes(word), word);
+  const foe = complete(`${start}Combusken `).items.map(item => item.label);
+  assert.ok(foe.includes('spe +N') && !foe.includes('first turn'));
+  const named = complete(`${start}Masquerain Volt Switch l`);
+  assert.deepEqual([named.context.kind, named.context.subject, named.context.partial, named.context.move], ['condition-suffix', 'Volt Switch', 'l', true]);
+  assert.ok(named.items.some(item => item.label === 'left'));
+  // the moves are that mon's: Togedemaru has no Volt Switch
+  assert.notEqual(complete(`${start}Togedemaru Volt Switch l`).context.kind, 'condition-suffix');
+});
+
 /* ---------- the tree: the send after a pivot, and a scope with negative entries ---------- */
 
 /** Her real v2 tree with line 13 turned into `U-turn to Fletchinder`: the step after its first edge is the send, decided by the same line. */

@@ -124,7 +124,7 @@ HP is in **hit points**, not percent, on both sides. `./dex trainer` shows the f
 | a move + mega | `-> Flamethrower mega` | mega evolve this turn; the mon has to hold its stone (`Ampharos@Ampharosite`), which the editor adds for you. With a target: `Thunderbolt > Gyarados mega` |
 | `switch` | `-> switch Torterra` | instead of a move |
 | `send` | `-> send Torterra` | after your mon faints (or after a pivot move) |
-| pivot | `-> U-turn to Linoone-Galar` | U-turn / Volt Switch / Flip Turn / Parting Shot / Teleport / Baton Pass, and who comes in |
+| pivot | `-> U-turn to Linoone-Galar` | U-turn / Volt Switch / Flip Turn / Parting Shot / Teleport / Baton Pass, and who comes in. With a target (doubles): `Flip Turn > Wyrdeer to Drapion` |
 | `steer` | `-> steer` | you'll play this spot by hand (see [Steer](#steer-on-purpose)) |
 | a phase | `-> lopunny_phase` | hand over to a `def` block (see [Phases](#phases-def)) |
 | trust | `-> trust kingdra_grind` | a trusted block (see [Trust blocks](#trust-blocks)) |
@@ -163,9 +163,10 @@ Kingdra confused | substitute | destiny bond | no item
 
 ```
 foe atk -2         me spe +1         foe def !0         me spa !-1
+Hawlucha atk +1                      # or name the mon (in doubles: whichever slot it's in)
 ```
 
-Stats: `atk def spa spd spe`.
+Stats: `atk def spa spd spe accuracy evasion`.
 
 **Field:**
 
@@ -294,7 +295,7 @@ trust kingdra_grind:
   risk: 0.1%
 ```
 
-`ends:` must say which foe faints; anything you don't write stays as it was. Singles only.
+`ends:` must say which foe faints; anything you don't write stays as it was. (Doubles: see [below](#doubles).)
 
 ## Doubles
 
@@ -306,7 +307,20 @@ Combusken + Arcanine-Hisui vs Charizard-Mega-Y + Salazzle -> Detect | Rock Slide
 Combusken + Arcanine-Hisui vs Incineroar + none -> switch Rhyperior | Close Combat > Incineroar
 ```
 
-`none` is an empty slot; `-` is "nothing to choose" in that slot. Doubles (and very branchy singles) are checked by sampling many
+`none` is an empty slot; `-` is "nothing to choose" in that slot. A move at one foe needs its target: without one it hits the foe on the
+left, and the checker warns about it.
+
+- **The whole turn.** `-> steer`, `-> <phase>` and `-> trust <name>` stand alone, without `|`. So does a send-in when one mon is down:
+  `Floatzel fainted + Togedemaru vs any + any -> send Drapion`.
+- **Pivots.** `Flip Turn > Wyrdeer to Drapion | Spiky Shield`. Both mons can pivot in one turn.
+- **Which mon?** Name it: `Togedemaru first turn`, `Hawlucha atk +1`, `Togedemaru Spiky Shield left`. `me` and `foe` are the first mon written on
+  each side. `Fake Out left` without a name is the first mon written that knows the move.
+- **After a faint.** In an indented `if` line, `Hawlucha fainted` frees its slot for whoever replaced it, and `Gliscor came in` puts Gliscor there.
+- **Trust blocks** name every mon: `ends: Hawlucha fainted, Floatzel 60-90, Togedemaru 30+, Floatzel atk +1`. One foe or both can faint.
+
+Not in doubles yet: gauntlets, and the branch tree (the editor shows the likeliest ways into each open spot instead).
+
+Doubles (and very branchy singles) are checked by sampling many
 fights, so their numbers have an error bar.
 
 ## Gauntlets
@@ -348,9 +362,9 @@ edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X,
 
 A [HP] vs X [HP] [if c1, c2] -> Move | Move mega | switch B | send B | U-turn to B | steer | phase | trust name
 HP:    full | any | 40 | 20-45 | 30+ | fainted
-Turn:  first turn, flinched, X flinched, me crit, foe crit, A ate [Item], A came in
+Turn:  first turn, A first turn, flinched, X flinched, me crit, foe crit, A ate [Item], A came in
 Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|substitute|destiny bond|no item
-Stats: me|foe atk|def|spa|spd|spe +1  (exact; !0 = anything else)
+Stats: me|foe|A atk|def|spa|spd|spe +1  (exact; !0 = anything else)
 Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks, spikes [2|3], toxic spikes [2]
 PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready
 Negate: not / no.  Join: , or and.  No "or": write two cases.

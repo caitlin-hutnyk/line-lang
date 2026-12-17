@@ -142,7 +142,7 @@ const parsePlanError = raw => {
     error.kind = 'unknown-trainer';
     error.token = match[1];
     error.key = 'trainer';
-  } else if ((match = /^no def (.+) \(unknown helper\)$/.exec(text)) || (match = /^helpers \(-> (.+)\) are for singles$/.exec(text))) {
+  } else if ((match = /^no def (.+) \(unknown helper\)$/.exec(text)) || (match = /^-> (?:trust )?(\S+) takes the whole turn: write it alone, not with \|$/.exec(text))) {
     // v2: a `-> name` that no def block defines (any undefined name with an underscore is read as a helper)
     error.kind = /^no def /.test(text) ? 'unknown-helper' : 'helper-in-doubles';
     error.token = match[1];

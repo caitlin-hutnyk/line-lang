@@ -425,7 +425,7 @@
           "name": "support.constant.pp.line"
         },
         {
-          "match": "(?i:\\b(atk|def|spa|spd|spe)\\s+(!?[+-]?\\d)(?!\\w))",
+          "match": "(?i:\\b(atk|def|spa|spd|spe|accuracy|evasion)\\s+(!?[+-]?\\d)(?!\\w))",
           "captures": {
             "1": {
               "name": "variable.parameter.stat.line"

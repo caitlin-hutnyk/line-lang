@@ -40,12 +40,11 @@ const tagsToConditions = (tags, sides) => {
       conditions.push(tag);
       continue;
     }
-    if (words.length === 3 && STAT_PATTERN.test(words[1]) && /^[+-]\d$/.test(last)) {
-      const named = namedSide(words[0], sides);
-      if (named) {
-        conditions.push(`${named} ${words[1]} ${last}`);
-        continue;
-      }
+    if (words.length >= 3 && STAT_PATTERN.test(words[words.length - 2]) && /^[+-]\d$/.test(last)) {
+      // the first mon on each side as me / foe, the others (doubles) by name
+      const name = words.slice(0, -2).join(' ');
+      conditions.push(`${namedSide(name, sides) || name} ${words[words.length - 2]} ${last}`);
+      continue;
     }
     if (STATUS_PATTERN.test(last) && subject) {
       conditions.push(tag);

@@ -136,7 +136,9 @@ function drive2(b, line, mem) {
     for (let i = 0; i < 2; i++) { const p = b.p2.active[i]; if (ok(p)) mem.lastPartner[i] = p.getTypes().slice(); }
     const r1 = b.p1.activeRequest, r2 = b.p2.activeRequest, pending = [null, null]; let c1 = null, c2 = null;
     keep2(b, mem);
-    if (r1 && !r1.wait) c1 = S2.toChoice(b, line.policy(S2.makeCtx(b, mem)) || [], pending);
+    const pol = r1 && !r1.wait ? line.policy(S2.makeCtx(b, mem)) || [] : null;
+    if (pol && pol.trust) { TRUST.apply(b, pol.trust, line.trustDice || {chance: p => b.randomChance(Math.round(p * 1e6), 1e6), die: n => b.random(n)}); continue; }   // -> trust <name> (trust.js)
+    if (pol) c1 = S2.toChoice(b, pol, pending);
     if (r2 && !r2.wait) c2 = r2.forceSwitch ? S2.aiSwitchChoices(b, mem, line, pending) : S2.aiMoveChoices(b, mem, line);
     if (c1 === null && c2 === null) break;
     if (c2 !== null && !b.choose('p2', c2)) throw new Error(`invalid AI choice "${c2}" turn ${b.turn}`);

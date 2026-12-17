@@ -4,7 +4,7 @@
 // A turn already played (same battle, same action, same dice) is never played again: editing a case only replays the fights it changes.
 // Loaded by prove.js (which owns the .line semantics); x = its context.
 'use strict';
-const crypto = require('crypto'), WT = require('worker_threads'), {nextScope, stepEvents, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote, trustText, trustRows} = require('./line');
+const crypto = require('crypto'), WT = require('worker_threads'), {ownCase, nextScope, stepEvents, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote, trustText, trustRows} = require('./line');
 const toID = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const sha = (...a) => crypto.createHash('sha1').update(a.join('\u0000')).digest('base64').slice(0, 20);
 module.exports = x => {
@@ -85,7 +85,7 @@ module.exports = x => {
       const line1 = {t, n: jobs.reduce((a, j) => a + j.n, 0), groups: G.length};
       T.turns.push(line1);
       for (const j of jobs) { let gs = 0, gm = 0; for (let i = 0; i < j.n; i++) { const o = j.out[i], w = j.each * o.w * mass / sum; if (o.norule) { T.steer.push({p: Object.assign({}, j.p, {w}), t, err: o.norule}); continue; } gs++; { const c = j.p.c, st = c.st = c.st || {n: 0, w: 0, ai: {}, h: {}}; st.n++; st.w += w; const k = o.ai.join('+') || '-'; st.ai[k] = (st.ai[k] || 0) + w; o.hp.forEach((h, q) => { const z = st.h[q] = st.h[q] || [0, 0, 0]; z[0] += w; z[1] += w * h; z[2] += w * h * h; }); } const dead = []; for (let q = 0; q < N1; q++) if (j.p.hp[q] > 0 && o.hp[q] <= 0) dead.push(nm(q));
-        const bad = dead.filter(n => !isSack(n)); let hurt = j.p.hurt; for (const n of dead) { T.deaths[n] = (T.deaths[n] || 0) + w; const cz = o.why.find(y => LID(sname(y.split(':')[0])) === LID(sname(n))) || n + ': ?', k = `${cz}, turn ${t}`; const e = T.causes[k] = T.causes[k] || {p: 0, n: 0, sack: isSack(n), c: j.p.c}; e.p += w; e.n++; if (!isSack(n)) j.p.c.death = (j.p.c.death || 0) + w; }
+        const bad = dead.filter(n => !isSack(n)); let hurt = j.p.hurt; for (const n of dead) { T.deaths[n] = (T.deaths[n] || 0) + w; const cz = o.why.find(y => LID(sname(y.split(':')[0])) === LID(sname(n))) || n + ': ?', k = `${cz}, turn ${t}`; const e = T.causes[k] = T.causes[k] || {p: 0, n: 0, sack: isSack(n), c: j.p.c}; e.p += w; e.n++; if (!isSack(n)) { const c = ownCase(PLAN, j.p.c); c.death = (c.death || 0) + w; } }
         if ((bad.length || (o.end === 'LOSS')) && !hurt) { hurt = true; T.any += w; T.anyN = (T.anyN || 0) + 1; T.any2 += w * w; }
         if (o.end === 'WIN') { T.win += w; if (more) T.carries.push({carry: o.carry, w, hurt}); continue; } if (o.end === 'LOSS') { T.loss += w; continue; }
         next.push({snap: o.snap, d: o.d, hp: o.hp, w, hurt, scope: nextScope(j.p.scope, j.p.c, j.p.via), prev: j.p.c, evt: o.evt, path: (j.p.path || []).concat([{t, line: j.p.c.line, text: j.p.c.text, mes: j.p.d.mes || [j.p.d.me], foes: j.p.d.foes || [j.p.d.foe], forced: !!j.p.d.forced, hp: j.p.hp, ev: o.ev || []}])}); } }

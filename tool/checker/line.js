@@ -78,7 +78,7 @@ const startStatus = (mon, v) => { const ps = String(v).split(':'); if (ps.length
     return {err: `start: ${mon} ${v}: "${raw}" is not a status (${ST.join(', ')}, slp1-slp3 for a sleep counter, none)` + (near.length ? `: did you mean ${near.map(q => `"${mon} ${[ps[0], q, ...ps.slice(2)].join(':')}"`).join(' or ')}?` : '')}; }
   return {v: [ps[0], st, ...ps.slice(2)].join(':').replace(/:+$/, '')}; };
 function suggestCond(x, c) { const out = [], t = x.trim().replace(/\s+/g, ' '); let y;
-  const sideOf = n => { const k = id(n); if (/^(me|foe)$/i.test(n)) return [n.toLowerCase()]; if ((c.our || []).some(q => id(q.n) === k)) return ['me']; if ((c.foes || []).some(q => id(q.n) === k)) return ['foe']; return ['me', 'foe']; };
+  const sideOf = n => { const k = id(n); if (/^(me|foe)$/i.test(n)) return [n.toLowerCase()]; if ((c.our || []).length > 1 && [...c.our, ...(c.foes || [])].some(q => id(q.n) === k)) return [n]; if ((c.our || []).some(q => id(q.n) === k)) return ['me']; if ((c.foes || []).some(q => id(q.n) === k)) return ['foe']; return ['me', 'foe']; };
   // stages: [subject] stat value, the value maybe glued on ("def-1")
   if ((y = /^(?:(.+?) )?([a-z][a-z. ]*?) ?(!?[+-]?\d)$/i.exec(t)) && STAT[id(y[2])]) {
     const stat = STAT[id(y[2])]; let subj = y[1] ? sideOf(y[1]) : ['me', 'foe'];
@@ -99,6 +99,10 @@ function suggestCond(x, c) { const out = [], t = x.trim().replace(/\s+/g, ' '); 
 const unknownCond = (x, c) => { const s = suggestCond(x, c); return `unknown condition "${x}"` + (s.length ? `: did you mean ${s.map(q => `"${q}"`).join(' or ')}?` : ''); };
 // conditions "web, Kingdra alive, me 1-20, not flinched" onto case c; returns an error text or ''
 function conds(str, c, noSuggest) {
+  // a mon's name and nothing else: not a negation, a half-written condition or "our" / "their" (those get a did-you-mean)
+  const isMon = n => !/^(no|not|our|my|their|foe's|the)\b/i.test(n) && !/\b(not|no)$/i.test(n) && (c.our || []).concat(c.foes || [], c.mons, c.conds).some(q => q.n && q.n !== '*' && q.n !== 'none' && id(q.n) === id(n));
+  // "Togedemaru Spiky Shield left": the move with the mon of the case that has it named before it ("me" = the first one)
+  const onMon = t => { const on = (c.our || []).map(q => q.n).filter(n => n !== '*' && n !== 'none' && t.toLowerCase().startsWith(n.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0]; return Object.assign({move: on ? t.slice(on.length).trim() : t}, on ? {on} : {}); };
   for (const x of (str || '').split(/,|\s+and\s+/i).map(y => y.trim()).filter(Boolean)) { let y; const xl = x.toLowerCase();   // conditions: 'a, b' or 'a and b' (no mon, move or item name has ' and ')
     const ng = /^(not|no) (.+)$/i.exec(x), neg = ng && evParse(ng[2]), ev = neg || evParse(x);   // "not flinched" is a negation, not a mon called "not"
     if (ev) { if (neg) ev.not = true; c.conds.push(ev); c.events = true; continue; }
@@ -108,9 +112,10 @@ function conds(str, c, noSuggest) {
       c.conds.push(Object.assign({hz: tx ? 'tspikes' : 'spikes', lv}, y[1] ? {not: true} : {})); }
     else if (FIELD.has(xl.replace(/^no(t)? /, ''))) c.conds.push({fx: xl.replace(/^no(t)? /, ''), not: /^no/.test(xl)});
     else if ((y = /^(no |not )?(.+?)( not| no)? (confused|substitute|destiny bond|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
-    else if ((y = /^(me|foe) (atk|def|spa|spd|spe) (!?)([+-]?\d)$/i.exec(x))) c.conds.push({b: y[2].toLowerCase(), who: y[1].toLowerCase(), not: !!y[3], v: +y[4]});
-    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign({pp: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
-    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? spare$/i.exec(x))) c.conds.push(Object.assign({spare: id(y[2]), move: y[2]}, y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP beyond what save: keeps back for foes still to come
+    else if ((y = /^(.+?) (atk|def|spa|spd|spe|accuracy|evasion) (!?)([+-]?\d)$/i.exec(x)) && (/^(me|foe)$/i.test(y[1]) || isMon(y[1]))) c.conds.push(Object.assign({b: y[2].toLowerCase(), who: meFoe(y[1]), not: !!y[3], v: +y[4]}, /^(me|foe)$/i.test(y[1]) ? {} : {n: y[1]}));   // a named mon's stages: the one in (on the bench they are 0)
+    else if ((y = /^(not |no )?(.+?) first turn$/i.exec(x)) && isMon(y[2])) c.conds.push(Object.assign({ft: true, n: y[2]}, y[1] ? {not: true} : {}));   // doubles: which of our two mons just came in
+    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign((q => Object.assign({pp: id(q.move)}, q))(onMon(y[2])), y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
+    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? spare$/i.exec(x))) c.conds.push(Object.assign((q => Object.assign({spare: id(q.move)}, q))(onMon(y[2])), y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP beyond what save: keeps back for foes still to come
     else if ((y = /^(no |not )?(.+?) ready$/i.exec(x))) {   // a Protect-like move that is certain to work now; a mon of the case can be named before it
       const on = c.our.map(q => q.n).filter(n => n !== '*' && n !== 'none' && y[2].toLowerCase().startsWith(n.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0], mv = (on ? y[2].slice(on.length) : y[2].replace(/^me /i, '')).trim();
       c.conds.push(Object.assign({rd: id(mv), move: mv}, on ? {on} : {}, y[1] ? {not: true} : {})); }
@@ -121,21 +126,27 @@ function conds(str, c, noSuggest) {
   return ''; }
 // a trust block's ends: line -> what the checker sets when the block ends (tool/checker/trust.js applies it); {err} when it can't
 // v1: the foe in now faints; our mon's HP range, status, stages (exact), no item, PP left (n left / no X left), field effects that are gone (no ...)
+// doubles: one or both foes faint, and each of our two mons can have its own HP, status, stages, item and PP; every one is named (endsFor)
 function endsOf(text, party) {
-  const c = {conds: [], mons: []}, e = conds(text, c); if (e) return {err: e}; const ours = n => n === 'me' || party.some(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')) === id(n));
-  const out = {hp: null, mon: null, fainted: null, boosts: {}, status: undefined, noItem: false, pp: {}, clear: []};
+  const names = party.map(p => String(p).replace(/\{.*/, '').replace(/@.*/, '').trim()), c = {conds: [], mons: [], our: names.map(n => ({n}))}, e = conds(text, c); if (e) return {err: e}; const ours = n => n === 'me' || names.some(p => id(p) === id(n));
+  const out = {fainted: null, faints: [], mons: [], clear: []}, of = n => { let m = out.mons.find(q => id(q.n) === id(n)); if (!m) out.mons.push(m = {n, hp: null, status: undefined, boosts: {}, noItem: false, pp: {}}); return m; };
   for (const m of c.mons) { const dead = m.r[0] === 0 && m.r[1] === 0;
-    if (dead) { if (ours(m.n)) return {err: `${m.n} fainted: a trust block ends with the foe fainted (put a death in risk:)`}; if (out.fainted) return {err: 'one foe faints in a trust block'}; out.fainted = m.n; continue; }
-    if (!ours(m.n)) return {err: `${m.n} ${m.r.join('-')}: only our mon's HP can be set (the foe faints)`}; if (out.hp) return {err: 'one HP range for our mon'}; out.hp = m.r; out.mon = m.n; }
-  if (!out.fainted) return {err: 'say which foe faints (Kingdra fainted)'};
+    if (dead) { if (ours(m.n)) return {err: `${m.n} fainted: a trust block ends with the foe fainted (put a death in risk:)`}; out.faints.push(m.n); continue; }
+    if (!ours(m.n)) return {err: `${m.n} ${m.r.join('-')}: only our mon's HP can be set (the foe faints)`}; const q = of(m.n); if (q.hp) return {err: 'one HP range for our mon'}; q.hp = m.r; }
+  if (!out.faints.length) return {err: 'say which foe faints (Kingdra fainted)'}; out.fainted = out.faints[0];
   for (const x of c.conds) {
-    if (x.b) { if (x.who !== 'me' || x.not) return {err: 'stages: our mon, an exact stage (me def -1)'}; out.boosts[x.b] = x.v; }
-    else if (x.s !== undefined) { if (x.not || !ours(x.n)) return {err: 'status: our mon, as it is at the end (Torterra brn, me healthy)'}; out.status = x.s; }
-    else if (x.mk) { if (x.mk !== 'no item' || x.not || !ours(x.n)) return {err: `${x.n} ${x.mk}: only "<our mon> no item" (an item used up)`}; out.noItem = true; }
-    else if (x.pp) { if (x.r) out.pp[x.pp] = x.r[0]; else if (x.not) out.pp[x.pp] = 0; else return {err: `${x.move} left: say how many (${x.move} 0 left, ${x.move} 2 left)`}; }
+    if (x.b) { const n = x.n || x.who; if (!ours(n) || x.not) return {err: 'stages: our mon, an exact stage (me def -1)'}; of(n).boosts[x.b] = x.v; }
+    else if (x.s !== undefined) { if (x.not || !ours(x.n)) return {err: 'status: our mon, as it is at the end (Torterra brn, me healthy)'}; of(x.n).status = x.s; }
+    else if (x.mk) { if (x.mk !== 'no item' || x.not || !ours(x.n)) return {err: `${x.n} ${x.mk}: only "<our mon> no item" (an item used up)`}; of(x.n).noItem = true; }
+    else if (x.pp) { const q = of(x.on || ''); if (x.r) q.pp[x.pp] = x.r[0]; else if (x.not) q.pp[x.pp] = 0; else return {err: `${x.move} left: say how many (${x.move} 0 left, ${x.move} 2 left)`}; }
     else if (x.fx) { if (!x.not) return {err: `${x.fx}: trust blocks can only end a field effect (no ${x.fx})`}; out.clear.push(x.fx); }
     else return {err: `${text}: not something a trust block can set (HP, status, stages, no item, PP left, no <field effect>)`}; }
   return out; }
+// what an ends: line has to say for the case that calls it: singles, one foe and one mon of ours; doubles, every mon by name
+function endsFor(E, c) {
+  if (c.our.length < 2) return E.faints.length > 1 ? 'one foe faints in a trust block' : new Set(E.mons.filter(m => m.n && m.n !== 'me').map(m => id(m.n))).size > 1 ? 'only the mon that is in can be set' : '';
+  if (E.faints.includes('foe') || E.mons.some(m => m.n === 'me')) return 'name the mons (with two on a side, me and foe say too little)';
+  const off = E.mons.find(m => m.n && !c.our.some(q => q.n === '*' || id(q.n) === id(m.n))), offF = E.faints.find(n => !c.foes.some(q => q.n === '*' || within(q.n, n) || within(n, q.n))); return off ? `${off.n} is not in there` : offF ? `${offF} is not in there` : ''; }
 // Statements over several lines (user, 2026-12-02: long doubles cases scrolled sideways; no semicolons). A line indented deeper than the first
 // line of the statement above continues it when that statement is not finished (a case with no -> yet, or ending in -> | > + , vs if and) or when
 // the line starts with -> | > + , vs and. Headers (party:, start:, sacks:, ends: ...) go on after a trailing or before a leading comma, live: before
@@ -167,8 +178,15 @@ function mk(plan, k, s, mu, cs, act, full) {
   for (const x of [mu.cs, cs]) { const e = conds(x, c); if (e) return plan.errors.push(at + e), null; }
   if (full) { const own = c.mons.find(x => x.r[0] === 0 && x.r[1] === 0 && c.our.some(q => id(q.n) === id(x.n))); if (own) return plan.errors.push(at + 'write a send-in as "' + own.n + ' fainted vs ' + sideText(c.foes) + ' -> ' + act.trim() + '", not with "if ' + own.n + ' fainted"'), null; }
   c.acts = act.split('|').map(t => one(t.trim())); c.act = c.acts[0];
-  if (c.our.length > 1 && c.acts.length !== c.our.length) return plan.errors.push(at + `${c.our.length} mons but ${c.acts.length} action(s); write one per mon, separated by |`), null;
+  if (c.our.length > 1 && c.acts.length === 1) { const a = c.act, down = c.our.map(q => (q.r[0] === 0 && q.r[1] === 0) || c.mons.some(x => x.r[0] === 0 && x.r[1] === 0 && id(x.n) === id(q.n)));
+    if (a.kind === 'steer' || a.kind === 'trust') c.acts = c.our.map(() => a); else if (a.kind === 'move' && !a.target && !a.mega && !a.pivotTo && /^[A-Za-z_][\w-]*$/.test(a.move)) c.whole = true;   // a phase (resolved once every def is read)
+    else if (a.kind === 'send') { if (!down.includes(true)) return plan.errors.push(at + `say which mon fainted ("${c.our[0].n} fainted + ${c.our[1].n} vs ... -> send ${a.to}")`), null; const k = down.indexOf(true); c.acts = c.our.map((_, i) => (i === k ? a : {kind: '-'})); c.act = c.acts[0]; } }
+  if (c.our.length > 1 && !c.whole && c.acts.length !== c.our.length) return plan.errors.push(at + `${c.our.length} mons but ${c.acts.length} action(s); write one per mon, separated by |`), null;
   // an if line: a mon that came in takes its side's slot; the foe it was facing named fainted frees the foe slot
+  // doubles: a foe named fainted frees its slot for whoever replaced it; a foe that came in has the freed slot, or else either one ("any + Wyrdeer")
+  if (c.inherit && c.our.length === 2 && c.foes.length === 2) { const any = () => ({n: '*', r: ANYHP.slice(), hp: ''}), isFoe = n => c.foes.some(q => id(q.n) === id(n)), party = (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
+    for (const x of c.mons) if (x.r[0] === 0 && x.r[1] === 0 && !party.includes(id(x.n)) && isFoe(x.n)) c.foes[c.foes.findIndex(q => id(q.n) === id(x.n))] = any();
+    for (const x of c.conds) if (x.ev === 'i' && !x.not && x.n && !/^(me|foe)$/.test(x.n) && !party.includes(id(x.n)) && !isFoe(x.n)) { const k = c.foes.findIndex(q => q.n === '*'), it = {n: x.n, r: ANYHP.slice(), hp: ''}; if (k >= 0) c.foes[k] = it; else c.foes = [any(), it]; } }
   if (c.inherit && c.our.length === 1) { const party = (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
     for (const x of c.mons) if (x.r[0] === 0 && x.r[1] === 0 && !party.includes(id(x.n)) && id(c.foes[0].n) === id(x.n)) c.foes[0] = {n: '*', r: ANYHP.slice(), hp: ''};
     for (const x of c.conds) { if (!x.ev || x.not || !x.n || x.n === 'me' || x.n === 'foe') continue;
@@ -240,8 +258,9 @@ function parse(text) {
     plan.cases.push(c); stack.push({t: 'case', ind, c}); });
   // -> name calls a helper
   for (const c of plan.cases) { c.acts.forEach((a, j) => { if (a.kind !== 'move') return; const d = plan.defs[String(a.move).toLowerCase()];
-      if (d) { if (c.our.length > 1) plan.errors.push(`line ${c.line}: helpers (-> ${a.move}) are for singles`); c.acts[j] = {kind: 'def', name: d.name, line: d.line}; }
-      else if (/_/.test(a.move)) plan.errors.push(`line ${c.line}: no def ${a.move} (unknown helper)`); }); c.act = c.acts[0]; }
+      if (d) { if (c.our.length > 1 && !c.whole) plan.errors.push(`line ${c.line}: -> ${a.move} takes the whole turn: write it alone, not with |`); c.acts[j] = {kind: 'def', name: d.name, line: d.line}; }
+      else if (/_/.test(a.move)) plan.errors.push(`line ${c.line}: no def ${a.move} (unknown helper)`); });
+    if (c.whole) { delete c.whole; if (c.acts[0].kind === 'def') c.acts = c.our.map(() => c.acts[0]); else if (!/_/.test(c.acts[0].move)) plan.errors.push(`line ${c.line}: ${c.our.length} mons but 1 action(s); write one per mon, separated by |`); } c.act = c.acts[0]; }
   for (const c of plan.cases) for (const a of c.acts) if (a.pivotTo) { if (!PIVOTS.has(id(a.move))) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: "to" is for a move that switches you out (U-turn, Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass)`); else { const k = c.acts.indexOf(a), q = c.our[k] || c.our[0], o = c.our[1 - k], b = c.acts[1 - k], named = o && o.n !== '*' && o.n !== 'none' && id(o.n) === id(a.pivotTo);
     if (q.n !== '*' && id(q.n) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: ${q.n} can't pivot to itself`);
     else if (named && b && b.kind !== 'switch' && !b.pivotTo) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: ${a.pivotTo} is already in`);
@@ -251,8 +270,8 @@ function parse(text) {
   for (const T of Object.values(plan.trusts || {})) { const miss = T.miss || []; delete T.inPlan; delete T.miss; const at = `line ${T.line}: trust ${T.name}: `;   // miss: keys already flagged as near-misses ("end:")
     if (!T.plan && !miss.includes('plan')) plan.errors.push(at + 'needs plan: <what you do>'); if (T.risk === null && !miss.includes('risk')) plan.errors.push(at + 'needs risk: <N>% (your own estimate)');
     if (!T.endsText && miss.includes('ends')) {} else if (!T.endsText) plan.errors.push(at + 'needs ends: <how it ends> (Kingdra fainted, Torterra 60+)'); else { const e = endsOf(T.endsText, plan.party || []); if (e.err) plan.errors.push(`line ${T.endsLine}: ends: ${e.err}`); else T.ends = e; } }
-  for (const c of plan.cases) c.acts.forEach(a => { if (a.kind !== 'trust') return; const T = (plan.trusts || {})[a.name.toLowerCase()];
-    if (!T) plan.errors.push(`line ${c.line}: no trust ${a.name} (unknown trust block)`); else if (c.our.length > 1) plan.errors.push(`line ${c.line}: trust blocks are for singles`); else { a.name = T.name; a.trust = T; T.used = true; } });
+  for (const c of plan.cases) c.acts.forEach((a, k) => { if (a.kind !== 'trust' || (k && a === c.acts[0])) return; const T = (plan.trusts || {})[a.name.toLowerCase()];
+    if (!T) plan.errors.push(`line ${c.line}: no trust ${a.name} (unknown trust block)`); else if (c.our.length > 1 && c.acts[0] !== c.acts[1]) plan.errors.push(`line ${c.line}: -> trust ${a.name} takes the whole turn: write it alone, not with |`); else { const er = T.ends ? endsFor(T.ends, c) : ''; if (er) plan.errors.push(`line ${T.endsLine}: ends: ${er}${c.our.length > 1 ? ` (called from line ${c.line})` : ''}`); a.name = T.name; a.trust = T; T.used = true; } });
   for (const T of Object.values(plan.trusts || {})) if (!T.used) plan.errors.push(`line ${T.line}: trust ${T.name} is never called (-> trust ${T.name})`);
   const byLine = new Map(plan.cases.map(c => [c.line, c])); for (const c of plan.cases) if (c.then != null) { const p = byLine.get(c.then); if (p) p.kids = true; plan.thens = true; }
   if (plan.cases.some(c => c.events)) plan.events = true; if (plan.cases.some(c => c.conds.some(x => x.rd))) plan.ready = true;
@@ -333,6 +352,8 @@ function saveSpends(plan) { const out = [];
 // choose, whoever stands in the others (prove.js pivotSlot). One that was not used yet stays until the next menu
 const pivotCase = (plan, L) => { const M = plan.__pv || Object.defineProperty(plan, '__pv', {value: new Map(), configurable: true}).__pv; if (!M.has(L)) { const ln = Math.floor(L), k = L > ln ? 1 : 0, p = plan.cases.find(c => c.line === ln && c.acts[k] && c.acts[k].pivotTo), act = p && {kind: 'send', to: p.acts[k].pivotTo}, n = p && p.our[k].n;
   M.set(L, p ? {line: ln, then: ln, pivot: true, pend: -L, text: `${p.text} (the send after it)`, our: [{n, r: [1, 1e9], hp: ''}], foes: [{n: '*', r: [0, 1e9], hp: ''}], me: n, mh: [1, 1e9], foe: '*', fh: [0, 1e9], conds: [], mons: [], acts: [act], act} : null); } return M.get(L); };
+// the case of the plan a pivot's send-in belongs to (its deaths are that line's)
+const ownCase = (plan, c) => (c && c.pivot && plan.cases.find(q => q.line === c.line)) || c;
 function ordered(plan, scope) {
   const piv = (scope || []).filter(l => l < 0); if (!plan.thens && !piv.length) return plan.cases; const top = plan.__top || Object.defineProperty(plan, '__top', {value: plan.cases.filter(c => c.then == null), configurable: true}).__top;
   if (!scope || !scope.length) return top; const memo = plan.__ord || Object.defineProperty(plan, '__ord', {value: new Map(), configurable: true}).__ord, k = scope.join();
@@ -368,7 +389,7 @@ const evText = (e, names) => { const m = /^([fciak])(\d+)(?::(.*))?$/.exec(e); i
 // trust blocks after a check: one row per block (entered = its calling cases' share of fights, death = entered x the author's risk), and the report lines.
 // Trusted deaths are already inside the death total above them (the fight ends there); these lines say how much of it is the author's own number.
 const trustSig = T => require('crypto').createHash('sha1').update(JSON.stringify([T.risk, T.ends, T.endsText])).digest('hex').slice(0, 10);   // a trust block's contents, for cache keys
-function trustRows(plan) { const R = new Map(); for (const c of plan.cases || []) for (const a of c.acts) if (a.kind === 'trust' && a.trust && c.used) { const r = R.get(a.trust) || {name: a.trust.name, line: a.trust.line, risk: a.trust.risk, entered: 0, from: []}; r.entered += c.p || 0; r.from.push({line: c.line, p: c.p || 0}); R.set(a.trust, r); }
+function trustRows(plan) { const R = new Map(); for (const c of plan.cases || []) for (const a of new Set(c.acts)) if (a.kind === 'trust' && a.trust && c.used) { const r = R.get(a.trust) || {name: a.trust.name, line: a.trust.line, risk: a.trust.risk, entered: 0, from: []}; r.entered += c.p || 0; r.from.push({line: c.line, p: c.p || 0}); R.set(a.trust, r); }
   return [...R.values()].map(r => Object.assign(r, {death: r.entered * r.risk})); }
 function trustText(plan, pc) { const T = trustRows(plan); if (!T.length) return []; const tot = T.reduce((a, r) => a + r.death, 0);
   return [`TRUSTED (not checked): ${pc(tot)} of fights die inside trust blocks, by your own risk numbers (already in the death total above)`,
@@ -425,4 +446,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

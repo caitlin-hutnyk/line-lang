@@ -285,15 +285,19 @@ const conditionContext = (prefix, from, data, options = {}) => {
   const subjects = ['me', 'foe', ...ourNames(data).map(name => speciesForHandle(name, data)), ...(data.foes || [])];
   const ate = /^(.+?)\s+ate\s+(.*)$/i.exec(piece.partial);
   if (ate && isKnown(ate[1], subjects)) return { kind: Kind.Item, partial: ate[2], start: prefix.length - ate[2].length };
-  const named = /^(.+?)\s+(\S*)$/.exec(piece.partial);
+  let named = /^(.+?)\s+(\S*)$/.exec(piece.partial);
   if (named && isKnown(named[1], subjects)) {
-    return { kind: Kind.ConditionSuffix, subject: named[1], partial: named[2], start: prefix.length - named[2].length, leading: Boolean(options.leading) && !negation && raw.start === from };
+    return { kind: Kind.ConditionSuffix, subject: named[1], ours: isKnown(named[1], ourNames(data)), partial: named[2], start: prefix.length - named[2].length, leading: Boolean(options.leading) && !negation && raw.start === from };
   }
   // PP: "<move> left", "<move> 2+ left" (a count in the style of an HP: 1, 1-2, 2+) and "no <move> left" are about a move of the mon that
   // is in, so the moves are those of the case's own mons; the negated form takes no count
   const ourMons = monsOfCase(prefix, data);
-  const moves = movesOf(ourMons, data);
-  const counted = /^(.+?)\s+(\d+(?:-\d+|\+)?)\s+(\S*)$/.exec(piece.partial);
+  // doubles: "<our mon> <move> left", the move with the mon that has it named before it
+  const owner = ourMons.find(name => piece.partial.toLowerCase().startsWith(`${name.toLowerCase()} `));
+  const moves = movesOf(owner ? [owner] : ourMons, data);
+  const rest = owner ? piece.partial.slice(owner.length).trimStart() : piece.partial;
+  if (owner) named = /^(.+?)\s+(\S*)$/.exec(rest);
+  const counted = /^(.+?)\s+(\d+(?:-\d+|\+)?)\s+(\S*)$/.exec(rest);
   if (counted && isKnown(counted[1], moves)) {
     return { kind: Kind.ConditionSuffix, subject: counted[1], partial: counted[3], start: prefix.length - counted[3].length, move: true, counted: true, negated: Boolean(negation) };
   }
@@ -401,7 +405,7 @@ const boxMonDetail = mon => {
 
 const eventItem = entry => item(entry.label, ItemKind.Event, { detail: entry.detail, ...(entry.insertText ? { insertText: entry.insertText } : {}), ...(entry.retrigger ? { retrigger: true } : {}) });
 
-const conditionSuffixItems = (subject, leading) => {
+const conditionSuffixItems = (subject, leading, ours) => {
   const isSide = toId(subject) === 'me' || toId(subject) === 'foe';
   const items = [
     // "<mon> fainted" is a state: the mon is down at this decision (it fainted earlier in the fight); "alive" is its opposite
@@ -412,11 +416,10 @@ const conditionSuffixItems = (subject, leading) => {
     ...HP_WORDS.filter(word => word !== 'fainted').map(word => item(word, ItemKind.Condition, { detail: 'HP of this mon' })),
     ...MON_EVENTS.map(eventItem)
   ];
-  if (isSide) {
-    items.push(eventItem({ label: 'crit', detail: 'that side landed a crit last turn' }));
-    for (const stat of STATS) {
-      items.push(item(`${stat} +N`, ItemKind.Condition, { insertText: `${stat} \${1|+1,+2,+3,+4,+5,+6,-1,-2,-3,-4,-5,-6,!0|}`, snippet: true, detail: 'exact stat stage' }));
-    }
+  if (isSide) items.push(eventItem({ label: 'crit', detail: 'that side landed a crit last turn' }));
+  if (ours) items.push(item('first turn', ItemKind.Condition, { detail: 'this mon just came in: its first turn out' }));
+  for (const stat of STATS) {
+    items.push(item(`${stat} +N`, ItemKind.Condition, { insertText: `${stat} \${1|+1,+2,+3,+4,+5,+6,-1,-2,-3,-4,-5,-6,!0|}`, snippet: true, detail: 'exact stat stage' }));
   }
   if (leading) items.push(item('vs', ItemKind.Keyword, { insertText: 'vs ', retrigger: true, detail: 'give this if line its own matchup: if A vs B -> action' }));
   return items;
@@ -565,12 +568,12 @@ const completionItems = (context, data = {}) => {
       return uniqueBy(foes, name => toId(name)).map(name => item(name, ItemKind.Mon, { detail: 'foe: one PP is kept back for each listed foe still alive' }));
     case Kind.ConditionSuffix:
       if (context.move) return ppSuffixItems(context);
-      return conditionSuffixItems(context.subject, context.leading);
+      return conditionSuffixItems(context.subject, context.leading, context.ours);
     case Kind.Action: {
       const mon = boxMonFor(context.ourMon, data);
       const moves = mon ? mon.moves.map(move => item(move, ItemKind.Move, { detail: moveDetail(mon, move) })) : [];
-      // helpers (def blocks) are for singles: the first and only action of a case
-      const callable = context.actionIndex === 0 && !(context.ourCount > 1);
+      // a helper (def block) takes the whole turn: the first and only action of a case, in doubles too
+      const callable = context.actionIndex === 0;
       const helpers = callable ? (data.helpers || []).map(helper => item(helper.name, ItemKind.Helper, { detail: `helper: its cases decide from here (def, line ${helper.line + 1})` })) : [];
       return [
         ...moves,

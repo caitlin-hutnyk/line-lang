@@ -38,7 +38,9 @@ function conds(D, c, me, foe, said) {
     else if (x.mk) { const e = find(D, x.n, me, foe); const on = e && (x.mk === 'confused' ? (e.s2 & 7) > 0 : x.mk === 'substitute' ? (e.s2 & (1 << 24)) !== 0 : x.mk === 'destiny bond' ? (e.s2 & (1 << 25)) !== 0 : !e.item); if (!!on === !!x.not) return false; }
     else if (x.hz) { if (((D.f.sides[0][x.hz] || 0) >= x.lv) === !!x.not) return false; }
     else if (x.f) { const k = x.f.replace(/^no(t)? /, ''), v = k === 'web' ? !!D.f.sides[1].web : k === 'rocks' ? !!D.f.sides[0].sr : !!(me && me.first); if (v === /^no/.test(x.f)) return false; }
-    else if (x.b) { const e = x.who === 'me' ? me : foe; if ((((e && e.boosts || {})[x.b] || 0) === x.v) === x.not) return false; }
+    else if (x.ft) { const e = D.mes.find(m => m && like(x.n, m.n)); if (!!(e && e.first) === !!x.not) return false; }
+    else if (x.pp || x.spare) { const m = x.pp || x.spare, e = [me, ...D.mes].find(q => q && (!x.on || like(x.on, q.n)) && (q.moves || []).some(z => id(z) === m)), i = e ? e.moves.findIndex(z => id(z) === m) : -1, pp = e && e.pp ? e.pp[i] : 0, v = (Array.isArray(pp) ? pp[0] : pp) || 0, r = x.r || [1, 1e9]; if (x.spare) return false; if ((v >= r[0] && v <= r[1]) === !!x.not) return false; }
+    else if (x.b) { const e = x.n ? D.mes.concat(D.foes).find(q => q && like(x.n, q.n)) : x.who === 'me' ? me : foe; if ((((e && e.boosts || {})[x.b] || 0) === x.v) === x.not) return false; }
     else { const e = find(D, x.n, me, foe); if (((e ? (e.hp > 0 ? e.st : 'fnt') : null) !== x.s) !== !!x.not) return false; } }
   return c.mons.every(m => { const e = find(D, m.n, me, foe); return e && inR(e, m.r); }); }
 // a case whose action cannot be done (no PP, not a known move, fainted or active replacement) is a steer, as in the checker
@@ -54,14 +56,15 @@ function pick0(plan, D, scope, said, list, via) {   // scope: then-parents / hel
     const perms = (L, A) => { const eq = (q, e) => (q.n === 'none' ? !e || e.hp <= 0 : !!e && (q.n === '*' || like(q.n, e.n))), gone = e => !e || e.hp <= 0; return L.length < 2 ? (eq(L[0], A[0]) && gone(A[1]) ? [0] : eq(L[0], A[1]) && gone(A[0]) ? [1] : null) : eq(L[0], A[0]) && eq(L[1], A[1]) ? [0, 1] : eq(L[0], A[1]) && eq(L[1], A[0]) ? [1, 0] : null; };
     if (c.pivot) { const s = D.forced ? D.mes.findIndex((e, i) => e && e.hp > 0 && (D.need || [])[i] && (c.our[0].n === '*' || like(c.our[0].n, e.n))) : -1; if (s < 0) continue; const acts = [], me = []; acts[s] = c.act; me[s] = D.mes[s]; const r = hit({c, me, acts}); if (r) return r; continue; }
     const A = D.mes, F = D.foes, pm = perms(c.our, A), pf = perms(c.foes, F); if (!pm || !pf) continue; let ok = true;
-    c.our.forEach((q, k) => { const a = c.acts[k], s = pm[k]; if (a.kind !== 'steer' && (D.forced ? (a.kind === 'send') !== !!D.need[s] : (a.kind === '-') === !!D.need[s] || a.kind === 'send')) ok = false; if (q.n !== 'none' && !inR(A[s], q.r)) ok = false; });
+    c.our.forEach((q, k) => { const a = c.acts[k], s = pm[k]; if (a.kind === 'trust' ? D.forced : a.kind !== 'steer' && a.kind !== 'def' && (D.forced ? (a.kind === 'send') !== !!D.need[s] : (a.kind === '-') === !!D.need[s] || a.kind === 'send')) ok = false; if (q.n !== 'none' && !inR(A[s], q.r)) ok = false; });
     if (c.our.length < 2 && D.need[1 - pm[0]]) ok = false; c.foes.forEach((q, k) => { if (q.n !== 'none' && !inR(F[pf[k]], q.r)) ok = false; });
     if (!ok || !conds(D, c, A[pm[0]], F[pf[0]], said)) continue; const acts = [], me = []; c.our.forEach((q, k) => { acts[pm[k]] = c.acts[k]; me[pm[k]] = A[pm[k]]; }); const r = hit({c, me, acts}); if (r) return r; }
   return null; }
 // what to press, as a bridge (gr) command
 function press(D, r) {
   const mon = t => String(t).replace(/@.*/, '').replace(/\{.*/, '');
-  if (!D.dbl) { const a = r.acts[0]; if (a.kind === 'trust') return `TRUSTED (not checked): play trust ${a.name} by hand: ${a.trust.plan}; it ends at: ${a.trust.endsText}. Then ask next again.`; return a.kind === 'send' ? `gr send ${mon(a.to)}` : a.kind === 'switch' ? `gr switch ${mon(a.to)}` : `gr "fight ${a.move}${a.mega ? ' mega' : ''}"`; }
+  { const a = r.acts[0]; if (a && a.kind === 'trust') return `TRUSTED (not checked): play trust ${a.name} by hand: ${a.trust.plan}; it ends at: ${a.trust.endsText}. Then ask next again.`; }
+  if (!D.dbl) { const a = r.acts[0]; return a.kind === 'send' ? `gr send ${mon(a.to)}` : a.kind === 'switch' ? `gr switch ${mon(a.to)}` : `gr "fight ${a.move}${a.mega ? ' mega' : ''}"`; }
   if (D.forced) return r.acts.map(a => a && a.kind === 'send' ? `gr send ${mon(a.to)}` : null).filter(Boolean).join('   then   ');
   const S = ['L', 'R'], part = r.acts.map((a, s) => { if (!a || a.kind === '-') return null; if (a.kind === 'switch') return `${S[s]}:switch:${mon(a.to)}`; let t = a.target; if (t && id(t) === 'ally') t = s ? 'PL' : 'PR'; else if (t && D.mes.some((e, q) => q !== s && e && e.hp > 0 && like(t, e.n)) && !D.foes.some(e => e && e.hp > 0 && like(t, e.n))) t = s ? 'PL' : 'PR'; return `${S[s]}:move:${a.move.replace(/ /g, '_')}${t ? ':' + t : ''}${a.mega ? ':mega' : ''}`; }).filter(Boolean); return `gr turn "${part.join(' ')}"`; }
 const bd = D => { const f = (L, en) => L.map(e => (e && e.hp > 0 ? `${e.n} ${e.hp}/${e.mx}${e.st ? ' ' + e.st : ''}${Object.entries(e.boosts || {}).map(([k, v]) => ` ${k}${v > 0 ? '+' : ''}${v}`).join('')}` : 'none')).join(' + '); return `${f(D.mes)} vs ${f(D.foes)}${D.forced ? '  (send in)' : ''}`; };

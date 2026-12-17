@@ -156,8 +156,9 @@ test('fill: tags become conditions, names become me/foe', () => {
     'me atk -1'
   ]);
   assert.deepEqual(tagsToConditions(['spikes 2', 'toxic spikes'], sides).conditions, ['spikes 2', 'toxic spikes']);
-  const doubles = tagsToConditions(['Golisopod atk +1'], sides);
-  assert.deepEqual(doubles, { conditions: [], ignored: ['Golisopod atk +1'] });
+  // doubles: a mon that is not the first on its side keeps its name
+  const doubles = tagsToConditions(['Golisopod atk +1', 'Luvdisc Lv80 spe -1'], sides);
+  assert.deepEqual(doubles, { conditions: ['Golisopod atk +1', 'Luvdisc Lv80 spe -1'], ignored: [] });
 });
 
 test('fill: a steer item plus an option makes a case', () => {

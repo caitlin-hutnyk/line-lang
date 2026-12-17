@@ -288,7 +288,7 @@ test('completion: an if line with its own matchup completes like a case', () => 
   assert.ok(thenCond.labels.includes('flinched'));
 });
 
-test('completion: after -> the helpers, steer and the moves; helpers only for a single action of a single mon', () => {
+test('completion: after -> the helpers, steer and the moves; helpers only as the whole action (doubles too)', () => {
   const action = complete('Masquerain vs Lopunny -> ');
   assert.equal(action.context.kind, 'action');
   for (const word of ['Gust', 'switch', 'send', 'steer', 'lopunny_entry']) assert.ok(action.labels.includes(word), word);
@@ -303,7 +303,7 @@ test('completion: after -> the helpers, steer and the moves; helpers only for a 
   const second = complete('Medicham full + Golisopod full vs Perrserker full -> Fake Out | ');
   assert.ok(!second.labels.includes('lopunny_entry'));
   const doubles = complete('Medicham full + Golisopod full vs Perrserker full -> ');
-  assert.ok(!doubles.labels.includes('lopunny_entry'));
+  assert.ok(doubles.labels.includes('lopunny_entry'));
   const noHelpers = complete('Masquerain vs Lopunny -> ', { helpers: [] });
   assert.ok(!noHelpers.items.some(item => item.kind === 'helper'));
 });
@@ -341,7 +341,7 @@ test('plan errors of the v2 syntax land on the word they name', () => {
   assert.equal(empty.problem.line, 17);
   assert.equal(wordOf('line 18: def lopunny_entry is already defined at line 3').text, 'lopunny_entry');
   assert.equal(wordOf('line 18: def lopunny_entry: a helper name is letters, digits, _ and - (lopunny_entry), not steer').text, 'lopunny_entry');
-  assert.equal(wordOf('line 10: helpers (-> lopunny_entry) are for singles').text, 'lopunny_entry');
+  assert.equal(wordOf('line 10: -> lopunny_entry takes the whole turn: write it alone, not with |').text, 'lopunny_entry');
 
   // an error of a checker that still had else steer: no special place for it, it is an error like any other
   const after = parseReport('PLAN ERROR line 17: nothing can follow else steer (except def blocks)\n').planErrors[0];
