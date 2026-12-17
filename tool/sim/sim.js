@@ -76,6 +76,17 @@ function playerSets(specs, realBox) {
 // ---------- sim state -> calc Pokemon (what the AI model consumes) ----------
 const calcName = p => (p.species.name === 'Greninja-Bond' ? 'Greninja' : p.species.name === 'Aegislash' ? 'Aegislash-Shield' : p.species.name);   // calc names Shield form 'Aegislash-Shield' (2026-10-12)   // calc has no Greninja-Bond
 const NOJSON = () => undefined;   // the native AI's view sources (the battle itself) are left out of any JSON of the AI's arguments (shadow logs)
+// An ability whose effect is running now: the ROM's AI reads the same battler flags as the battle (GetBattlerTotalSpeedStat: Unburden x2, Slow
+// Start /2; CalcAttackStat: Flash Fire x1.5, Slow Start /2), so the view needs the calc's toggle. Until 2026-12-16 it was never set: Ranger
+// Jackson's AI saw Hawlucha at 166 Spe after its Aspear Berry (really 332) and the sim sent Ambipom; the game sent Kingler.
+// Same tests as rnbmod.js getStat. engine/js/aifast.js keys its templates on it.
+function abilityLive(p) {
+  const id = p.getAbility().id, v = p.volatiles || {}, as = p.abilityState || {};
+  if (id === 'unburden') return !!(v.unburden || as.unburden);
+  if (id === 'flashfire') return !!v.flashfire;
+  if (id === 'slowstart') return !!(v.slowstart || as.counter);
+  return false;
+}
 function toCalc(p, side) {
   const species = calcName(p);   // = the calc Pokemon's .name
   const item = p.item ? p.getItem().name : '';
@@ -84,7 +95,7 @@ function toCalc(p, side) {
   const moves = p.moveSlots.map(s => new calc.Move(gen, s.id === 'hiddenpower' ? 'Hidden Power ' + p.hpType : s.move, {ability, item, species}));
   const b = p.boosts;
   const q = new calc.Pokemon(gen, species, {
-    level: p.level, ability, item, nature: p.set.nature, ivs: p.set.ivs, evs: EV0, gender: p.gender,
+    level: p.level, ability, abilityOn: abilityLive(p), item, nature: p.set.nature, ivs: p.set.ivs, evs: EV0, gender: p.gender,
     boosts: {atk: b.atk, def: b.def, spa: b.spa, spd: b.spd, spe: b.spe},
     status: p.status || '', toxicCounter: p.statusState && p.statusState.stage || 0, moves,
     // e2e E-03: the battler's CURRENT types (Protean/Libero, Soak, Burn Up, Reflect Type, Forest's Curse...): gBattleMons types in the ROM
@@ -557,6 +568,6 @@ function planPolicy(plan) {
   };
 }
 
-module.exports = {ctxTouch, aiSeed, battleSeed, retaliateTimer1, lastMoveWasBoom, run, runOne, deathPhases, DEFAULT_CORE, runChain, trainerSets, playerSets, trace, planPolicy,
+module.exports = {abilityLive, ctxTouch, aiSeed, battleSeed, retaliateTimer1, lastMoveWasBoom, run, runOne, deathPhases, DEFAULT_CORE, runChain, trainerSets, playerSets, trace, planPolicy,
   aiMoveChoice, struggling, aiSwitchChoice, makeCtx, toChoice, mulberry32, romAiPlayerState, romAiSelfState, pickerContext, curTypesOverride, applyCurTypes, romProtectUses,
   toCalc, calcName, sameMove, fieldOf};   // (engine/js/aifast.js, ainative.js)   // internals used by steer.js

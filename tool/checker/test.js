@@ -458,6 +458,16 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const mon = (n, pid) => ({n, hp: 100, mx: 100, st: '', item: 1, pid, boosts: {}, first: false}), me = mon('Electrode-Hisui', 1), foes = [70, 80, 90].map((l, i) => Object.assign(mon('Luvdisc Lv' + l, 10 + i), {tag: 'Luvdisc Lv' + l})), plan = L.parse('party: Electrode-Hisui\nElectrode-Hisui vs Luvdisc Lv80 -> Giga Drain\nElectrode-Hisui vs Luvdisc -> Thunderbolt\n');
   const live = foes.map(f => { const r = N.pick(plan, {dbl: false, forced: false, need: [true], ours: [me], theirs: foes, mes: [me], foes: [f], foeAct: [f], f: {sides: [{}, {}]}}, []); return r && r.c.line; }).join();
   ok('several of a species: next', live === '3,2,3', live); fs.unlinkSync(box); }
+// the AI sees a running Unburden (Caitlin, 2026-12-16, Ranger Jackson in game: Hawlucha thawed by its Aspear Berry, 332 Spe, KOs Morpeko and the AI
+// sends Kingler, score 10; at 166 Spe it would be Ambipom, 11 to 10). Same with Flash Fire's boost and Slow Start: sim.js abilityLive. JS and engine.
+{ const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-jackson-${process.pid}.txt`);
+  fs.writeFileSync(box, 'Hawlucha\nAbility: Unburden\nLevel: 65\nImpish Nature\nIVs: 1 HP / 5 Atk / 14 Def / 8 SpA / 7 SpD / 13 Spe\n- Close Combat\n- Acrobatics\n- Dual Wingbeat\n- Me First\n');
+  const go = (tag, party, start, engine) => cp.spawnSync(process.execPath, [P, tmpLine(tag, `trainer: Ranger Jackson\nbox: ${box}\nparty: ${party}\n${start}\nHawlucha vs Morpeko -> Close Combat\nHawlucha vs any -> steer\n`), '--jobs', '4'], {encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, {RNB_ENGINE: engine})}).stdout;
+  for (const e of ['0', '1']) { const a = go('jack' + e, 'Hawlucha@Aspear Berry', 'start: Hawlucha full:frz\n', e), b = go('jackb' + e, 'Hawlucha', '', e);
+    ok('AI sees Unburden (engine ' + e + ')', /vs Kingler full/.test(a) && !/vs Ambipom/.test(a) && /vs Ambipom full/.test(b) && !/vs Kingler/.test(b), [a, b].map(t => (/Hawlucha \S+ vs \w+ full/.exec(t) || [t.slice(0, 200)])[0]).join(' | ')); }
+  fs.unlinkSync(box);
+  const {abilityLive} = require('../sim/sim'), m = (id, v = {}, as = {}) => abilityLive({getAbility: () => ({id}), volatiles: v, abilityState: as});
+  ok('abilityLive', m('unburden', {unburden: {}}) && !m('unburden') && m('flashfire', {flashfire: {}}) && !m('flashfire') && m('slowstart', {}, {counter: 5}) && !m('slowstart', {}, {counter: 0}) && !m('intimidate', {unburden: {}}), ''); }
 if (process.argv.includes('--audit')) for (const [p, mode, n] of [['edward.line', 'any', 3000], ['edward.line', 'model', 3000], ['edward', 'any', 3000], ['edward', 'model', 3000], ['magma_g5', 'model', 2000]]) {
   const f = run(p, '--ai', mode, '--fuzz', String(n), '--jobs', '4').split('\n').find(l => /FUZZ/.test(l)) || ''; ok(`fuzz ${p} ${mode}`, / 0 outside .* 0 with an unproven/.test(f), f.trim());
   const b = run(p, '--ai', mode, '--verify-bounds', '-v').split('\n').find(l => /bounds \{/.test(l)) || ''; ok(`bounds ${p} ${mode}`, /"mism":0/.test(b), b.trim()); }

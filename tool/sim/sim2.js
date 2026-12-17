@@ -30,7 +30,7 @@ function toCalc(p, side) {
   const moves = p.moveSlots.map(s => new calc.Move(gen, s.id === 'hiddenpower' ? 'Hidden Power ' + p.hpType : s.move, {ability, item, species}));
   const b = p.boosts;
   const q = new calc.Pokemon(gen, species, {
-    level: p.level, ability, item, nature: p.set.nature, ivs: p.set.ivs, evs: EV0, gender: p.gender,
+    level: p.level, ability, abilityOn: S.abilityLive(p), item, nature: p.set.nature, ivs: p.set.ivs, evs: EV0, gender: p.gender,
     boosts: {atk: b.atk, def: b.def, spa: b.spa, spd: b.spd, spe: b.spe},
     status: p.status || '', toxicCounter: p.statusState && p.statusState.stage || 0, moves,
     // e2e E-03: the battler's CURRENT types (Protean/Libero, Soak, Burn Up, Reflect Type, Forest's Curse...): gBattleMons types in the ROM

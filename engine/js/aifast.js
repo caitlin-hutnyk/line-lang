@@ -2,7 +2,7 @@
 // (tool/sim/sim.js toCalc: a calc Pokemon and its Moves per view) and packing them (engine/js/aipack.js packView).
 // A view = toCalc(p, side) + what the builder adds (sim.js aiMoveChoice aiCalc: the retaliate flag, the usable moves, moved-first; aiSwitchChoice
 // getCalcs: the party slot and the retaliate flag). toCalc reads two kinds of fields of the mon:
-//   static (they decide every packed field but the ones below): species, item, ability, level, gender, nature, IVs, move slots (+ Hidden
+//   static (they decide every packed field but the ones below): species, item, ability (and whether it is running: abilityLive), level, gender, nature, IVs, move slots (+ Hidden
 //     Power type), current and species types; the template of a static state = the real toCalc view, packed once (aipack.packView);
 //   dynamic (copied into the template): boosts, HP, status, toxic counter, Focus Energy, and the builder's meta (retaliate, moved-first, slot) and
 //     usable moves.
@@ -27,7 +27,7 @@ const TPL = new Map();
 const tmp = new Float64Array(N);
 function viewKey(p, side) {
   const set = p.set || {}, iv = set.ivs, ty = p.getTypes(true), st = p.species.types;
-  let k = side + '\u0001' + p.species.name + '\u0001' + (p.item ? p.getItem().name : '') + '\u0001' + p.getAbility().name + '\u0001' + p.level + '\u0001' + p.gender + '\u0001' + set.nature + '\u0001' +
+  let k = side + '\u0001' + p.species.name + '\u0001' + (p.item ? p.getItem().name : '') + '\u0001' + p.getAbility().name + (S.abilityLive(p) ? '+' : '') + '\u0001' + p.level + '\u0001' + p.gender + '\u0001' + set.nature + '\u0001' +
     (iv ? iv.hp + ',' + iv.atk + ',' + iv.def + ',' + iv.spa + ',' + iv.spd + ',' + iv.spe : 'u') + '\u0001' + ty.join('/') + '|' + st.join('/');
   for (const s of p.moveSlots) k += '\u0001' + s.id + '/' + s.move + (s.id === 'hiddenpower' ? '/' + p.hpType : '');
   return k;

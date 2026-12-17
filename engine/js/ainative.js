@@ -21,7 +21,7 @@ const STAMP = path.join(ENGDIR, 'src', 'ai', 'PORTED_FROM'), FSTAMP = path.join(
 // (the views are built and packed, as without it) until checked again (RNB_ENGINE_AIVERIFY=1 runs, then `node engine/js/ainative.js --stamp-fast`)
 const fastHash = () => { const S = require(path.join(REPO, 'tool', 'sim', 'sim')), R = require(path.join(REPO, 'tool', 'sim', 'rnbmod')), h = crypto.createHash('sha1');
   // (+ what aiMoveChoice runs before the AI reads its inputs, for the turn-start reuse: none of it may read an HP other than the actives')
-  for (const f of [S.toCalc, S.calcName, S.curTypesOverride, S.applyCurTypes, S.retaliateTimer1, S.sameMove, S.aiMoveChoice, S.aiSwitchChoice, R.movedFirstLast,
+  for (const f of [S.toCalc, S.abilityLive, S.calcName, S.curTypesOverride, S.applyCurTypes, S.retaliateTimer1, S.sameMove, S.aiMoveChoice, S.aiSwitchChoice, R.movedFirstLast,
     R.romAiProbe, S.romAiPlayerState, S.romAiSelfState, S.romProtectUses, S.fieldOf]) h.update(String(f)).update('\0');
   return h.update(fs.readFileSync(path.join(__dirname, 'aifast.js'))).digest('hex'); };
 const STAT = {asked: 0, native: 0, refused: 0, reasons: {}, verified: 0, off: '', packNs: 0, nativeNs: 0, boxHit: 0, boxVerified: 0, turnAsked: 0, turnHit: 0, turnPut: 0, turnVerified: 0,
