@@ -322,7 +322,14 @@ const actionContext = (prefix, arrowIndex, data = {}) => {
     const stones = megaStonesOf(speciesForHandle(ourMon, data));
     if (stones.length) return { kind: Kind.MegaWord, partial: megaWord[3], start: prefix.length - megaWord[3].length, actionIndex, ourMon, stones };
   }
+  // `<switching move> > <foe> to <mon>` (doubles)
   const targeted = /^(.*?)\s*>\s*(.*)$/.exec(trimmed);
+  if (targeted && isPivotMove(targeted[1])) {
+    const toMon = /^(.+?)\s+to\s+(.*)$/i.exec(targeted[2]);
+    if (toMon) return { kind: Kind.PivotTarget, partial: toMon[2], start: prefix.length - toMon[2].length, actionIndex, ourMon };
+    const word = /^(.+?)\s+(\S*)$/.exec(targeted[2]);
+    if (word && 'to'.startsWith(word[2].toLowerCase()) && isKnown(word[1], data.foes || [])) return { kind: Kind.PivotWord, partial: word[2], start: prefix.length - word[2].length, actionIndex, ourMon };
+  }
   if (targeted) return { kind: Kind.MoveTarget, partial: targeted[2], start: prefix.length - targeted[2].length, actionIndex, ourMon };
   // a switching move takes `to <mon>` ("U-turn to Linoone-Galar": the mon that comes in at the prompt the move causes)
   const toMon = /^(.+?)\s+to\s+(.*)$/i.exec(trimmed);

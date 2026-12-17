@@ -515,6 +515,26 @@
           "name": "entity.name.function.helper.line"
         },
         {
+          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)\\s*(>)\\s*([^|>#]+?)\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
+          "captures": {
+            "1": {
+              "name": "support.function.move.line"
+            },
+            "2": {
+              "name": "keyword.operator.target.line"
+            },
+            "3": {
+              "name": "entity.name.type.mon.line"
+            },
+            "4": {
+              "name": "keyword.control.to.line"
+            },
+            "5": {
+              "name": "entity.name.type.mon.line"
+            }
+          }
+        },
+        {
           "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
           "captures": {
             "1": {

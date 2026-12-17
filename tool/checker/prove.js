@@ -55,7 +55,10 @@ const monIx = (d, n, foeOk) => { if (n === 'me') return d.me; if (n === 'foe') r
   const L = foesNamed(n); return L.length > 1 && L.includes(d.foe) ? d.foe : L.length ? L[0] : N1 - 1; };   // a name several foes share: the one that is in
 const same = (n, i) => (n === 'none' ? i < 0 : i >= 0 && (n === '*' || nameIs(n, i)));
 function perms(list, act, dead) { const ok = (q, i) => same(q.n, i) || (q.n === 'none' && dead.includes(i)), [a, b] = list; return list.length < 2 ? (ok(a, act[0]) && (act[1] < 0 || dead.includes(act[1])) ? [0] : ok(a, act[1]) && (act[0] < 0 || dead.includes(act[0])) ? [1] : null) : ok(a, act[0]) && ok(b, act[1]) ? [0, 1] : ok(a, act[1]) && ok(b, act[0]) ? [1, 0] : null; }   // which slot each named mon is in
+// the send-in after "<move> to <mon>": the slot that must choose and whose mon is the one that pivoted, still standing
+const pivotSlot = (c, d) => (d.forced ? d.mes.findIndex((i, s) => d.need[s] && i >= 0 && !d.fainted.includes(i) && same(c.our[0].n, i)) : -1);
 function caseBox2(c, d, evt) { const WHO = n => who(n);
+  if (c.pivot) return pivotSlot(c, d) < 0 ? null : NAMES.map((_, i) => [0, MAXHP[i]]);
   const pm = perms(c.our, d.mes, d.fainted), pf = perms(c.foes, d.foes, d.fainted); if (!pm || !pf) return null;
   for (let k = 0; k < c.our.length; k++) { const a = c.acts[k], s = pm[k]; if (!a) return null; if (a.kind !== 'steer' && (d.forced ? (a.kind === 'send') !== d.need[s] : (a.kind === '-') === d.need[s] || a.kind === 'send')) return null; } if (c.our.length < 2 && d.need[1 - pm[0]]) return null;
   const who = x => (x === 'me' ? d.mes[pm[0]] : x === 'foe' ? d.foes[pf[0]] : monIx(d, x, true));
@@ -71,7 +74,7 @@ const lockOf2 = (d, s) => (d.forced || !d.need[s] ? null : lockedIn(d.movesOf[s]
 function autoAct(d) { if (d.forced) return null; if (!DBL) { const m = lockedIn(d.moves, d.pp, d.trapped); return m && 'move ' + m; }
   const L = d.mes.map((_, s) => (d.need[s] ? lockOf2(d, s) : undefined)); return L.some(Boolean) && !L.includes(null) ? 'D:' + JSON.stringify([0, 1].map(s => (L[s] ? {move: L[s]} : null))) : null; }
 const AUTOC = {line: 0, text: '', our: [], foes: [], conds: [], mons: [], acts: [], act: {kind: 'auto'}};
-function caseAct2(c, d, box) { const pm = perms(c.our, d.mes, d.fainted), acts = [null, null], to = new Set();
+function caseAct2(c, d, box) { const pm = c.pivot ? [pivotSlot(c, d)] : perms(c.our, d.mes, d.fainted), acts = [null, null], to = new Set();
   for (let k = 0; k < c.our.length; k++) { const a = c.acts[k], s = pm[k], me = NAMES[d.mes[s]]; if (a.kind === '-') continue; { const m = lockOf2(d, s); if (m) { acts[s] = {move: m}; continue; } }
     if (a.kind === 'move') { if (!d.movesOf[s].includes(LID(a.move))) return {err: `${me} cannot use ${a.move} here`}; let t = a.target; if (t && LID(t) !== 'ally') { const j = d.foes.findIndex(i => i >= 0 && nameIs(t, i)), al = d.mes.findIndex((i, q) => q !== s && i >= 0 && nameIs(t, i)); if (j < 0 && al < 0) return {err: `${t} is not in`}; t = j >= 0 ? j : 'ally'; } acts[s] = {move: a.move, target: t, mega: a.mega}; continue; }
     const i = monIx(d, a.to); if (d.mes.includes(i)) return {err: `${a.to} is already in`}; if (to.has(i)) return {err: `${a.to} named twice`}; if (box[i][0] <= 0) return {err: `${a.to} has fainted`}; if (a.kind === 'switch' && d.trap[s]) return {err: `${me} is trapped`}; to.add(i); acts[s] = {switch: NAMES[i]}; }

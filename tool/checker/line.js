@@ -159,7 +159,7 @@ function joinLines(text) {   // physical lines -> the same number of lines, each
     if (at >= 0 && indentOf(raw) > ind && continues(stmt, code)) { stmt += glue(stmt, code) + code; out[at] = ' '.repeat(ind) + stmt; out[k] = ''; return; }
     at = k; ind = indentOf(raw); stmt = code; out[k] = ' '.repeat(ind) + code; });
   return out; }
-const one = t => { const tr = /^trust\s+(\S+)$/i.exec(t); if (tr) return {kind: 'trust', name: tr[1]}; const a = /^(switch|send)\s+(.+)$/i.exec(t), pv = /^(.+?)\s+to\s+(.+)$/i.exec(t), b = /^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(t); return t.toLowerCase() === 'steer' ? {kind: 'steer'} : t === '-' ? {kind: '-'} : a ? {kind: a[1].toLowerCase(), to: a[2]} : pv ? {kind: 'move', move: pv[1], pivotTo: pv[2]} : {kind: 'move', move: b[1], target: b[2], mega: !!b[3]}; };   // "U-turn to Linoone-Galar": the move, then that send-in when it pivots
+const one = t => { const tr = /^trust\s+(\S+)$/i.exec(t); if (tr) return {kind: 'trust', name: tr[1]}; const a = /^(switch|send)\s+(.+)$/i.exec(t), pv = /^(.+?)\s+to\s+(.+)$/i.exec(t), b = /^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(t); return t.toLowerCase() === 'steer' ? {kind: 'steer'} : t === '-' ? {kind: '-'} : a ? {kind: a[1].toLowerCase(), to: a[2]} : pv ? (q => ({kind: 'move', move: q[1], ...(q[2] ? {target: q[2]} : {}), ...(q[3] ? {mega: true} : {}), pivotTo: pv[2]}))(/^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(pv[1])) : {kind: 'move', move: b[1], target: b[2], mega: !!b[3]}; };   // "U-turn to Linoone-Galar": the move, then that send-in when it pivots
 // one case from its parts; mu = {our, foes, cs (condition text), inherit (from a parent case)} of the matchup it is written in
 function mk(plan, k, s, mu, cs, act, full) {
   const at = `line ${k + 1}: `, c = {line: k + 1, fight: plan.fights && plan.fights.length ? plan.fights.length - 1 : 0, text: s, src: s, our: mu.our.map(q => Object.assign({}, q, {r: q.r.slice()})), foes: mu.foes.map(q => Object.assign({}, q, {r: q.r.slice()})), conds: [], mons: [], then: null, depth: 0};
@@ -242,7 +242,10 @@ function parse(text) {
   for (const c of plan.cases) { c.acts.forEach((a, j) => { if (a.kind !== 'move') return; const d = plan.defs[String(a.move).toLowerCase()];
       if (d) { if (c.our.length > 1) plan.errors.push(`line ${c.line}: helpers (-> ${a.move}) are for singles`); c.acts[j] = {kind: 'def', name: d.name, line: d.line}; }
       else if (/_/.test(a.move)) plan.errors.push(`line ${c.line}: no def ${a.move} (unknown helper)`); }); c.act = c.acts[0]; }
-  for (const c of plan.cases) for (const a of c.acts) if (a.pivotTo) { if (!PIVOTS.has(id(a.move))) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: "to" is for a move that switches you out (U-turn, Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass)`); else if (c.our.length > 1) plan.errors.push(`line ${c.line}: "${a.move} to ..." is for singles for now`); else if (c.our[0].n !== '*' && id(c.our[0].n) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: ${c.our[0].n} can't pivot to itself`); }
+  for (const c of plan.cases) for (const a of c.acts) if (a.pivotTo) { if (!PIVOTS.has(id(a.move))) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: "to" is for a move that switches you out (U-turn, Volt Switch, Flip Turn, Parting Shot, Teleport, Baton Pass)`); else { const k = c.acts.indexOf(a), q = c.our[k] || c.our[0], o = c.our[1 - k], b = c.acts[1 - k], named = o && o.n !== '*' && o.n !== 'none' && id(o.n) === id(a.pivotTo);
+    if (q.n !== '*' && id(q.n) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: ${q.n} can't pivot to itself`);
+    else if (named && b && b.kind !== 'switch' && !b.pivotTo) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: ${a.pivotTo} is already in`);
+    else if (b && k === 0 && [b.to, b.pivotTo].some(t => t && id(t) === id(a.pivotTo)) || b && k === 1 && b.to && id(b.to) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: both actions bring in ${a.pivotTo}`); } }
   for (const d of Object.values(plan.defs)) if (!plan.cases.some(c => c.then === d.line)) plan.errors.push(`line ${d.line}: def ${d.name} has no cases`);
   // trust blocks: every one complete, every -> trust <name> known, singles only
   for (const T of Object.values(plan.trusts || {})) { const miss = T.miss || []; delete T.inPlan; delete T.miss; const at = `line ${T.line}: trust ${T.name}: `;   // miss: keys already flagged as near-misses ("end:")
@@ -326,7 +329,10 @@ function saveSpends(plan) { const out = [];
 // the cases to try, in order, on a branch whose then-parents / helpers (lines, oldest first) are `scope`: the latest one's cases first, then the top level
 // "<move> to <mon>" at line L puts -L in the scope for the next decision only; its send case is tried first there (and lapses if the move didn't pivot)
 // (the pivoting mon must be alive: a send prompt after it FAINTED that turn (Dark Pulse before Flip Turn, Destiny Bond, Rocky Helmet) is no pivot)
-const pivotCase = (plan, L) => { const M = plan.__pv || Object.defineProperty(plan, '__pv', {value: new Map(), configurable: true}).__pv; if (!M.has(L)) { const p = plan.cases.find(c => c.line === L && c.act && c.act.pivotTo); M.set(L, p ? {line: L, then: L, pivot: true, text: `${p.text} (the send after it)`, our: [{n: p.me, r: [1, 1e9], hp: ''}], foes: [{n: '*', r: [0, 1e9], hp: ''}], me: p.me, mh: [1, 1e9], foe: '*', fh: [0, 1e9], conds: [], mons: [], acts: [{kind: 'send', to: p.act.pivotTo}], act: {kind: 'send', to: p.act.pivotTo}} : null); } return M.get(L); };
+// doubles: either slot can pivot, and both can in one turn (two prompts): slot 1's action puts -L, slot 2's -(L + 0.5); pivot: true = the slot that has to
+// choose, whoever stands in the others (prove.js pivotSlot). One that was not used yet stays until the next menu
+const pivotCase = (plan, L) => { const M = plan.__pv || Object.defineProperty(plan, '__pv', {value: new Map(), configurable: true}).__pv; if (!M.has(L)) { const ln = Math.floor(L), k = L > ln ? 1 : 0, p = plan.cases.find(c => c.line === ln && c.acts[k] && c.acts[k].pivotTo), act = p && {kind: 'send', to: p.acts[k].pivotTo}, n = p && p.our[k].n;
+  M.set(L, p ? {line: ln, then: ln, pivot: true, pend: -L, text: `${p.text} (the send after it)`, our: [{n, r: [1, 1e9], hp: ''}], foes: [{n: '*', r: [0, 1e9], hp: ''}], me: n, mh: [1, 1e9], foe: '*', fh: [0, 1e9], conds: [], mons: [], acts: [act], act} : null); } return M.get(L); };
 function ordered(plan, scope) {
   const piv = (scope || []).filter(l => l < 0); if (!plan.thens && !piv.length) return plan.cases; const top = plan.__top || Object.defineProperty(plan, '__top', {value: plan.cases.filter(c => c.then == null), configurable: true}).__top;
   if (!scope || !scope.length) return top; const memo = plan.__ord || Object.defineProperty(plan, '__ord', {value: new Map(), configurable: true}).__ord, k = scope.join();
@@ -336,7 +342,9 @@ const helperCases = (plan, line) => { const M = plan.__hc || Object.defineProper
 // the scope after case c acted (via = the cases that called helpers on the way to it, outermost first): each becomes the latest then-parent if
 // it has if / then cases, each called helper comes into scope, then c itself
 const activate = (s, line) => [...s.filter(l => l !== line), line];
-function nextScope(scope, c, via) { let s = (scope || []).filter(l => l > 0); for (const v of via || []) { if (v.kids) s = activate(s, v.line); if (v.act && v.act.kind === 'def') s = activate(s, v.act.line); } s = c && c.kids ? activate(s, c.line) : s; return c && c.act && c.act.pivotTo ? [...s, -c.line] : s; }
+function nextScope(scope, c, via) { let s = (scope || []).filter(l => l > 0); for (const v of via || []) { if (v.kids) s = activate(s, v.line); if (v.act && v.act.kind === 'def') s = activate(s, v.act.line); } s = c && c.kids ? activate(s, c.line) : s; if (!c) return s;
+  if (c.pivot || (c.our.length > 1 && c.acts.some(a => a.kind === 'send'))) return [...s, ...(scope || []).filter(l => l < 0 && l !== c.pend)];   // a send-in prompt: the other slot's pivot can still come this turn
+  return [...s, ...c.acts.map((a, k) => (a.pivotTo ? -(c.line + k / 2) : 0)).filter(Boolean)]; }
 // every event condition that can decide on a branch with this scope (the ordered cases and the helpers they call), for keeping such branches apart
 function evTests(plan, scope) { if (!plan.events) return []; const M = plan.__evt || Object.defineProperty(plan, '__evt', {value: new Map(), configurable: true}).__evt, k = (scope || []).join();
   if (!M.has(k)) { const out = [], seen = new Set(), walk = L => { for (const c of L) { for (const x of c.conds) if (x.ev) { const q = JSON.stringify([x.ev, x.n || '', x.side || '', x.item || '']); if (!seen.has(q)) { seen.add(q); out.push(x); } }
