@@ -17,7 +17,7 @@ int comparePriorityA(const Action& a, const Action& c) {
 }
 static double orderOf(Choice c) {
   switch (c) { case CH_START: return 2; case CH_INSTASWITCH: return 3; case CH_BEFORETURN: return 4; case CH_BEFORETURNMOVE: return 5; case CH_RUNSWITCH: return 101;
-    case CH_SWITCH: return 103; case CH_RESIDUAL: return 300; default: return 200; }
+    case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_RESIDUAL: return 300; default: return 200; }
 }
 void getActionSpeedA(Battle& b, Action& a) {
   if (a.choice == CH_MOVE) {
@@ -41,6 +41,7 @@ static int resolveAction(Battle& b, Action a, bool midTurn, Action* out) {
         Action bt; bt.choice = CH_BEFORETURNMOVE; bt.pokemon = a.pokemon; bt.move = a.move; bt.targetLoc = a.targetLoc;
         n += resolveAction(b, bt, false, out + n);
       }
+      if (a.mega) { Action me; me.choice = CH_MEGAEVO; me.pokemon = a.pokemon; n += resolveAction(b, me, false, out + n); }   // (isSkyDropped: Sky Drop is not ported)
       Relay fp = runEvent(b, E_FractionalPriority, a.pokemon, -1, effMove(a.move), Relay::num(0));
       a.fractionalPriority = fp.k == Relay::NUM ? fp.n : 0;
     } else if (a.choice == CH_SWITCH || a.choice == CH_INSTASWITCH) {
@@ -130,8 +131,9 @@ static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool d
       runEvent(b, E_Faint, r, fd.source, fd.effect, Relay::undef());
       singleEvent(b, E_End, {EK_ABILITY, p.ability}, &p.abilityState, r, -1, EffRef(), Relay::undef());
       singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, r, -1, EffRef(), Relay::undef());
+      if (p.formeRegression) { p.baseSpecies = p.setForm; p.baseAbility = p.setAbility; }   // (before clearing volatiles; Transform: not ported)
       clearVolatile(b, r, false);
-      p.fainted = true; p.isActive = false; p.isStarted = false;
+      p.fainted = true; p.isActive = false; p.isStarted = false; p.formeRegression = false;
       sd.faintedThisTurn = (int8_t)(r % 6);
       if (b.nfq >= left) doCheckWin = true;
     }
@@ -270,7 +272,7 @@ void fillMoveRequest(Battle& b, int s) {
     Side::Req& q = sd.req[p]; q = Side::Req();
     int r = b.activeRef(s, p); if (r < 0) continue;
     bool tr; std::vector<int> slots; MoveId l = M_NONE; getMoveRequestData(b, r, &tr, &slots, &l);
-    q.locked = l != M_NONE; q.lockedMove = l; q.trapped = tr;
+    q.locked = l != M_NONE; q.lockedMove = l; q.trapped = tr; q.canMega = !q.locked && b.M(r).megaSpecies;
     for (int i = 0; i < (int)slots.size() && i < 4; i++) q.slot[q.nMoves++] = (int8_t)slots[i];
   }
 }
@@ -328,12 +330,14 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
     char* e = nullptr; int n = (int)strtol(str + 5, &e, 10) - 1, loc = 0;
     while (*e == ' ') e++;
     if (*e == '-' || *e == '+' || (*e >= '0' && *e <= '9')) { loc = (int)strtol(e, &e, 10); while (*e == ' ') e++; }
-    if (*e) { errors++; unsupported = "mega evolution"; return false; }
+    bool mega = false; if (!strcmp(e, "mega")) mega = true; else if (*e) return false;
     bool tr; std::vector<int> slots; MoveId locked; getMoveRequestData(*this, r, &tr, &slots, &locked);
     if (slots.empty()) { errors++; unsupported = "Struggle"; return false; }
     if (n < 0 || n >= (int)slots.size()) return false;
     Mon& m = M(r);
     MoveId lockedMove = getLockedMove(*this, r);
+    if (lockedMove) mega = false;   // Side.chooseMove: a locked move is pushed before the mega checks
+    else if (mega && (!m.megaSpecies || (used & 0x80))) return false;   // can't mega evolve / only once a turn (side.choice.mega)
     a.choice = CH_MOVE; a.pokemon = (int8_t)r;
     if (lockedMove) { a.move = lockedMove; a.targetLoc = m.lastMoveTargetLoc; if (dbl()) { const EffState* v = getVol(*this, r, (Vid)(VMOVE | lockedMove)); if (v && v->hasTargetLoc && v->targetLoc) a.targetLoc = v->targetLoc; } }
     else { int slot = slots[n]; if (slot < 0) return false; if (m.moves[slot].disabled || m.moves[slot].pp <= 0) return false; a.move = m.moves[slot].id; a.targetLoc = 0;
@@ -341,6 +345,7 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
         const bool needs = t == TG_NORMAL || t == TG_ANY || t == TG_ADJALLY || t == TG_ADJALLYORSELF || t == TG_ADJFOE;
         if (needs != (loc != 0) || (needs && !validTargetLoc(*this, loc, r, t))) return false; a.targetLoc = (int8_t)loc; } }
     if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks"; return false; }   // the used-moves rule's guard
+    if (mega) { a.mega = true; used |= 0x80; }
   } else if (!strncmp(str, "switch ", 7)) {
     int slot = atoi(str + 7) - 1;
     if (slot < nAct || slot >= sd.n || (used >> slot & 1)) return false;
@@ -449,6 +454,7 @@ bool runAction(Battle& b, Action action) {
     }
     case CH_RUNSWITCH: runSwitch(b, action.pokemon); break;
     case CH_BEFORETURN: eachEvent(b, E_BeforeTurn); break;
+    case CH_MEGAEVO: runMegaEvo(b, action.pokemon); break;
     case CH_RESIDUAL: {
       clearActiveMove(b, true);
       updateSpeed(b);

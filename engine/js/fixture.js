@@ -31,14 +31,17 @@ function pool() {
     a: ids(dj.abilities, 'abilities').filter(id => want('a:' + id) && !CORE.has(id) && ok(ENG.capability([id], [], []))),
     i: ids(dj.items, 'items').filter(id => want('i:' + id) && !CORE.has(id) && !dex.items.get(id).megaStone && ok(ENG.capability([], [id], []))),
     m: ids(dj.moves, 'moves').filter(id => want('m:' + id) && !CORE.has(id) && id !== 'struggle' && !dex.moves.get(id).isZ && !dex.moves.get(id).isMax && ok(ENG.capability([], [], [id])))};
+  // RNB_FIX_MEGA=1: about one mon in three is a mega-capable species holding its stone (the stones whose mega the engine can run)
+  POOL.mega = !process.env.RNB_FIX_MEGA ? [] : ids(dj.items, 'items').map(id => dex.items.get(id)).filter(it => it.megaStone && typeof it.megaStone === 'object' && ok(ENG.capability([], [it.id], [])))
+    .flatMap(it => Object.entries(it.megaStone).filter(([b, m]) => dex.species.get(b).exists && dex.species.get(m).exists && ok(ENG.capability([dex.species.get(b).abilities[0]].map(x => dex.abilities.get(x).id), [], []))).map(([b]) => [b, it.name]));
   POOL.focus = (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean); POOL.dex = dex; return POOL;
 }
 function randomSets(seed, n = 6) {
   const P = pool(), r = S.mulberry32(seed * 2654435761 + 99), at = a => a[Math.floor(r() * a.length)];
   return [0, 1].map(side => Array.from({length: n}, (_, i) => { const f = P.focus.filter(() => r() < 0.34), of = k => f.filter(x => x.startsWith(k + ':')).map(x => x.slice(2));
     const moves = new Set(of('m').slice(0, 4)); for (let t = 0; moves.size < 4 && t < 60; t++) { const m = at(P.m); if (m && (P.dex.moves.get(m).category !== 'Status' || r() < 0.5)) moves.add(m); }
-    const sp = P.dex.species.get(at(P.species));
-    return {name: (side ? 'F' : 'P') + i + sp.name.slice(0, 10), species: sp.name, ability: P.dex.abilities.get(of('a')[0] || at(P.a) || 'blaze').name, item: r() < 0.2 && !of('i').length ? '' : P.dex.items.get(of('i')[0] || at(P.i) || '').name, moves: [...moves].map(m => P.dex.moves.get(m).name),
+    const mg = P.mega.length && r() < 0.34 ? at(P.mega) : null, sp = P.dex.species.get(mg ? mg[0] : at(P.species));
+    return {name: (side ? 'F' : 'P') + i + sp.name.slice(0, 10), species: sp.name, ability: P.dex.abilities.get(of('a')[0] || at(P.a) || 'blaze').name, item: mg ? mg[1] : r() < 0.2 && !of('i').length ? '' : P.dex.items.get(of('i')[0] || at(P.i) || '').name, moves: [...moves].map(m => P.dex.moves.get(m).name),
       nature: at(['Hardy', 'Adamant', 'Modest', 'Jolly', 'Timid', 'Bold', 'Calm']), level: 40 + Math.floor(r() * 12), gender: sp.gender || at(['M', 'F']), evs: {hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0}, ivs: {hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: Math.floor(r() * 32)}}; }));
 }
 // doubles (RNB_FIX_DOUBLES=1, or the trainer's own battle type): the same battle as tool/sim/sim2.js runOne sets up

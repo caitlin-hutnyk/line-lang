@@ -101,7 +101,7 @@ bool loadDex(const std::string& path, std::string* err) {
   }
   DEX.species.resize(S_COUNT);
   for (auto& id : DEX.speciesIds) { int si = indexIn(DEX.speciesIds, id); const auto& s = d["species"][id]; SpeciesData& sd = DEX.species[si];
-    sd.exists = true; sd.name = s["name"].str_or(id); sd.baseSpecies = s["baseSpecies"].str_or(sd.name); sd.weighthg = s["weighthg"].int_or(0); sd.nfe = s["nfe"].truthy();
+    sd.exists = true; sd.name = s["name"].str_or(id); sd.baseSpecies = s["baseSpecies"].str_or(sd.name); sd.weighthg = s["weighthg"].int_or(0); sd.nfe = s["nfe"].truthy(); sd.ability0 = s["abilities"]["0"].str_or("");
     for (size_t i = 0; i < s["types"].size() && i < 2; i++) sd.types[sd.ntypes++] = (uint8_t)DEX.typeIndex(s["types"][i].str_or("")); }
   DEX.abilities.resize(A_COUNT);
   for (auto& id : DEX.abilityIds) { int ai = indexIn(DEX.abilityIds, id); const auto& a = d["abilities"][id]; NamedData& nd = DEX.abilities[ai];
@@ -110,7 +110,8 @@ bool loadDex(const std::string& path, std::string* err) {
     for (size_t i = 0; i < a["flags"].size(); i++) { std::string f = a["flags"][i].str_or(""); if (f == "cantsuppress") nd.flags |= AF_CANTSUPPRESS; else if (f == "breakable") nd.flags |= AF_BREAKABLE; } }
   DEX.items.resize(I_COUNT);
   for (auto& id : DEX.itemIds) { int ii = indexIn(DEX.itemIds, id); const auto& it = d["items"][id]; NamedData& nd = DEX.items[ii];
-    nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.isGem = it["isGem"].truthy(); meta("i:" + id, it["callbacks"], &nd.cbNames);
+    nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.isGem = it["isGem"].truthy();
+    if (it["megaStone"].kind == json::Value::Obj) for (auto& kv : *it["megaStone"].o) { nd.megaFrom.push_back(kv.first); nd.megaTo.push_back(kv.second.str_or("")); } meta("i:" + id, it["callbacks"], &nd.cbNames);
     if (it["condition"].kind == json::Value::Obj) { nd.hasCondition = true; for (auto& p : *it["condition"].o) nd.condCbNames.push_back(p.first); }
     if (it["boosts"].kind == json::Value::Obj) { nd.hasBoosts = true; nd.boosts = boostsOf(it["boosts"]); } }
   DEX.conds.resize(C_COUNT);

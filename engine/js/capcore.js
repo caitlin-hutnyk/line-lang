@@ -15,8 +15,10 @@ const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranec
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {
   const all = theirs.concat(ours), out = [];
-  for (const s of theirs) if (/-Mega|Mega$/.test(s.species) || /ite$/.test(s.item) && !['eviolite', 'whiteherb'].includes(s.item) && D.gen.items.get(s.item) && D.gen.items.get(s.item).megaStone) out.push('mega ' + s.species);
-  const ab = [...new Set(all.map(s => s.ability))], it = [...new Set(all.map(s => s.item).filter(Boolean))], mv = [...new Set(all.flatMap(s => s.moves))];
+  // a mega stone holder: the mega's ability is checked too (runMegaEvo is ported; mons.cpp)
+  const megaAb = s => { const it = s.item && D.dex.items.get(s.item), sp = D.dex.species.get(s.species); const ma = it && it.megaStone, to = ma && sp && (typeof ma === 'string' ? ma : ma[sp.baseSpecies]);
+    const ms = to && D.dex.species.get(to); return ms ? [ms.abilities[0]].map(a => toID(a)) : []; }, toID = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ab = [...new Set(all.map(s => s.ability).concat(all.flatMap(megaAb)))], it = [...new Set(all.map(s => s.item).filter(Boolean))], mv = [...new Set(all.flatMap(s => s.moves))];
   out.push(...ENG.capability(ab, it, mv));
   for (const x of ab.concat(it)) if (CORE.has(x)) out.push((ab.includes(x) ? 'a:' : 'i:') + x + ' core-coded');
   for (const x of ours.concat(theirs)) { const nat = D.gen.natures.get(x.nature || 'hardy'); if (x.item === 'iapapaberry' && nat && nat.minus === 'def') out.push('i:iapapaberry confusing nature (R&B target path)'); }

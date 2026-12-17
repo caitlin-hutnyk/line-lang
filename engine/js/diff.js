@@ -72,7 +72,7 @@ function legalChoices(b, s) {
   const sw = []; for (let i = 1; i < side.pokemon.length; i++) if (!side.pokemon[i].fainted) sw.push('switch ' + (i + 1));
   if (req.forceSwitch) return sw;
   const a = req.active[0]; const mv = [];
-  a.moves.forEach((m, i) => { if (!m.disabled && m.id !== 'struggle' && !(USED && s === 0 && !USED.has(m.id))) mv.push('move ' + (i + 1)); });
+  a.moves.forEach((m, i) => { if (!m.disabled && m.id !== 'struggle' && !(USED && s === 0 && !USED.has(m.id))) { mv.push('move ' + (i + 1)); if (a.canMegaEvo) mv.push('move ' + (i + 1) + ' mega'); } });
   if (a.moves.length === 1 && a.moves[0].id === 'struggle') return ['STRUGGLE'];
   if (USED && s === 0 && !mv.length && (a.trapped || !sw.length)) return ['NOPLAN'];
   return {moves: mv, switches: a.trapped ? [] : sw};
@@ -97,7 +97,8 @@ function choice2(b, s, r) {
     const [i, m] = pick(mv, r); let loc = '';
     if (a.moves.length > 1 || m.target) switch (m.target) { case 'normal': case 'any': loc = r() < 0.12 ? -(2 - pos) : pick([1, 2], r); break; case 'adjacentFoe': loc = pick([1, 2], r); break;
       case 'adjacentAlly': loc = -(2 - pos); break; case 'adjacentAllyOrSelf': loc = pick([-1, -2], r); break; default: }
-    out.push('move ' + (i + 1) + (loc === '' ? '' : ' ' + loc)); }
+    const mega = a.canMegaEvo && !out.some(x => / mega$/.test(x)) && r() < 0.5;
+    out.push('move ' + (i + 1) + (loc === '' ? '' : ' ' + loc) + (mega ? ' mega' : '')); }
   return out.join(', ');
 }
 function choicesFor(b, r) { const out = []; for (let s = 0; s < 2; s++) { const c = choice2(b, s, r); if (c === null) continue; if (/^(STRUGGLE|NOPLAN)$/.test(c)) return c; out.push([s, c]); } return out; }
@@ -184,6 +185,7 @@ function coverage(js, choices, b) {
     for (const k of Object.keys(n)) if (n[k] > 1) cov('sludge loop: ' + n[k] + ' ticks in one turn'); }
   for (const l of js.log) {
     let m;
+    if (/^\|-mega\|/.test(l)) cov("mega evolution"); if (/^\|detailschange\|.*\[silent\]/.test(l)) cov("mega reverts on faint");
     if ((m = /^\|move\|p\da: [^|]*\|([^|]*)/.exec(l))) { cov('move ' + m[1]); if (/\[notarget\]/.test(l)) cov('move ' + m[1] + ' without a target'); }
     else if (/^\|-crit\|/.test(l)) cov('crit');
     else if (/^\|-miss\|/.test(l)) cov('miss');

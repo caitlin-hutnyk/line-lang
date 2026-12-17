@@ -349,7 +349,9 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.lastMove = M_NONE; m.moveThisTurn = M_NONE; m.moveLastTurnResult = TR_UNDEF; m.moveThisTurnResult = TR_UNDEF;
   m.lastDamage = 0; m.hurtThisTurn = -1; m.newlySwitched = true; m.beingCalledBack = false;
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
-  // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe
+  // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
+  if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
+    for (int k = 0; k < 5; k++) m.stats[k] = set ? m.setStats[k] : m.megaStats[k]; }
   const SpeciesData& sp = DEX.species[m.baseSpecies];
   m.ntypes = sp.ntypes; m.types[0] = sp.types[0]; m.types[1] = sp.types[1]; m.weighthg = (int16_t)sp.weighthg;
   m.speed = m.stats[SPE];
@@ -415,20 +417,41 @@ ItemId takeItem(Battle& b, int r, int source) {
   return it;
 }
 // Pokemon.setAbility(ability, source, sourceEffect) (not from a forme change or Transform)
-int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff) {
+int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool fromForme) {
   Mon& m = b.M(r);
   if (!m.hp) return -1;
   if (srcEff.none() && !b.effect.none()) srcEff = b.effect;
   AbilityId old = m.ability;
-  if ((DEX.abilities[ab].flags & AF_CANTSUPPRESS) || (DEX.abilities[old].flags & AF_CANTSUPPRESS)) return -1;
-  Relay e = runEvent(b, E_SetAbility, r, source, srcEff, Relay::obj(ab));
-  if (!e.truthy()) return -1;   // (no SetAbility handler in the supported set)
+  if (!fromForme) {
+    if ((DEX.abilities[ab].flags & AF_CANTSUPPRESS) || (DEX.abilities[old].flags & AF_CANTSUPPRESS)) return -1;
+    Relay e = runEvent(b, E_SetAbility, r, source, srcEff, Relay::obj(ab));
+    if (!e.truthy()) return -1;   // (no SetAbility handler in the supported set)
+  }
   singleEvent(b, E_End, {EK_ABILITY, old}, &m.abilityState, r, source, EffRef(), Relay::undef());
   m.ability = ab;
   m.abilityState = EffState(); m.abilityState.id = ab; m.abilityState.effectOrder = newEffectOrder(b, r, ab != 0); m.abilityState.instance = b.instanceCounter++;
   b.trace1("-ability " + monName(b, r) + " " + DEX.abilities[ab].name);
   if (ab) singleEvent(b, E_Start, {EK_ABILITY, ab}, &m.abilityState, r, source, EffRef(), Relay::undef());
   return old;
+}
+// BattleActions.runMegaEvo: Pokemon.formeChange(mega, the stone, permanent) = setSpecies (types, weight, stats from the set: convert.js megaOf),
+// baseSpecies, details, updateMaxHp, '-mega', moveThisTurnResult = true, setAbility(the mega's ability, from a forme change) + baseAbility; every
+// side-mate's canMegaEvo goes (sim2.js ownerHooks: only the same trainer's in a two-trainer side); runEvent('AfterMega')
+bool runMegaEvo(Battle& b, int r) {
+  Mon& m = b.M(r); const SpeciesId sp = m.megaSpecies; if (!sp) return false;
+  const SpeciesData& d = DEX.species[sp];
+  m.species = sp; m.ntypes = d.ntypes; m.types[0] = d.types[0]; m.types[1] = d.types[1]; m.weighthg = (int16_t)d.weighthg;
+  for (int k = 0; k < 5; k++) m.stats[k] = m.megaStats[k];
+  m.speed = m.stats[SPE];
+  m.baseSpecies = sp;
+  if (m.megaHp != m.baseMaxhp) { const int nm = m.megaHp; m.hp = m.hp <= 0 ? 0 : (int16_t)std::max(1, nm - (m.maxhp - m.hp)); m.baseMaxhp = m.maxhp = (int16_t)nm; }
+  b.trace1("-mega " + monName(b, r) + " " + d.name);
+  m.moveThisTurnResult = TR_TRUE; m.formeRegression = true;
+  const AbilityId ab = m.megaAbility; setAbility(b, r, ab, -1, EffRef(), true); m.baseAbility = ab;
+  const int s = r / 6; Side& sd = b.side[s];
+  for (int i = 0; i < sd.n; i++) { Mon& a = sd.team[i]; if (sd.split && i != r % 6 && a.slotOwn != m.slotOwn) continue; a.megaSpecies = S_NONE; }
+  runEvent(b, E_AfterMega, r, -1, EffRef(), Relay::undef());
+  return true;
 }
 // ---------------------------------------------------------------- boosts
 Boosts getCappedBoost(Battle& b, int r, const Boosts& in) {

@@ -249,8 +249,8 @@ function sharedEntry(snap, id, js) {
 const BADM = new Map();
 function monBad(p, foe) {
   const s = {species: p.species.id === p.baseSpecies.id ? p.set.species : p.species.name, ability: toID(p.ability), item: toID(p.item), nature: p.set.nature, moves: p.moveSlots.map(m => m.id)};
-  const key = foe + '|' + s.species + '|' + s.ability + '|' + p.baseAbility + '|' + s.item + '|' + s.nature + '|' + s.moves; let r = BADM.get(key); if (r !== undefined) return r;
-  const D = require(path.join(P.ROOT, 'lib', 'data')), sets = [...new Set([s.ability, toID(p.baseAbility)])].map(ability => Object.assign({}, s, {ability, moves: []}));
+  const key = foe + '|' + s.species + '|' + s.ability + '|' + p.baseAbility + '|' + (p.canMegaEvo || '') + '|' + s.item + '|' + s.nature + '|' + s.moves; let r = BADM.get(key); if (r !== undefined) return r;
+  const D = require(path.join(P.ROOT, 'lib', 'data')), mab = p.canMegaEvo ? [toID(p.battle.dex.species.get(p.canMegaEvo).abilities['0'])] : [], sets = [...new Set([s.ability, toID(p.baseAbility), ...mab])].map(ability => Object.assign({}, s, {ability, moves: []}));
   r = CAP.checkSets(foe ? sets : [], foe ? [] : sets, 'Singles', D, E).concat(E.capability([], [], s.moves).filter(x => /^m:.* on(Foe)?DisableMove$/.test(x)));
   BADM.set(key, r = r[0] || ''); return r;
 }
@@ -322,13 +322,14 @@ function slotReq(act, o) {   // one slot's move request (the second slot's block
   else { moves = []; for (let i = 0; i < n; i++) { const ms = act.moveSlots[v[o + L.S_REQ_SLOT + i]];
     moves.push({move: ms.id === 'hiddenpower' ? 'Hidden Power ' + act.hpType : ms.move, id: ms.id, pp: ms.pp, maxpp: ms.maxpp, target: ms.target, disabled: !!v[o + L.S_REQ_DIS + i]}); } }
   const a = {moves}; if (v[o + L.S_REQ_TRAPPED]) a.trapped = true; else if (v[o + L.S_REQ_MAYBETRAPPED]) a.maybeTrapped = true;
+  if (v[o + L.S_REQ_CANMEGA]) a.canMegaEvo = true;
   return a;
 }
 // the field groups of a mon's view block (checker.cpp G_*): the view says which changed since the view before; a facade mon seen first gets all
 const G_SPEC = 1, G_HP = 2, G_STATUS = 4, G_BOOSTS = 8, G_ITEMS = 16, G_FLAGS = 32, G_TYPES = 64, G_MOVES = 128, G_VOLS = 256;
 function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields of the others are what this block gives them already
   const v = VIEW; p.__vb = undefined; const alive0 = p.hp > 0;
-  if (d & G_SPEC) p.species = speciesOf(v[m + L.M_SPECIES]); if (d & G_HP) p.hp = v[m + L.M_HP]; if (d & G_SPEC) p.maxhp = v[m + L.M_MAXHP];
+  if (d & G_SPEC) { p.species = speciesOf(v[m + L.M_SPECIES]); p.baseSpecies = speciesOf(v[m + L.M_BASESPECIES]); } if (d & G_HP) p.hp = v[m + L.M_HP]; if (d & G_SPEC) p.maxhp = v[m + L.M_MAXHP];
   // a new version of the fields prove.js skey reads (it keeps its part of the key per version): every group but the HP, which it reads only
   // as alive or fainted
   if ((d & ~G_HP) || (p.hp > 0) !== alive0) p.__ver = (p.__ver | 0) + 1;

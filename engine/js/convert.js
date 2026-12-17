@@ -52,13 +52,22 @@ function extras(s, o) {
   if (s.id === 'gem' && s.gemTarget) o.gemTarget = ref(s.gemTarget);
 }
 const tri = v => (v === undefined ? 'undef' : v === null ? null : !!v);
+// Pokemon.canMegaEvo and what runMegaEvo's setSpecies gives the mon (the battle's own spreadModify / statModify of the set)
+// (setForm: the set's own forme, which a mega that faints goes back to: battle.faintMessages' formeRegression + clearVolatile's setSpecies)
+function formOf(p, name) { const b = p.battle, sp = b.dex.species.get(name), st = b.spreadModify(sp.baseStats, p.set);
+  return {species: sp.id, hp: b.statModify(sp.baseStats, p.set, 'hp'), stats: STATS.map(k => st[k]), ability: toID(sp.abilities['0'])}; }
+function megaOf(p) {
+  if (!p.canMegaEvo && !p.formeRegression) return {};
+  const mega = Object.assign(formOf(p, p.canMegaEvo || p.baseSpecies.name), {can: !!p.canMegaEvo}), set = formOf(p, p.set.species || p.set.name);
+  set.ability = toID(p.set.ability); return {mega, setForm: set, formeRegression: !!p.formeRegression};
+}
 function monFull(p, dex) {
   const m = {
     species: p.species.id, baseSpecies: p.baseSpecies.id, level: p.level, nature: toID(p.set.nature || 'Hardy'), gender: p.gender || 'N',
     hp: p.hp, maxhp: p.maxhp, baseMaxhp: p.baseMaxhp, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID), hpType: toID(p.hpType || ''), weighthg: p.weighthg,
     ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry,
     status: p.status || '', statusState: stateIn(p.statusState || {}, dex, true), abilityState: stateIn(p.abilityState || {}, dex, true), itemState: stateIn(p.itemState || {}, dex, true),
-    boosts: BOOSTS.map(k => p.boosts[k] || 0),
+    boosts: BOOSTS.map(k => p.boosts[k] || 0), ...megaOf(p),
     moves: p.moveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, used: !!s.used})),
     volatiles: Object.keys(p.volatiles).map(id => Object.assign({id}, stateIn(p.volatiles[id], dex, true))),
     isActive: !!p.isActive, fainted: !!p.fainted, faintQueued: !!p.faintQueued, isStarted: !!p.isStarted, beingCalledBack: !!p.beingCalledBack,
@@ -137,7 +146,8 @@ function toCompare(b) {
       mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
         usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
         abilityOrder: (p.abilityState && p.abilityState.effectOrder) || 0, itemOrder: (p.itemState && p.itemState.effectOrder) || 0,
-        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved)};
+        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved),
+        form: {canMega: p.canMegaEvo ? toID(p.canMegaEvo) : '', baseSpecies: p.baseSpecies.id, baseAbility: toID(p.baseAbility), maxhp: p.maxhp, weighthg: p.weighthg, regress: !!p.formeRegression, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID)}};
         if (p.status && p.status !== 'fnt') m.statusState = stateCmp(p.statusState, dex);
         m.boosts = BOOSTS.map(k => p.boosts[k] || 0);
         m.moves = p.moveSlots.map(s => ({id: s.id, pp: s.pp, disabled: !!s.disabled, used: !!s.used}));

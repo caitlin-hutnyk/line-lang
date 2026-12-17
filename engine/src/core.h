@@ -31,7 +31,7 @@ enum Ev : uint8_t {
   E_AfterFaint, E_Flinch, E_TrapPokemon, E_MaybeTrapPokemon, E_DisableMove, E_LockMove, E_SemiLockMove, E_DeductPP, E_FractionalPriority,
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
-  E_TryImmunity, E_SetAbility, E_StallMove,
+  E_TryImmunity, E_SetAbility, E_StallMove, E_AfterMega,
   E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
@@ -143,7 +143,8 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
 Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven = true, bool srcGiven = true, bool effGiven = true, bool drainStr = false);
 bool checkMoveMakesContact(Battle& b, uint64_t flags, int attacker, int defender);
 int isGrounded(Battle& b, int r, bool negateImmunity = false);   // 1 true, 0 false, -1 null (Levitate)
-int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {});   // Pokemon.setAbility: -1 false, else the old ability id
+int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false);
+bool runMegaEvo(Battle& b, int r);   // BattleActions.runMegaEvo (mons.cpp)   // Pokemon.setAbility: -1 false, else the old ability id
 int getLocOf(const Battle& b, int user, int target);
 int getAtLoc(const Battle& b, int user, int loc);
 bool isAdjacent(const Battle& b, int a, int c);

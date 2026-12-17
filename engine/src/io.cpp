@@ -106,6 +106,13 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       p.ntypes = (uint8_t)std::min<size_t>(2, m["types"].size()); for (int k = 0; k < p.ntypes; k++) p.types[k] = (uint8_t)std::max(0, idx(DEX.typeIds, m["types"][k].str_or("")));
       p.hpType = (uint8_t)std::max(0, idx(DEX.typeIds, m["hpType"].str_or(""))); p.weighthg = (int16_t)m["weighthg"].int_or(1);
       p.unported = m["unported"].truthy(); p.slotOwn = (int8_t)m["slotOwn"].int_or(-1);
+      if (m["mega"].kind == Value::Obj) { const Value& g = m["mega"]; p.megaForm = (SpeciesId)need(idx(DEX.speciesIds, g["species"].str_or("")), "species", g["species"].str_or(""));
+        p.megaSpecies = g["can"].truthy() ? p.megaForm : S_NONE;
+        p.megaHp = (int16_t)g["hp"].int_or(0); for (int k = 0; k < 5; k++) p.megaStats[k] = (int16_t)g["stats"][k].int_or(0);
+        p.megaAbility = (AbilityId)need(idx(DEX.abilityIds, g["ability"].str_or("")), "ability", g["ability"].str_or(""));
+        const Value& f = m["setForm"]; p.setForm = (SpeciesId)need(idx(DEX.speciesIds, f["species"].str_or("")), "species", f["species"].str_or(""));
+        p.setHp = (int16_t)f["hp"].int_or(0); for (int k = 0; k < 5; k++) p.setStats[k] = (int16_t)f["stats"][k].int_or(0);
+        p.setAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, f["ability"].str_or(""))); p.formeRegression = m["formeRegression"].truthy(); }
       p.ability = (AbilityId)need(idx(DEX.abilityIds, m["ability"].str_or("")), "ability", m["ability"].str_or(""));
       p.baseAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, m["baseAbility"].str_or(m["ability"].str_or(""))));
       p.item = (ItemId)need(idx(DEX.itemIds, m["item"].str_or("")), "item", m["item"].str_or("")); p.lastItem = (ItemId)std::max(0, idx(DEX.itemIds, m["lastItem"].str_or("")));
@@ -184,6 +191,10 @@ Value stateToJson(const Battle& b, bool withOrder) {
     for (int i = 0; i < sd.n; i++) {
       const Mon& p = sd.team[i]; Value m = Value::obj();
       m.set("species", Value::str(nameOf(DEX.speciesIds, p.species))); m.set("hp", Value::num(p.hp));
+      { Value g = Value::obj(); g.set("canMega", Value::str(p.megaSpecies ? nameOf(DEX.speciesIds, p.megaSpecies) : "")); g.set("baseSpecies", Value::str(nameOf(DEX.speciesIds, p.baseSpecies)));
+        g.set("baseAbility", Value::str(nameOf(DEX.abilityIds, p.baseAbility))); g.set("maxhp", Value::num(p.maxhp)); g.set("weighthg", Value::num(p.weighthg)); g.set("regress", Value::boolean(p.formeRegression));
+        Value st = Value::arr(); for (int k = 0; k < 5; k++) st.push(Value::num(p.stats[k])); g.set("stats", st);
+        Value ty = Value::arr(); for (int k = 0; k < p.ntypes; k++) ty.push(Value::str(DEX.typeIds[p.types[k] - 1])); g.set("types", ty); m.set("form", g); }
       m.set("ability", Value::str(nameOf(DEX.abilityIds, p.ability))); m.set("item", Value::str(nameOf(DEX.itemIds, p.item))); m.set("lastItem", Value::str(nameOf(DEX.itemIds, p.lastItem)));
       m.set("usedItemThisTurn", Value::boolean(p.usedItemThisTurn)); m.set("ateBerry", Value::boolean(p.ateBerry));
       m.set("status", Value::str(p.statusFnt ? "fnt" : nameOf(DEX.condIds, p.status)));

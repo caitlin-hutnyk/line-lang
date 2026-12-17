@@ -16,7 +16,7 @@ static const char* EVN[E_COUNT] = {"BeforeMove", "MoveAborted", "AfterMove", "Mo
   "BeforeSwitchIn", "BeforeSwitchOut", "SwitchOut", "DragOut", "Faint", "BeforeFaint", "AfterFaint", "Flinch", "TrapPokemon", "MaybeTrapPokemon",
   "DisableMove", "LockMove", "SemiLockMove", "DeductPP", "FractionalPriority", "ModifyPriority", "ModifyTarget", "RedirectTarget", "OverrideAction",
   "BeforeTurn", "EatItem", "TryEatItem", "Eat", "UseItem", "AfterUseItem", "Use", "TakeItem", "AfterTakeItem", "ModifyWeight", "EmergencyExit", "Type",
-  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "Weather", "WeatherChange", "FieldResidual", "SideResidual"};
+  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "AfterMega", "Weather", "WeatherChange", "FieldResidual", "SideResidual"};
 const char* evName(Ev e) { return e < E_COUNT ? EVN[e] : "?"; }
 static const char* PREN[PRE_COUNT] = {"on", "onAlly", "onFoe", "onAny", "onSource"};
 

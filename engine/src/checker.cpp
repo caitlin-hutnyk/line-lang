@@ -117,12 +117,12 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_SIZE = 16 };
 constexpr int Q_OFF = H_SIZE, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
-       S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_NCOND, S_CONDS,
-       C_SIZE = 5, S_ACTIVE2 = S_CONDS + MAXSC * C_SIZE, S_REQ_FORCE, S_REQ2_FORCE, S_REQ2,   // the second slot (doubles): its request, laid out as S_REQ .. S_REQ_LOCKEDMOVE (its own S_REQ is unused)
-       S_SIZE = S_REQ2 + (S_REQ_LOCKEDMOVE - S_REQ) + 1 };   // a side condition: id, effectOrder, duration (-1 none), sourceSlot (-1 none), layers
+       S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_REQ_CANMEGA, S_NCOND, S_CONDS,
+       C_SIZE = 5, S_ACTIVE2 = S_CONDS + MAXSC * C_SIZE, S_REQ_FORCE, S_REQ2_FORCE, S_REQ2,   // the second slot (doubles): its request, laid out as S_REQ .. S_REQ_CANMEGA (its own S_REQ is unused)
+       S_SIZE = S_REQ2 + (S_REQ_CANMEGA - S_REQ) + 1 };   // a side condition: id, effectOrder, duration (-1 none), sourceSlot (-1 none), layers
 constexpr int SIDE_OFF = Q_OFF + MAXQ * Q_SZ;
 enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTER, V_BOUND, V_TOTAL, V_SOURCE, V_HITS, V_CHITS, V_SUBHP, V_MOVE, V_LOC, V_SIZE };
-enum { M_SPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
+enum { M_SPECIES, M_BASESPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
        M_ABILITY, M_LASTITEM, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
        M_MOVES, M_NVOL = M_MOVES + 20, M_ETYPES, M_VOLS = M_ETYPES + 3, M_SIZE = M_VOLS + MAXV * V_SIZE };   // M_ETYPES: n, t0, t1 = getTypes() (Type event)
 constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, VIEW_SIZE = DIRTY_OFF + 12;
@@ -130,7 +130,7 @@ constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE
 // those). A block that did not change is not rewritten in the view either (it still holds the same ints)
 enum { G_SPEC = 1, G_HP = 2, G_STATUS = 4, G_BOOSTS = 8, G_ITEMS = 16, G_FLAGS = 32, G_TYPES = 64, G_MOVES = 128, G_VOLS = 256 };
 struct GRange { int g, lo, hi; };
-constexpr GRange GRANGES[] = {{G_SPEC, M_SPECIES, M_SPECIES + 1}, {G_HP, M_HP, M_HP + 1}, {G_SPEC, M_MAXHP, M_MAXHP + 1}, {G_STATUS, M_STATUS, M_ST_DUR + 1},
+constexpr GRange GRANGES[] = {{G_SPEC, M_SPECIES, M_BASESPECIES + 1}, {G_HP, M_HP, M_HP + 1}, {G_SPEC, M_MAXHP, M_MAXHP + 1}, {G_STATUS, M_STATUS, M_ST_DUR + 1},
   {G_BOOSTS, M_BOOSTS, M_BOOSTS + 7}, {G_ITEMS, M_ITEM, M_LASTITEM + 1}, {G_FLAGS, M_FLAGS, M_POSITION + 1}, {G_TYPES, M_TYPES, M_NTYPES + 1},
   {G_MOVES, M_NMOVES, M_NVOL}, {G_VOLS, M_NVOL, M_NVOL + 1}, {G_TYPES, M_ETYPES, M_ETYPES + 3}, {G_VOLS, M_VOLS, M_SIZE}};
 constexpr bool gTiles() { int at = 0; for (const GRange& g : GRANGES) { if (g.lo != at || g.hi <= g.lo) return false; at = g.hi; } return at == M_SIZE; }
@@ -159,7 +159,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
     o[S_LEFT] = sd.pokemonLeft; o[S_FAINTED_THIS] = sd.faintedThisTurn; o[S_FAINTED_LAST] = sd.faintedLastTurn; o[S_RETAL] = sd.retalTimer;
     o[S_REQ] = b.requestState == RQ_NONE ? 0 : sd.reqWait ? 3 : sd.reqForceSwitch ? 2 : sd.reqMove ? 1 : 0;
     for (int pos = 0; pos < b.nAct; pos++) { int32_t* w = pos ? o + S_REQ2 - S_REQ : o; const Side::Req& rq = sd.req[pos]; const int r = b.activeRef(s, pos);
-      w[S_REQ_LOCKED] = rq.locked; w[S_REQ_N] = rq.nMoves; w[S_REQ_LOCKEDMOVE] = rq.lockedMove; w[S_REQ_TRAPPED] = rq.trapped;
+      w[S_REQ_LOCKED] = rq.locked; w[S_REQ_N] = rq.nMoves; w[S_REQ_LOCKEDMOVE] = rq.lockedMove; w[S_REQ_TRAPPED] = rq.trapped; w[S_REQ_CANMEGA] = rq.canMega;
       w[S_REQ_MAYBETRAPPED] = (r >= 0 && !rq.locked && canSwitch(b, s) > 0 && b.M(r).trapped != 1 && b.M(r).maybeTrapped) ? 1 : 0;
       for (int i = 0; i < 4; i++) { const int k = rq.slot[i]; w[S_REQ_SLOT + i] = k;
         w[S_REQ_DIS + i] = (r >= 0 && i < rq.nMoves && k >= 0) ? (b.M(r).moves[k].disabled || b.M(r).moves[k].pp <= 0) : 0; } }
@@ -174,7 +174,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
 }
 void writeMon(const Battle& b, int s, int i, int32_t* m) {   // a mon's view block (zeroed by the caller)
   const Mon& p = b.side[s].team[i];
-  m[M_SPECIES] = p.species; m[M_HP] = p.hp; m[M_MAXHP] = p.maxhp; m[M_STATUS] = p.statusFnt ? -1 : p.status;
+  m[M_SPECIES] = p.species; m[M_BASESPECIES] = p.baseSpecies; m[M_HP] = p.hp; m[M_MAXHP] = p.maxhp; m[M_STATUS] = p.statusFnt ? -1 : p.status;
   m[M_ST_ORDER] = p.statusState.effectOrder; m[M_ST_FLAGS] = (p.statusState.hasTime ? 1 : 0) | (p.statusState.hasStartTime ? 2 : 0) | (p.statusState.hasStage ? 4 : 0);
   m[M_ST_TIME] = p.statusState.time; m[M_ST_START] = p.statusState.startTime; m[M_ST_STAGE] = p.statusState.stage; m[M_ST_DUR] = p.statusState.duration;
   for (int k = 0; k < 7; k++) m[M_BOOSTS + k] = p.boosts[k];
@@ -227,10 +227,10 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC);
   set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ACTIVE2", S_ACTIVE2); set("S_REQ2", S_REQ2); set("S_REQ_FORCE", S_REQ_FORCE); set("S_REQ2_FORCE", S_REQ2_FORCE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);
-  set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE);
+  set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE); set("S_REQ_CANMEGA", S_REQ_CANMEGA);
   set("V_ID", V_ID); set("V_ORDER", V_ORDER); set("V_DUR", V_DUR); set("V_SLOT", V_SLOT); set("V_FLAGS", V_FLAGS); set("V_TIME", V_TIME); set("V_START", V_START);
   set("V_STAGE", V_STAGE); set("V_COUNTER", V_COUNTER); set("V_BOUND", V_BOUND); set("V_TOTAL", V_TOTAL); set("V_SOURCE", V_SOURCE); set("V_HITS", V_HITS); set("V_CHITS", V_CHITS);
-  set("M_SPECIES", M_SPECIES); set("M_HP", M_HP); set("M_MAXHP", M_MAXHP); set("M_STATUS", M_STATUS); set("M_ST_ORDER", M_ST_ORDER); set("M_ST_FLAGS", M_ST_FLAGS);
+  set("M_SPECIES", M_SPECIES); set("M_BASESPECIES", M_BASESPECIES); set("M_HP", M_HP); set("M_MAXHP", M_MAXHP); set("M_STATUS", M_STATUS); set("M_ST_ORDER", M_ST_ORDER); set("M_ST_FLAGS", M_ST_FLAGS);
   set("M_ST_TIME", M_ST_TIME); set("M_ST_START", M_ST_START); set("M_ST_STAGE", M_ST_STAGE); set("M_ST_DUR", M_ST_DUR); set("M_BOOSTS", M_BOOSTS); set("M_ITEM", M_ITEM);
   set("M_ABILITY", M_ABILITY); set("M_LASTITEM", M_LASTITEM); set("M_FLAGS", M_FLAGS); set("M_ACTTURNS", M_ACTTURNS); set("M_ACTMOVES", M_ACTMOVES); set("M_LASTMOVE", M_LASTMOVE);
   set("M_MOVETHISTURN", M_MOVETHISTURN); set("M_POSITION", M_POSITION); set("M_TYPES", M_TYPES); set("M_NTYPES", M_NTYPES); set("M_NMOVES", M_NMOVES); set("M_MOVES", M_MOVES);

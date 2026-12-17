@@ -138,6 +138,8 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
   for (int i = 0; i < st.nSources; i++) {
     int source = st.sources[i];
     if (source < 0 || !isAdjacent(b, source, pokemon) || !cancelMove(b, source) || !b.M(source).hp) continue;
+    if (b.M(source).megaSpecies) for (int k = 0; k < b.nq; k++) if (b.queue[k].pokemon == source && b.queue[k].choice == CH_MEGAEVO) {   // its queued mega goes first
+      runMegaEvo(b, source); memmove(&b.queue[k], &b.queue[k + 1], (b.nq - k - 1) * sizeof(Action)); b.nq--; break; }
     runMove(b, M_PURSUIT, source, getLocOf(b, source, pokemon), EffRef(), -1, false);
   }
   b.rnbPursuitIntercept = prev;
@@ -201,6 +203,10 @@ static Relay leppaEat(Battle& b, HCtx& c) { Mon& p = T(b, c); MoveSlot* ms = nul
   for (int i = 0; i < p.nmoves && !ms; i++) if (p.moves[i].pp < p.moves[i].maxpp) ms = &p.moves[i];
   if (!ms) return U(); ms->pp = (int8_t)std::min(ms->pp + 10, (int)ms->maxpp);
   b.trace1("-activate " + monName(b, c.target) + " item: Leppa Berry " + DEX.moves[ms->id].name + " [consumed]"); return U(); }
+// a mega stone (items.js): onTakeItem(item, holder) { return !item.megaStone?.[holder.baseSpecies.baseSpecies]; }
+static Relay megaStoneTakeItem(Battle& b, HCtx& c) {
+  if (c.relay.k != Relay::OBJ) return U(); const NamedData& it = DEX.items[(int)c.relay.n]; const std::string& base = DEX.species[T(b, c).baseSpecies].baseSpecies;
+  for (const std::string& s : it.megaFrom) if (s == base) return Relay::f(); return Relay::t(); }
 static Relay cheriUpdate(Battle& b, HCtx& c) { if (T(b, c).status == C_PAR) eatItem(b, c.target); return U(); }   // items.js cheriberry
 static Relay cheriEat(Battle& b, HCtx& c) { if (T(b, c).status == C_PAR) cureStatus(b, c.target); return U(); }
 // Roost (moves.js roost.condition + rnbmod S152): onStart keeps the types (effectState.rnbTypes), onType (inline in getTypes) drops Flying,
@@ -284,6 +290,8 @@ static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside 
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
   m.krFlinch = 10; return U(); }
 static Relay contraryChangeBoost(Battle& b, HCtx& c) { (void)b; Boosts* bo = (Boosts*)c.relay.p; if (bo) for (int i = 0; i < bo->n; i++) bo->val[i] = (int8_t)-bo->val[i]; return U(); }
+// Adaptability: STAB 2 (2.25 on a STAB of 2: none here) when the user has the move's type (forceSTAB: none)
+static Relay adaptabilityModifySTAB(Battle& b, HCtx& c) { if (!b.hasActiveMove || !hasType(b, c.target, b.activeMove.type)) return U(); return Relay::num(c.relay.k == Relay::NUM && c.relay.n == 2 ? 2.25 : 2); }
 static Relay strongJawBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_BITE)) b.chainModifyF(1.5); return U(); }
 static Relay technicianBasePower(Battle& b, HCtx& c) {
   double mod = b.frames[b.eventDepth - 1].modifier;
@@ -923,7 +931,7 @@ void registerHandlers() {
   A(A_INSOMNIA, E_Update, insomniaUpdate); A(A_INSOMNIA, E_SetStatus, insomniaSetStatus); A(A_INSOMNIA, E_TryAddVolatile, insomniaTryAddVolatile);
   reg(EK_ABILITY, A_NOGUARD, E_Invulnerability, PRE_ANY, noGuardAnyInvulnerability); reg(EK_ABILITY, A_NOGUARD, E_Accuracy, PRE_ANY, noGuardAnyAccuracy);
   A(A_GUTS, E_ModifyAtk, gutsModifyAtk); A(A_SIMPLE, E_ChangeBoost, simpleChangeBoost);
-  A(A_TOUGHCLAWS, E_BasePower, toughClawsBasePower); A(A_ANALYTIC, E_BasePower, analyticBasePower); A(A_CONTRARY, E_ChangeBoost, contraryChangeBoost);
+  A(A_ADAPTABILITY, E_ModifySTAB, adaptabilityModifySTAB); A(A_TOUGHCLAWS, E_BasePower, toughClawsBasePower); A(A_ANALYTIC, E_BasePower, analyticBasePower); A(A_CONTRARY, E_ChangeBoost, contraryChangeBoost);
   I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority);
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
@@ -950,6 +958,7 @@ void registerHandlers() {
   I(I_CHARCOAL, E_BasePower, charcoalBasePower); I(I_MYSTICWATER, E_BasePower, mysticWaterBasePower); I(I_MIRACLESEED, E_BasePower, miracleSeedBasePower);
   I(I_IAPAPABERRY, E_Update, iapapaUpdate); I(I_IAPAPABERRY, E_TryEatItem, iapapaTryEat); I(I_IAPAPABERRY, E_Eat, iapapaEat);
   I(I_LUMBERRY, E_AfterSetStatus, lumAfterSetStatus); I(I_LUMBERRY, E_Update, lumUpdate); I(I_LUMBERRY, E_Eat, lumEat);
+  for (int i = 1; i < I_COUNT; i++) if (!DEX.items[i].megaFrom.empty()) I((ItemId)i, E_TakeItem, megaStoneTakeItem);
   I(I_LEPPABERRY, E_Update, leppaUpdate); I(I_LEPPABERRY, E_Eat, leppaEat);
   I(I_CHERIBERRY, E_Update, cheriUpdate); I(I_CHERIBERRY, E_Eat, cheriEat);
   I(I_EJECTBUTTON, E_AfterMoveSecondary, ejectButtonAMS);
@@ -1022,13 +1031,19 @@ std::vector<std::string> volatileProblems(const std::vector<std::string>& ids) {
 std::vector<std::string> capabilityProblems(const std::vector<int>& species, const std::vector<int>& abilities, const std::vector<int>& items, const std::vector<int>& moves) {
   std::vector<std::string> out;
   (void)species;
-  for (int a : abilities) if (a) checkEffect({EK_ABILITY, (uint16_t)a}, DEX.abilities[a].cbNames, out);
+  // a mega stone: the ability of the mega it makes (runMegaEvo gives it; mons.cpp)
+  std::vector<int> abs = abilities;
+  for (int i : items) if (i) for (const std::string& to : DEX.items[i].megaTo) { std::string sid; for (char ch : to) if (isalnum((unsigned char)ch)) sid += (char)tolower((unsigned char)ch);
+    auto it = std::lower_bound(DEX.speciesIds.begin(), DEX.speciesIds.end(), sid); if (it == DEX.speciesIds.end() || *it != sid) { out.push_back("mega " + to + " (no such species)"); continue; }
+    std::string aid; for (char ch : DEX.species[(int)(it - DEX.speciesIds.begin()) + 1].ability0) if (isalnum((unsigned char)ch)) aid += (char)tolower((unsigned char)ch);
+    auto ia = std::lower_bound(DEX.abilityIds.begin(), DEX.abilityIds.end(), aid); if (ia != DEX.abilityIds.end() && *ia == aid) abs.push_back((int)(ia - DEX.abilityIds.begin()) + 1); }
+  for (int a : abs) if (a) checkEffect({EK_ABILITY, (uint16_t)a}, DEX.abilities[a].cbNames, out);
   for (int i : items) if (i) checkEffect({EK_ITEM, (uint16_t)i}, DEX.items[i].cbNames, out);
   // an ability's / item's own condition (a volatile under the ability's or item's id, exported into the conditions table)
   auto ownCond = [&](const std::string& id, const std::vector<std::string>& cbs, const std::string& key) { if (cbs.empty()) return;
     auto it = std::lower_bound(DEX.condIds.begin(), DEX.condIds.end(), id); const int ci = (it != DEX.condIds.end() && *it == id) ? (int)(it - DEX.condIds.begin()) + 1 : 0;
     for (auto& cb : cbs) if (!ci || !isImplemented(effCond((Vid)ci), cb)) out.push_back(key + " condition." + cb); };
-  for (int a : abilities) if (a) ownCond(DEX.abilityIds[a - 1], DEX.abilities[a].condCbNames, effKey({EK_ABILITY, (uint16_t)a}));
+  for (int a : abs) if (a) ownCond(DEX.abilityIds[a - 1], DEX.abilities[a].condCbNames, effKey({EK_ABILITY, (uint16_t)a}));
   for (int i : items) if (i) ownCond(DEX.itemIds[i - 1], DEX.items[i].condCbNames, effKey({EK_ITEM, (uint16_t)i}));
   std::vector<int> conds = {C_SLP, C_PAR, C_FRZ, C_PSN, C_TOX, C_BRN, C_CONFUSION, C_FLINCH};
   for (int m : moves) {

@@ -81,9 +81,9 @@ struct MoveData {
   std::vector<std::string> subCbNames;   // callbacks inside the move's secondaries / self ('secondary.onHit', 'self.onHit'): none is ported
   bool breaksProtect = false;            // move.breaksProtect (Feint, Hyperspace Hole): hitStepBreakProtect
 };
-struct SpeciesData { bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
+struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
 enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1 };
-struct NamedData { double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
+struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -193,6 +193,10 @@ struct Mon {
   // sim.js e2e E-04, the ROM's gDisableStructs.protectUses (the AI reads it as aiProtectCount): __rnbProtUses, __rnbProtTry (a Protect-family
   // move was used and its volatile not yet added), __rnbLastProt (the last move used was one)
   int32_t rnbProtUses = 0; bool rnbProtTry = false, rnbLastProt = false;
+  // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
+  SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
+  SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme
 };
 struct Side {
   Mon team[6]; uint8_t n = 0;
@@ -208,16 +212,17 @@ struct Side {
   // request
   bool reqForceSwitch = false, reqWait = false, reqMove = false;
   // the move request as made (getMoveRequestData at makeRequest): request.moves = slot indices (-1 = a locked move outside the slots)
-  struct Req { bool locked = false, trapped = false, force = false; uint8_t nMoves = 0; int8_t slot[4] = {-1, -1, -1, -1}; MoveId lockedMove = M_NONE; } req[2];   // per active slot (force: request.forceSwitch[slot])
+  struct Req { bool locked = false, trapped = false, force = false; uint8_t nMoves = 0; int8_t slot[4] = {-1, -1, -1, -1}; MoveId lockedMove = M_NONE; bool canMega = false; } req[2];   // per active slot (force: request.forceSwitch[slot])
   // choice
   bool choiceDone = false;
 };
 struct SideChoice;
-enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS };
+enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS, CH_MEGAEVO };
 struct Action {
   Choice choice = CH_NONE; double order = 0; bool hasOrder = false; double priority = 0, fractionalPriority = 0, speed = 0; bool hasPriority = false;
   int8_t pokemon = -1, target = -1; MoveId move = M_NONE; int8_t targetLoc = 0; int8_t originalTarget = -1;
   EffRef sourceEffect; bool rnbRequeued = false; bool rnbFromInherit = false;
+  bool mega = false;   // a move chosen with ' mega': resolveAction adds the megaEvo action
 };
 struct FaintEntry { int8_t target = -1, source = -1; EffRef effect; };
 enum ReqState : uint8_t { RQ_NONE, RQ_MOVE, RQ_SWITCH };
