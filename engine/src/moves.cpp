@@ -53,9 +53,17 @@ bool sheerForceEligible(const ActiveMove& m) { return m.hasSheerForce; }
 // prove.js deferHit: a multi-hit move's damage rolls as one die. Hits 1..k-1 deal their lowest roll (15), the last hit the rest: one weighted
 // die over the distinct totals of the k rolls (count / 16^k; an O_DIEW record before it carries the odds). Only where nothing reacts between
 // the hits (deferOK, prove.js's bits in the flag tables: checker_run.js init), so final HP and KO are those of k separate rolls.
+// prove.js deferSec: the move's secondary effects are none, or just a flinch chance (a King's Rock flinch)
+static bool hasSec(const ActiveMove& m) { return m.krFlinch || (DEX.moves[m.id].hasSecondaries && !m.secondariesDeleted); }
+static int soloFlinch(const ActiveMove& m) {   // its chance, 0 = there are other effects
+  const MoveData& d = DEX.moves[m.id]; const bool own = d.hasSecondaries && !m.secondariesDeleted;
+  if (m.krFlinch) return own && !d.secondaries.empty() ? 0 : m.krFlinch * m.chanceMul;
+  if (!own || d.secondaries.size() != 1) return 0; const SecData& s = d.secondaries[0];
+  return s.volatileStatus == C_FLINCH && !s.status && !s.hasBoosts && !s.hasSelf && s.chance > 0 ? s.chance * m.chanceMul : 0; }
+static bool deferSec(const ActiveMove& m) { if (!hasSec(m)) return true; const int c = soloFlinch(m); return c > 0 && c < 100; }
 static bool deferOK(Battle& b, int pk, int tg, ActiveMove& move) {
   const FrdTables& t = b.hooks->frd; const MoveData& d = DEX.moves[move.id];
-  if (tg < 0 || tg == pk || (d.hasSecondaries && !move.secondariesDeleted)) return false;
+  if (tg < 0 || tg == pk || !deferSec(move)) return false;
   auto fl = [&](const Mon& p) { uint8_t f = t.ability[p.ability] | t.item[p.item]; if (p.status) f |= t.cond[p.status];
     for (int k = 0; k < p.nvol; k++) { Vid v = p.vol[k].id; f |= (v & VMOVE) ? t.moveCond[v & ~VMOVE] : t.cond[v]; } return f; };
   if (fl(b.M(tg)) & FF_DFT) return false; if (fl(b.M(pk)) & FF_DFS) return false;
@@ -63,9 +71,21 @@ static bool deferOK(Battle& b, int pk, int tg, ActiveMove& move) {
   const Mon& m = b.M(tg); for (int k = 0; k < m.nmoves; k++) if (t.move[m.moves[k].id] & FF_DFC) return false;
   return true;
 }
+// prove.js critDie: the crits of a deferred multi-hit as a count ("the first n hits crit"): hit h crits with P(N >= h | N >= h - 1), no die after
+// the first hit without one. -> 1 / 0, or -1: an ordinary crit die. tail[j] / den^k = P(at least j of k crit); the die's a < 0 marks a crit.
+static int critDie(Battle& b, int pk, int tg, ActiveMove& move, int den) {
+  Battle::Dfr& st = b.dfr; const RunHooks* h = b.hooks;
+  if (!h || !h->frd.defer || h->forcing >= 0 || move.hit < 1 || !DEX.moves[move.id].multihit) return -1;
+  if (move.hit == 1) { const AbilityId ab = tg >= 0 ? b.M(tg).ability : A_NONE; st.critTg = (int8_t)tg; st.critOn = st.k > 1 && st.k <= 5 && !move.lastHit && ab != A_MULTISCALE && ab != A_SHADOWSHIELD && ab != A_TERASHELL &&
+      (h->frd.move[move.id] & FF_DFM) && deferOK(b, pk, tg, move); st.critMore = st.critOn;
+    if (st.critOn) { int32_t C[6] = {1}; for (int j = 1; j <= st.k; j++) C[j] = C[j - 1] * (st.k - j + 1) / j; int32_t s = 0; for (int j = st.k; j >= 0; j--) { int32_t t = C[j]; for (int i = 0; i < st.k - j; i++) t *= den - 1; s += t; st.tail[j] = s; } } }
+  if (!st.critOn || st.critTg != tg) return -1;
+  if (!st.critMore) return 0;
+  st.critMore = b.draw(DK_CHANCE, 2, -st.tail[(int)move.hit], st.tail[move.hit - 1]) == 0; return st.critMore ? 1 : 0;
+}
 static int deferHit(Battle& b, int base, int pk, int tg, ActiveMove& move, bool suppress) {
   Battle::Dfr& st = b.dfr; RunHooks* h = b.hooks;
-  if (move.hit == 1) { st.on = !move.lastHit && deferOK(b, pk, tg, move); st.tg = (int8_t)tg; st.n = 0; }
+  if (move.hit == 1) { st.on = !move.lastHit && deferOK(b, pk, tg, move); st.sec = st.on && hasSec(move); st.tg = (int8_t)tg; st.n = 0; }
   if (!st.on || st.tg != tg) return INT32_MIN;
   if (st.n != move.hit - 1 || st.n >= 5) { b.errors++; b.unsupported = "multi-hit deferral out of step"; st.on = false; return INT32_MIN; }
   const int f0 = h->forcing;
@@ -168,7 +188,7 @@ int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress
   critRatio = std::max(0, std::min(4, critRatio));
   static const int critMult[5] = {0, 24, 8, 2, 1};
   bool crit = DEX.moves[move.id].willCrit == 1;
-  if (DEX.moves[move.id].willCrit < 0) { if (critRatio) crit = b.randomChance(1, critMult[critRatio]); }
+  if (DEX.moves[move.id].willCrit < 0) { if (critRatio) { const int den = critMult[critRatio] == 24 ? 16 : critMult[critRatio], cd = den > 1 ? critDie(b, source, target, move, den) : -1; crit = cd >= 0 ? cd == 1 : b.randomChance(1, critMult[critRatio]); } }
   if (crit) { Relay c = runEvent(b, E_CriticalHit, target, -1, effMove(move.id), Relay::undef()); crit = c.truthy(); }
   move.crit[target] = crit;
   { Relay r = runEvent(b, E_BasePower, source, target, effMove(move.id), Relay::num(basePower), true); basePower = r.k == Relay::NUM ? (int)r.n : (r.truthy() ? basePower : 0); }
@@ -431,7 +451,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   for (int i = 0; i < n; i++) { damage[i] = da[i]; if (!damage[i].truthy() && !(damage[i].k == Relay::NUM && damage[i].n == 0)) targets[i] = -1; }
   int8_t activeTarget = b.activeTarget;
   if (mdSelf && !move.selfDropped) selfDrops(b, targets, n, pokemon, move, md.kind, md.sec, isSecondary);
-  if (md.kind == 0 && d.hasSecondaries && !move.secondariesDeleted) secondaries(b, targets, n, pokemon, move, isSelf);
+  if (md.kind == 0 && hasSec(move)) secondaries(b, targets, n, pokemon, move, isSelf);
   b.activeTarget = activeTarget;
   for (int i = 0; i < n; i++) if (!damage[i].truthy() && !(damage[i].k == Relay::NUM && damage[i].n == 0)) targets[i] = -1;
   int dt[4], nd = 0; Relay dd[4];
@@ -452,6 +472,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
   const Boosts* boosts = nullptr; CondId status = C_NONE; Vid vol = 0; bool onHit = false;
   if (md.kind == 0) { if (d.hasBoosts) boosts = &d.boosts; status = d.status; vol = d.volatileStatus; onHit = true; }
   else if (md.kind == 1) { const SecData& s = d.secondaries[md.sec]; if (s.hasBoosts) boosts = &s.boosts; status = s.status; vol = s.volatileStatus; }
+  else if (md.kind == 4) vol = C_FLINCH;   // King's Rock's added secondary
   else if (md.kind == 2) { boosts = &d.selfBoostsData; vol = d.selfVolatile; }
   else if (md.kind == 3) { boosts = &d.secondaries[md.sec].selfBoosts; }
   Relay didAnything = damage[0]; for (int i = 1; i < n; i++) didAnything = combineResults(didAnything, damage[i]);
@@ -519,13 +540,17 @@ static void secondaries(Battle& b, int* targets, int n, int source, ActiveMove& 
     if (target == -1) continue;
     // runEvent('ModifySecondaries'): no handlers in the supported set (Shield Dust not supported)
     if (target >= 0) runEvent(b, E_ModifySecondaries, target, source, effMove(move.id), Relay::obj(0));
-    for (size_t k = 0; k < d.secondaries.size(); k++) {
+    if (b.dfr.sec) {   // a deferred multi-hit's flinch: one die on the last hit, "any of the hits flinched" (prove.js random)
+      if (move.lastHit && b.draw(DK_SEC, 2, soloFlinch(move), move.hit) == 0) moveHit(b, target, source, move, move.krFlinch ? MD{4, -1} : MD{1, 0}, true, isSelf);
+      continue; }
+    if (!move.secondariesDeleted) for (size_t k = 0; k < d.secondaries.size(); k++) {
       const SecData& s = d.secondaries[k];
       int roll = b.random(100);
       bool overflow = s.hasBoosts || s.hasSelf;
       int ch = s.chance < 0 ? -1 : s.chance * move.chanceMul; if (overflow && ch >= 0) ch = ch % 256;
       if (s.chance < 0 || roll < ch) moveHit(b, target, source, move, {1, (int)k}, true, isSelf);   // (-2, a Substitute: moveHit on a null target, only the secondary's self part lands)
     }
+    if (move.krFlinch) { b.krRoll = true; if (b.random(100) == 0) moveHit(b, target, source, move, {4, -1}, true, isSelf); }   // King's Rock's own roll
   }
 }
 static void afterMoveSecondaryEvent(Battle& b, int* targets, int n, int pokemon, ActiveMove& move) {
@@ -538,7 +563,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
   const MoveData& d = DEX.moves[move.id];
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::num(0);
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
-  int targetHits = d.multihit ? d.multihit : 1;
+  int targetHits = d.multihit ? d.multihit : 1; b.dfr.sec = b.dfr.critOn = false;
   if (d.multihit && d.multihitMax != d.multihit && hasAbility(b, pokemon, A_SKILLLINK)) targetHits = d.multihitMax;   // Skill Link's onModifyMove
   else if (d.multihit && d.multihitMax != d.multihit) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
     if (d.multihit == 2 && d.multihitMax == 5) { static const int8_t H[4] = {2, 3, 4, 5}; targetHits = H[b.draw(DK_DIE, 4, -2, 0)];   // the 20 items as 4 weighted dice, 7/7/3/3 of 20 (prove.js PRNG.prototype.sample; checker_run.js dieSpec a = -2)
@@ -546,6 +571,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     else targetHits = b.random(d.multihit, d.multihitMax + 1);
   }
   if (targetHits == 10 && hasItem(b, pokemon, I_LOADEDDICE)) targetHits -= b.random(7);
+  b.dfr.k = (int8_t)(d.multihit == d.multihitMax || hasAbility(b, pokemon, A_SKILLLINK) ? targetHits : d.multihit == 2 && d.multihitMax == 5 && !hasItem(b, pokemon, I_LOADEDDICE) ? targetHits : 0);   // prove.js critDie: 0 = unknown there
   bool nullDamage = true; Relay moveDamage[4]; int tc[4];
   int hit;
   for (hit = 1; hit <= targetHits; hit++) {

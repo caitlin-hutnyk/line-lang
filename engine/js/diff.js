@@ -47,7 +47,8 @@ PRNG.prototype.random = function (from, to) {
   const m = BAT && BAT.activeMove;
   if (!to && from === 100 && BAT && BAT.effect && BAT.effect.id === 'effectspore') return [0, 11, 21, 50][choose(4, 0.11, 'sec')];
   if (!to && from === 100 && !(m && ((m.secondaries || []).length || m.self))) throw new Error('unmodelled die: random(100) in ' + ((BAT && BAT.effect && BAT.effect.id) || '?') + ' / ' + (m && m.id));
-  if (!to && from === 100) { const ch = new Set(); if (m) { for (const s of m.secondaries || []) if (s.chance !== undefined) ch.add(s.chance); if (m.self && m.self.chance !== undefined) ch.add(m.self.chance); }
+  const ownRoll = s => (s.__rnbKR ? 'kingsrock' : s.__rnbStench ? 'stench' : null), rk = (BAT && BAT.__rnbRollKind) || null;   // King's Rock / Stench: their own roll (prove.js)
+  if (!to && from === 100) { const ch = new Set(); if (m) { for (const s of m.secondaries || []) if (s.chance !== undefined && ownRoll(s) === rk) ch.add(s.chance); if (!rk && m.self && m.self.chance !== undefined) ch.add(m.self.chance); }
     const cs = [...ch].filter(c => c > 0 && c < 100); if (!cs.length) return 0; if (cs.length > 1) throw new Error('several secondary chances');
     return choose(2, cs[0] / 100, 'sec') ? 99 : 0; }
   const n = to ? to - from : from; return (to ? from : 0) + choose(n, null, 'die');

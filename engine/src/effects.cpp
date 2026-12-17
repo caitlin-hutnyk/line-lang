@@ -261,6 +261,22 @@ static Relay speedBoostResidual(Battle& b, HCtx& c) {
   return U();
 }
 // Strong Jaw: a bite move (move.flags.bite) x1.5 base power
+static Relay toughClawsBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_CONTACT)) b.chainModify(5324, 4096); return U(); }
+// Analytic (rnbmod S128): last in the ROM's turn order (flow.cpp runAction); without a full order, Showdown's "nobody else still moves"
+static Relay analyticBasePower(Battle& b, HCtx& c) {
+  if (b.hasActiveMove && (b.activeMove.id == M_FUTURESIGHT || b.activeMove.id == M_DOOMDESIRE)) return U();
+  const int n = 2 * b.nAct; const bool ord = b.rnbOrderTurn == b.turn;
+  if (ord && b.nOrder >= n) { if (b.rnbOrder[b.nOrder - 1] == b.bid(c.target)) b.chainModify(5324, 4096); return U(); }
+  int act[4]; const int na = b.allActive(act); for (int i = 0; i < na; i++) if (act[i] != c.target && willMove(b, act[i]) >= 0) return U();
+  b.chainModify(5324, 4096); return U(); }
+static Relay brightPowderModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(3686, 4096); return U(); }   // (the ROM accuracy step applies it itself: romAccuracy)
+static Relay quickClawFractionalPriority(Battle& b, HCtx& c) {
+  if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
+static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
+  (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id]; if (m.category == STATUS) return U();
+  if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
+  m.krFlinch = 10; return U(); }
+static Relay contraryChangeBoost(Battle& b, HCtx& c) { (void)b; Boosts* bo = (Boosts*)c.relay.p; if (bo) for (int i = 0; i < bo->n; i++) bo->val[i] = (int8_t)-bo->val[i]; return U(); }
 static Relay strongJawBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_BITE)) b.chainModifyF(1.5); return U(); }
 static Relay technicianBasePower(Battle& b, HCtx& c) {
   double mod = b.frames[b.eventDepth - 1].modifier;
@@ -880,6 +896,9 @@ void registerHandlers() {
   A(A_INSOMNIA, E_Update, insomniaUpdate); A(A_INSOMNIA, E_SetStatus, insomniaSetStatus); A(A_INSOMNIA, E_TryAddVolatile, insomniaTryAddVolatile);
   reg(EK_ABILITY, A_NOGUARD, E_Invulnerability, PRE_ANY, noGuardAnyInvulnerability); reg(EK_ABILITY, A_NOGUARD, E_Accuracy, PRE_ANY, noGuardAnyAccuracy);
   A(A_GUTS, E_ModifyAtk, gutsModifyAtk); A(A_SIMPLE, E_ChangeBoost, simpleChangeBoost);
+  A(A_TOUGHCLAWS, E_BasePower, toughClawsBasePower); A(A_ANALYTIC, E_BasePower, analyticBasePower); A(A_CONTRARY, E_ChangeBoost, contraryChangeBoost);
+  I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority);
+  I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_KEENEYE, E_TryBoost, keenEyeTryBoost); A(A_KEENEYE, E_ModifyMove, keenEyeModifyMove);
   A(A_STURDY, E_TryHit, sturdyTryHit); A(A_STURDY, E_Damage, sturdyDamage);

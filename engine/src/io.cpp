@@ -158,6 +158,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
   b.rnbResidualTurn = rb["residualTurn"].kind == Value::Num ? (int32_t)rb["residualTurn"].n : -1;
   b.rnbHpDealt = rb["hpDealt"].int_or(0);
   b.rnbLastDealt = rb["lastDealt"].int_or(0); b.rnbHasLastDealt = rb["lastDealt"].kind == Value::Num;
+  if (rb["actTurn"].kind == Value::Num) { b.rnbActTurn = (int32_t)rb["actTurn"].n; const Value& ac = rb["acted"]; b.nActed = 0; for (size_t i = 0; i < ac.size() && i < 4; i++) b.rnbActed[b.nActed++] = (int8_t)ac[i].int_or(0); }
   for (int i = 0; i < 4; i++) b.speedOrder[i] = (int8_t)v["speedOrder"][i].int_or(i);
   return !err || err->empty();
 }

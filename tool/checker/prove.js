@@ -262,18 +262,35 @@ PRNG.prototype.random = function (from, to) {
   const m = BAT && BAT.activeMove;
   if (!to && from === 100 && BAT && BAT.effect && BAT.effect.id === 'effectspore') return [0, 11, 21, 50][choose(4, [0.11, 0.10, 0.09, 0.70], 'sec', v => ['Effect Spore sleep', 'Effect Spore paralysis', 'Effect Spore poison', ''][v])];   // abilities.js effectspore thresholds
   if (!to && from === 100 && !(m && ((m.secondaries || []).length || m.self))) throw new Error('unmodelled die: random(100) in ' + ((BAT && BAT.effect && BAT.effect.id) || '?') + ' / ' + (m && m.id));   // never a silent default
-  if (!to && from === 100) { const ch = new Set(); if (m) { for (const s of m.secondaries || []) if (s.chance !== undefined) ch.add(s.chance); if (m.self && m.self.chance !== undefined) ch.add(m.self.chance); }
+  // King's Rock / Razor Fang / Stench (tagged by rnbmod): their own roll, beside the move's own secondaries
+  const ownRoll = s => (s.__rnbKR ? 'kingsrock' : s.__rnbStench ? 'stench' : null), rk = (BAT && BAT.__rnbRollKind) || null;
+  if (!to && from === 100 && m && m.__dfs) { if (!m.lastHit) return 99;   // a deferred multi-hit's flinch: one die on the last hit, "any of the hits flinched" (deferHit)
+    const c = m.secondaries[0].chance, p = 1 - (1 - c / 100) ** m.hit; return choose(2, [p, 1 - p], 'sec', v => (v ? '' : `${m.name} flinch`)) ? 99 : 0; }
+  if (!to && from === 100) { const ch = new Set(); if (m) { for (const s of m.secondaries || []) if (s.chance !== undefined && ownRoll(s) === rk) ch.add(s.chance); if (!rk && m.self && m.self.chance !== undefined) ch.add(m.self.chance); }
     const cs = [...ch].filter(c => c > 0 && c < 100); if (!cs.length) return 0; if (cs.length > 1) throw new Error('several secondary chances');
     return choose(2, [cs[0] / 100, 1 - cs[0] / 100], 'sec', v => (v ? '' : `${m.name} secondary ${cs[0]}%`)) ? 99 : 0; }
   const n = to ? to - from : from; return (to ? from : 0) + choose(n, null, 'die', v => `die ${v}/${n}`);
 };
 // a sample with repeated items is one die per distinct item, weighted by its count: a multi-hit move's hit count, battle.sample of 7x2, 7x3, 3x4,
 // 3x5 (prng.random(20)), is 4 weighted branches, not 20 (each of the 7 "2 hits" ran the same battle again). Same odds; engine: moves.cpp, checker_run.js
+let MHK = 0;   // the last sampled hit count
 const sample0 = PRNG.prototype.sample; PRNG.prototype.sample = function (items) {
   if (FORCEV !== null || !items.length || items.some(x => x === null || typeof x === 'object')) return sample0.call(this, items);
   const vals = [...new Set(items)]; if (vals.length === items.length) return sample0.call(this, items);
-  const w = vals.map(v => items.reduce((a, x) => a + (x === v ? 1 : 0), 0) / items.length); return vals[choose(vals.length, w, 'die', v => `die ${vals[v]} (of ${vals.join('/')})`)]; };
-PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
+  const w = vals.map(v => items.reduce((a, x) => a + (x === v ? 1 : 0), 0) / items.length); return MHK = vals[choose(vals.length, w, 'die', v => `die ${vals[v]} (of ${vals.join('/')})`)]; };
+// the crits of a deferred multi-hit (deferHit): every hit has the same odds and the same damage, so only their number counts. It is drawn as
+// "the first n hits crit": hit h crits with P(N >= h | N >= h - 1), and after the first hit without one there is no die left (k + 1 outcomes, not 2^k)
+let CRITD = null, DEFER_OK = null;
+{ const P = require(ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/battle-actions').BattleActions.prototype, g0 = P.getDamage;
+  P.getDamage = function (pk, tg, mv, ...a) { if (FORCEV !== null || !mv || !mv.multihit || !(mv.hit >= 1)) return g0.call(this, pk, tg, mv, ...a); CRITD = {b: this.battle, pk, tg, mv}; try { return g0.call(this, pk, tg, mv, ...a); } finally { CRITD = null; } }; }
+function critTail(k, num, den) { const t = [], C = [1]; for (let j = 1; j <= k; j++) C[j] = C[j - 1] * (k - j + 1) / j; let s = 0; for (let j = k; j >= 0; j--) { s += C[j] * num ** j * (den - num) ** (k - j); t[j] = s; } return t; }   // t[j] / den^k = P(at least j of k crit)
+function critDie(c, num, den) {   // -> true / false, or null: an ordinary die
+  const {b, pk, tg, mv} = c; if (mv.hit === 1) { const mh = mv.multihit, k = typeof mh === 'number' ? mh : mh[0] === 2 && mh[1] === 5 && !pk.hasItem('loadeddice') ? MHK : 0;
+    mv.__dfc = k > 1 && k <= 5 && !mv.lastHit && !FULLHP.has(tg.ability) && DEFER_OK(b, pk, tg, mv) ? {tg, on: true, t: critTail(k, num, den)} : null; }
+  const st = mv.__dfc; if (!st || st.tg !== tg) return null; if (!st.on) return false;
+  const p = st.t[mv.hit] / st.t[mv.hit - 1]; return st.on = choose(2, [p, 1 - p], 'chance', v => (v ? '' : mv.name + ' crit')) === 0; }
+const FULLHP = new Set(['multiscale', 'shadowshield', 'terashell']);   // the first hit's damage differs from the others'
+PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } const cd = CRITD; CRITD = null; if (cd && num > 0 && num < den) { const r = critDie(cd, num, den); if (r !== null) return r; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
   return choose(2, [p, 1 - p], 'chance', v => `${chanceLabel(m, num, den, v)}`) === 0; };
 line.trustDice = {chance: (p, label) => choose(2, [p, 1 - p], 'chance', v => (v ? '' : label)) === 0, die: (n, label) => choose(n, null, 'die', label)};   // trust.js (a trust block's risk and HP point)
 function diceRandom() { if (global.__rnbPick) return 0.5;   /* sim.js / sim2.js pick() calls Math.random itself: it is always the caller */ return choose(2, [0.5, 0.5], 'coin', v => 'AI coin ' + v) ? 0.75 : 0.25; }
@@ -485,15 +502,17 @@ let EV = null, FORCEV = null; const ev = x => { if (EV) EV.push(x); };
   // reacts between the hits (deferOK: no Sitrus, contact punisher, Sturdy, substitute, secondary effect, Counter...). The checker then splits
   // one total at a KO line (2 pieces) instead of a staircase over k rolls (Brooke's Icicle Spear: 82k runs a step, 2026-12-06). Engine: moves.cpp.
   const effs = (b, p) => [p.getAbility(), p.getItem(), p.getStatus(), ...Object.keys(p.volatiles).map(id => b.dex.conditions.getByID(id))].filter(e => e && e.id);
-  const deferOK = (b, pk, tg, mv) => { if (NODEFER || !tg || tg === pk || !deferMove(b.dex.moves.get(mv.id)) || (mv.secondaries && mv.secondaries.length)) return false;
+  const deferOK = (b, pk, tg, mv) => { if (NODEFER || !tg || tg === pk || !deferMove(b.dex.moves.get(mv.id)) || !deferSec(mv)) return false;
     for (const e of effs(b, tg)) if (deferFlags(e) & 1) return false; for (const e of effs(b, pk)) if (deferFlags(e) & 2) return false;
     for (const p of mons(b)) if (p.isActive && p.hp) for (const e of effs(b, p)) if (deferFlags(e) & 4) return false;
     return !tg.moveSlots.some(m => DEFER_COUNTERS.includes(m.id)); };
+  DEFER_OK = deferOK;
   const deferHit = (acts, fn, Bd, pk, tg, mv, sup) => { const b = acts.battle;
-    if (mv.hit === 1) mv.__dfr = !mv.lastHit && deferOK(b, pk, tg, mv) ? {tg, tabs: []} : null;
+    if (mv.hit === 1) mv.__dfr = !mv.lastHit && deferOK(b, pk, tg, mv) ? {tg, tabs: []} : null, mv.__dfs = !!mv.__dfr && !!(mv.secondaries && mv.secondaries.length);
     const st = mv.__dfr; if (!st || st.tg !== tg) return null; if (st.tabs.length !== mv.hit - 1) throw new Error('multi-hit deferral out of step');
     const fp = () => [tg.item, pk.item, tg.hp, pk.hp, Object.keys(tg.volatiles).join(), Object.keys(pk.volatiles).join(), POS, (b.prng.seed || []).join()].join('|'), f0 = fp(), L = b.log.length, at = v => { FORCEV = v; try { return fn.call(acts, Bd, pk, tg, mv, true); } finally { FORCEV = null; } };
     const tab = []; for (let v = 0; v < 16; v++) tab.push(at(v)); b.log.length = L; if (fp() !== f0) throw new Error('multi-hit deferral: a forced roll changed the battle (' + mv.id + ')');
+    { const cr = !!tg.getMoveHitData(mv).crit, o = mv.__dfc && (st['c' + cr] || (st['c' + cr] = tab)); if (o && o.some((x, i) => x !== tab[i])) throw new Error('multi-hit crits: two hits with different damage (' + mv.id + ')'); }
     st.tabs.push(tab); let k = -1;
     if (mv.lastHit) { let cnt = new Map([[0, 1]]); for (const t of st.tabs) { const nx = new Map(); for (const [x, c] of cnt) for (const d of t) { const y = x + d - t[15]; nx.set(y, (nx.get(y) || 0) + c); } cnt = nx; }
       const vals = [...cnt.keys()].sort((x, y) => y - x); if (vals.length > 4096) throw new Error('multi-hit total: more than 4096 values (' + mv.id + ')'); const den = 16 ** st.tabs.length, w = vals.map(x => cnt.get(x) / den), p0 = POS, n = st.tabs.length;
@@ -522,6 +541,8 @@ let EV = null, FORCEV = null; const ev = x => { if (EV) EV.push(x); };
 // 4 = on any active mon (Any / Foe / Ally hit or update handlers). A target knowing a Counter-family move blocks too (it reads the last hit).
 const NODEFER = process.argv.includes('--no-defer') || process.env.RNB_NO_DEFER === '1', DEFER_COUNTERS = ['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide'];
 function deferMove(m) { const n = m && m.multihit; return !!n && (Array.isArray(n) ? n[1] : n) <= 5 && !(m.smartTarget || m.multiaccuracy || m.drain || m.recoil || m.mindBlownRecoil || m.damageCallback || m.basePowerCallback || m.ohko || m.self || m.onHit || m.onAfterHit || m.onDamage || m.onAfterSubDamage); }
+// its secondary effects: none, or just a flinch chance (King's Rock): nothing between the hits reads the flinch, so one die after the last hit decides it
+const deferSec = mv => { const S = mv.secondaries; if (!S || !S.length) return true; const s = S[0]; return S.length === 1 && s.volatileStatus === 'flinch' && s.chance > 0 && s.chance < 100 && Object.keys(s).every(k => ['chance', 'volatileStatus', '__rnbKR', '__rnbStench'].includes(k)); };
 function deferFlags(e) { if (!e || !e.id) return 0; const c = deferFlags.c || (deferFlags.c = new Map()), k = e.effectType + e.id; if (c.has(k)) return c.get(k);
   const DT = ['onDamagingHit', 'onDamage', 'onAfterHit', 'onHit', 'onTryHit', 'onTryPrimaryHit', 'onAfterMoveSecondary', 'onEmergencyExit'], DS = ['onSourceDamagingHit', 'onSourceAfterHit', 'onSourceHit', 'onAfterMoveSecondarySelf', 'onAfterHit'];
   const DA = /^on(Any|Foe|Ally)(DamagingHit|AfterHit|Hit|Damage|TryHit|TryPrimaryHit|AfterMoveSecondary|Update)$/;

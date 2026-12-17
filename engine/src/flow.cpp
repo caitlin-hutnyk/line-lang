@@ -397,6 +397,21 @@ bool runAction(Battle& b, Action action) {
   if (held && action.choice == CH_RESIDUAL) eachEvent(b, E_Update);   // end of turn: the held berries are checked before the residual damage
   // a recoil move holds the berries from the start of its use (the ROM skips its whole move-end item step; Rock Head: no skip)
   if (action.choice == CH_MOVE && action.pokemon >= 0 && DEX.moves[action.move].recoilN && action.move != M_CHLOROBLAST && !hasAbility(b, action.pokemon, A_ROCKHEAD)) holdBerries(b);
+  // __rnbActed / __rnbTurnOrder (R2 S128, R6 S238): the ROM's gBattlerByTurnOrder for Analytic: who acted, then the queue, then absent battlers
+  if (b.turn > 0 && b.rnbActTurn != b.turn) { b.rnbActTurn = b.turn; b.nActed = 0; }
+  if (b.turn > 0 && (action.choice == CH_MOVE || action.choice == CH_SWITCH)) {
+    auto in = [](const int8_t* l, int n, int x) { for (int i = 0; i < n; i++) if (l[i] == x) return true; return false; };
+    if (action.pokemon >= 0 && !in(b.rnbActed, b.nActed, b.bid(action.pokemon)) && b.nActed < 4) b.rnbActed[b.nActed++] = (int8_t)b.bid(action.pokemon);
+    int act[4]; const int na = b.allActive(act, true); bool an = false; for (int i = 0; i < na; i++) an |= b.M(act[i]).ability == A_ANALYTIC;
+    if (an) { b.rnbOrderTurn = b.turn; int n = b.nActed; for (int i = 0; i < n; i++) b.rnbOrder[i] = b.rnbActed[i];
+      auto isL = [](const Action& a) { return a.pokemon >= 0 && (a.choice == CH_MOVE || a.choice == CH_SWITCH); };
+      auto add = [&](const Action& a) { if (isL(a) && n < 4 && !in(b.rnbOrder, n, b.bid(a.pokemon))) b.rnbOrder[n++] = (int8_t)b.bid(a.pokemon); };
+      add(action); for (int i = 0; i < b.nq; i++) add(b.queue[i]);
+      auto find = [&](int bid) -> const Action* { if (isL(action) && b.bid(action.pokemon) == bid) return &action; for (int i = 0; i < b.nq; i++) if (isL(b.queue[i]) && b.bid(b.queue[i].pokemon) == bid) return &b.queue[i]; return nullptr; };
+      for (int s = 0; s < 2; s++) for (int p = 0; p < b.nAct; p++) { const int q = b.activeRef(s, p); if (q < 0 || n >= 4 || in(b.rnbOrder, n, b.bid(q))) continue;
+        const double sp = getStatSpe(b, q); int i = n; while (i > 0) { const Action* pa = find(b.rnbOrder[i - 1]); if (pa && pa->priority <= 0 && pa->speed < sp) i--; else break; }
+        for (int j = n; j > i; j--) b.rnbOrder[j] = b.rnbOrder[j - 1]; b.rnbOrder[i] = (int8_t)b.bid(q); n++; }
+      b.nOrder = (int8_t)n; } }
   if (action.choice == CH_MOVE && action.pokemon >= 0) { Mon& m = b.M(action.pokemon); m.rnbEotTurn = b.turn; m.rnbEotPrio = action.hasPriority ? action.priority : 0; m.rnbEotFrac = action.fractionalPriority; }
   // an exploding user's faint (selfdestruct 'always') reaches its side's Retaliate timer at the next action's start (or the Residual: events.cpp)
   for (int s = 0; s < 2; s++) { Side& sd = b.side[s]; if (sd.retalPending) { sd.retalPending = false; sd.retal2 = true; sd.retalTimer = 2; } }

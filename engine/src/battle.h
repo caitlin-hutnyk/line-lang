@@ -226,6 +226,7 @@ struct ActiveMove {
   uint8_t type = 0; Cat category = PHYSICAL; int basePower = 0; int accuracy = 0; int priority = 0, critRatio = 1; Tgt target = TG_NORMAL; uint64_t flags = 0;
   int8_t hit = 0; bool lastHit = false; int32_t totalDamage = 0; bool spreadHit = false, hasSheerForce = false, selfDropped = false;
   bool secondariesDeleted = false, selfDeleted = false;
+  uint8_t krFlinch = 0;          // King's Rock / Razor Fang: an added flinch secondary (chance, before chanceMul)
   uint8_t chanceMul = 1;         // Serene Grace: secondary (and self) chances x2
   int8_t ignoreImmunity = -1; bool ignoreAbility = false, ignoreAccuracy = false, ignoreEvasion = false, isExternal = false;
   EffRef sourceEffect; bool hasSourceEffect = false;
@@ -257,6 +258,9 @@ struct Battle {
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;
   MoveId lastSuccessfulMoveThisTurn = M_NONE;
   int8_t nAct = 1;                 // active mons per side: 1 singles, 2 doubles (activePerHalf)
+  int32_t rnbActTurn = -1; int8_t rnbActed[4] = {}, nActed = 0;        // rnbmod __rnbActed: battler ids that acted this turn (S238)
+  int8_t rnbOrder[4] = {}, nOrder = 0; int32_t rnbOrderTurn = -1;      // rnbmod __rnbTurnOrder (Analytic); rebuilt at every move / switch action while an Analytic mon is in
+  bool krRoll = false;                                                // the next random(100) is King's Rock's own (battle.__rnbRollKind)
   int8_t speedOrder[4] = {0, 1, 2, 3};   // speedOrder (field position values, runSwitch)
   // R&B battle state
   uint8_t rnbDying = 0;            // __rnbSpreadDying: battler ids this spread move has KO'd so far (one bit each)
@@ -264,7 +268,6 @@ struct Battle {
   bool rnbPursuitIntercept = false;   // __rnbPursuitIntercept: an intercepting Pursuit is running (pursuit's onBeforeSwitchOut; no Life Orb recoil)
   bool rnbHooks = false;           // __rnbHooks: rnbmod's per-battle action hooks are in (installActionHooks, at the battle's first runAction;
                                    // a snapshot restore drops them: snap.js). S203's instaswitch order is one of them (queueSort)
-  int32_t rnbActTurn = -1;
   int32_t rnbLastDealt = 0; bool rnbHasLastDealt = false;   // __rnbLastDealt
   int32_t rnbHpDealt = 0;          // __rnbHpDealt
   bool rnbHitReset = false;
@@ -287,7 +290,7 @@ struct Battle {
   Frame frames[16]; int eventDepth = 0;
   bool rolling = false;            // inside randomizer (damage roll)
   // moves.cpp deferHit (prove.js): a multi-hit move's damage rolls, deferred to one weighted total on its last hit (checker runs only)
-  struct Dfr { bool on = false; int8_t tg = -1, n = 0; int16_t tab[5][16]; } dfr;
+  struct Dfr { bool on = false, sec = false, critOn = false, critMore = false; int8_t tg = -1, n = 0, k = 0, critTg = -1; int16_t tab[5][16]; int32_t tail[6]; } dfr;   // sec: its flinch chance is one die on the last hit; crit*: the crits drawn as a count (moves.cpp critDie)
   // log facts the R&B layer reads from battle.log (runMove segment flags)
   int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
   bool logMoveLine = false;

@@ -29,6 +29,7 @@ int Battle::random(int from, int to) {
     EffRef e = curEffect(*this);
     if (e.k == EK_ABILITY && e.id == A_EFFECTSPORE) { static const int V[4] = {0, 11, 21, 50}; int v = draw(DK_SEC, 4, -1, 0); return V[v]; }
     const ActiveMove* m = hasActiveMove ? &activeMove : nullptr;
+    if (krRoll) { krRoll = false; const int c = m->krFlinch * m->chanceMul; return draw(DK_SEC, 2, c, 0) ? 99 : 0; }   // its own roll, beside the move's own secondaries
     const MoveData* md = m ? &DEX.moves[m->id] : nullptr;
     bool hasSec = md && m && !m->isBideRelease && ((md->hasSecondaries && !m->secondariesDeleted) || (md->hasSelf && !m->selfDeleted));
     if (!hasSec) { errors++; unsupported = "unmodelled die: random(100) outside a move with secondaries"; return 0; }
@@ -449,7 +450,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     speedSort(b, hs.data(), (int)hs.size(), cmpRH);
     struct A { int r; double priority, speed; } act[4]; int ar[4]; const int na = b.allActive(ar);
     for (int i = 0; i < na; i++) { const int r = ar[i]; Mon& m = b.M(r);
-      double pr = 0; if (m.rnbEotTurn == b.turn) { double fr = m.rnbEotFrac, base = m.rnbEotPrio - fr; pr = base + (fr < 0 ? fr : 0); }
+      double pr = 0; if (m.rnbEotTurn == b.turn) { double fr = m.rnbEotFrac, base = m.rnbEotPrio - fr; pr = base + (fr > 0 && hasItem(b, r, I_QUICKCLAW) ? 0.1 : fr < 0 ? fr : 0); }   // (Quick Claw: the same roll still puts it first; Custap: refused)
       act[i] = {r, pr, (double)getActionSpeed(b, r)}; }
     speedSort(b, act, na, [](const A& x, const A& y) { double d = y.priority - x.priority; if (d != 0) return d < 0 ? -1 : 1; d = y.speed - x.speed; return d < 0 ? -1 : d > 0 ? 1 : 0; });
     int rank[12]; for (int i = 0; i < 12; i++) rank[i] = 9;

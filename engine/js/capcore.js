@@ -8,9 +8,9 @@
 // target), focussash and sturdy (rnbmod's spread-KO check: doubles; ai.js's Sturdy check is the AI's own), noguard (rnbmod's Memento rule), poisonheal (romAiProbe, which engine runs skip), gluttony (Custap Berry; the pinch
 // berries read abilityState.gluttony, ported with Iapapa).
 const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranecroziumz stalwart propellertail prankster powerherb multitype megasol eelevate dancer corrosion ' +
-  'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive contrary cottondown covertcloak custapberry disguise ' +
+  'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive cottondown covertcloak custapberry disguise ' +
   'download ejectpack emergencyexit fullmetalbody hypercutter iceface liquidooze magicguard magician magnetpull metronome mirrorarmor moldbreaker teravolt ' +
-  'turboblaze overcoat pressure quickclaw rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +
+  'turboblaze overcoat pressure rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +
   'symbiosis persistent throatspray truant whiteherb whitesmoke wimpout airballoon').split(' '));
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {

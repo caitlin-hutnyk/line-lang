@@ -106,7 +106,9 @@ function toState(b) {
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
-      hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks}};   // hooks: rnbmod's per-battle hooks are in
+      hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks,
+      actTurn: typeof b.__rnbActTurn === 'number' ? b.__rnbActTurn : null, acted: (b.__rnbActed || []).slice()}};   // who acted this turn (Analytic)
+  //   // hooks: rnbmod's per-battle hooks are in
 }
 // mirror of io.cpp stateToJson
 function stateCmp(s, dex) {

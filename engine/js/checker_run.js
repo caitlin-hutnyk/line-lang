@@ -96,7 +96,8 @@ function dieSpec(kind, n, a, b, moveId, crit, effK, effId, evId) {
   const m = moveId ? {name: NAMES.move[moveId - 1], critRatio: crit} : null; let w = null, label;
   if (kind === 0 && a === -3) { const at = 2 + b, n2 = OUT[at], k = OUT[at + 1], den = 16 ** k, vals = outArr(at + 2 + n2, at + 2 + 2 * n2); w = outArr(at + 2, at + 2 + n2).map(c => c / den); label = v => `${m.name} ${k} hits +${vals[v]}`; }   // moves.cpp deferHit: a multi-hit total (its O_DIEW record at b)
   else if (kind === 0) label = v => 'roll ' + v;
-  else if (kind === 1) { if (a < 0) { w = [0.11, 0.10, 0.09, 0.70]; label = v => ['Effect Spore sleep', 'Effect Spore paralysis', 'Effect Spore poison', ''][v]; } else { w = [a / 100, 1 - a / 100]; label = v => (v ? '' : `${m.name} secondary ${a}%`); } }
+  else if (kind === 1) { if (a < 0) { w = [0.11, 0.10, 0.09, 0.70]; label = v => ['Effect Spore sleep', 'Effect Spore paralysis', 'Effect Spore poison', ''][v]; } else { const p = b > 0 ? 1 - (1 - a / 100) ** b : a / 100; w = [p, 1 - p]; label = v => (v ? '' : b > 0 ? `${m.name} flinch` : `${m.name} secondary ${a}%`); } }
+  else if (kind === 2 && a < 0) { const p = -a / b; w = [p, 1 - p]; label = v => (v ? '' : m.name + ' crit'); }   // moves.cpp critDie
   else if (kind === 2) { const p = a / b; w = [p, 1 - p]; FB.effect = effObj(effK, effId); FB.event = {id: evId >= 0 ? EVN[evId] : ''}; label = v => `${P.chanceLabel(m, a, b, v)}`; }
   else if (a === -2) { w = [0.35, 0.35, 0.15, 0.15]; label = v => `die ${[2, 3, 4, 5][v]} (of 2/3/4/5)`; }   // moves.cpp: a 2-5 hit move's hit count (prove.js PRNG.prototype.sample)
   else label = v => `die ${v}/${n}`;
