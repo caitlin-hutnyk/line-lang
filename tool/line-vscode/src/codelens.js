@@ -71,16 +71,6 @@ class LineCodeLenses {
       const situations = open ? ` (${open} open situation${open === 1 ? '' : 's'})` : '';
       const title = `$(beaker) unplanned death ${model.summary.unplannedDeath} · win ${model.summary.win}${planned} · unplanned steer ${model.summary.unplanned}${situations}${stale}`;
       lenses.push(new vscode.CodeLens(at(first), { title, command: 'line.openInfoview', arguments: [document.uri], tooltip: 'Open the Line infoview' }));
-      if (model.steer.some(item => item.canFill)) {
-        lenses.push(
-          new vscode.CodeLens(at(first), {
-            title: '$(wand) fill the biggest gap',
-            command: 'line.fill',
-            arguments: [{ uri: document.uri, index: 0 }],
-            tooltip: 'Try every move and switch at the most likely unplanned steer, then insert the one you pick'
-          })
-        );
-      }
     }
 
     for (const entry of model.cases) {

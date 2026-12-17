@@ -100,25 +100,24 @@ test('infoview: goal rows (a goal node in the tree, and the two steer lists) tel
   // an ordinary goal node still says no case
   assert.match(html, /<span class="action quiet">no case<\/span>/);
 
-  // a planned steer is under its line in the planned list: no Fill, no raw reason; an unplanned one is in the other list and can be filled
+  // a planned steer is under its line in the planned list, with no raw reason; an unplanned one is in the other list
   const plannedList = html.slice(html.indexOf('data-section="planned"'));
   const unplannedList = html.slice(html.indexOf('data-section="unplanned"'), html.indexOf('data-section="planned"'));
   const items = html.split('<li class="steer-item').slice(1);
   const planned = items.find(item => plain(item).includes('Masquerain 40-42 vs Combusken full'));
   assert.ok(planned, 'the planned steer is listed');
   assert.ok(planned.startsWith(' over-bar is-planned') || planned.startsWith(' is-planned'), planned.slice(0, 40));
-  assert.ok(!planned.includes('data-action="fill"'), 'a planned steer is not to be filled');
   assert.ok(!planned.includes('steer by line'), 'the checker\'s reason is not shown as raw text');
   assert.ok(plannedList.includes('Masquerain 40-42 vs Combusken full') && !unplannedList.includes('Masquerain 40-42 vs Combusken full'));
   assert.match(plannedList, /<div class="planned-line"><span class="pct">[\d.]+%<\/span><span><a data-action="reveal" data-line="14" tabindex="0">line\u00a015<\/a><\/span><span class="mono">/);
   const open = items.find(item => plain(item).includes('Masquerain 1-42 vs Lopunny full'));
   assert.ok(open, 'an unplanned situation is in the list');
-  assert.match(open, /<button data-action="fill" data-index="\d+"  title="Pick a move or switch/);
+  assert.ok(!html.includes('data-action="fill"') && !html.includes('class="options"'), 'no Fill button and no Use rows anywhere');
   assert.ok(unplannedList.includes('Masquerain 1-42 vs Lopunny full'));
   assert.ok(!open.includes('planned steer'));
 });
 
-test('infoview: a reason that is not a deliberate steer says a case matches but cannot act, and still cannot be filled', () => {
+test('infoview: a reason that is not a deliberate steer says a case matches but cannot act', () => {
   const model = richModel(tree => {
     const copy = JSON.parse(JSON.stringify(tree));
     copy.goals[0].reason = 'Masquerain cannot use Gust here';
@@ -128,7 +127,6 @@ test('infoview: a reason that is not a deliberate steer says a case matches but 
   const first = html.split('<li class="steer-item')[1];
   assert.ok(first.includes('<div class="blocked-head">A case matches here but can\'t act: Masquerain cannot use Gust here</div>'));
   assert.ok(!first.includes('<span class="tag warn">Masquerain cannot use Gust here'), 'not the yellow badge of an ordinary goal');
-  assert.match(first, /disabled/);
 });
 
 test('infoview: every piece of text from the checker is escaped', () => {
@@ -435,8 +433,6 @@ test('infoview: a goal where a case matches but cannot act is a card of its own:
   assert.ok(first.includes(`<div class="blocked"><div class="blocked-head">${linkToCapital(16, 17)} matches here but can't act: Paras is already in</div>`));
   assert.ok(first.includes(`<div class="blocked-fits">${linkToCapital(18, 19)} fits this spot: move it above ${linkTo(16, 17)} <button class="move-case" data-action="move-case" data-from="18" data-to="16" title="Move lines 18 to 19 above line 17 (one undo brings it back)">Move lines 18 to 19 above line 17</button> <span class="muted">line 18 goes along: same mons</span></div>`));
   assert.ok(!first.includes('class="tag warn">Paras is already in'), 'not the yellow badge of an ordinary goal');
-  assert.match(first, /<button data-action="fill"[^>]* disabled /);
-  assert.ok(!first.includes('class="options"'), 'no "Use" rows: a new case below the blocker would change nothing');
   assert.ok(first.includes('AI picks:'), 'what the AI does there is still told');
 
   const second = goalItem(html, 'Sealeo full vs Combusken full');
@@ -579,7 +575,7 @@ test('infoview: the planned steers are a list of their own, by line; the unplann
   assert.equal(items.length, 2);
   for (const item of items) {
     assert.ok(item.startsWith(' is-planned"') || item.startsWith(' over-bar is-planned"') === false);
-    assert.ok(!item.includes('data-action="fill"') && !item.includes('steer by line') && !item.includes('class="options"'));
+    assert.ok(!item.includes('steer by line'));
   }
   assert.ok(!items.some(item => item.includes('over-bar')), 'a planned steer is not drawn as an open one');
   // nothing is open

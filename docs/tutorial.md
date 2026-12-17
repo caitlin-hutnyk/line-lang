@@ -167,4 +167,4 @@ Its open spots are all gone (`unplanned steer 0%`), but the report shows this wa
 3. Write the header and run `prove`. Then repeat: take the biggest open spot, run `--try`, and add a case.
 4. When nothing is left open, run `--final` for tighter numbers and `tool/checker/card` for a card to play from.
 
-The editor extension makes the loop faster. The numbers appear above each case as you type, and **Fill** inserts a `--try` option as a case. See [editor.md](editor.md).
+The editor extension makes the loop faster. The numbers appear above each case as you type. See [editor.md](editor.md).

@@ -10,7 +10,6 @@ const { LineCompletion } = require('./completion');
 const { AutoParty } = require('./auto-party');
 const { LineStatus } = require('./status');
 const { Infoview } = require('./infoview');
-const { fillCommand } = require('./fill-command');
 const { moveCase } = require('./move-command');
 const { serviceSettings, flag } = require('./settings');
 
@@ -88,8 +87,6 @@ function activate(context) {
     const document = await documentFor(argument);
     return document ? runNow(document, [...serviceSettings().args.filter(flagName => flagName !== '--final'), '--final']) : undefined;
   });
-  const fillDependencies = { service, schedule, expandedFor: key => infoview.expandedFor(key) };
-  register('line.fill', argument => fillCommand(fillDependencies, argument instanceof vscode.Uri ? { uri: argument } : argument));
   register('line.revealCase', async (uri, index) => {
     infoview.show({ preserveFocus: true });
     const model = infoview.buildModel();

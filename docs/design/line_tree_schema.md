@@ -8,7 +8,7 @@ Compatibility rule: inside `line-tree/1` fields are only ever **added**. A field
 ## Command
     tool/checker/prove x.line --tree --json      one line of JSON on stdout (the last line; earlier lines can be notes such as "(waiting: ...)")
     tool/checker/prove x.line --tree             the same tree as text
-    options: --goals N  (work out the --try options of the N likeliest goals; default 3; 0 = none)   --eps / --final as usual
+    options: --eps / --final as usual
 
 `--tree` always runs the exhaustive (enumerated) checker, like `--json`. Singles only in `line-tree/1` (doubles may be added later as new fields).
 On a plan error, or a double battle, the line is `{"schema": "line-tree/1", "error": "PLAN ERROR", "errors": ["line 4: ..."]}` and nothing else.
@@ -163,21 +163,13 @@ Nodes in the same situation (same matchup and conditions, any HP; for a blocked 
   "planned": null,                   // a planned steer: {"line": 12} (the -> steer case; reason is "steer by line 12"), else null
   "parentCase": 13,                  // the case that acted on the step before (where a `then` case would hang), or null
   "ai": [{"move": "Retaliate", "p": 0.8}],          // the AI's picks there; [] when it picks nothing; null if not worked out
-  "stub": "Masquerain 1-42 vs Lopunny -> ",          // a case line to paste (add the action)
-  "try": null                        // or the options, best first (see below); worked out for the --goals N likeliest goals
+  "stub": "Masquerain 1-42 vs Lopunny -> "           // a case line to paste (add the action)
 }
 ```
 `blocked`: `line` = the case that matched, `why` = why it can't act (the same text as `reason`), `fits` = the first case after it, in the order the
 checker tries cases there, that matches the spot and can act, else `null`. The report says it in words: `line 17 matches but can't act: Paras is
 already in; line 19 fits this spot (put it above line 17)` (the advice only when both are in the same list; a fit through a helper call names the
 calling line). A helper calling itself stays a plain `reason`.
-
-`try[]` (options one step ahead, like `--try`):
-```json
-{"action": "Gust", "risk": 0.0, "deaths": {}, "ko": 0.0,
- "next": [{"p": 0.71, "text": "Masquerain 20-35 vs Lopunny 30-40", "forced": false}]}
-```
-`risk` = P(an unplanned death on that step), `deaths` per mon, `ko` = P(the foe faints on that step), `next[].p`: all as shares of the goal.
 
 ### traces[]
 ```json

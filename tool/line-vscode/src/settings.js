@@ -14,8 +14,7 @@ const serviceSettings = () => {
     debounceMs: Math.max(300, Number(config.get('check.debounceMs', 1500))),
     args: config.get('check.args', []).filter(argument => typeof argument === 'string' && argument.trim()),
     rootOverride: String(config.get('checkerRoot', '')).trim(),
-    tree: treeSetting(config.get('check.tree', 'auto')),
-    goals: Math.max(0, Math.min(20, Number(config.get('check.goals', 3))))
+    tree: treeSetting(config.get('check.tree', 'auto'))
   };
 };
 

@@ -417,18 +417,7 @@ const describeGoal = (index, goal, position) => {
           picks: band.ai.filter(pick => Math.round(100 * pick.p) > 0).map(pick => ({ move: pick.move, percent: Math.round(100 * pick.p) }))
         }))
       : null,
-    stub: goal.stub || '',
-    options: Array.isArray(goal.try)
-      ? goal.try.map(option => ({
-          action: option.action,
-          risk: option.risk || 0,
-          riskText: formatPercent(option.risk || 0),
-          deaths: Object.entries(option.deaths || {}).map(([mon, p]) => ({ mon, p, text: formatPercent(p) })),
-          ko: option.ko || 0,
-          koText: formatPercent(option.ko || 0),
-          next: (option.next || []).map(entry => ({ p: entry.p, text: entry.text, forced: Boolean(entry.forced), pText: formatPercent(entry.p) }))
-        }))
-      : null
+    stub: goal.stub || ''
   };
 };
 

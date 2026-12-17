@@ -127,7 +127,7 @@ test('branchesForCase: nodes sorted by probability, outcome branches, expansion 
   assert.equal(expanded.edges[1].next.caseLine, 14);
 });
 
-test('goals: situation, stub and the options the checker already worked out', () => {
+test('goals: situation, stub and the AI picks', () => {
   const index = tree.indexTree(fixture);
   const goals = fixture.goals.map((goal, position) => tree.describeGoal(index, goal, position));
   const [top, forced, boosted] = goals;
@@ -136,11 +136,6 @@ test('goals: situation, stub and the options the checker already worked out', ()
   assert.equal(top.situation, 'Masquerain 1-42 vs Lopunny full');
   assert.equal(top.turn, 'steps 2-3');
   assert.equal(top.stub, 'Masquerain 1-42 vs Lopunny -> ');
-  assert.equal(top.options.length, 4);
-  assert.equal(top.options[0].action, 'Quick Attack');
-  assert.equal(top.options[2].riskText, '23.4%');
-  assert.deepEqual(top.options[2].deaths, [{ mon: 'Paras', p: 0.234, text: '23.4%' }]);
-  assert.equal(top.options[0].next[0].text, 'Masquerain 36-40 vs Combusken full');
   assert.equal(top.parentCase, 13);
   assert.deepEqual(top.ai, [{ move: 'Retaliate', percent: 89 }, { move: 'Headbutt', percent: 11 }]);
   assert.equal(top.party[0].hp, '1-42');
@@ -148,7 +143,6 @@ test('goals: situation, stub and the options the checker already worked out', ()
   assert.equal(forced.situation, 'Masquerain fainted vs Kubfu 2-42');
   assert.equal(forced.forced, true);
   assert.equal(forced.afterDeath, true);
-  assert.equal(forced.options, null);
   assert.equal(forced.ai, null);
   assert.deepEqual(boosted.tags, ['foe spe +4']);
   assert.equal(boosted.turn, 'step 7');
@@ -181,13 +175,12 @@ test('unknown fields and missing optional fields do not break the readers', () =
     delete edge.deaths;
   }
   for (const goal of slim.goals) {
-    delete goal.try;
     delete goal.ai;
   }
   delete slim.traces;
   const index = tree.indexTree(slim);
   assert.equal(tree.branchesForCase(index, 13, new Set())[0].edges.length, 4);
-  assert.equal(tree.describeGoal(index, slim.goals[0], 0).options, null);
+  assert.equal(tree.describeGoal(index, slim.goals[0], 0).ai, null);
   assert.deepEqual(tree.describeTraces(slim), []);
 });
 

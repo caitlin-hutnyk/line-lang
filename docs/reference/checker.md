@@ -10,7 +10,7 @@ The first call starts a warm server (exits after 30 idle minutes); results of un
 core share (cores / lock slots, 2..8: 6 on a 12-core Mac with 2 slots; `RNB_PROVE_JOBS=n` overrides) and restarts itself only past ~0.6 GB + 0.3 GB
 per worker of live memory (measured after a GC once RSS passes that cap: RSS alone counts garbage V8 has not collected yet, and a big `--tree`
 save left ~4 GB RSS with 1.1 GB live, which restarted the server on every save). `--tree` keeps its replays (keyed like the proof cache:
-snapshot, HP, dice, action; up to ~30000 in the editor's server, never evicting one the current tree uses), its `--goals` options per
+snapshot, HP, dice, action; up to ~30000 in the editor's server, never evicting one the current tree uses), `--try`'s options per
 unchanged plan, and a snapshot template per node, so an editor save re-runs only the branches an edit changed (a real brawly2 at 40 turns,
 2026-11-28: unchanged re-save 21-36 s -> ~1-2.5 s). The proof cache drops its least recently used entries instead of clearing itself past
 4000 (that cliff made the save after any edit of brawly2 re-prove everything, ~90 s). If the server dies before it answers (V8's heap
@@ -236,7 +236,7 @@ priority), the case line that acts, the AI's odds there, damage per hit with hit
 what killed, the AI's picks that lead there, and the node it leads to (`GOAL gN` when no case covers it). Branches that reconverge share a node.
 Each outcome also says which line decides the next step: `[if 7]`, `[line 5 again]` (the same case, or the parent repeating), `[helper name: 12 (called by 9)]`,
 `[line 14]` or `[GOAL g3]` (`decidedBy` in the JSON); a node lists the last-turn events its cases ask about that held.
-Then the goals, planned steers and unplanned steers apart (the report's two lists: state, party, the AI's odds there, the `--try` options of the `--goals N` likeliest (default 3), and a case line
+Then the goals, planned steers and unplanned steers apart (the report's two lists: state, party, the AI's odds there, and a case line
 to paste), the likeliest concrete path to each top death (replayed with real dice, turn by turn, with the events that made it), and the cases.
 A `!!` line on a node = probability the checker's bookkeeping lost there (a checker bug; `lost` in the JSON).
 `tool/checker/tree_schema.js tree.json` checks a JSON tree against the schema and its invariants. Singles `.line` plans with the AI model only

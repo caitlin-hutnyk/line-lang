@@ -80,7 +80,7 @@ suite('Line extension', function () {
     // AI picks per case only appear in sampled reports (doubles, --try), so no AI lens is expected for this singles plan
     const onElse = lenses.filter(lens => lens.range.start.line === elseLine).map(lens => lens.command.title);
     assert.ok(onElse.some(title => /steer .* of fights/.test(title)), 'else steer lens');
-    assert.ok(onElse.some(title => /fill the biggest gap/.test(title)), 'fill lens');
+    assert.ok(!lenses.some(lens => /fill the biggest gap/.test(lens.command.title)), 'no fill lens: Fill is gone');
   });
 
   test('the infoview shows the numbers for the case under the cursor', async () => {
@@ -208,23 +208,5 @@ suite('Line extension', function () {
     assert.equal(chewtle.additionalTextEdits[0].newText, 'party: Masquerain@Oran Berry, Paras, Roselia, Chewtle');
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
     await vscode.window.showTextDocument(document);
-  });
-
-  test('fill: the picked option is inserted above else steer', async () => {
-    const before = document.getText();
-    const result = await vscode.commands.executeCommand('line.fill', { uri: document.uri, index: 0, pick: 'switch Togedemaru' });
-    assert.ok(result, 'fill inserted a case');
-    const elseLine = lineIndexStartingWith(document, 'else steer');
-    assert.equal(document.lineAt(elseLine - 1).text, 'Masquerain 1-42 vs Lopunny full -> switch Togedemaru');
-    assert.equal(result.line, elseLine - 1);
-    assert.equal(document.lineCount, before.split('\n').length + 1);
-
-    await waitFor(() => {
-      const state = api.service.state(document.uri.toString());
-      return state && state.version === document.version && state.report.cases.some(row => row.text === 'Masquerain 1-42 vs Lopunny full -> switch Togedemaru');
-    }, { label: 'the checker to pick up the new case' });
-    const state = api.service.state(document.uri.toString());
-    assert.equal(state.report.planErrors.length, 0, 'the inserted case is valid syntax');
-    await revertEditor(document);
   });
 });

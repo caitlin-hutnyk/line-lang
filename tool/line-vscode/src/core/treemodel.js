@@ -91,14 +91,10 @@ const goalToSteer = (goal, lineOf, routes = [], lines = []) => {
     // how the fight gets here (up to three routes), and the bench mons that are hurt; the whole party is not listed
     routes,
     bench: goal.bench,
-    ignoredTags: [],
-    // a reason means a case already matches this situation (or leaves it open on purpose): a new case below it would never act
     // a send-in: the plan needs a `send` case here, and this is the line to start from
     needsSend,
     sendLine: needsSend ? sendLineOf(goal.meName, goal.foeName, goal.meFainted) : null,
-    canFill: Boolean(goal.stub) && !goal.reason && !goal.planned,
     stub: goal.stub,
-    options: goal.options,
     ai: goal.ai,
     aiByHp: goal.aiByHp || null,
     overBar: goal.overBar,
@@ -351,8 +347,7 @@ const percentOfFights = value => tree.formatPercent(value);
  *   - cases[].next: where each case's branches lead (what the code lens says); only when the tree checked the same text, because the cases
  *     are told apart by their line in it
  *   - steer[]: for every open situation, how you get there: the routes of the tree's goals for the same spot (the very goal when the report
- *     has its id or says the situation in the same words, else the goals the sampled engine's row covers) and the AI's picks there,
- *     and for the exact ones the ready-made Fill options
+ *     has its id or says the situation in the same words, else the goals the sampled engine's row covers) and the AI's picks there
  *   - deaths: the replay of the likeliest deaths, under the cause of the report that has the same words
  *   - fightTree: the branch tree from the first turn; what it leaves out is "not followed by the tree"
  * @param {object} model  the model of the text report (mutated: it is local to buildViewModel)
@@ -397,7 +392,6 @@ const applyTreeExtras = (model, source, context) => {
       item.routes = goal.routes;
       item.ai = goal.ai;
       item.aiByHp = goal.aiByHp;
-      item.options = goal.options;
       item.stub = goal.stub;
       item.id = goal.id;
       continue;

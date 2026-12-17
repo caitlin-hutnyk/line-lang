@@ -45,7 +45,7 @@ TRUSTED (not checked): 0.02% of fights die inside trust blocks, by your own risk
 ```
 - The trusted death is in the death list as `trust kingdra_grind: trusted death (risk 0.1%)`.
 - `--tree`: the call is an ordinary step; its children are the trusted death and one branch per HP point.
-- Editor: highlighting for `trust` blocks and calls; Fill puts new cases above trust blocks. (No badge yet.)
+- Editor: highlighting for `trust` blocks and calls. (No badge yet.)
 
 ## Card
 The block prints as one step:

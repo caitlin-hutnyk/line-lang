@@ -1,7 +1,7 @@
 {
   "name": "line-vscode",
   "displayName": "Line (Run & Bun)",
-  "description": "Language support and a live infoview for Run & Bun .line battle plans: syntax, completion, checker diagnostics, per-case numbers, and one-click fill for uncovered situations.",
+  "description": "Language support and a live infoview for Run & Bun .line battle plans: syntax, completion, checker diagnostics, and per-case numbers.",
   "version": "0.2.38",
   "publisher": "rnb",
   "private": true,
@@ -67,11 +67,6 @@
         "category": "Line"
       },
       {
-        "command": "line.fill",
-        "title": "Fill an Uncovered Situation",
-        "category": "Line"
-      },
-      {
         "command": "line.showOutput",
         "title": "Show Checker Log",
         "category": "Line"
@@ -107,10 +102,6 @@
         },
         {
           "command": "line.checkFinal",
-          "when": "editorLangId == line"
-        },
-        {
-          "command": "line.fill",
           "when": "editorLangId == line"
         }
       ],
@@ -180,14 +171,7 @@
             "Never build the branch tree: the report only."
           ],
           "default": "auto",
-          "markdownDescription": "The numbers in the panel are always the CLI's own report (`prove <file>`: exact for about half a minute, then sampled fights). `auto`: after a save (not while typing) the checker's branch tree (`prove --tree --json`) follows it by itself, however long it takes (minutes for a plan with long fights), and adds the fight tree, how you get to each open situation and ready-made fill options. `off`: the report only. (`always`, a value of 0.2.16, means `auto` now.)"
-        },
-        "line.check.goals": {
-          "type": "number",
-          "default": 3,
-          "minimum": 0,
-          "maximum": 20,
-          "markdownDescription": "How many uncovered situations the checker works the move options out for (`--goals N`) when the branch tree is built (after a save, and on Check Now)."
+          "markdownDescription": "The numbers in the panel are always the CLI's own report (`prove <file>`: exact for about half a minute, then sampled fights). `auto`: after a save (not while typing) the checker's branch tree (`prove --tree --json`) follows it by itself, however long it takes (minutes for a plan with long fights), and adds the fight tree and how you get to each open situation. `off`: the report only. (`always`, a value of 0.2.16, means `auto` now.)"
         },
         "line.coverage.severity": {
           "type": "string",

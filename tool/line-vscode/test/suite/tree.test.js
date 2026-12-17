@@ -40,7 +40,6 @@ suite('Line extension: branch tree mode', function () {
     const script = `#!/bin/sh
 case " $* " in
   *" --tree "*) tr -d '\\n' < "${path.join(fixtures, 'brawly_tree.json')}"; echo;;
-  *" --try "*) cat "${path.join(fixtures, 'brawly_try.txt')}";;
   *) cat "${path.join(fixtures, 'brawly_prove.txt')}";;
 esac
 `;
@@ -108,23 +107,5 @@ esac
     assert.equal(opened.branches[0].edges[0].next.edges.length, 3);
     api.infoview.toggleNode('k2');
     assert.equal(api.infoview.buildModel().branches[0].edges[0].next.expanded, false);
-  });
-
-  test('fill with an option the checker already worked out needs no second run', async () => {
-    const result = await vscode.commands.executeCommand('line.fill', { uri: document.uri, index: 0, option: 1 });
-    const elseLine = lineStartingWith(document, 'else steer');
-    assert.equal(result.text, 'Masquerain 1-42 vs Lopunny -> switch Togedemaru');
-    assert.equal(document.lineAt(elseLine - 1).text, 'Masquerain 1-42 vs Lopunny -> switch Togedemaru');
-    await vscode.window.showTextDocument(document);
-    await vscode.commands.executeCommand('workbench.action.files.revert');
-    await waitFor(() => !document.isDirty, { label: 'revert' });
-  });
-
-  test('fill on a goal without ready-made options asks the checker with --try', async () => {
-    const result = await vscode.commands.executeCommand('line.fill', { uri: document.uri, index: 1, pick: 'switch Paras' });
-    assert.equal(result.text, 'Masquerain fainted vs Kubfu 2-42 -> switch Paras');
-    await vscode.window.showTextDocument(document);
-    await vscode.commands.executeCommand('workbench.action.files.revert');
-    await waitFor(() => !document.isDirty, { label: 'revert' });
   });
 });

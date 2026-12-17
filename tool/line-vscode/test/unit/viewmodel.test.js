@@ -27,7 +27,6 @@ test('view model: current lines, cursor case, summary, steer, deaths', () => {
   assert.equal(model.cases[2].current, true);
   assert.equal(model.summary.unplannedDeath, '3.4%');
   assert.equal(model.steer.length, 5);
-  assert.equal(model.steer[0].canFill, true);
   assert.equal(model.steer[0].turn, 'turn 3-5');
   assert.equal(model.deaths[0].mon, 'Masquerain');
   // nothing in this report steers on purpose: all of its steer is unplanned
@@ -89,7 +88,7 @@ const treeState = (text = planText, version = 3) => ({
   good: { version, text, mode: 'tree', report: parseReport(''), tree: treeFixture, finishedAt: 1, seconds: 3.2, args: [] }
 });
 
-test('tree view model: cases, summary, goals with ready-made options, deaths linked to traces', () => {
+test('tree view model: cases, summary, goals, deaths linked to traces', () => {
   const lines = splitLines(planText);
   const model = buildViewModel({ fileName: 'brawly.line', lines, documentVersion: 3, state: treeState(), cursorLine: 12 });
   assert.equal(model.mode, 'tree');
@@ -112,10 +111,8 @@ test('tree view model: cases, summary, goals with ready-made options, deaths lin
   assert.equal(model.steer.length, 3);
   assert.equal(model.steer[0].situation, 'Masquerain 1-42 vs Lopunny full');
   assert.equal(model.steer[0].stub, 'Masquerain 1-42 vs Lopunny -> ');
-  assert.equal(model.steer[0].options.length, 4);
   assert.equal(model.steer[0].parentLine, 12);
   assert.equal(model.steer[0].overBar, true);
-  assert.equal(model.steer[1].options, null);
   assert.deepEqual(model.deaths.map(entry => [entry.mon, entry.share]), [['Masquerain', '5.0%'], ['Buizel', '1.0%']]);
   assert.equal(model.causes[1].trace, 1);
   assert.equal(model.traces[1].steps[4].line, 15);

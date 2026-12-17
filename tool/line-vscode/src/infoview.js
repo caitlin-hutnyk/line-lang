@@ -118,9 +118,6 @@ class Infoview {
       case 'reveal':
         await this.revealLine(message.line);
         break;
-      case 'fill':
-        await vscode.commands.executeCommand('line.fill', { uri: this.uri(), index: message.index, option: message.option });
-        break;
       case 'toggle':
         this.toggleNode(message.key);
         break;

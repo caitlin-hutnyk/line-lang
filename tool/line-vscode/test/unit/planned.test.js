@@ -16,7 +16,6 @@ const { parseReport, parseWarning, warningsFromTree } = require('../../src/core/
 const { parseTreeOutput, formatPercent } = require('../../src/core/tree');
 const { readPlanned, readSteerTotals, isSteerCase, plannedSteers } = require('../../src/core/planned');
 const { buildViewModel, splitLines } = require('../../src/core/viewmodel');
-const { insertionPoint } = require('../../src/core/fill');
 const { lastMainLine } = require('../../src/core/lines');
 const { completionContext, completionItems } = require('../../src/core/completion');
 const { makeVscode, installVscode, documentFor, serviceFor } = require('./vscode-stub');
@@ -97,7 +96,7 @@ test('model: all of the steer is planned when every goal steers by a line, and t
     assert.equal(model.summary.unplannedValue, 0, name);
     // the goals are planned, under their line
     assert.ok(model.steer.every(item => item.planned && item.planned.snapshotLine === 24 && item.planned.line === 23), name);
-    assert.ok(model.steer.every(item => item.canFill === false && item.error === null && item.blocked === null), name);
+    assert.ok(model.steer.every(item => item.error === null && item.blocked === null), name);
     assert.equal(model.plannedSteers.length, 1, name);
     const [entry] = model.plannedSteers;
     assert.deepEqual([entry.line, entry.snapshotLine, entry.text, entry.items], [23, 24, 'Togedemaru vs Combusken if not first turn', [0, 1]], name);
@@ -182,7 +181,6 @@ test('model: a text report with `steer by line N` rows plans them, under that li
   // the third goal is still a case that cannot act, told from the reason alone
   assert.equal(model.steer[2].blocked.why, 'Paras is already in');
   assert.equal(model.steer[0].blocked, null);
-  assert.equal(model.steer[0].canFill, false);
 });
 
 /* ---------- the editor: lenses, squiggles, the quick fix ---------- */
@@ -226,7 +224,6 @@ test('code lens: the first line has the totals, planned and unplanned apart, and
     const top = lenses.filter(first).map(lens => lens.command.title);
     assert.match(top[0], /^\$\(beaker\) unplanned death [\d.<>%]+ · win 0%[^·]* · planned steer 12\.6% · unplanned steer 0%$/);
     assert.ok(!top.join(' ').includes('else steer'));
-    assert.ok(!top.some(title => title.includes('fill the biggest gap')), 'nothing unplanned to fill');
 
     // no planned steer: no planned total; the unplanned one says how many open situations
     const blocked = new LineCodeLenses(serviceFor(stateFor(blockedTree()))).provideCodeLenses(documentFor(blockedPlan));
@@ -372,17 +369,7 @@ test('the else-steer warning in the text report is the same warning', () => {
   assert.equal(parseWarning('line 5: else is fine here').kind, 'other');
 });
 
-/* ---------- fill and the lines of the plan without an else steer ---------- */
-
-test('fill: the new case goes after the last case of the main line, above the helpers', () => {
-  // no else steer, no helpers: the end of the file, as before
-  assert.deepEqual(insertionPoint(['trainer: x', 'A vs B -> Gust']), { line: 1, character: 14, prefix: '\n', suffix: '\n' });
-  // helpers come after the main line: the new case goes above the first one
-  const withHelpers = ['trainer: x', 'A vs B -> h_x', '', '# the helper', 'def h_x:', '  A vs B -> Gust'];
-  assert.deepEqual(insertionPoint(withHelpers), { line: 1, character: 13, prefix: '\n', suffix: '' });
-  // nothing but a helper
-  assert.deepEqual(insertionPoint(['def h_x:', '  A vs B -> Gust']), { line: 0, character: 0, prefix: '', suffix: '\n' });
-});
+/* ---------- the lines of the plan without an else steer ---------- */
 
 test('lastMainLine: the last line with content before the first def, or the end', () => {
   assert.equal(lastMainLine(['trainer: x', 'A vs B -> Gust', '', '# done']), 1);
@@ -542,7 +529,6 @@ test('real text report: the model has the lines, the case that fits and the move
   const [first, second] = model.steer;
   assert.deepEqual(first.blocked, { line: 16, snapshotLine: 17, why: 'Paras is already in', fits: { line: 18, snapshotLine: 19, canMove: true, moveFirst: 17 }, fromChecker: true });
   assert.deepEqual([second.blocked.why, second.blocked.fits.line, second.blocked.fits.canMove], ['Paras has fainted', 20, true]);
-  assert.equal(first.canFill, false);
   assert.equal(first.planned, null);
   // the case that cannot act, and the cases that fit what it caught
   assert.equal(model.blockedCases.length, 1);
@@ -591,7 +577,7 @@ test('real sampled text report: the model lists the planned steer under its line
   assert.deepEqual([model.summary.unplannedNoDeath, model.summary.afterDeath, model.summary.unplannedDeath, model.summary.deathError], ['79.4%', '7.5%', '7.5%', '0.67%']);
   assert.equal(model.sampled, true);
   assert.deepEqual(model.notes, [], 'the sampled note is said by the panel in its own words');
-  assert.ok(model.steer[0].planned && !model.steer[0].canFill && model.steer[0].blocked === null);
+  assert.ok(model.steer[0].planned && model.steer[0].blocked === null);
   // a case that cannot act and has a case below it that fits: but moving it above would hide the Fake Out case (same mons), so no button, and it says why
   assert.deepEqual(model.steer[1].blocked.fits, { line: 28, snapshotLine: 29, canMove: false, whyNot: 'line 27 is another case for the same mons: it would stop running' });
   assert.equal(model.steer[2].blocked.fits, null);

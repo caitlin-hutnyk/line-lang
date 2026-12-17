@@ -19,7 +19,6 @@ Edit a `.line` battle plan and see, next to it, what the checker says and what i
   - deaths by mon, and the likeliest causes, each with **how it happens**: a key line built from the checker's own replay (the dice that did it, what the mon took and landed: `frozen at step 5 by Poliwhirl's Ice Beam as it switched in, still frozen steps 6-7 · took Ice Beam 6, Superpower 50, Superpower 14 (healed 10), landed nothing`) and the replay itself, one step per line with the plan line that decided it as a link. The replays of the two likeliest deaths start open; your choice is remembered. A death the checker could not replay with concrete dice says so
   - the **fight tree** from the first turn (it appears when the branch tree is there, see below; what it leaves out of its numbers is *not followed by the tree*, a share of its own and never a total next to the report's). Each outcome row says what happened and how likely it is, what decided it besides plain hits (the AI's pick, a crit, a flinch, the send-in), where it leads, and **which line of the plan decides the next turn**: `next: if line 14: Masquerain vs Lopunny`, `repeats line 13`, `helper lopunny_entry, line 19 (called by line 10)`, `line 14: Togedemaru vs Combusken` (another case) or `steer on purpose, line 15` (`-> steer`). Click a line number to jump there; click the arrow on a row to open the next step, as deep as you like. A step where an event held shows it (`Lopunny came in`, `flinched`). A situation no case covers has an arrow too: it opens to show how you get there, the same routes as in the list.
   - a table of all cases (click a row to jump to it); `if` / `then` lines and a helper's cases are marked
-- **Fill.** On a goal (or the "fill the biggest gap" lens) it lists every legal move and switch with death and KO odds and where each leads, and inserts the one you pick as a new case at the end of the main line (above the helpers). Options the checker already worked out are used directly; for the rest it runs `prove --try "A vs X"`.
 - **Completion** for mons and moves (from the plan's `box:` file), foes (from the trainer data; one of several of a species with its level, `Luvdisc Lv80`), trainer names, held items, and the condition keywords. For v2: `if`, `then`, `then:`, `def` and `any` at the start of a line, the event words after `if` (`flinched`, `me crit`, `<mon> ate`, `<mon> came in`, ...), `<move> ready` for Protect-like moves, and the items after `ate`, and after `->` the helper names defined in the file and `steer`.
 
 - **Auto-add to the party**: type a box mon on your side that is not on the `party:` line yet and it goes on the end of that line, while the party has fewer than 6. Your side means left of `vs`, `switch X`, `send X`, `U-turn to X`, and the `start:`, `sacks:` and `save:` lines. Foes, conditions and move targets never add one, because a foe can share a species with a box mon. Only the lines you just edited count, so a mon you take off the party line by hand stays off. A name that ends at the cursor waits until you move on ("Grot" could still become "Grotle"). Editing the party line itself, undo and redo add nothing. Completion lists the box mons outside the party after the party's own (`box: adds it to the party`), and picking one adds it in the same edit. Setting `line.party.autoAdd`.
@@ -64,14 +63,13 @@ The extension is installed once and runs against whichever checkout holds the op
 | `line.check.onSave` | `true` | Check on save |
 | `line.check.args` | `[]` | Extra `prove` arguments on every run, e.g. `["--final"]` |
 | `line.check.tree` | `auto` | `auto`: the branch tree follows the report after a save, whatever the plan's size; `off`: the report only |
-| `line.check.goals` | `3` | How many open situations the checker works the options out for when it builds the tree |
 | `line.coverage.severity` | `warning` | How an unplanned steer is marked while fights still reach one: `error`, `warning`, `information`, `hint`, `off` |
 | `line.checkerRoot` | empty | Use this checkout instead of the file's |
 | `line.infoview.autoOpen` | `true` | Open the infoview when a `.line` file opens |
 | `line.codeLens.enabled` | `true` | Numbers above each case |
 | `line.party.autoAdd` | `true` | Add a box mon you type on your side to the `party:` line while it has fewer than 6, and its mega stone when you type `mega` |
 
-Commands (Cmd+Shift+P, "Line: ..."): Open Infoview, Check Now, Check Now (--final), Fill an Uncovered Situation, Show Checker Log.
+Commands (Cmd+Shift+P, "Line: ..."): Open Infoview, Check Now, Check Now (--final), Show Checker Log.
 
 ## Good to know
 

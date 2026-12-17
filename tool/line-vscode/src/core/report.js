@@ -598,74 +598,6 @@ const shadowedLines = warnings => new Map((warnings || []).filter(warning => war
 /** The warnings of a tree JSON (`warnings`, when the checker has them); unknown entries are skipped. */
 const warningsFromTree = tree => (tree && Array.isArray(tree.warnings) ? tree.warnings.map(warningFromJson).filter(Boolean) : []);
 
-/**
- * Parse the output of `prove <file> --try ["A vs X" [#n]]`.
- * @returns {{nothing: boolean, header: object|null, ai: object[], options: object[], footer: object|null, planErrors: object[], crashed: string|null, notes: string[]}}
- */
-const parseTry = text => {
-  const result = { nothing: false, header: null, ai: [], options: [], footer: null, planErrors: [], crashed: null, notes: [] };
-  const lines = String(text).replace(/\r/g, '').split('\n');
-  let current = null;
-
-  for (let index = 0; index < lines.length; index++) {
-    const row = lines[index];
-    if (!row.trim()) continue;
-    let match;
-    if ((match = /^PLAN ERROR (.*)$/.exec(row))) {
-      result.planErrors.push(parsePlanError(match[1]));
-    } else if (parseHardError(row)) {
-      result.planErrors.push(parseHardError(row));
-    } else if (/^ERROR\b/.test(row)) {
-      result.crashed = lines.slice(index).join('\n').trim();
-      break;
-    } else if (/^nothing uncovered there/.test(row)) {
-      result.nothing = true;
-    } else if (
-      (match = new RegExp(
-        String.raw`^(.+?)(?:  \[(.*)\])?, turn (\d+)(?: \(send in\))?: (${PERCENT}) of fights(?:   \[(?:version (\d+) of (\d+)|most likely of (\d+) versions)[^\]]*\])?\s*$`
-      ).exec(row))
-    ) {
-      const { tags } = parseSteerTags(match[2] || '');
-      result.header = {
-        situation: match[1],
-        sides: parseSituation(match[1]),
-        tags,
-        turn: Number(match[3]),
-        share: percentOrZero(match[4]),
-        version: match[5] ? Number(match[5]) : 1,
-        versions: Number(match[6] || match[7] || 1)
-      };
-    } else if ((match = /^\s+AI: (.*)$/.exec(row))) {
-      result.ai = match[1].split(', ').map(part => part.trim()).filter(Boolean);
-    } else if ((match = /^(\d+) options, (\d+) turns played, ([\d.]+) s\s*$/.exec(row))) {
-      result.footer = { options: Number(match[1]), turns: Number(match[2]), seconds: Number(match[3]) };
-    } else if ((match = /^\s{8}\s*(\S+%) -> (.*)$/.exec(row)) && current) {
-      current.next.push({ share: percentOrZero(match[1]), text: match[2].trim() });
-    } else if ((match = /^  (.+?)\s+death (.*?)\s+(?:foe )?KO\s*(.*?)\s*$/.exec(row))) {
-      current = { label: match[1].trim(), deaths: parseMonPercents(match[2]), kos: parseMonPercents(match[3]), next: [] };
-      result.options.push(current);
-    } else if (/^\s*\d+(\.\d+)? s\s*$/.test(row)) {
-      result.footer = result.footer || { options: result.options.length, turns: 0, seconds: Number(row) };
-    } else {
-      result.notes.push(row.trim());
-    }
-  }
-  return result;
-};
-
-/** "Paras 23.4%, Masquerain 5%" or "0" or "-" -> [{mon, share}] */
-const parseMonPercents = text => {
-  const trimmed = String(text).trim();
-  if (!trimmed || trimmed === '0' || trimmed === '-') return [];
-  return trimmed
-    .split(', ')
-    .map(part => {
-      const match = /^(.+) ([<>]?\d+(?:\.\d+)?%)$/.exec(part.trim());
-      return match ? { mon: match[1], share: percentOrZero(match[2]) } : null;
-    })
-    .filter(Boolean);
-};
-
 /** The first line of a sampled report ("(too many branches to enumerate: sampled fights instead; --prove insists)"). */
 const isSampledNote = text => SAMPLED_ROW.test(String(text).trim());
 
@@ -674,7 +606,6 @@ module.exports = {
   isSampledNote,
   parseReport,
   emptyReport,
-  parseTry,
   parsePlanError,
   parseSituation,
   parseSteerBody,

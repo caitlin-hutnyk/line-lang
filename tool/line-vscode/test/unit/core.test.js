@@ -9,7 +9,6 @@ const { normalizeLine, locateCases, partyNamesFromLines } = require('../../src/c
 const { locateProblems } = require('../../src/core/problems');
 const { parseBox } = require('../../src/core/box');
 const { parseTrainer, parseFind } = require('../../src/core/trainer');
-const { buildCase, tagsToConditions, tryQuery, insertionPoint } = require('../../src/core/fill');
 const { findRoot } = require('../../src/core/root');
 
 const fixture = name => fs.readFileSync(path.join(__dirname, '..', 'fixtures', name), 'utf8');
@@ -145,44 +144,6 @@ test('rnb trainer and rnb find output', () => {
   assert.deepEqual(found[1].mons, ['Tapu Fini', 'Hawlucha']);
 });
 
-test('fill: tags become conditions, names become me/foe', () => {
-  const sides = { mon: 'Buizel', foe: 'Combusken' };
-  assert.deepEqual(tagsToConditions(['send', 'foe spe +4'], sides), { conditions: ['foe spe +4'], ignored: [] });
-  assert.deepEqual(tagsToConditions(['web', 'rocks', 'Combusken par', 'Combusken spe +4', 'Buizel atk -1'], sides).conditions, [
-    'web',
-    'rocks',
-    'Combusken par',
-    'foe spe +4',
-    'me atk -1'
-  ]);
-  assert.deepEqual(tagsToConditions(['spikes 2', 'toxic spikes'], sides).conditions, ['spikes 2', 'toxic spikes']);
-  // doubles: a mon that is not the first on its side keeps its name
-  const doubles = tagsToConditions(['Golisopod atk +1', 'Luvdisc Lv80 spe -1'], sides);
-  assert.deepEqual(doubles, { conditions: ['Golisopod atk +1', 'Luvdisc Lv80 spe -1'], ignored: [] });
-});
-
-test('fill: a steer item plus an option makes a case', () => {
-  const report = parseReport(fixture('brawly_prove.txt'));
-  const top = report.steer[0];
-  assert.equal(buildCase(top, 'switch Togedemaru').text, 'Masquerain 1-42 vs Lopunny full -> switch Togedemaru');
-  const sent = report.steer[2];
-  assert.equal(buildCase(sent, 'send Lopunny').text, 'Buizel fainted vs Combusken 1-25 if foe spe +4 -> send Lopunny');
-  assert.equal(tryQuery(top.sides), 'Masquerain vs Lopunny');
-
-  const doubles = parseReport(fixture('dez_prove.txt')).steer[0];
-  assert.equal(tryQuery(doubles.sides), 'Medicham + Conkeldurr vs Perrserker + Raticate-Alola');
-});
-
-test('fill: the new case goes after the last line of the plan (no else steer: the language has none)', () => {
-  // (the saved plan still has an old `else steer` as its last line: it is just the last line)
-  const lines = fs.readFileSync(brawlyPath, 'utf8').split('\n').filter(line => !line.startsWith('else steer'));
-  const point = insertionPoint(lines);
-  assert.equal(lines[point.line], '');
-  assert.equal(point.character, 0);
-  assert.deepEqual(insertionPoint(['trainer: x']), { line: 0, character: 10, prefix: '\n', suffix: '\n' });
-  assert.deepEqual(insertionPoint(['trainer: x', '']), { line: 1, character: 0, prefix: '', suffix: '\n' });
-});
-
 test('block lines inherit the mon of the matchup they hang from', () => {
   const { inheritedOurNames } = require('../../src/core/lines');
   const lines = [
@@ -213,17 +174,6 @@ test('completion: actions on a block line use the inherited mon', () => {
   assert.equal(context.kind, 'action');
   const labels = completionItems(context, data).map(item => item.label);
   assert.ok(labels.includes('Fake Out') && labels.includes('Spark'));
-});
-
-test('fill: a goal stub plus an action, with or without the send verb already in the stub', () => {
-  const plain = { situation: 'x', stub: 'Masquerain 1-42 vs Lopunny -> ', tags: [], sides: null };
-  assert.equal(buildCase(plain, 'switch Paras').text, 'Masquerain 1-42 vs Lopunny -> switch Paras');
-  assert.equal(buildCase(plain, 'Gust').text, 'Masquerain 1-42 vs Lopunny -> Gust');
-  const forced = { situation: 'x', stub: 'Masquerain fainted vs Kubfu 2-42 -> send ', tags: [], sides: null };
-  assert.equal(buildCase(forced, 'send Paras').text, 'Masquerain fainted vs Kubfu 2-42 -> send Paras');
-  assert.equal(buildCase(forced, 'Paras').text, 'Masquerain fainted vs Kubfu 2-42 -> send Paras');
-  const noSpace = { situation: 'x', stub: 'A vs B ->', tags: [], sides: null };
-  assert.equal(buildCase(noSpace, 'Gust').text, 'A vs B -> Gust');
 });
 
 test('checkerCommand and the dex lookup (rnbCommand) run the scripts on the checkout\'s own Node, the way the sh launchers do (Windows cannot start those)', () => {

@@ -372,7 +372,7 @@ test('language configuration: a helper name is one word, and Enter after a def o
   assert.equal(indents('Masquerain vs Kubfu -> Gust'), false);
 });
 
-test('goal rows: a deliberate steer knows its line, and a goal a case already matches cannot be filled', () => {
+test('goal rows: a deliberate steer knows its line', () => {
   const lines = splitLines(rich.planText);
   const model = modelFor(rich, lines);
   const deliberate = model.steer.filter(item => item.deliberate);
@@ -380,13 +380,11 @@ test('goal rows: a deliberate steer knows its line, and a goal a case already ma
   for (const item of deliberate) {
     assert.equal(item.steerLine, 14);
     assert.equal(item.error, null, 'shown as a link, not as the checker\'s words');
-    assert.equal(item.canFill, false);
   }
   const open = model.steer.filter(item => !item.deliberate);
   assert.ok(open.length >= 3);
   for (const item of open) {
     assert.equal(item.steerLine, null);
-    assert.equal(item.canFill, true);
   }
 
   const shifted = modelFor(rich, ['# one', '# two', ...lines]);

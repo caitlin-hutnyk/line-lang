@@ -160,7 +160,7 @@ test('model: the cases are on the checker\'s own lines, an if line too (its word
 
 /* ---------- the report and the branch tree together ---------- */
 
-test('model with the tree: the numbers are the report\'s, the tree adds routes, options, replays, the fight tree and what it leaves out', () => {
+test('model with the tree: the numbers are the report\'s, the tree adds routes, replays, the fight tree and what it leaves out', () => {
   const state = stateOf({ planText: pairPlan, reportText: read('brawly_pair_prove.txt'), tree: pairTree(), treeStatus: 'done' });
   const tree = state.tree;
   const model = modelOf(state, pairPlan, { cursorLine: 6, expanded: new Set(tree.nodes.map(node => node.key)) });
@@ -168,12 +168,10 @@ test('model with the tree: the numbers are the report\'s, the tree adds routes, 
   assert.deepEqual([model.summary.unplannedDeath, model.summary.win, model.summary.planned, model.summary.unplanned, model.summary.tooRare], ['1.1%', '0%', '93.7%', '0.65%', '5.6%']);
   assert.deepEqual([model.tree.status, model.tree.present, model.tree.seconds, model.tree.cut.text], ['done', true, '3.2', '5.6%']);
 
-  // the open situations of the report, matched with the tree's goals by their ids (the exact report prints them): routes, options, the AI
+  // the open situations of the report, matched with the tree's goals by their ids (the exact report prints them): routes, the AI
   assert.deepEqual(model.steer.map(item => item.id), ['g1', 'g2', 'g3', 'g4', 'g5']);
   assert.ok(model.steer.every(item => item.routes.length > 0));
   assert.equal(model.steer[0].paste, 'Masquerain 1-42 vs Lopunny full -> ');
-  assert.equal(model.steer[0].options.length, 9);
-  assert.equal(model.steer[3].options, null, 'the tree worked out the options of the three biggest goals only');
   assert.deepEqual(model.steer.map(item => item.shareValue.toFixed(3)), ['0.792', '0.099', '0.029', '0.017', '0.007']);
 
   // the replay of a death, under the cause of the report that has the same words
@@ -200,7 +198,7 @@ test('model with the tree: an open situation the tree does not have keeps its ro
   tree.goals = tree.goals.filter(goal => goal.id !== 'g2');
   const model = modelOf(stateOf({ planText: pairPlan, reportText: read('brawly_pair_prove.txt'), tree, treeStatus: 'done' }), pairPlan);
   const second = model.steer.find(item => item.situation === 'Grotle 12-37 vs Lopunny full');
-  assert.deepEqual([second.routes, second.options, second.paste], [[], null, 'Grotle 12-37 vs Lopunny full -> ']);
+  assert.deepEqual([second.routes, second.paste], [[], 'Grotle 12-37 vs Lopunny full -> ']);
   assert.ok(model.steer.find(item => item.situation === 'Masquerain 1-42 vs Lopunny full').routes.length > 0);
 });
 
@@ -256,9 +254,6 @@ test('real plan (a4_roxanne, sampled report, exhaustive tree that follows 7% of 
   assert.deepEqual(model.steer[2].routeCoverage, { seen: '1.8%', counts: '4.4%' });
   assert.equal(model.steer[3].routeCoverage, undefined, 'the exact one needs no note');
   assert.deepEqual(model.steer.map(item => item.tagChips), [['Carracosta +1 all stats'], ['Lunatone +1 all stats'], ['Carracosta +1 all stats'], ['Solrock atk -2']]);
-  // the exact one has everything the tree knows about it; the others only the ways in (the tree\'s options are for its own HP)
-  assert.ok(model.steer[3].options === null || model.steer[3].options.length > 0);
-  assert.equal(model.steer[0].options, null);
   assert.deepEqual(model.steer.map(item => item.routes[0].turns.length), [18, 16, 16, 6]);
   assert.deepEqual(model.steer.map(item => item.routes[0].shareText), ['26%', '92%', '48%', '100%']);
   assert.equal(model.tree.cut.text, '93.1%');

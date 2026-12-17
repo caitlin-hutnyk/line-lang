@@ -3,7 +3,7 @@
 /*
  * Line is case-insensitive everywhere: keywords (`vs`, `if`, `then`, `switch`, `to`, `mega`, `first turn`, `left`, `and`, the header names, `def`, ...) and
  * names (mons, moves, items, trainer, helpers) match in any case, and names keep the case they are written in. Everything that reads the text of a plan
- * does the same: the colours, completion, the helpers over the lines, the move action, Fill's insertion point and the quick fix.
+ * does the same: the colours, completion, the helpers over the lines, the move action and the quick fix.
  */
 
 const test = require('node:test');
@@ -31,7 +31,6 @@ const {
   boxPathFromLines
 } = require('../../src/core/lines');
 const { moveCaseAbove, matchupOf, kindOf } = require('../../src/core/move');
-const { insertionPoint } = require('../../src/core/fill');
 const { completionContext, completionItems } = require('../../src/core/completion');
 const { isSteerCase } = require('../../src/core/planned');
 const { pivotOf } = require('../../src/core/tree');
@@ -264,7 +263,7 @@ test('completion: a mon and a move are recognised in any case', () => {
   assert.equal(kindOfContext('togedemaru vs hitmontop if GUST '), 'condition');
 });
 
-/* ---------- the move action, Fill and the quick fix ---------- */
+/* ---------- the move action and the quick fix ---------- */
 
 test('move: lines in capitals are cases, and the cases in between that it would hide are found in any case', () => {
   assert.equal(kindOf('Masquerain VS Kubfu IF flinched -> Gust'), 'case');
@@ -281,11 +280,6 @@ test('move: lines in capitals are cases, and the cases in between that it would 
   assert.deepEqual(result.lines, [plan[1], plan[2], plan[0]]);
   // and a case that would hide the one it goes above
   assert.match(moveCaseAbove(['A VS B Full -> x', 'a vs b -> y'], 1, 0).reason, /another case for the same mons/);
-});
-
-test('fill: the new case goes above the first DEF block, in any case', () => {
-  assert.deepEqual(insertionPoint(['trainer: x', 'A vs B -> h_x', '', 'DEF h_x:', '  A vs B -> Gust']), { line: 1, character: 13, prefix: '\n', suffix: '' });
-  assert.deepEqual(insertionPoint(['Def h_x:', '  A vs B -> Gust']), { line: 0, character: 0, prefix: '', suffix: '\n' });
 });
 
 test('quick fix: Delete this line is offered on an ELSE STEER line, in any case', () => {

@@ -202,13 +202,6 @@ module.exports = async function tree(x, print, opt) {
       for (const e of list) { const b = bands[bands.length - 1]; if (b && b.key === e.key) { b.hp[1] = e.h; b.n++; e.ai.forEach(z => b.A.set(z.move, (b.A.get(z.move) || 0) + z.p)); } else bands.push({key: e.key, hp: [e.h, e.h], n: 1, A: new Map(e.ai.map(z => [z.move, z.p]))}); }
       bands.forEach((b, k) => { b.hp = [k ? b.hp[0] : g.box[g.d.me][0], k < bands.length - 1 ? bands[k + 1].hp[0] - 1 : g.box[g.d.me][1]]; });   // probes are every few HP: a band runs up to the next one
       if (bands.length > 1) g.aiByHp = bands.map(b => ({hp: b.hp, ai: [...b.A].map(([move, p]) => ({move, p: p / b.n})).sort((p, q) => q.p - p.p)})); } }
-  // --try options for the likeliest goals: one step ahead from the goal's likeliest version (step + situation)
-  const nTry = opt.goals === undefined || isNaN(opt.goals) ? 3 : opt.goals;
-  for (const g of goals.slice(0, nTry)) { g.try = null; if (MODE !== 'model') continue; const V = new Map(); for (const f of g.fs) { const k = f.node + x.sitOf(f.cs.d); if (!V.has(k)) V.set(k, {t: f.node, d: f.cs.d, p: 0, fs: []}); const v = V.get(k); v.p += f.cs.p; v.fs.push(f); }
-    const v = [...V.values()].sort((a, b) => b.p - a.p)[0]; let rows = null; try { rows = await x.tryAt(v, v.d); } catch (err) { rows = null; } if (!rows) continue;
-    const hullK = (fs, i) => { let lo = 1e9, hi = -1; for (const f of fs) for (const q of f.cs.parts || []) { lo = Math.min(lo, q.h[i]); hi = Math.max(hi, q.h[i]); } return hi < 0 ? [0, 0] : [lo, hi]; };
-    g.tryAt = {step: v.t, p: v.p}; g.try = rows.sort((a, b) => a.risk - b.risk || b.ko - a.ko).map(o => ({action: o.a.kind === 'move' ? moveName(x.line._p1[v.d.me].moves.find(m => x.LID(m) === o.a.move) || o.a.move) : o.a.kind + ' ' + o.a.to, risk: o.risk, deaths: o.dead, ko: o.ko,
-      next: o.next.slice(0, 3).map(m => { const i = NAMES.indexOf(m.k.me), j = N1 + NAMES.slice(N1).indexOf(m.k.foe); return {p: m.p / v.p, text: `${m.k.me} ${rg(hullK(m.fs, i), i)} vs ${m.k.foe} ${rg(hullK(m.fs, j), j)}`, forced: !!(m.kd && m.kd.forced)}; })})); }
 
   // ---------- traces: for each top death cause, its likeliest path through the tree, replayed with concrete dice ----------
   // the causes 4 at a time (-v: up to 99), each on the worker pool through x.replayMany
@@ -263,7 +256,7 @@ module.exports = async function tree(x, print, opt) {
       helpers: Object.values(PLAN.defs || {}).map(h => ({name: h.name, line: h.line, cases: (PLAN.cases || []).filter(c => c.then === h.line && c.helper).map(c => c.line)})),
       edges: edges.map(e => ({id: e.id, from: e.from.id, to: e.to ? e.to.id : null, end: e.end, decidedBy: e.to ? decided(e.to, e.from) : null, p: e.p, share: e.p / e.from.p, text: e.text, first: e.first, hits: e.hits, events: e.events, paths: e.paths.map(w => ({p: w.p, events: w.events})), after: e.after, deaths: e.deaths.map(({p, ...d}) => d), sends: e.sends})),
       goals: goals.map(g => ({id: g.id, p: g.p, error: g.p >= BAR, nodes: g.nodes.map(n => n.id), steps: g.t, me: {mon: g.d.me, name: nm(g.d.me), hp: g.box[g.d.me], status: g.n0.mons[g.d.me].status}, foe: {mon: g.d.foe, name: nm(g.d.foe), hp: g.box[g.d.foe], status: g.n0.mons[g.d.foe].status},
-        mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub, try: g.try === undefined ? null : g.try})),
+        mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub})),
       traces: traces.map(t => ({cause: t.cause, p: t.p, mon: t.mon, summary: t.summary, events: t.key, concrete: t.concrete, steps: t.steps}))};
     print(JSON.stringify(J)); return; }
 
@@ -297,10 +290,9 @@ module.exports = async function tree(x, print, opt) {
     if (n.lost > 0.01 * n.p && n.lost > 1e-5) P(`         !! ${pcs(n.lost / n.p)} of this node's fights reach no next state: the checker lost them (a checker bug; its odds here are not trustworthy)`); }
   const goalText = g => { const d = g.d;
       P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.st ? '  [' + g.st + ']' : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
-      if (g.p > 0.2 * steer || opt.v || g.try) P('       party: ' + NAMES.slice(0, N1).map((z, i) => z + ' ' + rgCase(g.box[i], i)).join(', '));
+      if (g.p > 0.2 * steer || opt.v) P('       party: ' + NAMES.slice(0, N1).map((z, i) => z + ' ' + rgCase(g.box[i], i)).join(', '));
       if (g.blocked) P(`       why: ${LIN.blockedText(PLAN, g.blocked)}`); else if (g.reason && !g.planned) P(`       why: ${g.reason}`);
       if (g.ai && g.ai.length) P('       AI there: ' + g.ai.map(a => `${a.move} ${pc(a.p)}`).join(', '));
-      if (g.try) { P(`       options at step ${g.tryAt.step} (${pc(g.tryAt.p)} of fights), one step ahead:`); for (const o of g.try) { P(`         ${o.action.padEnd(20)} death ${(Object.entries(o.deaths).map(([k, v]) => k + ' ' + pc(v)).join(', ') || '0').padEnd(20)} ${g.forced ? '' : 'foe KO ' + pc(o.ko).padStart(6)}`); for (const m of o.next) P(`             ${pcs(m.p)} -> ${m.text}${m.forced ? ' (send in)' : ''}`); } }
       P(`       paste: ${g.stub}`); };
   const section = (L, head) => { if (!L.length) return; P(head); for (const g of L.slice(0, opt.v ? 999 : 12)) goalText(g); if (L.length > 12 && !opt.v) P(`  and ${L.length - 12} more (-v)`); };
   section(PG, `\n=== planned steers: ${LIN.PLANNED_WHAT} (at ${pc(BAR)} of fights or more a card still needs a case there) ===`);

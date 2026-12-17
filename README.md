@@ -89,7 +89,7 @@ tool/checker/prove examples/youtube/smallant-wattson/wattson.line
 tool/checker/prove examples/youtube/smallant-wattson/wattson.line --try
 ```
 
-`--try` lists every legal click at the biggest open spot, with what each leads to (the editor's Fill). See [commands](docs/commands.md)
+`--try` lists every legal click at the biggest open spot, with what each leads to. See [commands](docs/commands.md)
 for the rest, including `card`, which turns a finished line into a card to play from.
 
 ## Examples

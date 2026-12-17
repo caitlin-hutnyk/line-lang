@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseReport, parseTry, parsePlanError, parsePercent } = require('../../src/core/report');
+const { parseReport, parsePlanError, parsePercent } = require('../../src/core/report');
 
 const fixture = name => fs.readFileSync(path.join(__dirname, '..', 'fixtures', name), 'utf8');
 
@@ -142,39 +142,6 @@ test('parsePlanError copes with prefixes and unknown text', () => {
   assert.equal(parsePlanError('sacks: Foo is not in the party').key, 'sacks');
   assert.equal(parsePlanError('something new happened').kind, 'other');
   assert.equal(parsePlanError('line 9: 2 mons but 1 action(s); write one per mon, separated by |').line, 9);
-});
-
-test('--try output: header, AI, options with next situations, footer', () => {
-  const result = parseTry(fixture('brawly_try.txt'));
-  assert.equal(result.nothing, false);
-  assert.equal(result.header.situation, 'Masquerain 1-40 vs Lopunny full');
-  assert.equal(result.header.turn, 3);
-  assert.equal(result.header.share.text, '92.9%');
-  assert.equal(result.header.version, 1);
-  assert.equal(result.header.versions, 3);
-  assert.deepEqual(result.ai, ['AI: retaliate 89%'].map(text => text.replace(/^AI: /, '')));
-  assert.equal(result.options.length, 9);
-  const quick = result.options[0];
-  assert.equal(quick.label, 'Quick Attack');
-  assert.deepEqual(quick.deaths, []);
-  assert.deepEqual(quick.kos, []);
-  assert.equal(quick.next.length, 1);
-  assert.equal(quick.next[0].text, 'Masquerain 36-40 vs Combusken full');
-  assert.equal(quick.next[0].share.text, '100.0%');
-  const paras = result.options.find(option => option.label === 'switch Paras');
-  assert.deepEqual(paras.deaths.map(entry => [entry.mon, entry.share.text]), [['Paras', '23.4%']]);
-  const last = result.options[result.options.length - 1];
-  assert.equal(last.label, 'switch Buizel');
-  assert.equal(last.next[0].text, 'Buizel fainted vs Lopunny full (send in)');
-  assert.equal(result.footer.options, 9);
-  assert.equal(result.footer.turns, 2627);
-});
-
-test('--try: nothing uncovered, and a plan error', () => {
-  assert.equal(parseTry('nothing uncovered there\n').nothing, true);
-  const broken = parseTry('PLAN ERROR line 3: X is not in the party\n');
-  assert.equal(broken.planErrors[0].token, 'X');
-  assert.equal(broken.options.length, 0);
 });
 
 test('a crash is reported, not thrown', () => {

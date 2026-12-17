@@ -1,9 +1,9 @@
 'use strict';
 
 /*
- * The AI's picks and the Fill options at an open spot where a mon has a status (user, 2026-12-10: "how come the AI next choice appears sometimes
+ * The AI's picks at an open spot where a mon has a status (user, 2026-12-10: "how come the AI next choice appears sometimes
  * but sometimes it doesn't?"). The report says "Torterra 19-38 vs Purugly full  [me psn]", the tree "Torterra 19-38 (psn) vs Purugly full".
- * angelina_psn_*: the checker's real report and `--tree --json --goals 3` of that plan (per-edge paths and per-node mons cut away).
+ * angelina_psn_*: the checker's real report and `--tree --json` of that plan (per-edge paths and per-node mons cut away).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,13 +29,11 @@ const modelOf = ({ reportText = read('angelina_psn_prove.txt'), change = () => {
 };
 
 for (const sameText of [true, false]) {
-  test(`a spot with a status has the AI's picks and its options (${sameText ? 'tree of this text' : 'tree of the text before'})`, () => {
+  test(`a spot with a status has the AI's picks (${sameText ? 'tree of this text' : 'tree of the text before'})`, () => {
     const [purugly, sendIn] = modelOf({ sameText }).steer;
     assert.equal(purugly.situation, 'Torterra 19-38 vs Purugly full');
     assert.deepEqual(purugly.ai, [{ move: 'Double-Edge', percent: 100 }]);
-    assert.equal(purugly.options.length, 8);
     assert.equal(purugly.routeCoverage, undefined, 'the very goal, not a lookalike');
-    assert.equal(sendIn.options.length, 4);
     assert.deepEqual(sendIn.ai, [], 'a send-in: the AI is not choosing');
   });
 }
@@ -57,5 +55,6 @@ test('a sampled row has the AI\'s picks too, weighted over the goals it covers',
 
 test('a healthy row never takes the picks of the statused spot with the same HP', () => {
   const healthy = read('angelina_psn_prove.txt').replace('g1  ERROR Torterra 19-38 vs Purugly full  [me psn]', 'ERROR Torterra 19-38 vs Purugly full');
-  assert.equal(modelOf({ reportText: healthy }).steer[0].options, null);
+  const row = modelOf({ reportText: healthy }).steer[0];
+  assert.ok(!row.id && row.routeCoverage, 'not the statused goal itself: only a lookalike, with its coverage note');
 });

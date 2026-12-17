@@ -22,7 +22,7 @@ test.after(() => {
  */
 const scriptFor = knowsTree => {
   const treeBranch = knowsTree
-    ? `else if (args.includes('--tree')) {
+    ? `if (args.includes('--tree')) {
   if (env.FAKE_TREE === 'tree') {
     sleep(env.FAKE_TREE_DELAY);
     process.stderr.write('(waiting: another checker run is going on this machine)\\n');
@@ -31,7 +31,7 @@ const scriptFor = knowsTree => {
   else if (env.FAKE_TREE === 'planerror') out('{"schema":"line-tree/1","error":"PLAN ERROR","errors":["line 13: Masquerian is not in the party"]}\\n');
   else text(args[0]);
 }
-`
+else `
     : '';
   return `'use strict';
 const fs = require('fs'), path = require('path');
@@ -56,8 +56,7 @@ const text = file => {
   if (env.FAKE_SAMPLED === '1') out('(too many branches to enumerate: sampled fights instead; --prove insists)\\n');
   return out(fixture('brawly_prove.txt'));
 };
-if (args.includes('--try')) out(fixture('brawly_try.txt'));
-${treeBranch}else text(args[0]);
+${treeBranch}text(args[0]);
 `;
 };
 
@@ -202,19 +201,6 @@ test('service: no checkout above the file is a failure state, not a throw', asyn
   fs.rmSync(lonely, { force: true });
 });
 
-test('service: tryOptions picks the version whose tags match the steer item', async () => {
-  const fake = makeFakeRoot();
-  process.env.FAKE_PROVE_DELAY = '0';
-  const service = new LineService();
-  const { parseReport } = require('../../src/core/report');
-  const report = parseReport(fs.readFileSync(path.join(fixtures, 'brawly_prove.txt'), 'utf8'));
-  const outcome = await service.tryOptions(snapshot(fake.planPath, 'x\n'), report.steer[0]);
-  assert.equal(outcome.exact, true);
-  assert.equal(outcome.parsed.options.length, 9);
-  assert.equal(outcome.parsed.options[1].label, 'switch Togedemaru');
-  service.dispose();
-});
-
 test('service: the text report is published first; the branch tree follows on the same plan and is added to the same result', async () => {
   const fake = makeFakeRoot();
   process.env.FAKE_PROVE_DELAY = '0';
@@ -244,7 +230,7 @@ test('service: the text report is published first; the branch tree follows on th
   assert.equal(done.tree.cases.length, 5);
   assert.equal(done.good.tree.goals.length, 3);
   assert.equal(done.good.report.cases.length, 5);
-  assert.match(fake.calls()[1], /--tree --json --goals 3/);
+  assert.match(fake.calls()[1], /--tree --json$/);
   assert.deepEqual(seen, ['running/-/no tree', 'done/waiting/no tree', 'done/running/no tree', 'done/done/tree']);
   // the tree request is the same kind of client as the text request: the editor's own lock slot, so it reaches the same warm server
   assert.deepEqual([...new Set(fake.interactiveValues())], ['1']);
@@ -257,7 +243,7 @@ test('service: the text report is published first; the branch tree follows on th
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Explicit, args: ['--final'] });
   assert.equal(fake.calls()[2], `${snapshotFileFor(key)} --final`);
   await waitFor(() => fake.runs() >= 4);
-  assert.match(fake.calls()[3], /--tree --json --goals 3 --final/);
+  assert.match(fake.calls()[3], /--tree --json --final/);
   service.dispose();
 });
 
@@ -301,7 +287,7 @@ test('service: a plan that was sampled gets its tree by itself, like any other: 
   assert.equal(fake.runs(), 1, 'the report is what the first result is');
   await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
   assert.equal(fake.runs(), 2);
-  assert.match(fake.calls()[1], /--tree --json --goals 3/);
+  assert.match(fake.calls()[1], /--tree --json$/);
   assert.equal(service.state(key).good.tree.cases.length, 5);
   assert.equal(service.state(key).report.sampled, true, 'the sampled numbers stay the result');
   assert.equal(service.state(key).treeStartedAt, null, 'the clock stops when the tree is there');

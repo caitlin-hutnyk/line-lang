@@ -386,22 +386,6 @@
       </section>`;
   };
 
-  const optionRows = item => {
-    // a case already matches a blocked spot, so a new case below it would change nothing: the fix is to move one
-    if (item.blocked || item.planned || !item.options || !item.options.length) return '';
-    const shown = item.options.slice(0, 5);
-    const rows = shown
-      .map((option, position) => {
-        const death = option.deaths.length ? `<span class="bad">death ${option.deaths.map(entry => `${escapeHtml(entry.mon)} ${escapeHtml(entry.text)}`).join(', ')}</span>` : '<span class="good">no death</span>';
-        const ko = option.ko > 0 ? `<span>KO ${escapeHtml(option.koText)}</span>` : '';
-        const next = option.next.length ? `<span class="muted">→ ${escapeHtml(option.next[0].text)}</span>` : '';
-        return `<li><button data-action="fill" data-index="${item.index}" data-option="${position}" title="Insert this case as a new case">Use</button><span class="option-action">${escapeHtml(option.action)}</span>${death}${ko}${next}</li>`;
-      })
-      .join('');
-    const more = item.options.length > shown.length ? `<li class="muted">${item.options.length - shown.length} more: use Fill to see them all</li>` : '';
-    return `<ul class="options">${rows}${more}</ul>`;
-  };
-
   /**
    * A spot where a case matches but cannot act: which line, why, and the later case that fits it (with a button to move that case above, when that is safe).
    * Not an uncovered goal: the plan is not missing a case, one is in the wrong place.
@@ -434,7 +418,7 @@
     return `<div class="blocked"><div class="blocked-head">${head}</div>${fits}</div>`;
   };
 
-  /** One goal of the steer lists: share, the situation, and (for an unplanned one) Fill, the card of a case that cannot act, the routes. */
+  /** One goal of the steer lists: share, the situation, the card of a case that cannot act, the routes. */
   const steerItem = (item, top) => {
     const width = Math.max(4, Math.round((100 * item.shareValue) / top));
     // a send-in says so once (the send tag of the text report is the same word); the line to start from is its tooltip
@@ -453,9 +437,6 @@
       ? item.aiByMon.map(entry => `<div class="party">${entry.mon ? `${escapeHtml(entry.mon)} picks` : 'AI picks'}: ${entry.picks.map(pick => escapeHtml(pick.percent === null ? pick.move : `${pick.move} ${pick.percent}%`)).join(', ')}</div>`).join('')
       : '';
     const bench = item.bench && item.bench.length ? `<div class="party">bench: ${item.bench.map(entry => `${escapeHtml(entry.name)} ${escapeHtml(entry.hp)}`).join(', ')}</div>` : '';
-    const fillTitle = item.canFill ? 'Pick a move or switch for this situation and insert the case' : 'A case already matches this situation, so a new case below it would change nothing';
-    // a planned steer is not to be filled: no button at all
-    const button = item.planned ? '' : `<button data-action="fill" data-index="${item.index}" ${item.canFill ? '' : 'disabled'} title="${fillTitle}">Fill</button>`;
     const classes = `${item.overBar && !item.planned ? ' over-bar' : ''}${item.blocked ? ' is-blocked' : ''}${item.planned ? ' is-planned' : ''}`;
     // a planned steer carries the case to paste into the plan to cover that spot (the action after "->" is the player's)
     const paste = item.paste
@@ -464,11 +445,10 @@
     return `<li class="steer-item${classes}">
           <div class="share"><span class="pct">${escapeHtml(item.share)}</span><span class="bar"><span style="width:${width}%"></span></span></div>
           <div class="what"><span class="situation">${nowrap(item.situation)}</span>${tags}${after}${versions}${error}<span class="turn">${escapeHtml(item.turn)}</span></div>
-          ${button}
           ${paste}
           ${blockedCard(item.blocked)}
           ${routeBlock(item.routes, `goal:${item.situation}`, item.routeNote || '', item.routeCoverage || null)}
-          ${ai}${aiMons}${bench}${optionRows(item)}
+          ${ai}${aiMons}${bench}
         </li>`;
   };
 
@@ -620,7 +600,6 @@
     const action = target.dataset.action;
     if (action === 'reveal') vscode.postMessage({ type: 'reveal', line: Number(target.dataset.line) });
     else if (action === 'move-case') vscode.postMessage({ type: 'moveCase', from: Number(target.dataset.from), to: Number(target.dataset.to) });
-    else if (action === 'fill') vscode.postMessage({ type: 'fill', index: Number(target.dataset.index), option: target.dataset.option === undefined ? undefined : Number(target.dataset.option) });
     else if (action === 'toggle') vscode.postMessage({ type: 'toggle', key: target.dataset.key });
     else if (action === 'build-tree') vscode.postMessage({ type: 'buildTree' });
     else if (action === 'copy') vscode.postMessage({ type: 'copy', text: target.dataset.text });

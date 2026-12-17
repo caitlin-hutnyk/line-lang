@@ -68,7 +68,6 @@ test('real output today: the goals carry only a reason, and the editor still say
   for (const item of model.steer) {
     assert.equal(item.error, null, 'no yellow badge');
     assert.equal(item.deliberate, false);
-    assert.equal(item.canFill, false);
     assert.equal(item.blocked.line, null);
     assert.equal(item.blocked.snapshotLine, null);
     assert.equal(item.blocked.fits, null);
@@ -116,7 +115,6 @@ test('real output today: the text report says the same in "!! why"', () => {
   assert.equal(model.steer.length, 3);
   for (const item of model.steer) {
     assert.equal(item.error, null);
-    assert.equal(item.canFill, false);
     assert.equal(item.blocked.fromChecker, false);
     assert.equal(item.blocked.line, null);
   }
@@ -134,7 +132,6 @@ test('contract: a goal says which line matched, why, and the case that fits (and
   assert.equal(third.blocked.fits.snapshotLine, 19);
   for (const item of model.steer) {
     assert.equal(item.error, null);
-    assert.equal(item.canFill, false);
     assert.equal(item.deliberate, false);
   }
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Small helpers over the text of a .line file, shared by diagnostics, code lenses, completion and fill.
+ * Small helpers over the text of a .line file, shared by diagnostics, code lenses and completion.
  * They mirror tool/checker/line.js: `#` starts a comment (except on a `live:` line), the checker trims the
  * rest and collapses nothing, and the report prints each case with its whitespace collapsed.
  */
@@ -42,7 +42,7 @@ const firstContentLine = lines => {
 
 /**
  * 0-based line of the last line of the main plan: the last line with content before the first `def` or `trust` block or the end of the file.
- * Where the problems about what no case covers are marked (and where Fill puts a new case, just below it).
+ * Where the problems about what no case covers are marked.
  */
 const lastMainLine = lines => {
   let end = lines.findIndex(line => /^(def|trust)\b/i.test(stripComment(line)));

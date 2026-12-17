@@ -3,7 +3,6 @@
 const { locateCases, trainersFromLines, remapLine, normalizeLine, logicalLines } = require('./lines');
 const { shadowedLines, shadowedMessage, saveSpendMessage, isSampledNote } = require('./report');
 const { locateProblems } = require('./problems');
-const { tagsToConditions } = require('./fill');
 const { foldTags } = require('./chips');
 const { applyTree, applyTreeExtras, mapBlockedWithMove, blockedCaseWarnings, steerShareOf } = require('./treemodel');
 const { benchOf } = require('./tree');
@@ -106,7 +105,6 @@ const waysToRoutes = (ways, lineOfSnapshot) =>
     }));
 
 const steerModel = (item, lineOfSnapshot = line => line - 1, lines = []) => {
-  const { ignored } = tagsToConditions(item.tags, item.sides);
   // a planned steer: the row says "planned, line N" (a newer checker) or its reason is "steer by line N"
   const steerMatch = STEER_BY_LINE.exec(item.error || '');
   let plannedAt = null;
@@ -142,13 +140,10 @@ const steerModel = (item, lineOfSnapshot = line => line - 1, lines = []) => {
     bench: benchOf(item.party, item.sides ? item.sides.mon : ''),
     // a planned steer's row says which case to paste to cover the spot ("Togedemaru 5-57 vs Lunatone 2-87 -> ": the action is up to the player)
     paste: item.paste || '',
-    ignoredTags: ignored,
     // a send-in (our mon fainted: the row carries the `send` tag): the plan needs a `send` case here
     needsSend,
     sendLine: needsSend ? `${item.sides.mon}${item.sides.ours[0].hp === 'fainted' ? ' fainted' : ''} vs ${item.sides.foe} -> send <mon>` : null,
-    canFill: Boolean(item.sides) && !item.error && !item.blockedNote && plannedAt === null,
     stub: '',
-    options: null,
     ai: null,
     // a double battle's open spot: the AI's odds per AI mon, from the line under the row (the tree gives singles theirs in `ai`)
     aiByMon: item.aiByMon || null,

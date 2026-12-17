@@ -292,7 +292,7 @@ details.section > .body {
 
 .steer-item {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-template-columns: 74px 1fr;
   gap: 4px 10px;
   align-items: center;
   padding: 6px 0;
@@ -665,44 +665,11 @@ tr.case-row.unused td.case {
   color: var(--vscode-foreground);
 }
 
-/* ---------- goals: options and levels ---------- */
+/* ---------- goals: levels ---------- */
 
 .steer-item.over-bar {
   box-shadow: inset 3px 0 0 var(--vscode-editorWarning-foreground, #d29922);
   padding-left: 8px;
-}
-
-.options {
-  grid-column: 1 / -1;
-  margin: 2px 0 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.options li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  padding: 2px 0;
-}
-
-.options button {
-  padding: 0 8px;
-  font-size: 0.9em;
-}
-
-.options .option-action {
-  min-width: 120px;
-  font-weight: 600;
-}
-
-.options .good {
-  color: var(--vscode-testing-iconPassed, inherit);
-}
-
-.options .bad {
-  color: var(--vscode-editorError-foreground);
 }
 
 details.replay {

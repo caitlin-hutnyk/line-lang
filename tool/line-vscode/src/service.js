@@ -7,9 +7,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { findRoot, checkerCommand } = require('./core/root');
-const { parseReport, parseTry, emptyReport, warningsFromTree } = require('./core/report');
+const { parseReport, emptyReport, warningsFromTree } = require('./core/report');
 const { parseTreeOutput } = require('./core/tree');
-const { tryQuery } = require('./core/fill');
 const { logicalLines } = require('./core/lines');
 const { SerialScheduler, SUPERSEDED } = require('./scheduler');
 
@@ -52,7 +51,6 @@ const TreeStatus = Object.freeze({
 
 const SNAPSHOT_DIR = path.join(os.tmpdir(), `line-vscode-${typeof process.getuid === 'function' ? process.getuid() : 'user'}`);
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
-const MAX_VERSIONS_TRIED = 6;
 /**
  * An exact report that leaves out this share of the fights ("too rare to follow": every branch under 0.1% of fights) is not a count of the
  * fights: of a plan with 20-turn fights it can leave out 84%. The checker answers with such a report when its exact attempt fits its time
@@ -66,7 +64,6 @@ const DEFAULT_SETTINGS = {
   args: [],
   rootOverride: '',
   tree: 'auto',
-  goals: 3,
   /** The branch tree follows the text report this long after it, so an edit right after can still cancel it before it starts. */
   treeDelayMs: 2500,
   /**
@@ -223,7 +220,7 @@ class LineService extends EventEmitter {
      * background tab started again after every check of the file in front and kept that file's own tree waiting (user, 2026-12-03).
      */
     this.focusKey = null;
-    /** document key -> the tree of a background file that was stopped: {snapshot, root, args, goals}, built again when the file comes to the front */
+    /** document key -> the tree of a background file that was stopped: {snapshot, root, args}, built again when the file comes to the front */
     this.parkedTrees = new Map();
     this.rootCache = new Map();
     this.treeSupport = new Map();
@@ -298,7 +295,7 @@ class LineService extends EventEmitter {
       // a tree that has not started for the previous result is cancelled by this check (one that runs may still finish and be added to it)
       ...(previous && previous.treeStatus === TreeStatus.Waiting ? { treeStatus: TreeStatus.None, treeNote: '' } : {})
     });
-    const outcome = await this.scheduler.request(snapshot.key, () => this.execute(snapshot, root, extraArgs, settings.goals, reason), { priority });
+    const outcome = await this.scheduler.request(snapshot.key, () => this.execute(snapshot, root, extraArgs, reason), { priority });
     return outcome === SUPERSEDED ? undefined : outcome;
   }
 
@@ -325,7 +322,7 @@ class LineService extends EventEmitter {
    * One check: the CLI's own run, published at once; then, when the plan is one the tree is built for by itself, the branch tree
    * follows (see followWithTree). The scheduler's slot is free again as soon as the text report is in.
    */
-  async execute(snapshot, root, args, goals, reason = RunReason.Explicit) {
+  async execute(snapshot, root, args, reason = RunReason.Explicit) {
     const key = snapshot.key;
     if (!this.states.has(key)) return undefined;
     const file = snapshotFileFor(key);
@@ -355,7 +352,7 @@ class LineService extends EventEmitter {
     const verdict = this.judge(outcome);
     const plan = verdict.clean ? this.planTree(root, outcome, reason) : { status: TreeStatus.None, note: '' };
     const state = this.finish(snapshot, root, usedArgs, outcome, verdict, plan);
-    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, args, goals);
+    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, args);
     return state;
   }
 
@@ -396,7 +393,7 @@ class LineService extends EventEmitter {
   }
 
   /** The branch tree request, a moment after the text report (a new check or edit of the document before then cancels it). */
-  followWithTree(snapshot, root, args, goals) {
+  followWithTree(snapshot, root, args) {
     if (this.disposed) return;
     const key = snapshot.key;
     clearTimeout(this.treeTimers.get(key));
@@ -404,7 +401,7 @@ class LineService extends EventEmitter {
       key,
       setTimeout(() => {
         this.treeTimers.delete(key);
-        this.requestTree(snapshot, root, args, goals, { explicit: false });
+        this.requestTree(snapshot, root, args, { explicit: false });
       }, this.getSettings().treeDelayMs)
     );
   }
@@ -416,7 +413,7 @@ class LineService extends EventEmitter {
     const snapshot = { key, fsPath: state.fsPath, version: state.version, text: state.text };
     this.patchState(key, { treeStatus: TreeStatus.Waiting, treeNote: '' });
     this.makeWayForRequest();
-    this.requestTree(snapshot, state.root, state.args || [], this.getSettings().goals, { explicit: true });
+    this.requestTree(snapshot, state.root, state.args || [], { explicit: true });
     return true;
   }
 
@@ -424,11 +421,11 @@ class LineService extends EventEmitter {
    * Build the tree for the text result of `snapshot` and add it to that result. It is a request of its own: behind a text request of any
    * document (a check is always more urgent than a tree), never in place of one.
    */
-  async requestTree(snapshot, root, args, goals, { explicit }) {
+  async requestTree(snapshot, root, args, { explicit }) {
     try {
       // below every text request; the file in front before the files behind it
       const background = this.inBackground(snapshot.key);
-      const pending = this.scheduler.request(`${snapshot.key}${TREE_KEY_SUFFIX}`, () => this.executeTree(snapshot, root, args, goals, explicit), { priority: explicit ? 5 : background ? -2 : -1 });
+      const pending = this.scheduler.request(`${snapshot.key}${TREE_KEY_SUFFIX}`, () => this.executeTree(snapshot, root, args, explicit), { priority: explicit ? 5 : background ? -2 : -1 });
       if (!background) this.makeWayForRequest();
       const outcome = await pending;
       return outcome === SUPERSEDED ? undefined : outcome;
@@ -439,7 +436,7 @@ class LineService extends EventEmitter {
   }
 
   /** `prove --tree --json` on the same plan and the same warm server as the text run; the tree is added to the result of that version. */
-  async executeTree(snapshot, root, args, goals, explicit) {
+  async executeTree(snapshot, root, args, explicit) {
     const key = snapshot.key;
     const current = this.states.get(key);
     // the document was checked again while this waited for its turn: its tree would describe an old plan
@@ -451,7 +448,7 @@ class LineService extends EventEmitter {
     this.patchState(key, { treeStatus: TreeStatus.Running, treeNote: '', treeStartedAt: run.startedAt });
 
     // (--sample is the report's engine: the tree is always the exact one)
-    const treeArgs = ['--tree', '--json', '--goals', String(goals), ...args.filter(argument => argument !== '--sample')];
+    const treeArgs = ['--tree', '--json', ...args.filter(argument => argument !== '--sample')];
     this.log(`tree  ${path.relative(root, snapshot.fsPath) || snapshot.fsPath}  prove ${treeArgs.join(' ')}`);
     let result;
     try {
@@ -469,8 +466,8 @@ class LineService extends EventEmitter {
       // a background file's tree waits until its file is in front again (it would start again after every check of the front file)
       if (settled && !this.disposed && this.inBackground(key)) {
         this.log('tree: waits until its file is in front again');
-        this.parkedTrees.set(key, { snapshot, root, args, goals });
-      } else if (settled && !this.disposed) this.followWithTree(snapshot, root, args, goals);
+        this.parkedTrees.set(key, { snapshot, root, args });
+      } else if (settled && !this.disposed) this.followWithTree(snapshot, root, args);
       return settled;
     }
     if (result.spawnError || result.timedOut) {
@@ -538,7 +535,7 @@ class LineService extends EventEmitter {
     const parked = this.parkedTrees.get(key);
     if (parked) {
       this.parkedTrees.delete(key);
-      this.followWithTree(parked.snapshot, parked.root, parked.args, parked.goals);
+      this.followWithTree(parked.snapshot, parked.root, parked.args);
     }
     // a background file's tree that is running makes way for this file's tree when it is waiting
     this.makeWayForRequest();
@@ -603,43 +600,6 @@ class LineService extends EventEmitter {
     this.log(`done ${seconds.toFixed(1)} s  text: ${report.planErrors.length} plan error(s), ${report.cases.length} case(s), ${report.steer.length} steer${report.sampled ? ', sampled' : ''}`);
     this.setState(snapshot.key, next);
     return next;
-  }
-
-  /**
-   * `prove --try` at one uncovered situation. Returns the options the checker lists, from the version of the
-   * situation whose extra state (web, boosts, statuses) matches the steer item the user clicked.
-   * @param {{key: string, fsPath: string, version: number, text: string}} snapshot
-   * @param {{sides: object, tags: string[]}} steerItem
-   */
-  async tryOptions(snapshot, steerItem) {
-    const root = this.rootFor(snapshot.fsPath);
-    if (!root) throw new Error('no checkout with tool/checker/prove found above this file');
-    const query = tryQuery(steerItem.sides);
-    const wanted = [...steerItem.tags].sort().join('|');
-    this.makeWayForRequest();
-    const outcome = await this.scheduler.request(
-      `try:${snapshot.key}`,
-      async () => {
-        const file = snapshotFileFor(`${snapshot.key}#try`);
-        fs.writeFileSync(file, snapshot.text);
-        let best = null;
-        for (let pick = 1; pick <= MAX_VERSIONS_TRIED; pick++) {
-          const argument = pick === 1 ? query : `${query} #${pick}`;
-          this.log(`try  prove --try "${argument}"`);
-          const result = await runProve({ root, file, args: ['--try', argument], planDir: planDirOf(snapshot) });
-          const parsed = parseTry(result.stdout);
-          if (parsed.crashed || parsed.planErrors.length || parsed.nothing || !parsed.header) return { parsed, exact: false, message: failureMessage(result, parseReport(result.stdout)) };
-          if (!best) best = parsed;
-          const got = [...parsed.header.tags].sort().join('|');
-          if (got === wanted) return { parsed, exact: true };
-          if (pick >= parsed.header.versions) break;
-        }
-        return { parsed: best, exact: false };
-      },
-      { priority: 10 }
-    );
-    if (outcome === SUPERSEDED) throw new Error('superseded by a newer request');
-    return outcome;
   }
 
   setState(key, next) {

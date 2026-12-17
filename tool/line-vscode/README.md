@@ -38,7 +38,6 @@ code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix      # or: cur
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
 
   ![How you get here](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-how-you-get-here.webp)
-- **Fill.** On an open spot, this lists every legal click with its death and KO odds, the same as `--try`. It inserts the one you pick as a new case.
 - **Completion** for your box mons and their moves, the trainer's foes, trainer names, items and condition words.
 - **Auto-party.** Typing a box mon on your side of a case adds it to the `party:` line, while the party has fewer than six. Typing `mega` after a move gives that mon its mega stone on the same line.
 
@@ -65,7 +64,6 @@ Commands (Cmd/Ctrl+Shift+P, then "Line: ..."):
 - Open Infoview
 - Check Now
 - Check Now (--final)
-- Fill an Uncovered Situation
 - Show Checker Log
 
 ## Development
