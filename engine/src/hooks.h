@@ -39,8 +39,8 @@ enum LogX : int32_t {
   LX_FAIL,         // who, mode (LF2_*), extra                            |-fail|who[|heal]...
   LX_IMMUNE,       // who, from effect, ohko                              |-immune|who[|[from] X]
 };
-constexpr int32_t LX_INACTIVE = 0x100, LX_N = 7;
-enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3 };
+constexpr int32_t LX_INACTIVE = 0x100, LX_SLOTB = 0x200, LX_N = 7;   // ref bits: not active ('p1: X'), in the second slot ('p1b: X'; LOG records too)
+enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3, LA_RETARGET = 4, LA_SPREAD = 5 };   // RETARGET: p1 = the new target (battle.retargetLastMove); SPREAD: p1 = count, p2.. = the targets hit
 enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5 };
 enum : int32_t { LF_TRAPPED = 1, LF_SILENT = 2, LF_CONFUSION = 4, LF_DRAIN = 8 };   // [partiallytrapped] suffix, [silent], [from] confusion, [from] drain
 enum : int32_t { LE_GEM = 1, LE_KNOCKOFF, LE_INCINERATE, LE_STEALEAT, LE_WEAKEN };
@@ -92,7 +92,7 @@ int32_t hkRef(const Battle& b, int r);
 inline int32_t hkEff(EffRef e) { return e.k == EK_NONE ? 0 : ((int32_t)e.k << 16) | e.id; }
 void hkLogX(Battle& b, int kind, int32_t p0, int32_t p1 = 0, int32_t p2 = 0, int32_t p3 = 0, int32_t p4 = 0, int32_t p5 = 0, int32_t p6 = 0);
 void lxMove(Battle& b, int pokemon, int move, int target, EffRef from);
-inline void lxAttr(Battle& b, int code) { hkLogX(b, LX_ATTR, code); }
+inline void lxAttr(Battle& b, int code, int32_t a = 0, int32_t p2 = 0, int32_t p3 = 0, int32_t p4 = 0) { hkLogX(b, LX_ATTR, code, a, p2, p3, p4); }
 void lxCant(Battle& b, int r, int reason, int move = 0);
 void lxMiss(Battle& b, int pokemon, int target);
 void lxHP(Battle& b, int kind, int r, EffRef from, int of, int flags);   // LX_DAMAGE / LX_HEAL with the mon's HP now

@@ -11,11 +11,10 @@ const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranec
   'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive contrary cottondown covertcloak custapberry disguise ' +
   'download ejectpack emergencyexit fullmetalbody hypercutter iceface liquidooze magicguard magician magnetpull metronome mirrorarmor moldbreaker teravolt ' +
   'turboblaze overcoat pressure quickclaw rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +
-  'symbiosis throatspray truant whiteherb whitesmoke wimpout airballoon').split(' '));
+  'symbiosis persistent throatspray truant whiteherb whitesmoke wimpout airballoon').split(' '));
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {
   const all = theirs.concat(ours), out = [];
-  if (/double/i.test(kind)) out.push('doubles');
   for (const s of theirs) if (/-Mega|Mega$/.test(s.species) || /ite$/.test(s.item) && !['eviolite', 'whiteherb'].includes(s.item) && D.gen.items.get(s.item) && D.gen.items.get(s.item).megaStone) out.push('mega ' + s.species);
   const ab = [...new Set(all.map(s => s.ability))], it = [...new Set(all.map(s => s.item).filter(Boolean))], mv = [...new Set(all.flatMap(s => s.moves))];
   out.push(...ENG.capability(ab, it, mv));

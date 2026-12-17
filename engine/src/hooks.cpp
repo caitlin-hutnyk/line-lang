@@ -21,11 +21,11 @@ void hkLog(Battle& b, int kind, int r, int extra) {
   else if (kind == LG_TURN) { b.mflPrevAny = b.mflCurAny; b.mflCur = 0; b.mflCurAny = 0; if (b.mflTurns < 2) b.mflTurns++; }
   RunHooks* h = b.hooks; if (!h || h->forcing >= 0) return;
   if (h->fullLog && (kind == LG_MOVE || kind == LG_SWITCH || kind == LG_DRAG)) return;   // the caller writes the full line (lxMove / lxSwitch)
-  h->put(O_LOG); h->put(kind); h->put(hkIdx(h, r)); h->put(extra);
+  h->put(O_LOG); h->put(kind); h->put(r >= 0 && b.dbl() && b.M(r).position == 1 ? hkIdx(h, r) | LX_SLOTB : hkIdx(h, r)); h->put(extra);
 }
 
 // ---------------- full-log records (fullLog: --tree's replays read every line tree.js readLog reads; hooks.h LogX)
-int32_t hkRef(const Battle& b, int r) { if (r < 0 || !b.hooks) return -1; return hkIdx(b.hooks, r) | (b.M(r).isActive ? 0 : LX_INACTIVE); }
+int32_t hkRef(const Battle& b, int r) { if (r < 0 || !b.hooks) return -1; return hkIdx(b.hooks, r) | (b.M(r).isActive ? (b.dbl() && b.M(r).position == 1 ? LX_SLOTB : 0) : LX_INACTIVE); }
 void hkLogX(Battle& b, int kind, int32_t p0, int32_t p1, int32_t p2, int32_t p3, int32_t p4, int32_t p5, int32_t p6) {
   if (!hkFull(b)) return; RunHooks* h = b.hooks;
   h->put(O_LOGX); h->put(kind); h->put(p0); h->put(p1); h->put(p2); h->put(p3); h->put(p4); h->put(p5); h->put(p6);

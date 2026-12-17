@@ -129,6 +129,7 @@ function tapeSetup() {
 }
 
 // ---------------------------------------------------------------- the facade
+let DBLF = false;   // the facade holds a doubles battle
 const VOLSTATE = new Map();   // vid -> {id, name}
 function volName(vid) { let e = VOLSTATE.get(vid); if (!e) { const id = vid & L.VMOVE ? IDS.moves[(vid & ~L.VMOVE) - 1] : IDS.conditions[vid - 1]; e = {id, name: FB.dex.conditions.getByID(id).name}; VOLSTATE.set(vid, e); } return e; }
 const slotName = s => 'p' + ((s & 1) + 1) + String.fromCharCode(97 + (s >> 1));
@@ -143,12 +144,12 @@ class FMon {
   ignoringItem() { return !this.isActive; }
   hasAbility(a) { if (this.ignoringAbility()) return false; return Array.isArray(a) ? a.map(toID).includes(this.ability) : toID(a) === this.ability; }
   hasItem(i) { if (Array.isArray(i) ? !i.map(toID).includes(this.item) : toID(i) !== this.item) return false; return !this.ignoringItem(); }
-  getSlot() { return this.side.id + 'a'; }
-  toString() { return this.side.id + 'a: ' + this.name; }
+  getSlot() { return this.side.id + (DBLF && this.position === 1 ? 'b' : 'a'); }
+  toString() { return this.getSlot() + ': ' + this.name; }
   sethp(d) { if (!this.hp) return 0; if (Math.min(Math.max(1, Math.trunc(d)), this.maxhp) !== this.hp) throw new Error('engine facade: sethp (open() sets the HP)'); return 0; }
 }
 class FSide {
-  constructor(battle, s) { this.battle = battle; this.s = s; this.id = 'p' + (s + 1); this.sideConditions = {}; this.slotConditions = [{}]; this.mons = []; this.pokemon = []; this.active = [null]; this.__rnbRetalTimer = undefined; }
+  constructor(battle, s) { this.battle = battle; this.s = s; this.id = 'p' + (s + 1); this.sideConditions = {}; this.slotConditions = [{}, {}]; this.mons = []; this.pokemon = []; this.active = [null]; this.__rnbRetalTimer = undefined; }
 }
 class FBattle {
   constructor() {
@@ -206,7 +207,7 @@ function prep(snap, key) {
 }
 const entryOf = (snap, id, logLen, b) => ({id, snap, logLen, dex: b.dex, n1: b.p1.team.length, sides: [b.p1, b.p2].map(sd => ({name: sd.name, team: sd.team,
   mons: sd.team.map(set => { const p = sd.pokemon.find(q => q.set === set); return {set, name: p.name, gender: p.gender, level: p.level, hpType: p.hpType, baseSpecies: p.baseSpecies, details: p.details}; })})),
-  weatherState: b.field.weatherState, terrainState: b.field.terrainState, aiSendN: b.__aiSendN});
+  weatherState: b.field.weatherState, terrainState: b.field.terrainState, aiSendN: b.__aiSendN, pvLP: b.__pvLP, pvMS: b.__pvMS});   // (__pvLP, __pvMS: snap.js keep2, doubles)
 // prove.js repOut: a snapshot a JS run just made, with its restored battle at hand (the fast-restore template, read only): its engine state
 // for every thread now, before the next step's tasks reach the workers (they would each prep it at once)
 function preload(snap, key, getB) { try { preload0(snap, key, getB); } catch (e) { STAT.preloadErr = (STAT.preloadErr || 0) + 1; } }   // (never the JS run's problem)
@@ -229,7 +230,7 @@ const jsonExact = (x, y) => { if (x === y) return !(x === 0 && 1 / x < 0);   // 
 function publish(key, e, b) {
   for (const sd of e.sides) for (const m of sd.mons) if (!m.baseSpecies || DEX0.species.get(m.baseSpecies.id) !== m.baseSpecies) return null;
   const o = {fmt: DEXF, logLen: e.logLen, n1: e.n1, sides: e.sides.map(sd => ({name: sd.name, team: sd.team, mons: sd.mons.map(m => ({name: m.name, gender: m.gender, level: m.level, hpType: m.hpType,
-    baseSpecies: m.baseSpecies.id, details: m.details}))})), weatherState: e.weatherState, terrainState: e.terrainState, aiSendN: e.aiSendN};
+    baseSpecies: m.baseSpecies.id, details: m.details}))})), weatherState: e.weatherState, terrainState: e.terrainState, aiSendN: e.aiSendN, pvLP: e.pvLP, pvMS: e.pvMS};
   let js; try { js = JSON.stringify(o); } catch (err) { return null; }   // (a reference cycle: this snapshot stays per thread)
   if (!jsonExact(o, JSON.parse(js))) return null;
   E.ckShare(key, e.id, js); return js;
@@ -237,7 +238,7 @@ function publish(key, e, b) {
 function sharedEntry(snap, id, js) {
   const o = JSON.parse(js); if (o.fmt !== DEXF) return null;
   return {id, snap, logLen: o.logLen, dex: DEX0, n1: o.n1, sides: o.sides.map(sd => ({name: sd.name, team: sd.team, mons: sd.mons.map((m, k) => ({set: sd.team[k], name: m.name, gender: m.gender,
-    level: m.level, hpType: m.hpType, baseSpecies: DEX0.species.get(m.baseSpecies), details: m.details}))})), weatherState: o.weatherState, terrainState: o.terrainState, aiSendN: o.aiSendN};
+    level: m.level, hpType: m.hpType, baseSpecies: DEX0.species.get(m.baseSpecies), details: m.details}))})), weatherState: o.weatherState, terrainState: o.terrainState, aiSendN: o.aiSendN, pvLP: o.pvLP, pvMS: o.pvMS};
 }
 // What the engine lacks is refused where it matters, turn by turn (capcore.js says what it lacks):
 // - a mon whose ability or item is not ported (or a foe that can mega evolve, or a move whose choice rule is not ported: Belch) cannot be in play:
@@ -255,7 +256,9 @@ function monBad(p, foe) {
 // the engine's state of a snapshot's battle with its unported mons marked; or why this snapshot runs on JS (a string)
 function stateOf(b) {
   const probs = C.problems(b, E); if (probs.length) return {why: probs[0]};
-  const st = C.toState(b);
+  // a two-trainer double: each slot refills from its own trainer's bench (sim2.js refillHooks; b may be a shared template, so only for toState)
+  const l = P.line, own = P.DBL && l._isT1 && !b.__rnbSlotOwnerIsT1; if (own) b.__rnbSlotOwnerIsT1 = p => l._isT1(l._p2[b.p2.team.indexOf(p.set)]);
+  let st; try { st = C.toState(b); } finally { if (own) delete b.__rnbSlotOwnerIsT1; }
   for (const sd of b.sides) for (const p of sd.pokemon) { const bad = monBad(p, sd.n === 1); if (!bad) continue;
     if (p.isActive && p.hp > 0 && !p.fainted) return {why: bad}; st.sides[sd.n].mons[p.side.team.indexOf(p.set)].unported = true; }
   return {json: JSON.stringify(st)};
@@ -271,6 +274,7 @@ function partyProblems(p1, p2) {
   return CAP.checkSets(b, a, 'Singles', require(path.join(P.ROOT, 'lib', 'data')), E);
 }
 function setup(e) {   // bind the facade to a snapshot's static data
+  DBLF = !!P.DBL; FB.gameType = DBLF ? 'doubles' : 'singles'; FB.__pvLP = e.pvLP; FB.__pvMS = e.pvMS;
   FB.st = e; FB.dex = e.dex; FB.field.weatherState = e.weatherState; FB.field.terrainState = e.terrainState; FB.__aiSendN = e.aiSendN; FB.__bf = undefined; FB.win = undefined;
   FB.monsByIdx = [];
   for (let s = 0; s < 2; s++) { const sd = FB.sides[s], st = e.sides[s]; sd.name = st.name; sd.team = st.team;
@@ -295,7 +299,7 @@ function refresh() {
     const sd = FB.sides[s], o = L.SIDE_OFF + s * L.S_SIZE, n = v[o + L.S_N];
     for (let i = 0; i < n; i++) { const p = sd.mons[i], d = p.__vb === undefined ? -1 : v[L.DIRTY_OFF + s * 6 + i]; if (d !== 0) refreshMon(p, L.MON_OFF + (s * 6 + i) * L.M_SIZE, d); }
     sd.pokemon = []; for (let i = 0; i < n; i++) sd.pokemon.push(sd.mons[v[o + L.S_ORDER + i]]);
-    const act = v[o + L.S_ACTIVE]; sd.active = [act >= 0 ? sd.mons[act] : null];
+    const act = v[o + L.S_ACTIVE]; sd.active = [act >= 0 ? sd.mons[act] : null]; if (DBLF) { const a2 = v[o + L.S_ACTIVE2]; sd.active.push(a2 >= 0 ? sd.mons[a2] : null); }
     sd.pokemonLeft = v[o + L.S_LEFT]; const ft = v[o + L.S_FAINTED_THIS], fl = v[o + L.S_FAINTED_LAST];
     sd.faintedThisTurn = ft >= 0 ? sd.mons[ft] : null; sd.faintedLastTurn = fl >= 0 ? sd.mons[fl] : null;
     const rt = v[o + L.S_RETAL]; sd.__rnbRetalTimer = rt === -128 ? undefined : rt;   // (undefined, not delete: delete turns the object into a slow dictionary)
@@ -306,14 +310,18 @@ function refresh() {
   }
 }
 function requestOf(sd, o) {
-  const v = VIEW, k = v[o + L.S_REQ]; if (!k) return null; if (k === 3) return {wait: true}; if (k === 2) return {forceSwitch: [true]};
-  const act = sd.active[0], n = v[o + L.S_REQ_N]; let moves;
+  const v = VIEW, k = v[o + L.S_REQ]; if (!k) return null; if (k === 3) return {wait: true};
+  if (k === 2) return {forceSwitch: DBLF ? [!!v[o + L.S_REQ_FORCE], !!v[o + L.S_REQ2_FORCE]] : [true]};
+  return {active: DBLF ? [slotReq(sd.active[0], o), slotReq(sd.active[1], o + L.S_REQ2 - L.S_REQ)] : [slotReq(sd.active[0], o)]};
+}
+function slotReq(act, o) {   // one slot's move request (the second slot's block has the same layout: S_REQ2)
+  if (!act) return null; const v = VIEW, n = v[o + L.S_REQ_N]; let moves;
   if (v[o + L.S_REQ_LOCKED]) { const k0 = v[o + L.S_REQ_SLOT]; if (k0 >= 0) { const ms = act.moveSlots[k0]; moves = [{move: ms.move, id: ms.id}]; } else { const m = moveOf(v[o + L.S_REQ_LOCKEDMOVE]); moves = [{move: m.name, id: m.id}]; } }
   else if (!n) moves = [{move: 'Struggle', id: 'struggle', target: 'randomNormal', disabled: false}];
   else { moves = []; for (let i = 0; i < n; i++) { const ms = act.moveSlots[v[o + L.S_REQ_SLOT + i]];
     moves.push({move: ms.id === 'hiddenpower' ? 'Hidden Power ' + act.hpType : ms.move, id: ms.id, pp: ms.pp, maxpp: ms.maxpp, target: ms.target, disabled: !!v[o + L.S_REQ_DIS + i]}); } }
   const a = {moves}; if (v[o + L.S_REQ_TRAPPED]) a.trapped = true; else if (v[o + L.S_REQ_MAYBETRAPPED]) a.maybeTrapped = true;
-  return {active: [a]};
+  return a;
 }
 // the field groups of a mon's view block (checker.cpp G_*): the view says which changed since the view before; a facade mon seen first gets all
 const G_SPEC = 1, G_HP = 2, G_STATUS = 4, G_BOOSTS = 8, G_ITEMS = 16, G_FLAGS = 32, G_TYPES = 64, G_MOVES = 128, G_VOLS = 256;
@@ -386,7 +394,7 @@ function planOK() {
   if (P.PLAN === PLANK) return PLANOK; PLANK = P.PLAN; PLANWHY = '';
   const bad = Object.keys(process.env).filter(k => k.startsWith('RNB_') && !ENVOK(k));
   if (!(P.PLAN && P.PLAN.cases)) PLANWHY = 'JSON rule plans are not ported (only .line plans)';
-  else if (P.DBL) PLANWHY = 'doubles are not ported yet';
+  else if (P.line._tag) PLANWHY = 'a tag battle (the partner is an NPC)';
   else if (bad.length) PLANWHY = bad[0] + ' is set (it changes the simulator)';
   else if (process.argv.includes('--slow-events')) PLANWHY = 'off with --slow-events';
   else if (stale()) PLANWHY = 'engine/data/dex.json is older than tool/sim/rnbmod.js or tool/lib/data.js (rebuild: cd engine && make)';
@@ -417,7 +425,8 @@ function open(snap, hp) {
 const BANM = new Map(); let LASTF = null, LASTV = true;
 const NOFACT = !!process.env.RNB_ENGINE_NOFACT, STATEVERY = Math.max(1, +process.env.RNB_ENGINE_STATS_EVERY || 1000);   // (test knobs: the engine's choose guard alone; stats dumps on small plans)
 function factOK() { if (NOFACT) return true; const f = P.FACT; if (f === LASTF) return LASTV; LASTF = f; LASTV = true;
-  if (typeof f === 'string' && f.startsWith('move ')) { const id = toID(f.slice(5).replace(/ mega$/, '')); let v = BANM.get(id); if (v === undefined) BANM.set(id, v = E.capability([], [], [id]).length > 0); LASTV = !v; }
+  if (P.DBL && typeof f === 'string' && f.includes('"trust"')) LASTV = false;   // a trust block edits the battle itself (trust.js)
+  else if (typeof f === 'string' && f.startsWith('move ')) { const id = toID(f.slice(5).replace(/ mega$/, '')); let v = BANM.get(id); if (v === undefined) BANM.set(id, v = E.capability([], [], [id]).length > 0); LASTV = !v; }
   return LASTV; }
 function eligible() { STAT.runs++; if (STATS && STAT.runs % STATEVERY === 0) dumpStats(); if (!planOK()) { STAT.ineligible++; return false; } if (!factOK()) { STAT.ineligible++; why('a forced move the engine lacks (a goal option)'); return false; } return true; }
 const STATS = !!process.env.RNB_ENGINE_STATS, WT = require('worker_threads');
@@ -482,7 +491,7 @@ const sha = (...x) => require('crypto').createHash('sha1').update(x.join('\u0000
 // run0's snapshot of a facade after a walk step: the token of the engine state now (id: the root and the steps, so the same walk has the same id)
 function tokSave(hp, tape, act, rollv) {
   const w = WALK; if (!w) throw new Error('engine: a snapshot of the facade outside a walk');
-  const steps = (isTok(w.from) ? tokHead(w.from).s : []).concat([[Array.from(hp), Array.from(tape), act, [...rollv]]]), hj = JSON.stringify({r: w.rid, s: steps});
+  const steps = (isTok(w.from) ? tokHead(w.from).s : []).concat([[Array.from(hp), Array.from(tape), act, [...rollv]]]), hj = JSON.stringify(P.DBL ? {r: w.rid, s: steps, lp: FB.__pvLP, ms: FB.__pvMS} : {r: w.rid, s: steps});
   return TOKP + sha(w.rid, JSON.stringify(steps)) + hj + '\n' + Buffer.from(E.ckSave()).toString('latin1');
 }
 const TOKE = new WeakMap();   // root prep entry -> the token entry (the same static data; no Showdown snapshot of its own)
@@ -493,7 +502,7 @@ function tokOpen(tok, hp) {
   let e = TOKE.get(e0); if (!e) TOKE.set(e0, e = Object.assign({}, e0, {snap: null, id: -1}));
   HP.fill(0); for (let i = 0; i < hp.length && i < 12; i++) HP[i] = hp[i];
   try { E.ckLoad(Buffer.from(tok.slice(head.at), 'latin1'), HP, e0.n1); } catch (err) { throw new Fallback('walk token: ' + err.message); }
-  STAT.opens++; STAT.tokOpens++; tapeSetup(); setup(e); refresh();
+  STAT.opens++; STAT.tokOpens++; tapeSetup(); setup(e); if (P.DBL) { FB.__pvLP = head.lp; FB.__pvMS = head.ms; } refresh();
   return FB;
 }
 const {readLines, readView} = LOGX;
@@ -588,6 +597,8 @@ function bind(p) {
   const dp = Object.getOwnPropertyDescriptor(p, 'POS'); NATIVEOK = !!(dp && dp.set) && ['TAPE', 'ROLLV', 'PROBE', 'RND', 'SENDIN', 'EXACT'].every(k => k in p);
   const S = P.S, SN = P.SN, R = P.R;
   const d0 = SN.drive; SN.drive = function (b, line, mem) { return b && b.__isFacade ? drive(b, line, mem) : d0.apply(this, arguments); };
+  const d2 = SN.drive2; SN.drive2 = function (b, line, mem) { return b && b.__isFacade ? drive2(b, line, mem) : d2.apply(this, arguments); };
+  const h2 = SN.hook2; SN.hook2 = function (b) { return b && b.__isFacade ? b : h2.apply(this, arguments); };   // (the doubles rules and refills are the engine's own)
   const m0 = R.movedFirstLast; R.movedFirstLast = function (b) { return b && b.__isFacade ? b.__mfl() : m0.apply(this, arguments); };
   const r0 = R.romAiProbe; R.romAiProbe = function (b) { return b && b.__isFacade ? undefined : r0.apply(this, arguments); };
   if (SHADOW) recordAI();
@@ -612,6 +623,23 @@ function drive(battle, line, mem) {
     for (let k = 0; k < choices.length; k++) battle.choose(choices[k][0], choices[k][1], k < choices.length - 1);
   }
   return {win: battle.winner === 'Player', ended: battle.ended};
+}
+// SN.drive2 for the facade (doubles): the same loop; a .line plan's policy never reads the context (its act is fixed)
+function drive2(b, line, mem) {
+  let guard = 0; const S2 = P.SN.S2, ok = p => !!(p && !p.fainted && p.hp > 0);
+  while (!b.ended && guard++ < 400) {
+    for (let i = 0; i < 2; i++) { const p = b.p2.active[i]; if (ok(p)) mem.lastPartner[i] = p.getTypes(); }
+    const r1 = b.p1.activeRequest, r2 = b.p2.activeRequest, pending = [null, null]; let c1 = null, c2 = null;
+    P.SN.keep2(b, mem);
+    const pol = r1 && !r1.wait ? line.policy(null) || [] : null;
+    if (pol && pol.trust) throw new Fallback('a trust block');
+    if (pol) c1 = S2.toChoice(b, pol, pending);
+    if (r2 && !r2.wait) c2 = r2.forceSwitch ? S2.aiSwitchChoices(b, mem, line, pending) : (aiProbe(true), S2.aiMoveChoices(b, mem, line));
+    if (c1 === null && c2 === null) break;
+    if (c2 !== null) b.choose('p2', c2, c1 !== null);
+    if (c1 !== null) b.choose('p1', c1);
+  }
+  return {win: b.winner === 'Player', ended: b.ended};
 }
 // ---------------------------------------------------------------- the AI's move pick from its cache (lean): what sim.js aiMoveChoice + prove.js
 // AI.scoreMovesLazy make of a cached answer, without building the AI's inputs. Taken only when the answer is cached (prove.js model(), the same
@@ -688,7 +716,7 @@ let TAWHY = '';   // (why turnAnswer said no, for the stats)
 const AITURN = process.env.RNB_ENGINE_NOAITURN !== '1';
 function turnAnswer(snap, sid, gkey, hp) {   // the cached answer at this HP point and what the pick needs, or null; fills HP for ckOpen
   TAWHY = 'off';
-  if (LEANOFF || !P.peekKey || !P.FACT || P.MODE !== 'model' || P.RND || P.EXACT || MODE_ENV === 'js' || !planOK()) return null;
+  if (LEANOFF || P.DBL || !P.peekKey || !P.FACT || P.MODE !== 'model' || P.RND || P.EXACT || MODE_ENV === 'js' || !planOK()) return null;
   const key = gkey ? cidKey(sid + '|') : null, t = turnInfo(snap, key, P.FACT); if (!t) { TAWHY = 'not a plain turn start'; return null; }
   HP.fill(0); let s = '', bench = false, ts = '', ha = 0, hq = 0;   // open()'s setHp (a live mon's HP is set, 1..maxhp), then hpk(): our benched mons alive or fainted only
   for (let i = 0; i < t.n; i++) { const x = hp[i] | 0, h0 = t.hp0[i], h = x > 0 && h0 > 0 ? Math.min(Math.max(1, x), t.mx[i]) : h0; HP[i] = x;

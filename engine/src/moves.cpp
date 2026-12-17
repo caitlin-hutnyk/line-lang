@@ -21,6 +21,7 @@ void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target) {
 void clearActiveMove(Battle& b, bool failed) { (void)failed; if (b.hasActiveMove) { b.hasActiveMove = false; b.activePokemon = -1; b.activeTarget = -1; } }
 static bool selfLike(Tgt t) { return t == TG_SELF || t == TG_ALL || t == TG_ALLYSIDE || t == TG_ALLYTEAM || t == TG_ADJALLYORSELF; }
 int getRandomTarget(Battle& b, int pokemon, Tgt t) {
+  if (b.dbl() && (t == TG_ALLADJFOES || t == TG_ALLADJ || t == TG_FOESIDE || t == TG_ALL)) { int f[2]; if (b.foes(pokemon, f)) return f[0]; }   // prove.js: the 'target' Showdown draws here is used by nothing: no die
   if (selfLike(t)) return pokemon;
   if (t == TG_ADJALLY) { const int p = b.partner(pokemon); return p >= 0 && b.M(p).hp > 0 && b.random(1) == 0 ? p : -1; }   // battle.sample(adjacentAllies())
   if (!b.dbl()) return b.activeRef(1 - pokemon / 6);
@@ -631,6 +632,8 @@ static bool trySpreadMoveHit(Battle& b, int* targetsIn, int nIn, int pokemon, Ac
   }
   bool moveResult = n > 0;
   if (!moveResult && !atLeastOneFailure) b.M(pokemon).moveThisTurnResult = TR_NULL;
+  if (move.spreadHit && hkFull(b)) { auto sl = [&](int i) -> int32_t { return i < n ? hkIdx(b.hooks, targets[i]) | (b.M(targets[i]).position == 1 ? LX_SLOTB : 0) : 0; };   // getSlot(): also of a mon that just fainted
+    lxAttr(b, LA_SPREAD, n, sl(0), sl(1), sl(2)); }
   return moveResult;
 }
 
@@ -647,21 +650,25 @@ static bool tryMoveHitSide(Battle& b, int target, int pokemon, ActiveMove& move)
 }
 // ---------------------------------------------------------------- useMove / runMove
 // pokemon.getMoveTargets
+// battle.retargetLastMove: the |move| line names the last target when the chosen one is not among them (full log, doubles)
+static void lxRetarget(Battle& b, int target, const int* t, int n) { if (!b.dbl() || !n) return; for (int i = 0; i < n; i++) if (t[i] == target) return; lxAttr(b, LA_RETARGET, hkRef(b, t[n - 1])); }
 static int moveTargets(Battle& b, int pokemon, ActiveMove& move, int target, int* out) {
   switch (move.target) {
     case TG_ALL: case TG_FOESIDE: case TG_ALLYSIDE: case TG_ALLYTEAM: {   // alliesAndSelf() (alive), foes(true)
       int n = 0; if (move.target != TG_FOESIDE) n = b.alliesAndSelf(pokemon / 6, out);
       if (move.target == TG_ALL || move.target == TG_FOESIDE) n += b.foes(pokemon, out + n, true);
-      return n; }
-    case TG_ALLADJ: case TG_ALLADJFOES: { int n = 0; const int p = move.target == TG_ALLADJ ? b.partner(pokemon) : -1; if (p >= 0 && b.M(p).hp > 0) out[n++] = p; return n + b.foes(pokemon, out + n); }
+      lxRetarget(b, target, out, n); return n; }
+    case TG_ALLADJ: case TG_ALLADJFOES: { int n = 0; const int p = move.target == TG_ALLADJ ? b.partner(pokemon) : -1; if (p >= 0 && b.M(p).hp > 0) out[n++] = p; n += b.foes(pokemon, out + n); lxRetarget(b, target, out, n); return n; }
     case TG_ALLIES: return b.alliesAndSelf(pokemon / 6, out);
-    default:
+    default: {
+      const int selected = target;
       if (target < 0 || (b.M(target).fainted && target / 6 != pokemon / 6)) { int pt = getRandomTarget(b, pokemon, move.target); if (pt < 0) return 0; target = pt; }
       if (b.dbl() && !DEX.moves[move.id].tracksTarget && !(move.id == M_PURSUIT && (b.M(target).beingCalledBack || b.M(target).switchFlag)) && !((move.flags & F_CHARGE) && !hasVol(b, pokemon, C_TWOTURNMOVE))) {   // not the charge turn of a two-turn move
         Relay r = runEvent(b, E_RedirectTarget, pokemon, pokemon, effMove(move.id), Relay::obj(target), false, true); if (r.k == Relay::OBJ) target = (int)r.n; }
       out[0] = target;
       if (b.M(target).fainted) return 0;
-      return 1;
+      if (b.dbl() && selected != target) lxAttr(b, LA_RETARGET, hkRef(b, target));
+      return 1; }
   }
 }
 bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEffect) {

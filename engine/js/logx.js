@@ -12,14 +12,17 @@ function renderLines(recs, ctx) {
   for (const x of recs) {
     if (x[0] < LXB) { out.push(renderLine(x, ctx)); continue; }
     const k = x[0] - LXB;
-    if (k === LX.ATTR) { if (mv < 0) continue; const a = ATTRS[x[1]]; if (a === '[still]') { const q = out[mv].split('|'); q[4] = ''; out[mv] = q.join('|'); } out[mv] += '|' + a; continue; }
+    if (k === LX.ATTR) { if (mv < 0) continue;
+      if (x[1] === 4) { const q = out[mv].split('|'); q[4] = monX(x[2], ctx); out[mv] = q.join('|'); continue; }   // battle.retargetLastMove
+      if (x[1] === 5) { out[mv] += '|[spread] ' + x.slice(3, 3 + x[2]).map(r => ctx.mons[r & 0xff].side.id + (r & 0x200 ? 'b' : 'a')).join(','); continue; }
+      const a = ATTRS[x[1]]; if (a === '[still]') { const q = out[mv].split('|'); q[4] = ''; out[mv] = q.join('|'); } out[mv] += '|' + a; continue; }
     if (k === LX.MOVE) mv = out.length;
     out.push(renderX(k, x, ctx));
   }
   return out;
 }
 function renderLine([kind, idx, extra], ctx) {   // LOG records (hooks.h LogKind)
-  const p = idx >= 0 ? ctx.mons[idx] : null, who = p ? p.side.id + 'a: ' + p.name : '';
+  const p = idx >= 0 ? ctx.mons[idx & 0xff] : null, who = p ? p.side.id + (idx & 0x200 ? 'b: ' : 'a: ') + p.name : '';
   switch (kind) {
     case 1: return `|move|${who}|${extra > 0 ? ctx.names.move[extra - 1] : ''}`;
     case 2: return `|cant|${who}|flinch`;
@@ -33,8 +36,8 @@ function renderLine([kind, idx, extra], ctx) {   // LOG records (hooks.h LogKind
   }
   return '|';
 }
-// a mon ref as Pokemon.toString(): active 'p1a: X', else 'p1: X' (ref | 0x100); -1: null
-function monX(ref, ctx) { if (ref < 0) return 'null'; const p = ctx.mons[ref & 0xff]; return (ref & 0x100 ? p.side.id : p.side.id + 'a') + ': ' + p.name; }
+// a mon ref as Pokemon.toString(): active 'p1a: X' (second slot 'p1b: X': ref | 0x200), else 'p1: X' (ref | 0x100); -1: null
+function monX(ref, ctx) { if (ref < 0) return 'null'; const p = ctx.mons[ref & 0xff]; return (ref & 0x100 ? p.side.id : p.side.id + (ref & 0x200 ? 'b' : 'a')) + ': ' + p.name; }
 const EFFX = new WeakMap();
 function effX(code, ctx) {   // an effect code (EffKind << 16 | id) -> the dex effect ({name, fullname})
   let C = EFFX.get(ctx.dex); if (!C) EFFX.set(ctx.dex, C = new Map()); let e = C.get(code); if (e) return e;

@@ -52,6 +52,8 @@ PRNG.prototype.random = function (from, to) {
     return choose(2, cs[0] / 100, 'sec') ? 99 : 0; }
   const n = to ? to - from : from; return (to ? from : 0) + choose(n, null, 'die');
 };
+{ const g0 = Battle.prototype.getRandomTarget, NT = new Set(['allAdjacentFoes', 'allAdjacent', 'foeSide', 'all']);   // prove.js: no die for a spread move's unused 'target'
+  Battle.prototype.getRandomTarget = function (pokemon, move) { const m = this.dex.moves.get(move); if (this.gameType === 'doubles' && NT.has(m.target)) { const f = pokemon.adjacentFoes(); if (f.length) return f[0]; } return g0.call(this, pokemon, move); }; }
 // a sample with repeated items: one die per distinct item (prove.js PRNG.prototype.sample; moves.cpp hit count, a = -2)
 const sm0 = PRNG.prototype.sample; PRNG.prototype.sample = function (items) { if (!REC || !items.length || items.some(x => x === null || typeof x === 'object')) return sm0.call(this, items); const vals = [...new Set(items)]; if (vals.length === items.length) return sm0.call(this, items); return vals[choose(vals.length, null, 'die')]; };
 PRNG.prototype.randomChance = function (num, den) {
