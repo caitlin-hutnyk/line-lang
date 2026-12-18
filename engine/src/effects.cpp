@@ -314,6 +314,34 @@ static Relay custapFractionalPriority(Battle& b, HCtx& c) {
   const MoveId mid = c.srcEff.k == EK_MOVE ? (MoveId)c.srcEff.id : M_NONE;
   if (mid && mid != M_FOCUSPUNCH && mid != M_STRUGGLE && p.status != C_SLP) { if (eatItem(b, r, true)) b.trace1("-activate " + monName(b, r) + " item: Custap Berry [consumed]"); }
   return Relay::num(0.1); }
+// ---- batch 12 (abilities.js / items.js / moves.js, no R&B change): Super Luck, Telepathy, Toxic Boost, Iron Fist, Tinted Lens, Pixilate,
+// Regenerator, Queenly Majesty, Light Ball, Toxic / Flame Orb, Belly Drum, Endeavor (moves.cpp damageCallback), Flail / Reversal (basePowerCallback)
+static Relay superLuckCrit(Battle& b, HCtx& c) { (void)b; return c.relay.k == Relay::NUM ? Relay::num(c.relay.n + 1) : U(); }
+static Relay telepathyTryHit(Battle& b, HCtx& c) {
+  if (c.source >= 0 && c.target != c.source && c.target / 6 == c.source / 6 && b.hasActiveMove && b.activeMove.category != STATUS) { b.trace1("-activate " + monName(b, c.target) + " ability: Telepathy"); return Relay::nul(); }
+  return U(); }
+static Relay toxicBoostBasePower(Battle& b, HCtx& c) { const CondId s = (CondId)T(b, c).status; if ((s == C_PSN || s == C_TOX) && b.hasActiveMove && b.activeMove.category == PHYSICAL) b.chainModifyF(1.5); return U(); }
+static Relay ironFistBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_PUNCH)) b.chainModify(4915, 4096); return U(); }
+static Relay tintedLensModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && c.source >= 0 && b.activeMove.typeMod[c.source] < 0) b.chainModifyF(2); return U(); }
+static Relay pixilateModifyType(Battle& b, HCtx& c) { (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove;
+  switch (m.id) { case M_JUDGMENT: case M_MULTIATTACK: case M_NATURALGIFT: case M_REVELATIONDANCE: case M_TECHNOBLAST: case M_TERRAINPULSE: case M_WEATHERBALL: return U(); default: break; }
+  if (m.type == T_NORMAL) { m.type = T_FAIRY; m.typeChangerBoosted = {EK_ABILITY, (uint16_t)A_PIXILATE}; } return U(); }
+static Relay pixilateBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.typeChangerBoosted.k == EK_ABILITY && b.activeMove.typeChangerBoosted.id == A_PIXILATE) b.chainModify(4915, 4096); return U(); }
+static Relay regeneratorSwitchOut(Battle& b, HCtx& c) { Mon& p = T(b, c); const int d = (int)(p.baseMaxhp / 3.0); if (d > 0 && p.hp < p.maxhp) p.hp = (int16_t)std::min((int)p.maxhp, p.hp + d); return U(); }   // pokemon.heal: no event, no log
+static Relay queenlyFoeTryMove(Battle& b, HCtx& c) {   // onFoeTryMove(target = the user, source = its target)
+  if (!b.hasActiveMove) return U(); const ActiveMove& m = b.activeMove;
+  if (m.target == TG_FOESIDE || (m.target == TG_ALL && m.id != M_PERISHSONG && m.id != M_FLOWERSHIELD && m.id != M_ROTOTILLER)) return U();
+  const int h = c.holder; if (((c.source >= 0 && c.source / 6 == h / 6) || m.target == TG_ALL) && m.priority > 0.1) {
+    lxAttr(b, LA_STILL); b.logCant++; b.trace1("cant " + monName(b, h) + " ability: Queenly Majesty"); return Relay::f(); }   // (the cant line: rnbmod keeps the old __rnbLMF)
+  return U(); }
+static Relay lightBallModify(Battle& b, HCtx& c) { if (DEX.species[T(b, c).baseSpecies].baseSpecies == "Pikachu") b.chainModifyF(2); return U(); }
+static Relay toxicOrbResidual(Battle& b, HCtx& c) { trySetStatus(b, c.target, C_TOX, c.target, {EK_ITEM, I_TOXICORB}); return U(); }
+static Relay flameOrbResidual(Battle& b, HCtx& c) { trySetStatus(b, c.target, C_BRN, c.target, {EK_ITEM, I_FLAMEORB}); return U(); }
+static Relay bellyDrumHit(Battle& b, HCtx& c) { const int t = c.target; const Mon& p = b.M(t);
+  if (p.hp <= p.maxhp / 2.0 || p.boosts[ATK] >= 6 || p.maxhp == 1) return Relay::f();
+  directDamage(b, p.maxhp / 2.0, t, c.source >= 0 ? c.source : t, effMove(M_BELLYDRUM));
+  Boosts bo; bo.add(ATK, 12); battleBoost(b, bo, t, -1, EffRef(), false, false, true, false, false); return U(); }
+static Relay endeavorTryImmunity(Battle& b, HCtx& c) { return Relay::b(c.source >= 0 && b.M(c.source).hp < b.M(c.target).hp); }
 static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
   (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id]; if (m.category == STATUS) return U();
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
@@ -750,7 +778,7 @@ static Relay meFirstBasePower(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
   "m:grassknot|basePowerCallback", "m:storedpower|basePowerCallback", "m:stompingtantrum|basePowerCallback", "m:eruption|basePowerCallback",
-  "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:counter|damageCallback", "m:counter|beforeTurnCallback", "m:mirrorcoat|damageCallback", "m:mirrorcoat|beforeTurnCallback", "m:payback|basePowerCallback",
+  "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:endeavor|damageCallback", "m:flail|basePowerCallback", "m:reversal|basePowerCallback", "m:counter|damageCallback", "m:counter|beforeTurnCallback", "m:mirrorcoat|damageCallback", "m:mirrorcoat|beforeTurnCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
   "m:heavyslam|basePowerCallback", "m:curse|onModifyMove", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
@@ -1090,6 +1118,11 @@ void registerHandlers() {
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  A(A_SUPERLUCK, E_ModifyCritRatio, superLuckCrit); A(A_TELEPATHY, E_TryHit, telepathyTryHit); A(A_TOXICBOOST, E_BasePower, toxicBoostBasePower); A(A_IRONFIST, E_BasePower, ironFistBasePower);
+  A(A_TINTEDLENS, E_ModifyDamage, tintedLensModifyDamage); A(A_PIXILATE, E_ModifyType, pixilateModifyType); A(A_PIXILATE, E_BasePower, pixilateBasePower); A(A_REGENERATOR, E_SwitchOut, regeneratorSwitchOut);
+  reg(EK_ABILITY, A_QUEENLYMAJESTY, E_TryMove, PRE_FOE, queenlyFoeTryMove);
+  I(I_LIGHTBALL, E_ModifyAtk, lightBallModify); I(I_LIGHTBALL, E_ModifySpA, lightBallModify); I(I_TOXICORB, E_Residual, toxicOrbResidual); I(I_FLAMEORB, E_Residual, flameOrbResidual);
+  M(M_BELLYDRUM, E_Hit, bellyDrumHit); M(M_ENDEAVOR, E_TryImmunity, endeavorTryImmunity); M(M_GRAVAPPLE, E_BasePower, noop);   // (Grav Apple: x1.5 under Gravity, which is not ported)
   V(C_TRAPPED, E_TrapPokemon, trappedTrap); V(C_TRAPPED, E_Start, noop);
   for (AbilityId a : {A_MOLDBREAKER, A_TERAVOLT, A_TURBOBLAZE}) { A(a, E_Start, noop); A(a, E_ModifyMove, moldBreakerModifyMove); }
   for (MoveId m : {M_COUNTER, M_MIRRORCOAT}) { M(m, E_Try, counterTry); V((Vid)(VMOVE | m), E_Start, counterCondStart); V((Vid)(VMOVE | m), E_RedirectTarget, counterCondRedirect); V((Vid)(VMOVE | m), E_DamagingHit, counterCondDamagingHit); }
