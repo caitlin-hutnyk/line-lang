@@ -127,6 +127,7 @@ int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
 bool hasDamageCallback(MoveId id);
 bool eatItem(Battle& b, int r, bool force = false, int source = -1, EffRef srcEff = {});
 bool useItem(Battle& b, int r, int source = -1, EffRef srcEff = {});
+void whiteHerbCheck(Battle& b, int r);   // effects.cpp: rnbmod's singleEvent('Start', White Herb) once a stage is negative
 ItemId takeItem(Battle& b, int r, int source);
 bool runImmunityType(Battle& b, int r, int type, bool message, int8_t ignoreImmunity = -1, uint32_t ignoreTypes = 0);   // Pokemon.runImmunity
 bool runStatusImmunity(Battle& b, int r, const char* type, bool message);

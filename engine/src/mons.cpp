@@ -469,6 +469,14 @@ int boostBy(Battle& b, int r, const Boosts& bo) {
 bool foePokemonLeft(const Battle& b, int s) { return b.side[1 - s].pokemonLeft > 0; }
 Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven) {
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
+  // rnbmod S84: a status move's multi-stat change on a White Herb holder runs stat by stat, the herb checked after each one
+  if (!b.rnbWHSplit && target >= 0 && b.M(target).item == I_WHITEHERB && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
+    int nk = 0; bool neg = false; for (int i = 0; i < boost0.n; i++) if (boost0.val[i]) { nk++; neg |= boost0.val[i] < 0; }
+    if (nk > 1 && neg) { b.rnbWHSplit = true; Relay r0; bool has = false;
+      for (int i = 0; i < boost0.n; i++) { if (!boost0.val[i]) continue; Boosts one; one.add(boost0.stat[i], boost0.val[i]);
+        Relay r = battleBoost(b, one, target, source, eff, isSecondary, isSelf, true, true, true); if (!has || r.truthy()) { r0 = r; has = true; }
+        whiteHerbCheck(b, target); }
+      b.rnbWHSplit = false; return r0; } }
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
   if (!foePokemonLeft(b, target / 6)) return Relay::f();
@@ -496,6 +504,8 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
     if (up) b.M(target).statsRaisedThisTurn = true;
     if (down) b.M(target).statsLoweredThisTurn = true;
   }
+  // rnbmod S240: in a damaging spread move the target's White Herb fires at once (its own per-target move end)
+  if (success && b.hasActiveMove && b.activeMove.spreadHit && eff.k == EK_MOVE && b.activeMove.category != STATUS && target != b.activePokemon) whiteHerbCheck(b, target);
   return success ? Relay::t() : Relay::nul();
 }
 // ---------------------------------------------------------------- damage / heal

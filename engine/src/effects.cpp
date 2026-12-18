@@ -169,6 +169,7 @@ static Relay intimidateStart(Battle& b, HCtx& c) {
       continue; }
     const int atk0 = b.M(f).boosts[ATK], spa0 = b.M(f).boosts[SPA];
     battleBoost(b, bo, f, pokemon, EffRef(), true, false, true, true, false);
+    if (b.M(f).boosts[ATK] < 0) whiteHerbCheck(b, f);   // rnbmod S85: the herb right after each drop
     if (carry.n) continue;
     if (a == A_CONTRARY && b.M(f).boosts[ATK] > atk0) carry.add(ATK, 1);
     else if (f >= 6 && a == A_DEFIANT && b.M(f).boosts[ATK] == atk0 + 1) carry.add(ATK, 2);
@@ -366,6 +367,30 @@ static Relay keenEyeTryBoost(Battle& b, HCtx& c) {
   Boosts* bo = (Boosts*)c.relay.p;
   if (bo && bo->get(ACC) < 0) { bo->del(ACC); if (!effSecondaries(b, c.srcEff)) lxFail(b, c.target, LF2_UNBOOST_ACC, A_KEENEYE); }
   return U(); }
+// Hyper Cutter (abilities.js): another mon's Attack drop is removed ('-fail|X|unboost|Attack|...' unless the effect has secondaries). Its
+// breakable flag needs Mold Breaker (refused); rnbmod S224 (Strength Sap) needs Strength Sap (refused); Intimidate's prevented list: intimidateStart
+static Relay hyperCutterTryBoost(Battle& b, HCtx& c) {
+  if (c.source >= 0 && c.target == c.source) return U();
+  Boosts* bo = (Boosts*)c.relay.p;
+  if (bo && bo->get(ATK) < 0) { bo->del(ATK); if (!effSecondaries(b, c.srcEff)) lxFail(b, c.target, LF2_UNBOOST_ATK, A_HYPERCUTTER); }
+  return U(); }
+// White Herb (items.js): onStart (also onAnySwitchIn / onAnyAfterMega / onAnyAfterMove / onResidual) -> useItem once a stage is negative; onUse
+// sets those stages to 0 (effectState.boosts: b.whBoosts). rnbmod: after the holder's own Shell Smash only Def is restored (docs/bug_list.md:137)
+static Relay whiteHerbStart(Battle& b, HCtx& c) {
+  const int h = c.holder >= 0 ? c.holder : c.target; if (h < 0) return U(); const Mon& p = b.M(h);
+  Boosts w; for (int k = 0; k < 7; k++) if (p.boosts[k] < 0) w.add(k, 0);
+  if (w.n) { const Boosts sv = b.whBoosts; b.whBoosts = w; useItem(b, h); b.whBoosts = sv; }
+  return U(); }
+static Relay whiteHerbAnyAfterMove(Battle& b, HCtx& c) {
+  const int h = c.holder;
+  if (b.hasActiveMove && c.srcEff.k == EK_MOVE && c.srcEff.id == M_SHELLSMASH && c.target == h) {
+    if (b.M(h).boosts[DEF] < 0) { const Boosts sv = b.whBoosts; Boosts w; w.add(DEF, 0); b.whBoosts = w; useItem(b, h); b.whBoosts = sv; }
+    return U(); }
+  return whiteHerbStart(b, c); }
+static Relay whiteHerbUse(Battle& b, HCtx& c) { Mon& p = T(b, c); for (int i = 0; i < b.whBoosts.n; i++) p.boosts[b.whBoosts.stat[i]] = 0; b.trace1("-clearnegativeboost " + monName(b, c.target) + " [silent]"); return U(); }
+void whiteHerbCheck(Battle& b, int r) {   // rnbmod's singleEvent('Start', herb) after a drop (Intimidate S85, the multi-stat split S84, spread S240)
+  Mon& m = b.M(r); if (m.item != I_WHITEHERB) return; bool neg = false; for (int k = 0; k < 7; k++) neg |= m.boosts[k] < 0;
+  if (neg) singleEvent(b, E_Start, {EK_ITEM, I_WHITEHERB}, &m.itemState, r, -1, EffRef(), Relay::undef()); }
 static Relay keenEyeModifyMove(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) b.activeMove.ignoreEvasion = true; return U(); }
 // Sturdy: an OHKO move fails on it ('-immune|X|[from] ability: Sturdy'); a move's hit from full HP leaves it at 1 ('-ability' line, unread)
 static Relay sturdyTryHit(Battle& b, HCtx& c) {
@@ -1016,6 +1041,9 @@ void registerHandlers() {
   I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority); A(A_QUICKDRAW, E_FractionalPriority, quickDrawFractionalPriority);
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
+  A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  I(I_WHITEHERB, E_Start, whiteHerbStart); I(I_WHITEHERB, E_Residual, whiteHerbStart); I(I_WHITEHERB, E_Use, whiteHerbUse);
+  for (Ev e : {E_SwitchIn, E_AfterMega}) reg(EK_ITEM, I_WHITEHERB, e, PRE_ANY, whiteHerbStart); reg(EK_ITEM, I_WHITEHERB, E_AfterMove, PRE_ANY, whiteHerbAnyAfterMove);
   A(A_KEENEYE, E_TryBoost, keenEyeTryBoost); A(A_KEENEYE, E_ModifyMove, keenEyeModifyMove);
   A(A_STURDY, E_TryHit, sturdyTryHit); A(A_STURDY, E_Damage, sturdyDamage);
   A(A_BLAZE, E_ModifyAtk, blazeModify); A(A_BLAZE, E_ModifySpA, blazeModify);
