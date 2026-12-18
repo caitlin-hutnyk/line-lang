@@ -180,7 +180,11 @@ bool intimDefer(const Battle& b, int r) {
 static void afterEntry(Battle& b, int pokemon) {
   b.M(pokemon).rnbLMF = false; hazardFaintSkip(b, pokemon);   // W1 S198, S176
   int act[4]; const int n = b.allByBid(act);
-  for (int i = 0; i < n; i++) { const int q = act[i]; Mon& m = b.M(q); if (!m.rnbIntimPending) continue;
+  for (int i = 0; i < n; i++) { const int q = act[i]; Mon& m = b.M(q);
+    if (m.rnbDLPending) { int fs[2];   // rnbmod S174: a pending Download (entered with no foe) runs once a foe is there
+      if (!hasAbility(b, q, A_DOWNLOAD) || m.fainted) m.rnbDLPending = false;
+      else if (b.foes(q, fs)) { m.rnbDLPending = false; singleEvent(b, E_Start, {EK_ABILITY, m.ability}, &m.abilityState, q, -1, EffRef(), Relay::undef()); } }
+    if (!m.rnbIntimPending) continue;
     if (!hasAbility(b, q, A_INTIMIDATE) || m.fainted) { m.rnbIntimPending = false; continue; }
     if (!b.anyFoe(q) || intimDefer(b, q)) continue;
     m.rnbIntimPending = false; singleEvent(b, E_Start, {EK_ABILITY, m.ability}, &m.abilityState, q, -1, EffRef(), Relay::undef()); }

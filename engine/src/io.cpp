@@ -145,7 +145,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       p.speed = m["speed"].num_or(0); p.lastDamage = m["lastDamage"].int_or(0); p.hurtThisTurn = m["hurtThisTurn"].kind == Value::Num ? (int32_t)m["hurtThisTurn"].n : -1;
       p.timesAttacked = m["timesAttacked"].int_or(0);
       const Value& r = m["rnb"];
-      p.rnbLMF = r["lmf"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy();
+      p.rnbLMF = r["lmf"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbDLPending = r["dlPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy();
       p.rnbEotTurn = r["eotTurn"].kind == Value::Num ? (int32_t)r["eotTurn"].n : -1; p.rnbEotPrio = r["eotPrio"].num_or(0); p.rnbEotFrac = r["eotFrac"].num_or(0);
       p.rnbMoveHitTurn = r["moveHitTurn"].kind == Value::Num ? (int32_t)r["moveHitTurn"].n : -1;
       p.rnbKnockedOff = r["knockedOff"].truthy();
@@ -214,7 +214,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
       m.set("lastMove", Value::str(nameOf(DEX.moveIds, p.lastMove))); m.set("lastMoveTargetLoc", Value::num(p.lastMoveTargetLoc)); m.set("chargeNoTgt", Value::str(nameOf(DEX.moveIds, p.rnbChargeNoTgt))); m.set("moveThisTurn", Value::str(nameOf(DEX.moveIds, p.moveThisTurn)));
       m.set("moveThisTurnResult", triOut(p.moveThisTurnResult)); m.set("moveLastTurnResult", triOut(p.moveLastTurnResult));
       m.set("speed", Value::num(p.speed)); m.set("timesAttacked", Value::num(p.timesAttacked));
-      Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("eotTurn", Value::num(p.rnbEotTurn));
+      Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("dlPending", Value::boolean(p.rnbDLPending)); r.set("eotTurn", Value::num(p.rnbEotTurn));
       r.set("eotPrio", Value::num(p.rnbEotPrio)); r.set("knockedOff", Value::boolean(p.rnbKnockedOff));
       r.set("protUses", Value::num(p.rnbProtUses)); r.set("protTry", Value::boolean(p.rnbProtTry)); r.set("lastProt", Value::boolean(p.rnbLastProt)); m.set("rnb", r);
       mons.push(m);

@@ -55,7 +55,7 @@ struct MoveData {
   bool hasSelf = false; Boosts selfBoostsData; int selfChance = -1; uint16_t selfVolatile = 0;   // move.self
   int drainN = 0, drainD = 0, recoilN = 0, recoilD = 0, multihit = 0, multihitMax = 0;
   CondId status = C_NONE; uint16_t volatileStatus = 0; Boosts boosts; bool hasBoosts = false;
-  bool tracksTarget = false, forceSwitch = false, selfSwitch = false, ohko = false, sleepUsable = false, thawsTarget = false, ignoreAbility = false, ignoreEvasion = false;
+  bool multiaccuracy = false, tracksTarget = false, forceSwitch = false, selfSwitch = false, ohko = false, sleepUsable = false, thawsTarget = false, ignoreAbility = false, ignoreEvasion = false;
   bool ignoreDefensive = false;   // getDamage: the defender's boosts count 0 (Sacred Sword, Chip Away, Darkest Lariat)
   bool offenseFromTarget = false; int8_t defStatOverride = -1;   // overrideOffensivePokemon 'target' (Foul Play), overrideDefensiveStat (Psyshock: def)
   int8_t willCrit = -1;   // -1 undefined
@@ -179,7 +179,7 @@ struct Mon {
   int32_t lastDamage = 0, hurtThisTurn = -1, timesAttacked = 0;
   // R&B layer state (tool/sim/rnbmod.js, sim.js)
   bool rnbLMF = false;                     // __rnbLMF: last move failed (Stomping Tantrum, AI); read by the checker's structure key
-  bool rnbIntimPending = false, rnbSwIn = false, rnbHoldBerry = false;
+  bool rnbIntimPending = false, rnbDLPending = false, rnbSwIn = false, rnbHoldBerry = false;
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
@@ -300,6 +300,7 @@ struct Battle {
   // log facts the R&B layer reads from battle.log (runMove segment flags)
   int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
   bool logMoveLine = false;
+  bool rnbMLFound = false; int8_t rnbMLTgt = -1, rnbMLUser = -1; MoveId rnbMLWant = M_NONE;   // rnbmod S205: the running move's first |move| line (moves.cpp runMove0)
   std::string* trace = nullptr;    // optional readable log (diff harness)
   int32_t errors = 0; const char* unsupported = nullptr;
 

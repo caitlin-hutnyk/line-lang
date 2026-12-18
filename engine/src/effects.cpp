@@ -147,6 +147,15 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
 }
 
 // ---------------------------------------------------------------- abilities
+static Relay downloadStart(Battle& b, HCtx& c) {   // the foes' boosted Def / SpD; rnbmod S174: no foe -> pending
+  const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
+  if (!nf) { b.M(pokemon).rnbDLPending = true; return U(); }
+  auto bst = [&](int r, int k) { static const double BT[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4}; const int bo = std::max(-6, std::min(6, (int)b.M(r).boosts[k])); const double st = b.M(r).stats[k];
+    return (int)(bo >= 0 ? std::floor(st * BT[bo]) : std::floor(st / BT[-bo])); };   // getStat(stat, false, true): boosted, unmodified (ModifyBoost: none supported)
+  int td = 0, tsd = 0; for (int i = 0; i < nf; i++) { td += bst(fs[i], DEF); tsd += bst(fs[i], SPD); }
+  Boosts bo; if (td && td >= tsd) bo.add(SPA, 1); else if (tsd) bo.add(ATK, 1); else return U();
+  battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false);
+  return U(); }
 static Relay intimidateStart(Battle& b, HCtx& c) {
   const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
   if (!nf || intimDefer(b, pokemon)) { b.M(pokemon).rnbIntimPending = true; return U(); }   // S72, S218
@@ -283,6 +292,9 @@ static Relay analyticBasePower(Battle& b, HCtx& c) {
   int act[4]; const int na = b.allActive(act); for (int i = 0; i < na; i++) if (act[i] != c.target && willMove(b, act[i]) >= 0) return U();
   b.chainModify(5324, 4096); return U(); }
 static Relay brightPowderModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(3686, 4096); return U(); }   // (the ROM accuracy step applies it itself: romAccuracy)
+static Relay quickDrawFractionalPriority(Battle& b, HCtx& c) {   // a damaging move: 30% to go first in its bracket
+  if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].category != STATUS && b.randomChance(3, 10)) { b.trace1("-activate " + monName(b, c.target) + " ability: Quick Draw"); return Relay::num(0.1); }
+  return U(); }
 static Relay quickClawFractionalPriority(Battle& b, HCtx& c) {
   if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
 static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
@@ -655,7 +667,7 @@ static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|base
   "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
-  "m:heavyslam|basePowerCallback", "m:heatcrash|basePowerCallback",
+  "m:heavyslam|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
   "mc:reflect|durationCallback", "mc:lightscreen|durationCallback", "mc:auroraveil|durationCallback", "mc:tailwind|durationCallback"};
 bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return false; }
 
@@ -697,8 +709,8 @@ static Relay toxicSpikesSwitchIn(Battle& b, HCtx& c) {
   trySetStatus(b, p, c.st->layers >= 2 ? C_TOX : C_PSN, b.activeRef(1 - p / 6), EffRef()); return U(); }
 static Relay screenModifyDamage(Battle& b, HCtx& c) {   // Reflect / Light Screen / Aurora Veil onAnyModifyDamage(damage, source, target, move)
   const int src = c.target, tgt = c.source; if (!b.hasActiveMove || tgt < 0 || tgt == src || c.side != tgt / 6) return U();
-  const bool phys = DEX.moves[b.activeMove.id].category == PHYSICAL; const MoveId mv = (MoveId)(b.effect.id & ~VMOVE);
-  if (mv == M_REFLECT ? !phys : mv == M_LIGHTSCREEN ? DEX.moves[b.activeMove.id].category != SPECIAL : hasSideCond(b, c.side, (Vid)(VMOVE | (phys ? M_REFLECT : M_LIGHTSCREEN)))) return U();
+  const bool phys = b.activeMove.category == PHYSICAL; const MoveId mv = (MoveId)(b.effect.id & ~VMOVE);   // getCategory(move): the active move's (Shell Side Arm)
+  if (mv == M_REFLECT ? !phys : mv == M_LIGHTSCREEN ? b.activeMove.category != SPECIAL : hasSideCond(b, c.side, (Vid)(VMOVE | (phys ? M_REFLECT : M_LIGHTSCREEN)))) return U();
   if (!b.activeMove.crit[tgt]) { if (b.dbl()) b.chainModify(2703, 4096); else b.chainModifyF(0.5); }   // (doubles: the ROM's 0xa8f)
   return U(); }
 void breakScreens(Battle& b, int s) { for (MoveId m : {M_REFLECT, M_LIGHTSCREEN, M_AURORAVEIL}) removeSideCondition(b, s, (Vid)(VMOVE | m)); }
@@ -761,6 +773,7 @@ static Relay sniperModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && c.s
 static Relay scopeLensCritRatio(Battle& b, HCtx& c) { (void)b; return Relay::num(c.relay.n + 1); }
 static Relay focusEnergyStart(Battle& b, HCtx& c) { if (hasVol(b, c.target, (Vid)(VMOVE | M_DRAGONCHEER))) return Relay::f(); return U(); }   // (the rest: the '-start' line)
 static Relay focusEnergyCritRatio(Battle& b, HCtx& c) { (void)b; return Relay::num(c.relay.n + 2); }
+static Relay compoundEyesSourceModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(5325, 4096); return U(); }
 static Relay wideLensSourceModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(4505, 4096); return U(); }   // (the ROM accuracy step applies the lens itself: romAccuracy)
 static Relay rockHeadDamage(Battle& b, HCtx& c) {
   if (c.srcEff.k == EK_PSEUDO && c.srcEff.id == PS_RECOIL) { if (!b.hasActiveMove) { b.errors++; b.unsupported = "Rock Head: no active move"; return U(); } if (b.activeMove.id != M_STRUGGLE) return Relay::nul(); }
@@ -905,7 +918,7 @@ void registerHandlers() {
   // Helping Hand targets an adjacent ally (singles has none: the move ends with '-fail [notarget]' in useMove)
   M(M_HELPINGHAND, E_TryHit, helpingHandTryHit); V((Vid)(VMOVE | M_HELPINGHAND), E_Start, helpingHandStart); V((Vid)(VMOVE | M_HELPINGHAND), E_Restart, helpingHandRestart); V((Vid)(VMOVE | M_HELPINGHAND), E_BasePower, helpingHandBasePower);
   // abilities
-  A(A_INTIMIDATE, E_Start, intimidateStart);
+  A(A_INTIMIDATE, E_Start, intimidateStart); A(A_DOWNLOAD, E_Start, downloadStart);
   A(A_EFFECTSPORE, E_DamagingHit, effectSporeDamagingHit);
   A(A_IRONBARBS, E_DamagingHit, ironBarbsDamagingHit);
   A(A_FLAMEBODY, E_DamagingHit, flameBodyDamagingHit); A(A_POISONPOINT, E_DamagingHit, poisonPointDamagingHit); A(A_STATIC, E_DamagingHit, staticDamagingHit);
@@ -940,7 +953,7 @@ void registerHandlers() {
   A(A_MOTORDRIVE, E_TryHit, motorDriveTryHit); regConst(EK_ABILITY, A_BATTLEARMOR, E_CriticalHit, PRE_ON, Relay::f());
   regUnreached(EK_ABILITY, A_SKILLLINK, "onModifyMove"); regUnreached(EK_MOVE, M_THUNDERWAVE, "onModifyMove");   // moves.cpp hitStepMoveHitLoop, useMove
   A(A_MERCILESS, E_ModifyCritRatio, mercilessCritRatio); M(M_RAPIDSPIN, E_AfterHit, rapidSpinAfterHit); M(M_RAPIDSPIN, E_AfterSubDamage, rapidSpinAfterHit);
-  regUnreached(EK_ABILITY, A_COMPOUNDEYES, "onSourceModifyAccuracy");   // moves.cpp romAccuracy
+  reg(EK_ABILITY, A_COMPOUNDEYES, E_ModifyAccuracy, PRE_SOURCE, compoundEyesSourceModifyAccuracy);   // (the ROM first-hit accuracy: moves.cpp romAccuracy; this: Triple Kick / Axel's later hits)
   A(A_SANDRUSH, E_Immunity, sandImmune); A(A_RAINDISH, E_Residual, rainDishResidual);
   regUnreached(EK_MOVE, M_THUNDER, "onModifyMove"); regUnreached(EK_MOVE, M_HURRICANE, "onModifyMove"); regUnreached(EK_MOVE, M_BLIZZARD, "onModifyMove");   // inline: moves.cpp useMove
   regUnreached(EK_MOVE, M_WEATHERBALL, "onModifyType"); regUnreached(EK_MOVE, M_WEATHERBALL, "onModifyMove");
@@ -955,7 +968,7 @@ void registerHandlers() {
   reg(EK_ABILITY, A_NOGUARD, E_Invulnerability, PRE_ANY, noGuardAnyInvulnerability); reg(EK_ABILITY, A_NOGUARD, E_Accuracy, PRE_ANY, noGuardAnyAccuracy);
   A(A_GUTS, E_ModifyAtk, gutsModifyAtk); A(A_SIMPLE, E_ChangeBoost, simpleChangeBoost);
   A(A_ADAPTABILITY, E_ModifySTAB, adaptabilityModifySTAB); A(A_TOUGHCLAWS, E_BasePower, toughClawsBasePower); A(A_ANALYTIC, E_BasePower, analyticBasePower); A(A_CONTRARY, E_ChangeBoost, contraryChangeBoost);
-  I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority);
+  I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority); A(A_QUICKDRAW, E_FractionalPriority, quickDrawFractionalPriority);
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_KEENEYE, E_TryBoost, keenEyeTryBoost); A(A_KEENEYE, E_ModifyMove, keenEyeModifyMove);
@@ -1022,6 +1035,7 @@ void registerHandlers() {
   A(A_WATERBUBBLE, E_BasePower, waterBubbleBasePower); reg(EK_ABILITY, A_WATERBUBBLE, E_BasePower, PRE_SOURCE, waterBubbleSourceBasePower);
   A(A_WATERBUBBLE, E_Update, waterVeilUpdate); A(A_WATERBUBBLE, E_SetStatus, waterBubbleSetStatus); A(A_CHEEKPOUCH, E_EatItem, cheekPouchEatItem);
   M(M_VENOSHOCK, E_BasePower, venoshockBasePower); M(M_FREEZEDRY, E_Effectiveness, freezeDryEffectiveness); M(M_PSYCHICFANGS, E_TryHit, brickBreakTryHit);
+  M(M_SHELLSIDEARM, E_PrepareHit, noop); M(M_SHELLSIDEARM, E_Hit, noop); M(M_SHELLSIDEARM, E_AfterSubDamage, noop);   // (animation / hint only)
   M(M_HEAVYSLAM, E_TryHit, noop); M(M_HEATCRASH, E_TryHit, noop);   // (onTryHit: Dynamax only)
   I(I_IRONBALL, E_Effectiveness, ironBallEffectiveness); regUnreached(EK_ITEM, I_IRONBALL, "onModifySpe");   // (speed: rnbmod's getStat, mons.cpp getStatSpe)
   reg(EK_ITEM, I_SHEDSHELL, E_TrapPokemon, PRE_ON, shedShellTrap); reg(EK_ITEM, I_SHEDSHELL, E_MaybeTrapPokemon, PRE_ON, shedShellMaybeTrap);
@@ -1083,7 +1097,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) out.push_back(effKey(effMove(m)) + " " + sc);   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!(m == M_TRIATTACK && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)
