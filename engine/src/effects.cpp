@@ -839,6 +839,9 @@ static Relay counterTry(Battle& b, HCtx& c) {
   const EffState* st = getVol(b, src, (Vid)(VMOVE | own));
   if (!st || st->ctrSlot < 0) return Relay::f();
   return U(); }
+// trapped (conditions.js): onTrapPokemon -> pokemon.tryTrap() (runStatusImmunity('trapped'), trapped = true); onStart: the '-activate' line.
+// trapper: no callbacks. Spirit Shackle / Anchor Shot's secondary onHit (moves.cpp runMoveEffects), rnbmod S175 / the Protect rule (moves.cpp)
+static Relay trappedTrap(Battle& b, HCtx& c) { if (runStatusImmunity(b, c.target, "trapped", false)) T(b, c).trapped = 1; return U(); }
 static Relay followMeTry(Battle& b, HCtx& c) { (void)c; return b.dbl() ? Relay::t() : Relay::f(); }
 static Relay followMeRedirect(Battle& b, HCtx& c) {   // onFoeRedirectTarget
   if (!b.hasActiveMove || c.holder < 0 || c.source < 0 || !validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, b.activeMove.target)) return U();
@@ -1071,6 +1074,7 @@ void registerHandlers() {
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  V(C_TRAPPED, E_TrapPokemon, trappedTrap); V(C_TRAPPED, E_Start, noop);
   for (AbilityId a : {A_MOLDBREAKER, A_TERAVOLT, A_TURBOBLAZE}) { A(a, E_Start, noop); A(a, E_ModifyMove, moldBreakerModifyMove); }
   for (MoveId m : {M_COUNTER, M_MIRRORCOAT}) { M(m, E_Try, counterTry); V((Vid)(VMOVE | m), E_Start, counterCondStart); V((Vid)(VMOVE | m), E_RedirectTarget, counterCondRedirect); V((Vid)(VMOVE | m), E_DamagingHit, counterCondDamagingHit); }
   I(I_WHITEHERB, E_Start, whiteHerbStart); I(I_WHITEHERB, E_Residual, whiteHerbStart); I(I_WHITEHERB, E_Use, whiteHerbUse);
@@ -1206,7 +1210,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) if (!(m == M_TRIATTACK && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT) && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)

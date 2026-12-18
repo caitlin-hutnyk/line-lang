@@ -296,6 +296,16 @@ static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bo
   if (!st.truthy()) { EffState* cur = getVol(b, r, v); if (cur && cur->instance == inst) deleteVol(b, r, v); return st; }
   return Relay::t();
 }
+// Pokemon.removeLinkedVolatiles: each linked mon's volatile drops this mon from its linkedPokemon (indexOf -1: splice(-1, 1) drops the last), and
+// goes once that list is empty
+static void removeLinkedVolatiles(Battle& b, int self, Vid ls, const int8_t* lp0, int n) {
+  int8_t lp[4]; for (int i = 0; i < n; i++) lp[i] = lp0[i];
+  for (int i = 0; i < n; i++) { const int o = lp[i]; if (o < 0) continue; EffState* vd = getVol(b, o, ls); if (!vd) continue;
+    int at = -1; for (int k = 0; k < vd->nLinked; k++) if (vd->linked[k] == self) { at = k; break; }
+    if (at < 0) at = vd->nLinked - 1;
+    if (at >= 0) { for (int k = at; k + 1 < vd->nLinked; k++) vd->linked[k] = vd->linked[k + 1]; vd->nLinked--; }
+    if (vd->nLinked == 0) removeVolatile(b, o, ls); }
+}
 bool removeVolatile(Battle& b, int r, Vid v) {
   Mon& m = b.M(r);
   if (!m.hp) return false;
@@ -303,7 +313,19 @@ bool removeVolatile(Battle& b, int r, Vid v) {
   EffState copy = *s;
   singleEvent(b, E_End, effCond(v), &copy, r, -1, EffRef(), Relay::undef());
   deleteVol(b, r, v);
+  if (copy.linkStatus) removeLinkedVolatiles(b, r, copy.linkStatus, copy.linked, copy.nLinked);
   return true;
+}
+Relay addVolatileLinked(Battle& b, int r, Vid v, int source, EffRef srcEff, Vid linked) {
+  if (source >= 0 && !b.M(source).hp) return Relay::f();
+  if (b.M(r).hp && hasVol(b, r, v)) return addVolatile(b, r, v, source, srcEff, true, true);   // (Restart / false: no link)
+  Relay res = addVolatile(b, r, v, source, srcEff, true, true);
+  if (!res.truthy() || source < 0) return res;
+  EffState* sv = getVol(b, source, linked);
+  if (!sv) { addVolatile(b, source, linked, r, srcEff, true, true); sv = getVol(b, source, linked); if (sv) { sv->linkStatus = v; sv->nLinked = 1; sv->linked[0] = (int8_t)r; } }
+  else if (sv->nLinked < 4) sv->linked[sv->nLinked++] = (int8_t)r;
+  EffState* tv = getVol(b, r, v); if (tv) { tv->linkStatus = linked; tv->nLinked = 1; tv->linked[0] = (int8_t)source; }
+  return res;
 }
 // sim.js aiMoveChoice's first two steps at an AI move decision (p2's active mon), which change the state:
 // - rnbmod romAiProbe (ROM-DIFF C08): the R&B AI's scoring advances the real toxic counter (statusState.stage, capped at 15), per foe and usable
@@ -348,6 +370,8 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   Mon& m = b.M(r);
   for (int i = 0; i < 7; i++) m.boosts[i] = 0;
   m.ability = m.baseAbility;
+  { EffState vs[MAXV]; const int nv = m.nvol; for (int i = 0; i < nv; i++) vs[i] = m.vol[i];   // linked volatiles (trapped / trapper)
+    for (int i = 0; i < nv; i++) if (vs[i].linkStatus) { const EffState* cur = getVol(b, r, vs[i].id); const EffState& e = cur ? *cur : vs[i]; removeLinkedVolatiles(b, r, e.linkStatus, e.linked, e.nLinked); } }
   m.nvol = 0;
   if (includeSwitchFlags) { m.switchFlag = 0; m.switchFlagMove = M_NONE; m.forceSwitchFlag = false; }
   m.lastMove = M_NONE; m.moveThisTurn = M_NONE; m.moveLastTurnResult = TR_UNDEF; m.moveThisTurnResult = TR_UNDEF;

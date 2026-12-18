@@ -108,6 +108,7 @@ bool cureStatus(Battle& b, int r, bool silent = false);
 bool clearStatus(Battle& b, int r);
 Relay addVolatile(Battle& b, int r, Vid v, int source = -1, EffRef srcEff = {}, bool srcGiven = false, bool effGiven = false);
 bool removeVolatile(Battle& b, int r, Vid v);
+Relay addVolatileLinked(Battle& b, int r, Vid v, int source, EffRef srcEff, Vid linked);   // Pokemon.addVolatile(status, source, sourceEffect, linkedStatus)
 EffState* getVol(Battle& b, int r, Vid v);
 bool hasVol(const Battle& b, int r, Vid v);
 void deleteVol(Battle& b, int r, Vid v);   // `delete pokemon.volatiles[x]` (no End event)

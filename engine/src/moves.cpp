@@ -336,11 +336,13 @@ static bool stepTryHit(Battle& b, int pokemon, ActiveMove& move, int* tg, int n,
       if (!hasAbility(b, pokemon, A_ROCKHEAD)) battleDamage(b, dmg, pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
       const SecData* sec = nullptr; if (d.hasSecondaries && !move.secondariesDeleted) for (auto& x : d.secondaries) if (x.status) { sec = &x; break; }
       if (b.M(t).hp && sec && b.random(100) < sec->chance * move.chanceMul) trySetStatus(b, t, sec->status, pokemon, effMove(move.id)); } }
+  // rnbmod: Spirit Shackle / Anchor Shot into a Protect still trap the target
+  if (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) for (int i = 0; i < n; i++) { const int t = tg[i]; if (t < 0 || res[i].truthy()) continue;
+    for (MoveId v : {M_PROTECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT, M_DETECT}) if (hasVol(b, t, (Vid)(VMOVE | v))) { addVolatileLinked(b, t, C_TRAPPED, pokemon, effMove(move.id), C_TRAPPER); break; } }
   return true;
 }
 void breakScreens(Battle& b, int s);
 static bool stepTypeImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {
-  (void)pokemon;
   if (move.ignoreImmunity < 0) move.ignoreImmunity = move.category == STATUS ? 1 : 0;
   for (int i = 0; i < n; i++) res[i] = Relay::b(runImmunityType(b, tg[i], move.type, true, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes));
   // rnbmod ROM-DIFF C10: Brick Break / Psychic Fangs into a type-immune target still shatter its side's screens (not through a Protect volatile)
@@ -348,6 +350,9 @@ static bool stepTypeImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, 
     const int t = tg[i]; if (res[i].k != Relay::FALSE_ || t < 0) continue;
     bool prot = false; for (MoveId v : {M_PROTECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT}) if (hasVol(b, t, (Vid)(VMOVE | v))) prot = true;
     if (!prot) breakScreens(b, t / 6); }
+  // rnbmod S175: Spirit Shackle / Anchor Shot trap a type-immune target too
+  if (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) for (int i = 0; i < n; i++) { const int t = tg[i];
+    if (!res[i].truthy() && t >= 0 && b.M(t).hp && t != pokemon) addVolatileLinked(b, t, C_TRAPPED, pokemon, effMove(move.id), C_TRAPPER); }
   return true;
 }
 static bool stepTryImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {
@@ -520,6 +525,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
         didSomething = combineResults(didSomething, hitResult);
       }
       if (vol) { hitResult = addVolatile(b, target, vol, source, effMove(move.id), true, true); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 1 && (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) && b.M(source).isActive) addVolatileLinked(b, target, C_TRAPPED, source, effMove(move.id), C_TRAPPER);   // secondary.onHit
       if (md.kind == 1 && move.id == M_TRIATTACK) {   // its secondary's onHit: this.sample(['brn', 'par', 'frz']) -> target.trySetStatus(status, source)
         static const CondId TRI[3] = {C_BRN, C_PAR, C_FRZ}; trySetStatus(b, target, TRI[b.random(3)], source, effMove(move.id)); }
       if (md.kind == 0 && d.sideCondition) {   // rnbmod S144: with no foe left standing a hazard goes to the user's own side
