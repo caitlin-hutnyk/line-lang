@@ -101,7 +101,7 @@ function sideFull(side, dex) {
 }
 const actionOut = (a, dex) => ({choice: a.choice, order: a.order, priority: typeof a.priority === 'number' ? a.priority : null, fractionalPriority: a.fractionalPriority || 0,
   speed: a.speed || 0, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1, move: a.move ? a.move.id : '',
-  targetLoc: a.targetLoc || 0, originalTarget: ref(a.originalTarget), sourceEffect: effKey(a.sourceEffect, dex), rnbRequeued: !!a.__rnbRequeued});
+  targetLoc: a.targetLoc || 0, originalTarget: ref(a.originalTarget), sourceEffect: effKey(a.sourceEffect, dex), rnbRequeued: !!a.__rnbRequeued, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)});
 function winnerOf(b) { if (!b.ended) return -1; if (b.winner === b.p1.name) return 0; if (b.winner === b.p2.name) return 1; return 2; }
 // rnbmod movedFirstLast facts from the battle log: [first |move| side since the last |turn|, first |move|/|switch| side since it, the same for
 // the turn before, |turn| lines seen (max 2)]; sides 1 = p1, 2 = p2, 0 = none (engine Battle.mfl*)
@@ -162,7 +162,7 @@ function toCompare(b) {
             knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
-      move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0})),
+      move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)})),
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null}};
 }
 // state the engine does not model: say so instead of comparing garbage. eng (the addon, optional): also every volatile's condition must be one

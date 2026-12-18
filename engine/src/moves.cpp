@@ -355,7 +355,7 @@ static bool stepTryImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, i
     int t = tg[i];
     if ((move.flags & F_POWDER) && t != pokemon && statusTypeImmune(b, t, "powder")) { b.logImmune++; lxImmune(b, t); res[i] = Relay::f(); continue; }
     if (own && !singleEvent(b, E_TryImmunity, effMove(move.id), nullptr, t, pokemon, effMove(move.id), Relay::undef()).truthy()) { b.logImmune++; lxImmune(b, t); res[i] = Relay::f(); continue; }   // Worry Seed
-    // (Prankster: refused)
+    if (move.pranksterBoosted && hasAbility(b, pokemon, A_PRANKSTER) && t / 6 != pokemon / 6 && statusTypeImmune(b, t, "prankster")) { b.logImmune++; lxImmune(b, t); res[i] = Relay::f(); continue; }   // gen 7+: Dark types
     res[i] = Relay::t();
   }
   return true;
@@ -609,6 +609,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     bool allDead = true; for (int i = 0; i < n; i++) allDead &= !(targets[i] >= 0 && b.M(targets[i]).hp);
     if (allDead) break;
     move.hit = (int8_t)hit; move.lastHit = hit == targetHits;
+    for (int i = 0; i < n; i++) tc[i] = targets[i];   // targetsCopy = targets.slice(0): before Triple Kick's per-hit accuracy (a miss keeps it for timesAttacked)
     if (d.multiaccuracy && hit > 1 && targets[0] >= 0 && !hasAbility(b, pokemon, A_SKILLLINK)) {   // (Skill Link deletes move.multiaccuracy)
    // Triple Kick / Axel: each later hit checks Showdown's accuracy again (rnbmod's ROM accuracy is the first hit's)
       const int t = targets[0]; static const double BT[7] = {1, 4.0 / 3, 5.0 / 3, 2, 7.0 / 3, 8.0 / 3, 3};
@@ -622,7 +623,6 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
       if (acc.k != Relay::TRUE_) { const double a = acc.k == Relay::NUM ? acc.n : 0;   // a fractional accuracy: the die's weight in 1/100000 (checker_run.js labels it as /100)
         const bool hitOk = a == std::floor(a) ? b.randomChance((int)a, 100) : b.randomChance((int)std::llround(a * 1000), 100000);
         if (!hitOk) break; } }
-    for (int i = 0; i < n; i++) tc[i] = targets[i];
     spreadMoveHit(b, tc, n, pokemon, move, {0, -1}, false, false, moveDamage);
     bool some = false; for (int i = 0; i < n; i++) some |= moveDamage[i].k != Relay::FALSE_;
     if (!some) break;
@@ -842,6 +842,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
     if (ch.k == Relay::OBJ && (MoveId)(int)ch.n != moveId) { prio0 = DEX.moves[moveId].priority; moveId = (MoveId)(int)ch.n; target = getRandomTarget(b, pokemon, DEX.moves[moveId].target); }
   }
   ActiveMove move = makeActiveMove(moveId);
+  move.pranksterBoosted = b.rnbPrankNext; b.rnbPrankNext = false;   // (the action's move object: kept through an OverrideAction)
   if (prio0 != -999) move.priority = prio0;
   move.isExternal = externalMove;
   setActiveMove(b, &move, pokemon, target);

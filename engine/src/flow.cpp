@@ -24,8 +24,10 @@ void getActionSpeedA(Battle& b, Action& a) {
     int pr = DEX.moves[a.move].priority;
     int target = getTarget(b, a.pokemon, a.move, a.targetLoc, -1);
     // singleEvent('ModifyPriority', move) / runEvent('ModifyPriority'): no handlers in the supported set
+    b.rnbPrankSet = false;
     Relay r = runEvent(b, E_ModifyPriority, a.pokemon, target, effMove(a.move), Relay::num(pr));
     if (r.k == Relay::NUM) pr = (int)r.n;
+    if (b.rnbPrankSet) a.pranksterBoosted = true; b.rnbPrankSet = false;
     a.priority = pr + a.fractionalPriority; a.hasPriority = true;
   }
   if (a.pokemon < 0) a.speed = 1; else a.speed = getActionSpeed(b, a.pokemon);
@@ -431,7 +433,9 @@ bool runAction(Battle& b, Action action) {
     case CH_MOVE: {
       Mon& m = b.M(action.pokemon);
       if (!m.isActive || m.fainted) goto epilogue_ret_false;
+      b.rnbPrankNext = action.pranksterBoosted;
       runMove(b, action.move, action.pokemon, action.targetLoc, action.sourceEffect, action.originalTarget, false);
+      b.rnbPrankNext = false;
       break;
     }
     case CH_BEFORETURNMOVE: {

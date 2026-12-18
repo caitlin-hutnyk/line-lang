@@ -158,7 +158,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
     x.priority = a["priority"].num_or(0); x.hasPriority = a["priority"].kind == Value::Num; x.fractionalPriority = a["fractionalPriority"].num_or(0); x.speed = a["speed"].num_or(0);
     x.pokemon = (int8_t)a["pokemon"].int_or(-1); x.target = (int8_t)a["target"].int_or(-1); x.move = (MoveId)std::max(0, idx(DEX.moveIds, a["move"].str_or("")));
     x.targetLoc = (int8_t)a["targetLoc"].int_or(0); x.originalTarget = (int8_t)a["originalTarget"].int_or(-1); x.sourceEffect = effFromKey(a["sourceEffect"].str_or(""));
-    x.rnbRequeued = a["rnbRequeued"].truthy(); }
+    x.rnbRequeued = a["rnbRequeued"].truthy(); x.pranksterBoosted = a["pranksterBoosted"].truthy(); }
   const Value& rb = v["rnb"];
   b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1;
   b.rnbHooks = rb["hooks"].truthy();
@@ -225,7 +225,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
   Value q = Value::arr();
   for (int i = 0; i < b.nq; i++) { const Action& a = b.queue[i]; Value x = Value::obj(); x.set("choice", Value::str(CHN[a.choice])); x.set("pokemon", Value::num(a.pokemon));
     x.set("target", Value::num(a.target)); x.set("move", Value::str(nameOf(DEX.moveIds, a.move))); x.set("priority", a.hasPriority ? Value::num(a.priority) : Value::null());
-    x.set("speed", Value::num(a.speed)); q.push(x); }
+    x.set("speed", Value::num(a.speed)); x.set("pranksterBoosted", Value::boolean(a.pranksterBoosted)); q.push(x); }
   o.set("queue", q);
   Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); o.set("rnb", rb);
   return o;

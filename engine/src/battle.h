@@ -223,6 +223,7 @@ struct Action {
   Choice choice = CH_NONE; double order = 0; bool hasOrder = false; double priority = 0, fractionalPriority = 0, speed = 0; bool hasPriority = false;
   int8_t pokemon = -1, target = -1; MoveId move = M_NONE; int8_t targetLoc = 0; int8_t originalTarget = -1;
   EffRef sourceEffect; bool rnbRequeued = false; bool rnbFromInherit = false;
+  bool pranksterBoosted = false;   // action.move.pranksterBoosted (Prankster's ModifyPriority set it)
   bool mega = false;   // a move chosen with ' mega': resolveAction adds the megaEvo action
 };
 struct FaintEntry { int8_t target = -1, source = -1; EffRef effect; };
@@ -231,7 +232,7 @@ enum ReqState : uint8_t { RQ_NONE, RQ_MOVE, RQ_SWITCH };
 struct ActiveMove {
   MoveId id = M_NONE;
   uint8_t type = 0; Cat category = PHYSICAL; int basePower = 0; int accuracy = 0; int priority = 0, critRatio = 1; Tgt target = TG_NORMAL; uint64_t flags = 0;
-  int8_t hit = 0; bool lastHit = false; int32_t totalDamage = 0; bool spreadHit = false, hasSheerForce = false, selfDropped = false, curseSelf = false;   // curseSelf: a non-Ghost Curse (its onTryHit: no volatile / onHit, self boosts)
+  int8_t hit = 0; bool lastHit = false; int32_t totalDamage = 0; bool spreadHit = false, hasSheerForce = false, selfDropped = false, curseSelf = false, pranksterBoosted = false;   // curseSelf: a non-Ghost Curse (its onTryHit: no volatile / onHit, self boosts)
   bool secondariesDeleted = false, selfDeleted = false;
   uint8_t krFlinch = 0;          // King's Rock / Razor Fang: an added flinch secondary (chance, before chanceMul)
   uint8_t chanceMul = 1;         // Serene Grace: secondary (and self) chances x2
@@ -301,6 +302,7 @@ struct Battle {
   // log facts the R&B layer reads from battle.log (runMove segment flags)
   int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
   bool logMoveLine = false;
+  bool rnbPrankSet = false, rnbPrankNext = false;   // Prankster: set by its ModifyPriority handler / the running move action's flag (flow.cpp, moves.cpp runMove0)
   bool rnbMLFound = false; int8_t rnbMLTgt = -1, rnbMLUser = -1; MoveId rnbMLWant = M_NONE;   // rnbmod S205: the running move's first |move| line (moves.cpp runMove0)
   std::string* trace = nullptr;    // optional readable log (diff harness)
   int32_t errors = 0; const char* unsupported = nullptr;

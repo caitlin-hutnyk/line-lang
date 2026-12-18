@@ -687,6 +687,10 @@ static Relay curseTryHit(Battle& b, HCtx& c) {
 static Relay curseHit(Battle& b, HCtx& c) { directDamage(b, b.M(c.source).maxhp / 2.0, c.source, c.source, effMove(M_CURSE)); return U(); }
 static Relay curseResidual(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 4.0, -1, -1, EffRef(), false, false, false, false); return U(); }
 
+static Relay pranksterModifyPriority(Battle& b, HCtx& c) {   // a status move: +1 priority, and the move is pranksterBoosted (flow.cpp getActionSpeedA)
+  if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].category == STATUS && c.relay.k == Relay::NUM) { b.rnbPrankSet = true; return Relay::num(c.relay.n + 1); }
+  return U(); }
+
 // callbacks implemented inline (moves.cpp / flow.cpp / mons.cpp), by (effect key, callback)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
@@ -1059,6 +1063,7 @@ void registerHandlers() {
   M(M_GRASSKNOT, E_TryHit, grassKnotTryHit);
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
   M(M_CURSE, E_TryHit, curseTryHit); M(M_CURSE, E_Hit, curseHit); V((Vid)(VMOVE | M_CURSE), E_Start, noop); V((Vid)(VMOVE | M_CURSE), E_Residual, curseResidual);
+  A(A_PRANKSTER, E_ModifyPriority, pranksterModifyPriority);
   A(A_BERSERK, E_Damage, noop); A(A_BERSERK, E_AfterMoveSecondary, berserkAMS); I(I_FOCUSBAND, E_Damage, focusBandDamage);
   A(A_DRYSKIN, E_TryHit, waterAbsorbTryHit); reg(EK_ABILITY, A_DRYSKIN, E_BasePower, PRE_SOURCE, drySkinSourceBasePower); A(A_DRYSKIN, E_Residual, drySkinResidual); A(A_HYDRATION, E_Residual, hydrationResidual);
   A(A_AFTERMATH, E_DamagingHit, aftermathDamagingHit); A(A_HEAVYMETAL, E_ModifyWeight, heavyMetalWeight); A(A_LIGHTMETAL, E_ModifyWeight, halfWeight); I(I_FLOATSTONE, E_ModifyWeight, halfWeight);
