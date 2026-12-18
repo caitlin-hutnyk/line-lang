@@ -36,6 +36,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   if (s.unnerved) o.unnerved = true;   // Unnerve: abilityState.unnerved
   if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  if (s.id === 'counter' || s.id === 'mirrorcoat') { o.ctrSlot = typeof s.slot === 'string' && /^p[12][a-c]$/.test(s.slot) ? (s.slot[1] === '1' ? 0 : 1) + 2 * (s.slot.charCodeAt(2) - 97) : -1; o.totalDamage = s.damage || 0; }
   extras(s, o);
   if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
   return o;
@@ -130,6 +131,7 @@ function stateCmp(s, dex) {
   if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
+  if (s.id === 'counter' || s.id === 'mirrorcoat') { o.ctrSlot = typeof s.slot === 'string' && /^p[12][a-c]$/.test(s.slot) ? (s.slot[1] === '1' ? 0 : 1) + 2 * (s.slot.charCodeAt(2) - 97) : -1; o.totalDamage = s.damage || 0; }
   extras(s, o);
   if (Array.isArray(s.sources) && s.sources.length) o.sources = s.sources.map(ref);
   return o;

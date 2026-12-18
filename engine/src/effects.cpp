@@ -734,7 +734,7 @@ static Relay meFirstBasePower(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
   "m:grassknot|basePowerCallback", "m:storedpower|basePowerCallback", "m:stompingtantrum|basePowerCallback", "m:eruption|basePowerCallback",
-  "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:payback|basePowerCallback",
+  "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:counter|damageCallback", "m:counter|beforeTurnCallback", "m:mirrorcoat|damageCallback", "m:mirrorcoat|beforeTurnCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
   "m:heavyslam|basePowerCallback", "m:curse|onModifyMove", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
@@ -814,6 +814,31 @@ static Relay anyRedirect(Battle& b, HCtx& c, uint8_t type) {   // onAnyRedirectT
   if (!validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, t)) return U();
   return Relay::obj(c.holder); }
 static Relay lightningRodRedirect(Battle& b, HCtx& c) { return anyRedirect(b, c, T_ELECTRIC); }
+// Counter / Mirror Coat (moves.js): beforeTurnCallback adds the volatile (flow.cpp); onStart: slot null, damage 0; onDamagingHit from a foe's
+// physical / special move: slot = its slot, damage = 2x; onRedirectTarget (priority -1): the user's own move goes to that slot; onTry: fails
+// without the volatile or a slot; damageCallback (moves.cpp getDamage): damage || 1. rnbmod S101: in doubles a Protect on the battler the
+// move was aimed at (the player's: the foe's left slot; the AI's: no scripted target in the checker) stops it ('-activate|X|move: Protect', null)
+static bool isCounterMove(MoveId m) { return m == M_COUNTER || m == M_MIRRORCOAT; }
+static Relay counterCondStart(Battle& b, HCtx& c) { (void)b; c.st->ctrSlot = -1; c.st->totalDamage = 0; return U(); }
+static Relay counterCondRedirect(Battle& b, HCtx& c) {
+  const MoveId own = (MoveId)(c.st->id & ~VMOVE);
+  if (!b.hasActiveMove || c.srcEff.k != EK_MOVE || c.srcEff.id != own) return U();
+  if (c.target != c.holder || c.st->ctrSlot < 0) return U();
+  const int s = c.st->ctrSlot & 1, p = c.st->ctrSlot >> 1; const int r = b.activeRef(s, p); return r >= 0 ? Relay::obj(r) : U(); }
+static Relay counterCondDamagingHit(Battle& b, HCtx& c) {
+  const MoveId own = (MoveId)(c.st->id & ~VMOVE); const Cat want = own == M_COUNTER ? PHYSICAL : SPECIAL;
+  if (c.source < 0 || c.source / 6 == c.target / 6) return U();
+  const Cat cat = b.hasActiveMove && c.srcEff.k == EK_MOVE && b.activeMove.id == c.srcEff.id ? b.activeMove.category : DEX.moves[c.srcEff.id].category;
+  if (cat != want) return U();
+  c.st->ctrSlot = (int8_t)b.bid(c.source); c.st->totalDamage = 2 * (int)c.relay.n; return U(); }
+static Relay counterTry(Battle& b, HCtx& c) {
+  const int src = c.target; const MoveId own = b.hasActiveMove ? b.activeMove.id : M_NONE;
+  if (b.dbl() && src / 6 == 0) { const int aim = b.activeRef(1, 0);
+    if (aim >= 0 && !b.M(aim).fainted && b.M(aim).hp) for (MoveId v : {M_PROTECT, M_DETECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT})
+      if (hasVol(b, aim, (Vid)(VMOVE | v))) { b.logProtect++; b.trace1("-activate " + monName(b, aim) + " move: Protect"); return Relay::nul(); } }
+  const EffState* st = getVol(b, src, (Vid)(VMOVE | own));
+  if (!st || st->ctrSlot < 0) return Relay::f();
+  return U(); }
 static Relay followMeTry(Battle& b, HCtx& c) { (void)c; return b.dbl() ? Relay::t() : Relay::f(); }
 static Relay followMeRedirect(Battle& b, HCtx& c) {   // onFoeRedirectTarget
   if (!b.hasActiveMove || c.holder < 0 || c.source < 0 || !validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, b.activeMove.target)) return U();
@@ -1042,6 +1067,7 @@ void registerHandlers() {
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  for (MoveId m : {M_COUNTER, M_MIRRORCOAT}) { M(m, E_Try, counterTry); V((Vid)(VMOVE | m), E_Start, counterCondStart); V((Vid)(VMOVE | m), E_RedirectTarget, counterCondRedirect); V((Vid)(VMOVE | m), E_DamagingHit, counterCondDamagingHit); }
   I(I_WHITEHERB, E_Start, whiteHerbStart); I(I_WHITEHERB, E_Residual, whiteHerbStart); I(I_WHITEHERB, E_Use, whiteHerbUse);
   for (Ev e : {E_SwitchIn, E_AfterMega}) reg(EK_ITEM, I_WHITEHERB, e, PRE_ANY, whiteHerbStart); reg(EK_ITEM, I_WHITEHERB, E_AfterMove, PRE_ANY, whiteHerbAnyAfterMove);
   A(A_KEENEYE, E_TryBoost, keenEyeTryBoost); A(A_KEENEYE, E_ModifyMove, keenEyeModifyMove);

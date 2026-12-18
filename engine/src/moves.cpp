@@ -179,11 +179,12 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
 }
 bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
   id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND; }
-bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG; }   // the ported damageCallbacks (the capability check refuses the others)
+bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG || id == M_COUNTER || id == M_MIRRORCOAT; }   // the ported damageCallbacks (the capability check refuses the others)
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
   *undefinedOut = false;
   if (!runImmunityType(b, target, move.type, !suppress, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes)) return -1;   // false
-  if (move.id == M_SUPERFANG) return std::max(1, (int)std::floor(b.M(target).hp / 2.0));   // damageCallback: clampIntRange(target.getUndynamaxedHP() / 2, 1)
+  if (move.id == M_SUPERFANG) return std::max(1, (int)std::floor(b.M(target).hp / 2.0));
+  if (move.id == M_COUNTER || move.id == M_MIRRORCOAT) { const EffState* st = getVol(b, source, (Vid)(VMOVE | move.id)); return !st ? 0 : st->totalDamage ? st->totalDamage : 1; }   // damageCallback   // damageCallback: clampIntRange(target.getUndynamaxedHP() / 2, 1)
   if (move.fixedDamage >= 0) return move.fixedDamage;
   { const MoveData& fd = DEX.moves[move.id]; if (fd.damageLevel) return b.M(source).level; if (fd.damageValue > 0) return fd.damageValue; }   // move.damage (after damageCallback, as Showdown)
   int basePower = move.basePower;

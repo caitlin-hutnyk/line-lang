@@ -141,7 +141,7 @@ int mflCode(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'you',
 }
 void writeEff(const EffState& s, int32_t* v) {
   v[V_ID] = s.id; v[V_ORDER] = s.effectOrder; v[V_DUR] = s.duration; v[V_SLOT] = s.sourceSlot;
-  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0);
+  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0) | ((s.ctrSlot + 1) << 8);
   v[V_SUBHP] = s.subHp; v[V_MOVE] = s.move; v[V_LOC] = s.targetLoc;
   v[V_HITS] = s.hitCount; v[V_CHITS] = s.contactHitCount;
   v[V_TIME] = s.time; v[V_START] = s.startTime; v[V_STAGE] = s.stage; v[V_COUNTER] = s.counter; v[V_BOUND] = s.boundDivisor; v[V_TOTAL] = s.totalDamage; v[V_SOURCE] = s.source;

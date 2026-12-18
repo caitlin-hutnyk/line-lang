@@ -41,6 +41,7 @@ static void stateIn(EffState& s, const Value& v) {
   if (v.has("targetLoc")) { s.targetLoc = (int8_t)v["targetLoc"].int_or(0); s.hasTargetLoc = true; }
   s.layers = (int16_t)v["layers"].int_or(0);
   if (v.has("multiplier")) s.multiplier = v["multiplier"].num_or(0);
+  if (v.has("ctrSlot")) s.ctrSlot = (int8_t)v["ctrSlot"].int_or(-1);
   if (v.has("gemTarget")) s.gemTarget = (int8_t)v["gemTarget"].int_or(-1);
   { const Value& rt = v["rnbTypes"]; if (rt.kind == Value::Arr) { s.hasRnbTypes = true; s.rnbNTypes = 0; for (size_t i = 0; i < rt.size() && i < 2; i++) s.rnbTypes[s.rnbNTypes++] = (uint8_t)DEX.typeIndex(rt[i].str_or("")); } }
   s.lastDamageSource = (int8_t)v["lastDamageSource"].int_or(-1);
@@ -60,6 +61,7 @@ static Value stateOut(const EffState& s, bool withOrder) {
   if (s.hasRnbTypes) { Value rt = Value::arr(); for (int i = 0; i < s.rnbNTypes; i++) rt.push(Value::str(DEX.types[s.rnbTypes[i]].name)); o.set("rnbTypes", rt); }
   if (s.id == (Vid)(VMOVE | M_BIDE)) { o.set("totalDamage", Value::num(s.totalDamage)); o.set("lastDamageSource", Value::num(s.lastDamageSource)); }
   if (s.id == (Vid)(VMOVE | M_SUBSTITUTE)) o.set("subHp", Value::num(s.subHp));
+  if (s.id == (Vid)(VMOVE | M_COUNTER) || s.id == (Vid)(VMOVE | M_MIRRORCOAT)) { o.set("ctrSlot", Value::num(s.ctrSlot)); o.set("totalDamage", Value::num(s.totalDamage)); }
   if (s.move) o.set("move", Value::str(nameOf(DEX.moveIds, s.move)));
   if (s.hasTargetLoc) o.set("targetLoc", Value::num(s.targetLoc));
   if (s.layers) o.set("layers", Value::num(s.layers));

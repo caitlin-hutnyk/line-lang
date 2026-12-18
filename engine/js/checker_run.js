@@ -358,6 +358,7 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
       if (v[q + L.V_SLOT] >= 0) o.sourceSlot = slotName(v[q + L.V_SLOT]); if (v[q + L.V_DUR] >= 0) o.duration = v[q + L.V_DUR];
       if (vf & 1) o.time = v[q + L.V_TIME]; if (vf & 2) o.startTime = v[q + L.V_START]; if (vf & 4) o.stage = v[q + L.V_STAGE]; if (vf & 16) o.counter = v[q + L.V_COUNTER];
       if (v[q + L.V_BOUND]) o.boundDivisor = v[q + L.V_BOUND]; if (nmx.id === 'bide') o.totalDamage = v[q + L.V_TOTAL];
+      if (nmx.id === 'counter' || nmx.id === 'mirrorcoat') { o.damage = v[q + L.V_TOTAL]; o.slot = (vf >> 8) > 0 ? slotName((vf >> 8) - 1) : null; }
       if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE]) o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC];
       if (vf & 8) { o.hitCount = v[q + L.V_HITS]; o.contactHitCount = v[q + L.V_CHITS]; }   // Rollout
       vol[nmx.id] = o; }

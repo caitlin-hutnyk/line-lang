@@ -146,6 +146,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   int16_t subHp = 0;                                                                 // Substitute: effectState.hp
   MoveId move = M_NONE; int8_t targetLoc = 0; bool hasTargetLoc = false;             // Disable / twoturnmove: effectState.move; a charging move's own volatile: targetLoc
   int16_t layers = 0;                                                                // Spikes / Toxic Spikes: effectState.layers (0 = none)
+  int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;

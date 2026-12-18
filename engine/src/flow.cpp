@@ -39,7 +39,7 @@ static int resolveAction(Battle& b, Action a, bool midTurn, Action* out) {
   if (!a.hasOrder) { a.order = orderOf(a.choice); a.hasOrder = true; }
   if (!midTurn) {
     if (a.choice == CH_MOVE) {
-      if (a.move == M_PURSUIT) {   // move.beforeTurnCallback
+      if (a.move == M_PURSUIT || a.move == M_COUNTER || a.move == M_MIRRORCOAT) {   // move.beforeTurnCallback
         Action bt; bt.choice = CH_BEFORETURNMOVE; bt.pokemon = a.pokemon; bt.move = a.move; bt.targetLoc = a.targetLoc;
         n += resolveAction(b, bt, false, out + n);
       }
@@ -450,7 +450,7 @@ bool runAction(Battle& b, Action action) {
           EffState* st = getVol(b, f, (Vid)(VMOVE | M_PURSUIT));
           if (st && st->nSources < 4) st->sources[st->nSources++] = action.pokemon;
         }
-      }
+      } else if (action.move == M_COUNTER || action.move == M_MIRRORCOAT) addVolatile(b, action.pokemon, (Vid)(VMOVE | action.move), -1, EffRef(), false, false);   // pokemon.addVolatile('counter')
       break;
     }
     case CH_SWITCH: case CH_INSTASWITCH: {
