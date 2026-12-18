@@ -421,6 +421,7 @@ bool runAction(Battle& b, Action action) {
         const double sp = getStatSpe(b, q); int i = n; while (i > 0) { const Action* pa = find(b.rnbOrder[i - 1]); if (pa && pa->priority <= 0 && pa->speed < sp) i--; else break; }
         for (int j = n; j > i; j--) b.rnbOrder[j] = b.rnbOrder[j - 1]; b.rnbOrder[i] = (int8_t)b.bid(q); n++; }
       b.nOrder = (int8_t)n; } }
+  if (action.choice == CH_MOVE) { int act[4]; const int na = b.allActive(act); for (int i = 0; i < na; i++) { b.M(act[i]).rnbHpBefore = (int16_t)b.M(act[i]).hp; b.M(act[i]).rnbHpAfterHit = -1; } }   // S105
   if (action.choice == CH_MOVE && action.pokemon >= 0) { Mon& m = b.M(action.pokemon); m.rnbEotTurn = b.turn; m.rnbEotPrio = action.hasPriority ? action.priority : 0; m.rnbEotFrac = action.fractionalPriority; }
   // an exploding user's faint (selfdestruct 'always') reaches its side's Retaliate timer at the next action's start (or the Residual: events.cpp)
   for (int s = 0; s < 2; s++) { Side& sd = b.side[s]; if (sd.retalPending) { sd.retalPending = false; sd.retal2 = true; sd.retalTimer = 2; } }

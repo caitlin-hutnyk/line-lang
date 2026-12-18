@@ -154,6 +154,8 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     case M_LOWKICK: case M_GRASSKNOT: { int w = getWeight(b, target); return w >= 2000 ? 120 : w >= 1000 ? 100 : w >= 500 ? 80 : w >= 250 ? 60 : w >= 100 ? 40 : 20; }
     case M_HEAVYSLAM: case M_HEATCRASH: { const int tw = getWeight(b, target), pw = getWeight(b, source);
       return pw >= tw * 5 ? 120 : pw >= tw * 4 ? 100 : pw >= tw * 3 ? 80 : pw >= tw * 2 ? 60 : 40; }
+    case M_ASSURANCE: return target >= 0 && b.M(target).rnbMoveHitTurn == b.turn ? move.basePower * 2 : move.basePower;   // rnbmod S110: hit by a move this turn
+    case M_BOLTBEAK: case M_FISHIOUSREND: return target >= 0 && (b.M(target).newlySwitched || willMove(b, target) >= 0) ? move.basePower * 2 : move.basePower;
     case M_TRIPLEKICK: return 10 * move.hit;
     case M_TRIPLEAXEL: return 20 * move.hit;
     case M_ACROBATICS: return b.M(source).item ? move.basePower : move.basePower * 2;   // x2 without a held item (the raw item: Klutz / Embargo do not count)
@@ -176,7 +178,7 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
   }
 }
 bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
-  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL; }
+  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND; }
 bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG; }   // the ported damageCallbacks (the capability check refuses the others)
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
   *undefinedOut = false;
@@ -458,6 +460,8 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
       switch (tm.item) { case I_WEAKNESSPOLICY: case I_ABSORBBULB: case I_CELLBATTERY: case I_SNOWBALL: case I_LUMINOUSMOSS:
         singleEvent(b, E_DamagingHit, {EK_ITEM, tm.item}, &tm.itemState, t, pokemon, effMove(move.id), o); break; default: break; } }
   }
+  // rnbmod's outer spreadDamage hook (S105): __rnbHpAfterHit once the whole call is done (a doubles spread: after the per-target berry steps)
+  for (int i = 0; i < n; i++) { const int t = targets[i]; if (t >= 0 && t != pokemon && damage[i].k == Relay::NUM) b.M(t).rnbHpAfterHit = (int16_t)b.M(t).hp; }
   { // rnbmod drain wrapper: a drain move that removed 0 HP still heals 1
     if (d.drainN && md.kind == 0 && pokemon >= 0 && b.M(pokemon).hp) for (int i = 0; i < n; i++) if (damage[i].k == Relay::NUM && damage[i].n == 0 && targets[i] >= 0 && targets[i] != pokemon)
       battleHeal(b, 1, pokemon, targets[i], {EK_PSEUDO, PS_DRAIN}, true, true, true, true);

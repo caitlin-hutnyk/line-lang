@@ -182,6 +182,7 @@ struct Mon {
   bool rnbIntimPending = false, rnbDLPending = false, rnbSwIn = false, rnbHoldBerry = false;
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
+  int16_t rnbHpBefore = -1, rnbHpAfterHit = -1;   // rnbmod S105 (Berserk): HP at the move action's start / right after this move's hit (-1 = undefined; transient within an action)
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
   CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
   int8_t rnbInheritAct = -1;   // index of the inherited action's data in rnbInheritActs

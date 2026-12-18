@@ -315,7 +315,7 @@ static Relay waterAbsorbTryHit(Battle& b, HCtx& c) {
   int target = c.target, source = c.source;
   if (target != source && b.hasActiveMove && b.activeMove.type == T_WATER) {
     Relay h = battleHeal(b, b.M(target).baseMaxhp / 4.0, -1, -1, EffRef(), false, false, false);
-    if (!h.truthy()) { b.logImmune++; lxImmune(b, target, {EK_ABILITY, (uint16_t)A_WATERABSORB}); }
+    if (!h.truthy()) { b.logImmune++; lxImmune(b, target, {EK_ABILITY, (uint16_t)b.M(target).ability}); }   // (Water Absorb / Dry Skin)
     return Relay::nul();
   }
   return U();
@@ -660,6 +660,25 @@ static Relay ironBallEffectiveness(Battle& b, HCtx& c) {   // rnbmod (ROM-DIFF I
 static Relay shedShellTrap(Battle& b, HCtx& c) { T(b, c).trapped = 0; return U(); }
 static Relay shedShellMaybeTrap(Battle& b, HCtx& c) { T(b, c).maybeTrapped = 0; return U(); }
 
+// ---- batch 5: Berserk (R&B), Focus Band, Dry Skin (R&B end-of-turn), Hydration
+static Relay berserkAMS(Battle& b, HCtx& c) {   // rnbmod S105: HP at the move's start >= floor(maxhp / 2) and right after the hit below it (no healing-berry delay)
+  const int target = c.target, source = c.source; Mon& t = b.M(target);
+  if (source < 0 || source == target || !t.hp || !b.hasActiveMove || !b.activeMove.totalDamage) return U();
+  const int cut = t.maxhp / 2; if (t.rnbHpBefore < 0 || t.rnbHpAfterHit < 0) return U();
+  if (t.rnbHpBefore >= cut && t.rnbHpAfterHit < cut && !(b.activeMove.hasSheerForce && hasAbility(b, source, A_SHEERFORCE))) { Boosts bo; bo.add(SPA, 1); battleBoost(b, bo, target, target, EffRef(), false, false, true, true, false); }
+  return U(); }
+static Relay focusBandDamage(Battle& b, HCtx& c) {   // 10% (rolled on every damage) to hold on at 1 HP against a move
+  if (b.randomChance(1, 10) && c.relay.k == Relay::NUM && c.relay.n >= T(b, c).hp && effIsMoveLike(c.srcEff)) {   // (confusion: effectType Move)
+    b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); return Relay::num(T(b, c).hp - 1); }
+  return U(); }
+static Relay drySkinSourceBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_FIRE) b.chainModifyF(1.25); return U(); }
+static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Utility Umbrella / Cloud Nine: not in the supported set)
+  if (!T(b, c).hp) return U();
+  if (b.weather == C_RAINDANCE) battleHeal(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), true, true, false, false);
+  else if (b.weather == C_SUNNYDAY) battleDamage(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), false, true, true, false);
+  return U(); }
+static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && b.weather == C_RAINDANCE) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
+
 // callbacks implemented inline (moves.cpp / flow.cpp / mons.cpp), by (effect key, callback)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
@@ -667,7 +686,7 @@ static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|base
   "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
-  "m:heavyslam|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
+  "m:heavyslam|basePowerCallback", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
   "mc:reflect|durationCallback", "mc:lightscreen|durationCallback", "mc:auroraveil|durationCallback", "mc:tailwind|durationCallback"};
 bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return false; }
 
@@ -1031,6 +1050,8 @@ void registerHandlers() {
   M(M_KNOCKOFF, E_BasePower, knockOffBasePower); M(M_KNOCKOFF, E_AfterSubDamage, knockOffAfterSubDamage);
   M(M_GRASSKNOT, E_TryHit, grassKnotTryHit);
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
+  A(A_BERSERK, E_Damage, noop); A(A_BERSERK, E_AfterMoveSecondary, berserkAMS); I(I_FOCUSBAND, E_Damage, focusBandDamage);
+  A(A_DRYSKIN, E_TryHit, waterAbsorbTryHit); reg(EK_ABILITY, A_DRYSKIN, E_BasePower, PRE_SOURCE, drySkinSourceBasePower); A(A_DRYSKIN, E_Residual, drySkinResidual); A(A_HYDRATION, E_Residual, hydrationResidual);
   A(A_AFTERMATH, E_DamagingHit, aftermathDamagingHit); A(A_HEAVYMETAL, E_ModifyWeight, heavyMetalWeight); A(A_LIGHTMETAL, E_ModifyWeight, halfWeight); I(I_FLOATSTONE, E_ModifyWeight, halfWeight);
   A(A_WATERBUBBLE, E_BasePower, waterBubbleBasePower); reg(EK_ABILITY, A_WATERBUBBLE, E_BasePower, PRE_SOURCE, waterBubbleSourceBasePower);
   A(A_WATERBUBBLE, E_Update, waterVeilUpdate); A(A_WATERBUBBLE, E_SetStatus, waterBubbleSetStatus); A(A_CHEEKPOUCH, E_EatItem, cheekPouchEatItem);

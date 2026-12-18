@@ -500,7 +500,12 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
 }
 // ---------------------------------------------------------------- damage / heal
 static bool effIsMove(EffRef e) { return e.k == EK_MOVE; }
-int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out) {
+static int spreadDamage1_(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out);
+int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out) {   // + rnbmod's spreadDamage hook (S105): __rnbHpAfterHit
+  const int r = spreadDamage1_(b, dmg, target, source, eff, instafaint, out);
+  if (eff.k == EK_MOVE && out->k == Relay::NUM && target >= 0 && target != source) b.M(target).rnbHpAfterHit = (int16_t)b.M(target).hp;
+  return r; }
+static int spreadDamage1_(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out) {
   (void)instafaint;
   if (!(dmg.truthy() || (dmg.k == Relay::NUM && dmg.n == 0))) { *out = dmg; return 0; }
   if (target < 0 || !b.M(target).hp) { *out = Relay::num(0); return 0; }
