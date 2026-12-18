@@ -342,6 +342,33 @@ static Relay bellyDrumHit(Battle& b, HCtx& c) { const int t = c.target; const Mo
   directDamage(b, p.maxhp / 2.0, t, c.source >= 0 ? c.source : t, effMove(M_BELLYDRUM));
   Boosts bo; bo.add(ATK, 12); battleBoost(b, bo, t, -1, EffRef(), false, false, true, false, false); return U(); }
 static Relay endeavorTryImmunity(Battle& b, HCtx& c) { return Relay::b(c.source >= 0 && b.M(c.source).hp < b.M(c.target).hp); }
+// ---- batch 13: Choice Band / Scarf / Specs + the choicelock condition (Scarf's Speed: mons.cpp getActionSpeed, the ROM order; rnbmod S296:
+// moves.cpp runMove), Storm Drain (as Lightning Rod), Air Balloon (rnbmod S150: no pop on a Substitute hit; isGrounded reads it), High / Jump Kick
+static bool isChoiceItem(ItemId it) { return it == I_CHOICEBAND || it == I_CHOICESCARF || it == I_CHOICESPECS; }
+static Relay choiceStart(Battle& b, HCtx& c) { removeVolatile(b, c.target, C_CHOICELOCK); return U(); }
+static Relay choiceModifyMove(Battle& b, HCtx& c) { addVolatile(b, c.target, C_CHOICELOCK); return U(); }
+static Relay choiceBandAtk(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5); return U(); }
+static Relay choiceLockStart(Battle& b, HCtx& c) { if (!b.hasActiveMove || !b.activeMove.id) return Relay::f(); c.st->move = b.activeMove.id; return U(); }   // (hasBounced / Snatch: not ported)
+static Relay choiceLockBeforeMove(Battle& b, HCtx& c) { const int p = c.target; const Mon& m = b.M(p);
+  if (!isChoiceItem(m.item)) { removeVolatile(b, p, C_CHOICELOCK); return U(); }
+  if (!ignoringItem(b, p) && b.hasActiveMove && b.activeMove.id != c.st->move && b.activeMove.id != M_STRUGGLE) {
+    b.logMoveLine = true; hkLog(b, LG_MOVE, p, b.activeMove.id); lxMove(b, p, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL);
+    b.trace1("-fail " + monName(b, p)); lxFail(b, p, LF2_PLAIN); return Relay::f(); }
+  return U(); }
+static Relay choiceLockDisableMove(Battle& b, HCtx& c) { const int p = c.target; Mon& m = b.M(p); bool has = false; for (int k = 0; k < m.nmoves; k++) has |= m.moves[k].id == c.st->move;
+  if (!isChoiceItem(m.item) || !has) { removeVolatile(b, p, C_CHOICELOCK); return U(); }
+  if (ignoringItem(b, p)) return U();
+  for (int k = 0; k < m.nmoves; k++) if (m.moves[k].id != c.st->move) m.moves[k].disabled = true;
+  return U(); }
+static Relay stormDrainTryHit(Battle& b, HCtx& c) {
+  if (c.target == c.source || !b.hasActiveMove || b.activeMove.type != T_WATER) return U();
+  Boosts bo; bo.add(SPA, 1); if (!battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false).truthy()) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_STORMDRAIN}); }
+  return Relay::nul(); }
+static Relay airBalloonDamagingHit(Battle& b, HCtx& c) { const int t = c.target; Mon& m = b.M(t);
+  b.trace1("-enditem " + monName(b, t) + " Air Balloon"); hkLog(b, LG_ENDITEM, t, I_AIRBALLOON);
+  m.item = I_NONE; m.itemState = EffState(); runEvent(b, E_AfterUseItem, t, -1, EffRef(), Relay::obj(I_AIRBALLOON)); return U(); }
+static Relay crashMoveFail(Battle& b, HCtx& c) { const int s = c.source; if (s < 0) return U();
+  battleDamage(b, b.M(s).baseMaxhp / 2.0, s, s, {EK_COND, (uint16_t)(VMOVE | (b.hasActiveMove ? b.activeMove.id : M_HIGHJUMPKICK))}); return U(); }
 static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
   (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id]; if (m.category == STATUS) return U();
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
@@ -1118,6 +1145,12 @@ void registerHandlers() {
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  for (ItemId it : {I_CHOICEBAND, I_CHOICESCARF, I_CHOICESPECS}) { I(it, E_Start, choiceStart); I(it, E_ModifyMove, choiceModifyMove); }
+  I(I_CHOICEBAND, E_ModifyAtk, choiceBandAtk); I(I_CHOICESPECS, E_ModifySpA, choiceBandAtk); regUnreached(EK_ITEM, I_CHOICESCARF, "onModifySpe");   // (Scarf: mons.cpp getActionSpeed)
+  V(C_CHOICELOCK, E_Start, choiceLockStart); V(C_CHOICELOCK, E_BeforeMove, choiceLockBeforeMove); V(C_CHOICELOCK, E_DisableMove, choiceLockDisableMove);
+  A(A_STORMDRAIN, E_TryHit, stormDrainTryHit); reg(EK_ABILITY, A_STORMDRAIN, E_RedirectTarget, PRE_ANY, [](Battle& b, HCtx& c) { return anyRedirect(b, c, T_WATER); });
+  I(I_AIRBALLOON, E_Start, noop); I(I_AIRBALLOON, E_DamagingHit, airBalloonDamagingHit);
+  M(M_HIGHJUMPKICK, E_MoveFail, crashMoveFail); M(M_JUMPKICK, E_MoveFail, crashMoveFail);
   A(A_SUPERLUCK, E_ModifyCritRatio, superLuckCrit); A(A_TELEPATHY, E_TryHit, telepathyTryHit); A(A_TOXICBOOST, E_BasePower, toxicBoostBasePower); A(A_IRONFIST, E_BasePower, ironFistBasePower);
   A(A_TINTEDLENS, E_ModifyDamage, tintedLensModifyDamage); A(A_PIXILATE, E_ModifyType, pixilateModifyType); A(A_PIXILATE, E_BasePower, pixilateBasePower); A(A_REGENERATOR, E_SwitchOut, regeneratorSwitchOut);
   reg(EK_ABILITY, A_QUEENLYMAJESTY, E_TryMove, PRE_FOE, queenlyFoeTryMove);

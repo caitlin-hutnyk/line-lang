@@ -210,9 +210,9 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
     }
   }
   if (switchIn) { EffState* s = h.stKind == 0 ? nullptr : (h.stKind == 2 || h.stKind >= 5 ? &h.tmp : stateOf(b, h.holder, h.eff)); h.effectOrder = s ? s->effectOrder : 0; }
-  if (h.holder >= 0) {
+  if (h.holder >= 0) {   // (the speedOrder fraction: SwitchIn only; RedirectTarget takes effectOrder alone)
     h.speed = holderSpeed(b, h.holder);
-    if (switchIn) { const int fpv = b.bid(h.holder); int idx = -1; for (int i = 0; i < 2 * b.nAct; i++) if (b.speedOrder[i] == fpv) idx = i; h.speed -= idx / (b.nAct * 2.0); }
+    if (switchIn && ev == E_SwitchIn) { const int fpv = b.bid(h.holder); int idx = -1; for (int i = 0; i < 2 * b.nAct; i++) if (b.speedOrder[i] == fpv) idx = i; h.speed -= idx / (b.nAct * 2.0); }
   }
 }
 constexpr int HCAP = 48;

@@ -806,7 +806,7 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     moveResult = trySpreadMoveHit(b, tg, n, pokemon, move); }
     if (b.rnbNested && !moveResult) b.activeMove = b.rnbNestedAM;   // a move called from this one (Me First): battle.activeMove is the called move from here on
     if (!u.hp) pokemonFaint(b, pokemon, pokemon, effMove(move.id));
-    if (!moveResult) { ok = false; goto done; }
+    if (!moveResult) { singleEvent(b, E_MoveFail, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef()); ok = false; goto done; }
     if (!(move.hasSheerForce && hasAbility(b, pokemon, A_SHEERFORCE))) {
       runEvent(b, E_AfterMoveSecondarySelf, pokemon, target, effMove(move.id), Relay::undef());
     }
@@ -835,11 +835,19 @@ bool useMoveNested(Battle& b, MoveId moveId, int pokemon, int target, EffRef sou
   return r;
 }
 // rnbmod S271: a two-turn move whose charge turn ran while the foe was already fainted does nothing on its release turn
+static void runMove1(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove, int ptgt);
+// rnbmod S296: a powder move stopped by the target's powder immunity (Grass; Overcoat / Safety Goggles: refused) does not lock a Choice holder
+// into it (the target is asked for first, in both formats: a random one is a die)
 void runMove(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove) {
-  const Vid v = (Vid)(VMOVE | moveId);
+  const bool had = hasVol(b, pokemon, C_CHOICELOCK);
+  const int ptgt = (DEX.moves[moveId].flags & F_POWDER) ? getTarget(b, pokemon, moveId, targetLoc, -1) : -1;
+  runMove1(b, moveId, pokemon, targetLoc, sourceEffect, originalTarget, externalMove, ptgt);
+  if (ptgt >= 0 && !had && ptgt != pokemon && hasVol(b, pokemon, C_CHOICELOCK) && hasType(b, ptgt, T_GRASS)) deleteVol(b, pokemon, C_CHOICELOCK);
+}
+static void runMove1(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove, int ptgt) {
+  (void)ptgt; const Vid v = (Vid)(VMOVE | moveId);
   if (b.dbl()) {   // (S271 and S144 are singles rules)
     const MoveData& d = DEX.moves[moveId]; const EffState* enc = getVol(b, pokemon, (Vid)(VMOVE | M_ENCORE));   // S276: an Encored move goes at a random foe
-    if (d.flags & F_POWDER) getTarget(b, pokemon, moveId, targetLoc, -1);   // S296 asks for the target first (a random one is a die)
     if (enc && enc->move == moveId && (d.target == TG_NORMAL || d.target == TG_ANY || d.target == TG_ADJFOE) && !hasVol(b, pokemon, v) && !hasVol(b, pokemon, C_LOCKEDMOVE) && !hasVol(b, pokemon, C_TWOTURNMOVE)) {
       const int t = getRandomTarget(b, pokemon, d.target); if (t >= 0) targetLoc = getLocOf(b, pokemon, t); }
     runMove0(b, moveId, pokemon, targetLoc, sourceEffect, originalTarget, externalMove); return; }
