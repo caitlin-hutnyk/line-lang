@@ -794,6 +794,7 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     else {
     if (!n) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); ok = false; goto done; }
     moveResult = trySpreadMoveHit(b, tg, n, pokemon, move); }
+    if (b.rnbNested && !moveResult) b.activeMove = b.rnbNestedAM;   // a move called from this one (Me First): battle.activeMove is the called move from here on
     if (!u.hp) pokemonFaint(b, pokemon, pokemon, effMove(move.id));
     if (!moveResult) { ok = false; goto done; }
     if (!(move.hasSheerForce && hasAbility(b, pokemon, A_SHEERFORCE))) {
@@ -810,6 +811,19 @@ done_tr:
   return false;
 }
 static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove);
+// actions.useMove(move, pokemon, {target}) from inside a running move (Me First): a new ActiveMove with the running move's priority and
+// pranksterBoosted; the caller's flow goes on with its own move object, while battle.activeMove stays the called move (runMove0 reads it back)
+bool useMoveNested(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEffect) {
+  ActiveMove outer = b.activeMove; const bool had = b.hasActiveMove;
+  ActiveMove inner = makeActiveMove(moveId);
+  if (had) { inner.priority = outer.priority; inner.pranksterBoosted = outer.pranksterBoosted; }
+  setActiveMove(b, &inner, pokemon, target);
+  if (sourceEffect.none() && !b.effect.none()) sourceEffect = b.effect;
+  const bool r = useMove(b, moveId, pokemon, target, sourceEffect);
+  b.rnbNestedAM = b.activeMove; b.rnbNested = true;
+  b.activeMove = outer; b.hasActiveMove = had;
+  return r;
+}
 // rnbmod S271: a two-turn move whose charge turn ran while the foe was already fainted does nothing on its release turn
 void runMove(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove) {
   const Vid v = (Vid)(VMOVE | moveId);
@@ -872,10 +886,14 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
         bool isP = protectUseMove(moveId); if (isP) { if (!u.rnbLastProt) u.rnbProtUses = 0; u.rnbProtTry = true; } u.rnbLastProt = isP; }
     }
     if (!early) {
+      const bool nest0 = b.rnbNested; b.rnbNested = false;
       bool did = useMove(b, moveId, pokemon, target, sourceEffect);
+      MoveId after = moveId;   // runMove: move = this.battle.activeMove (a called move, when the move called one)
+      if (b.rnbNested) { b.activeMove = b.rnbNestedAM; b.hasActiveMove = true; after = b.activeMove.id; }
+      b.rnbNested = nest0;
       b.lastSuccessfulMoveThisTurn = did && b.hasActiveMove ? am.id : M_NONE;
-      singleEvent(b, E_AfterMove, effMove(moveId), nullptr, pokemon, target, effMove(moveId), Relay::undef());   // the move's own onAfterMove (Rollout)
-      runEvent(b, E_AfterMove, pokemon, target, effMove(moveId), Relay::undef());
+      singleEvent(b, E_AfterMove, effMove(after), nullptr, pokemon, target, effMove(after), Relay::undef());   // the move's own onAfterMove (Rollout)
+      runEvent(b, E_AfterMove, pokemon, target, effMove(after), Relay::undef());
       faintMessages(b);
       checkWin(b, -1);
     }

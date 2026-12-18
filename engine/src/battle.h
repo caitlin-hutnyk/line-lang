@@ -293,6 +293,7 @@ struct Battle {
   Tape* tape = nullptr;
   struct RunHooks* hooks = nullptr;   // checker instrumentation (hooks.h); null outside checker runs
   bool hasActiveMove = false; ActiveMove activeMove; int8_t activePokemon = -1, activeTarget = -1;
+  bool rnbNested = false; ActiveMove rnbNestedAM;   // a move called inside another (Me First): Showdown leaves battle.activeMove = the called move (moves.cpp useMoveNested)
   EffRef effect; EffState* effectState = nullptr; EffState scratchState;
   struct Frame { int id; int8_t target, source; EffRef effect; double modifier; bool hasModifier; };
   Frame frames[16]; int eventDepth = 0;

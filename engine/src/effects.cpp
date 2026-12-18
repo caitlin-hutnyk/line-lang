@@ -691,6 +691,20 @@ static Relay pranksterModifyPriority(Battle& b, HCtx& c) {   // a status move: +
   if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].category == STATUS && c.relay.k == Relay::NUM) { b.rnbPrankSet = true; return Relay::num(c.relay.n + 1); }
   return U(); }
 
+// Me First: the target's queued move (not a status move / failmefirst / while it must recharge), used at 1.5x BP; R&B S298: in doubles the
+// called move goes at a random foe (Cmd_trymefirst's GetMoveTarget), not Me First's target
+static Relay meFirstTryHit(Battle& b, HCtx& c) {
+  const int qi = willMove(b, c.target); if (qi < 0) return Relay::f();
+  const MoveId m = b.queue[qi].move; const MoveData& d = DEX.moves[m];
+  if (hasVol(b, c.target, C_MUSTRECHARGE)) return Relay::f();
+  if (d.category == STATUS || (d.flags & F_FAILMEFIRST)) return Relay::f();
+  addVolatile(b, c.source, (Vid)(VMOVE | M_MEFIRST));   // pokemon.addVolatile('mefirst')
+  int t = c.target;
+  if (b.dbl() && (d.target == TG_NORMAL || d.target == TG_ANY || d.target == TG_ADJFOE)) { const int r = getRandomTarget(b, c.source, d.target); if (r >= 0) t = r; }
+  useMoveNested(b, m, c.source, t, EffRef());
+  return Relay::nul(); }
+static Relay meFirstBasePower(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5); return U(); }
+
 // callbacks implemented inline (moves.cpp / flow.cpp / mons.cpp), by (effect key, callback)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
@@ -1064,6 +1078,7 @@ void registerHandlers() {
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
   M(M_CURSE, E_TryHit, curseTryHit); M(M_CURSE, E_Hit, curseHit); V((Vid)(VMOVE | M_CURSE), E_Start, noop); V((Vid)(VMOVE | M_CURSE), E_Residual, curseResidual);
   A(A_PRANKSTER, E_ModifyPriority, pranksterModifyPriority);
+  M(M_MEFIRST, E_TryHit, meFirstTryHit); V((Vid)(VMOVE | M_MEFIRST), E_BasePower, meFirstBasePower);
   A(A_BERSERK, E_Damage, noop); A(A_BERSERK, E_AfterMoveSecondary, berserkAMS); I(I_FOCUSBAND, E_Damage, focusBandDamage);
   A(A_DRYSKIN, E_TryHit, waterAbsorbTryHit); reg(EK_ABILITY, A_DRYSKIN, E_BasePower, PRE_SOURCE, drySkinSourceBasePower); A(A_DRYSKIN, E_Residual, drySkinResidual); A(A_HYDRATION, E_Residual, hydrationResidual);
   A(A_AFTERMATH, E_DamagingHit, aftermathDamagingHit); A(A_HEAVYMETAL, E_ModifyWeight, heavyMetalWeight); A(A_LIGHTMETAL, E_ModifyWeight, halfWeight); I(I_FLOATSTONE, E_ModifyWeight, halfWeight);

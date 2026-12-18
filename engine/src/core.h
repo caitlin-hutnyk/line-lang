@@ -160,6 +160,7 @@ void fillMoveRequest(Battle& b, int s);   // side.reqLocked / reqSlot / reqTrapp
 // ---------------- moves (moves.cpp)
 void runMove(Battle& b, MoveId move, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove);
 bool useMove(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);
+bool useMoveNested(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);   // actions.useMove from a move's handler
 Relay tryMoveHitBide(Battle& b, int target, int pokemon, int fixedDamage);
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut);
 int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove& move, bool suppress, int forceRoll, int* randBase = nullptr);   // randBase: the damage the randomizer is given
