@@ -14,6 +14,8 @@ int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int 
   if (!n) out[n++] = T_NORMAL; return n; }
 bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(b, r, t); for (int i = 0; i < n; i++) if (t[i] == type) return true; return false; }
 bool ignoringAbility(const Battle& b, int r) { return !b.M(r).isActive; }
+bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
+  const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
 bool ignoringItem(const Battle& b, int r) { return !b.M(r).isActive; }
 bool hasAbility(const Battle& b, int r, AbilityId a) { if (ignoringAbility(b, r)) return false; return b.M(r).ability == a; }
 bool hasItem(const Battle& b, int r, ItemId it) { if (b.M(r).item != it) return false; return !ignoringItem(b, r); }
@@ -71,14 +73,14 @@ bool runStatusImmunity(Battle& b, int r, const char* type, bool message) {
   return true;
 }
 // Pokemon.isGrounded(negateImmunity): 1 true, 0 false, -1 null (Levitate). Gravity is a field condition (none in the supported set); Burn Up's
-// '???' type cannot occur (Burn Up is not supported); suppressingAbility needs Mold Breaker-like moves (refused)
+// '???' type cannot occur (Burn Up is not supported)
 int isGrounded(Battle& b, int r, bool negateImmunity) {
   if (hasVol(b, r, (Vid)(VMOVE | M_INGRAIN))) return 1;
   if (hasVol(b, r, (Vid)(VMOVE | M_SMACKDOWN))) return 1;
   ItemId item = ignoringItem(b, r) ? I_NONE : b.M(r).item;
   if (item == I_IRONBALL) return 1;
   if (!negateImmunity && hasType(b, r, T_FLYING)) return 0;
-  if (hasAbility(b, r, A_LEVITATE) || hasAbility(b, r, A_EELEVATE)) return -1;
+  if ((hasAbility(b, r, A_LEVITATE) || hasAbility(b, r, A_EELEVATE)) && !suppressingAbility(b, r)) return -1;
   if (hasVol(b, r, (Vid)(VMOVE | M_MAGNETRISE)) || hasVol(b, r, (Vid)(VMOVE | M_TELEKINESIS))) return 0;
   return item != I_AIRBALLOON ? 1 : 0;
 }

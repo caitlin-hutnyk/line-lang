@@ -90,6 +90,7 @@ bool isNoneType(int t);
 bool hasType(const Battle& b, int r, int type);
 int getTypes(const Battle& b, int r, uint8_t* out);
 bool ignoringAbility(const Battle& b, int r);
+bool suppressingAbility(const Battle& b, int r);   // Battle.suppressingAbility: a Mold Breaker-like active move of another active mon
 bool ignoringItem(const Battle& b, int r);
 bool hasAbility(const Battle& b, int r, AbilityId a);
 bool hasItem(const Battle& b, int r, ItemId it);

@@ -322,6 +322,7 @@ Relay runEvent(Battle& b, Ev ev, int target, int source, EffRef srcEff, Relay re
   Battle::Frame& f = b.frames[b.eventDepth++]; f.id = ev; f.target = (int8_t)target; f.source = (int8_t)source; f.effect = srcEff; f.modifier = 1; f.hasModifier = true;
   for (auto& h : hs) {
     if (h.eff.k == EK_STATUS && (h.holder < 0 || b.M(h.holder).status != h.eff.id)) continue;
+    if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
     HCtx c; c.relay = relay; c.hasRelay = hasRelay; c.target = target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev; c.typeArg = typeArg;
@@ -346,6 +347,7 @@ void runEventArr(Battle& b, Ev ev, const int* targets, int n, int source, EffRef
   for (auto& h : hs) {
     if (h.index >= 0) { const Relay& tr = relays[h.index]; if (!tr.truthy() && !(tr.k == Relay::NUM && tr.n == 0 && ev == E_DamagingHit)) continue; }
     if (h.eff.k == EK_STATUS && (h.holder < 0 || b.M(h.holder).status != h.eff.id)) continue;
+    if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
     HCtx c; c.relay = hasRelay ? relays[h.index] : Relay::t(); c.hasRelay = hasRelay; c.target = h.target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev;
@@ -365,6 +367,7 @@ bool hasHandler(EffRef e, Ev ev, Pre pre) { return findEntry(e, ev, pre) != null
 Relay singleEvent(Battle& b, Ev ev, EffRef eff, EffState* st, int target, int source, EffRef srcEff, Relay relay, HFn custom, const HEntry* customEntry, const char* typeArg) {
   bool hasRelay = !relay.isUndef(); if (!hasRelay) relay = Relay::t();
   if (eff.k == EK_STATUS && target >= 0 && b.M(target).status != eff.id) return relay;
+  if (ev == E_SwitchIn && eff.k == EK_ABILITY && (DEX.abilities[eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, target)) return relay;
   if (eff.k == EK_ITEM && target >= 0 && ev != E_Start && ev != E_TakeItem && ignoringItem(b, target)) return relay;
   if (eff.k == EK_ABILITY && target >= 0 && ev != E_End && ignoringAbility(b, target)) return relay;
   const HEntry* he = customEntry ? customEntry : findEntry(eff, ev, PRE_ON);

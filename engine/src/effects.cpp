@@ -874,6 +874,10 @@ static Relay rockHeadDamage(Battle& b, HCtx& c) {
   if (c.srcEff.k == EK_PSEUDO && c.srcEff.id == PS_RECOIL) { if (!b.hasActiveMove) { b.errors++; b.unsupported = "Rock Head: no active move"; return U(); } if (b.activeMove.id != M_STRUGGLE) return Relay::nul(); }
   return U(); }
 static Relay unnerveStart(Battle& b, HCtx& c) { EffState& s = T(b, c).abilityState; if (!s.unnerved) s.unnerved = true; return U(); }   // + the '-ability' line
+// Mold Breaker / Teravolt / Turboblaze (abilities.js): onStart: the '-ability' line; onModifyMove: move.ignoreAbility (events.cpp: a breakable
+// ability's handlers are skipped while suppressingAbility). rnbmod's own Mold Breaker clauses: the spread Sturdy (moves.cpp), the absorb
+// accuracy pre-roll and the absorbed-recoil rule (moves.cpp stepTryHit); Shield Dust, Ice Face and Strength Sap are refused
+static Relay moldBreakerModifyMove(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) b.activeMove.ignoreAbility = true; return U(); }
 static Relay unnerveEnd(Battle& b, HCtx& c) { (void)b; if (c.st) c.st->unnerved = false; T(b, c).abilityState.unnerved = false; return U(); }
 static Relay unnerveFoeTryEatItem(Battle& b, HCtx& c) { return (c.holder >= 0 && b.M(c.holder).abilityState.unnerved) ? Relay::f() : Relay::t(); }   // !effectState.unnerved
 static Relay gemSourceTryPrimaryHit(Battle& b, HCtx& c) {   // items.js <type>gem (rnbmod: not for an intercepting Pursuit; the early Ice Face bust: Ice Face is refused)
@@ -1067,6 +1071,7 @@ void registerHandlers() {
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);
+  for (AbilityId a : {A_MOLDBREAKER, A_TERAVOLT, A_TURBOBLAZE}) { A(a, E_Start, noop); A(a, E_ModifyMove, moldBreakerModifyMove); }
   for (MoveId m : {M_COUNTER, M_MIRRORCOAT}) { M(m, E_Try, counterTry); V((Vid)(VMOVE | m), E_Start, counterCondStart); V((Vid)(VMOVE | m), E_RedirectTarget, counterCondRedirect); V((Vid)(VMOVE | m), E_DamagingHit, counterCondDamagingHit); }
   I(I_WHITEHERB, E_Start, whiteHerbStart); I(I_WHITEHERB, E_Residual, whiteHerbStart); I(I_WHITEHERB, E_Use, whiteHerbUse);
   for (Ev e : {E_SwitchIn, E_AfterMega}) reg(EK_ITEM, I_WHITEHERB, e, PRE_ANY, whiteHerbStart); reg(EK_ITEM, I_WHITEHERB, E_AfterMove, PRE_ANY, whiteHerbAnyAfterMove);
