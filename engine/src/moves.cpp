@@ -77,7 +77,7 @@ static int critDie(Battle& b, int pk, int tg, ActiveMove& move, int den) {
   Battle::Dfr& st = b.dfr; const RunHooks* h = b.hooks;
   if (!h || !h->frd.defer || h->forcing >= 0 || move.hit < 1 || !DEX.moves[move.id].multihit) return -1;
   if (move.hit == 1) { const AbilityId ab = tg >= 0 ? b.M(tg).ability : A_NONE; st.critTg = (int8_t)tg; st.critOn = st.k > 1 && st.k <= 5 && !move.lastHit && ab != A_MULTISCALE && ab != A_SHADOWSHIELD && ab != A_TERASHELL &&
-      (h->frd.move[move.id] & FF_DFM) && deferOK(b, pk, tg, move); st.critMore = st.critOn;
+      !hasVol(b, pk, C_GEM) /* a gem boosts the first hit only (rnbmod C13) */ && (h->frd.move[move.id] & FF_DFM) && deferOK(b, pk, tg, move); st.critMore = st.critOn;
     if (st.critOn) { int32_t C[6] = {1}; for (int j = 1; j <= st.k; j++) C[j] = C[j - 1] * (st.k - j + 1) / j; int32_t s = 0; for (int j = st.k; j >= 0; j--) { int32_t t = C[j]; for (int i = 0; i < st.k - j; i++) t *= den - 1; s += t; st.tail[j] = s; } } }
   if (!st.critOn || st.critTg != tg) return -1;
   if (!st.critMore) return 0;
