@@ -756,7 +756,8 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
   // ---- useMoveInner
   if (sourceEffect.none() && !b.effect.none()) sourceEffect = b.effect;
   ActiveMove& move = b.activeMove;   // runMove already made the ActiveMove the battle's active move
-  if (target < 0) target = getRandomTarget(b, pokemon, move.target);
+  // useMoveInner: only an undefined target (-1) is retargeted; runMove passes getTarget's null as -2, which stays null ([notarget] below)
+  if (target == -2) target = -1; else if (target < 0) target = getRandomTarget(b, pokemon, move.target);
   if (move.target == TG_SELF || move.target == TG_ALLIES) target = pokemon;
   if (!sourceEffect.none()) { move.sourceEffect = sourceEffect; move.hasSourceEffect = true; }
   bool moveResult = false;
@@ -906,7 +907,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
     }
     if (!early) {
       const bool nest0 = b.rnbNested; b.rnbNested = false;
-      bool did = useMove(b, moveId, pokemon, target, sourceEffect);
+      bool did = useMove(b, moveId, pokemon, target < 0 ? -2 : target, sourceEffect);   // (-2: getTarget's null, e.g. a normal move at the user's own slot)
       MoveId after = moveId;   // runMove: move = this.battle.activeMove (a called move, when the move called one)
       if (b.rnbNested) { b.activeMove = b.rnbNestedAM; b.hasActiveMove = true; after = b.activeMove.id; }
       b.rnbNested = nest0;

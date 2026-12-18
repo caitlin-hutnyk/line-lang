@@ -603,3 +603,27 @@ Plan survey (244 plans in play/): 21 fully ported (was 4); wi2, wi3, wi4, wi-1, 
 Still missing, by plan count: Relic Song 30, White Herb 10, Custap 9 (core-coded), Mold Breaker 8, Hyper Cutter 7, Toxic/Flame Orb 6, Choice
 Scarf 6, Endeavor, Trick Room, Counter (needs beforeTurnMove for it + the volatile's slot/damage in io), Overcoat, Final Gambit, Solar Beam,
 Gyro Ball, Cursed Body, Sticky Hold, Protean, Water Shuriken, Infiltrator 5 each; Taunt and Leech Seed are not ported either.
+
+## Parity pass, round 2 (2026-12-17)
+Ported, each with focused singles (300 walks) + doubles (200 walks) random walks at 0 mismatches, plus shadow runs where a plan uses it:
+- White Herb (R&B: S84 a status move's multi-stat drop is applied stat by stat with the herb after each; S85 after each Intimidate drop;
+  S240 at once on a spread hit; after the holder's own Shell Smash only Def comes back), Hyper Cutter.
+- Counter / Mirror Coat (beforeTurnMove, the volatile's slot + damage in io / the checker state; S101: in doubles a player's Counter into a
+  Protect-family foe fails). kent: 16,199 shadow runs, 0 bad.
+- Mold Breaker / Teravolt / Turboblaze (breakable abilities suppressed in runEvent / singleEvent, Levitate in isGrounded). phil: 55,149 shadow
+  runs, 0 bad.
+- Spirit Shackle / Anchor Shot (linked trapped / trapper volatiles; S175 the trap lands through type immunity and the Protect family).
+- Custap Berry (S67 turn-start eating, the mid-turn re-sort without eating, S234 end-of-turn order; needs an AI mon active, else unsupported).
+- Super Luck, Telepathy, Toxic Boost, Iron Fist, Tinted Lens, Pixilate, Regenerator, Queenly Majesty (its cant line keeps __rnbLMF), Light
+  Ball, Toxic / Flame Orb, Belly Drum, Endeavor, Flail, Reversal, Grav Apple (no Gravity: plain).
+- Choice Band / Scarf / Specs + choicelock (S296: a powder move stopped by Grass / Overcoat / Safety Goggles does not lock), Storm Drain, Air
+  Balloon (out of the core-coded list; S150 no pop on a Substitute hit), High Jump Kick / Jump Kick crash (useMove's MoveFail event).
+- Throat Chop (ROM_EOT 38; its volatile's sourceEffect is the secondary object: none), Punk Rock (R&B: x2 Def / SpD against sound instead of
+  the damage halving; the BasePower chain uses 5324, not 5325, rnbmod line ~1929), Overcoat, Strength Sap (R&B: Hyper Cutter fails it).
+Fixes found on the way (pre-existing): RedirectTarget handlers took the SwitchIn speed-order fraction (two Lightning Rod / Storm Drain holders
+at equal speed picked the wrong one; JS sorts them by effectOrder only).
+Plan survey (40 most recent plans): 19 of 30 listed run whole on the engine (was 12 of 40 at the start of the round).
+Still missing in recent plans: Ripen / Liechi / Petaya (pinch-berry rules S197, C18, S116), Whirlwind / Roar / Dragon Tail (forced switch),
+Metal Burst (S239), Trick Room, Destiny Bond (three rnbmod rules), Lash Out (needs __rnbLoweredTurn), Adrenaline Orb, Power Herb / Meteor
+Beam, Final Gambit (selfdestruct ifHit), Acupressure, Own Tempo, Hunger Switch / Aura Wheel, Poltergeist, Pollen Puff, Fissure, Grassy
+Surge / Glide, Switcheroo, Last Resort.
