@@ -369,6 +369,28 @@ static Relay airBalloonDamagingHit(Battle& b, HCtx& c) { const int t = c.target;
   m.item = I_NONE; m.itemState = EffState(); runEvent(b, E_AfterUseItem, t, -1, EffRef(), Relay::obj(I_AIRBALLOON)); return U(); }
 static Relay crashMoveFail(Battle& b, HCtx& c) { const int s = c.source; if (s < 0) return U();
   battleDamage(b, b.M(s).baseMaxhp / 2.0, s, s, {EK_COND, (uint16_t)(VMOVE | (b.hasActiveMove ? b.activeMove.id : M_HIGHJUMPKICK))}); return U(); }
+// ---- batch 14: Throat Chop (its secondary's onHit: moves.cpp runMoveEffects; ROM_EOT 38), Punk Rock (rnbmod: x2 Def / SpD against sound
+// in place of the damage halving), Overcoat, Strength Sap (rnbmod: Hyper Cutter fails it, other blocks still heal)
+static Relay throatChopDisableMove(Battle& b, HCtx& c) { Mon& p = T(b, c); for (int k = 0; k < p.nmoves; k++) if (DEX.moves[p.moves[k].id].flags & F_SOUND) p.moves[k].disabled = true; return U(); }
+static Relay throatChopCant(Battle& b, HCtx& c) {
+  if (!b.hasActiveMove || !(b.activeMove.flags & F_SOUND)) return U();
+  b.logCant++; b.trace1("cant " + monName(b, c.target) + " Throat Chop"); lxCant(b, c.target, LC_THROATCHOP); return Relay::f(); }
+static Relay punkRockBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_SOUND)) b.chainModify(5324, 4096); return U(); }   // (rnbmod: 5325 -> 5324 in BasePower chains)
+static Relay punkRockDef(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.flags & F_SOUND)) b.chainModifyF(2); return U(); }
+static Relay overcoatImmunity(Battle& b, HCtx& c) { (void)b; return c.typeArg && (!strcmp(c.typeArg, "sandstorm") || !strcmp(c.typeArg, "hail") || !strcmp(c.typeArg, "powder")) ? Relay::f() : U(); }
+static Relay overcoatTryHit(Battle& b, HCtx& c) {
+  if (!b.hasActiveMove || !(b.activeMove.flags & F_POWDER) || c.target == c.source || statusTypeImmune(b, c.target, "powder")) return U();
+  b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_OVERCOAT}); return Relay::nul(); }
+static Relay strengthSapHit(Battle& b, HCtx& c) { const int t = c.target, s = c.source; Mon& p = b.M(t);
+  if (p.boosts[ATK] == -6) return Relay::f();
+  static const double BT[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4};
+  const int bo0 = std::max(-6, std::min(6, (int)p.boosts[ATK])); int atk = p.stats[ATK];
+  atk = bo0 >= 0 ? (int)std::floor(atk * BT[bo0]) : (int)std::floor(atk / BT[-bo0]);   // getStat('atk', false, true)
+  const int before = p.boosts[ATK];
+  Boosts bo; bo.add(ATK, -1); const bool success = battleBoost(b, bo, t, s, EffRef(), false, true, true, true, false).truthy();
+  if (!success && p.boosts[ATK] == before && hasAbility(b, t, A_HYPERCUTTER) && !(s >= 0 && (hasAbility(b, s, A_MOLDBREAKER) || hasAbility(b, s, A_TERAVOLT) || hasAbility(b, s, A_TURBOBLAZE)))) return Relay::f();
+  const Relay h = battleHeal(b, atk, s, t, EffRef(), true, true, false);
+  return Relay::b(h.truthy() || success); }
 static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
   (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id]; if (m.category == STATUS) return U();
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
@@ -1150,6 +1172,9 @@ void registerHandlers() {
   V(C_CHOICELOCK, E_Start, choiceLockStart); V(C_CHOICELOCK, E_BeforeMove, choiceLockBeforeMove); V(C_CHOICELOCK, E_DisableMove, choiceLockDisableMove);
   A(A_STORMDRAIN, E_TryHit, stormDrainTryHit); reg(EK_ABILITY, A_STORMDRAIN, E_RedirectTarget, PRE_ANY, [](Battle& b, HCtx& c) { return anyRedirect(b, c, T_WATER); });
   I(I_AIRBALLOON, E_Start, noop); I(I_AIRBALLOON, E_DamagingHit, airBalloonDamagingHit);
+  { const Vid tc = (Vid)(VMOVE | M_THROATCHOP); V(tc, E_Start, noop); V(tc, E_End, noop); V(tc, E_DisableMove, throatChopDisableMove); V(tc, E_BeforeMove, throatChopCant); V(tc, E_ModifyMove, throatChopCant); }
+  A(A_PUNKROCK, E_BasePower, punkRockBasePower); A(A_PUNKROCK, E_ModifyDef, punkRockDef); A(A_PUNKROCK, E_ModifySpD, punkRockDef);
+  A(A_OVERCOAT, E_Immunity, overcoatImmunity); A(A_OVERCOAT, E_TryHit, overcoatTryHit); M(M_STRENGTHSAP, E_Hit, strengthSapHit);
   M(M_HIGHJUMPKICK, E_MoveFail, crashMoveFail); M(M_JUMPKICK, E_MoveFail, crashMoveFail);
   A(A_SUPERLUCK, E_ModifyCritRatio, superLuckCrit); A(A_TELEPATHY, E_TryHit, telepathyTryHit); A(A_TOXICBOOST, E_BasePower, toxicBoostBasePower); A(A_IRONFIST, E_BasePower, ironFistBasePower);
   A(A_TINTEDLENS, E_ModifyDamage, tintedLensModifyDamage); A(A_PIXILATE, E_ModifyType, pixilateModifyType); A(A_PIXILATE, E_BasePower, pixilateBasePower); A(A_REGENERATOR, E_SwitchOut, regeneratorSwitchOut);
@@ -1292,7 +1317,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT) && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)

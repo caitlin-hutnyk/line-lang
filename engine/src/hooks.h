@@ -41,7 +41,7 @@ enum LogX : int32_t {
 };
 constexpr int32_t LX_INACTIVE = 0x100, LX_SLOTB = 0x200, LX_N = 7;   // ref bits: not active ('p1: X'), in the second slot ('p1b: X'; LOG records too)
 enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3, LA_RETARGET = 4, LA_SPREAD = 5 };   // RETARGET: p1 = the new target (battle.retargetLastMove); SPREAD: p1 = count, p2.. = the targets hit
-enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5 };
+enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5, LC_THROATCHOP = 6 };
 enum : int32_t { LF_TRAPPED = 1, LF_SILENT = 2, LF_CONFUSION = 4, LF_DRAIN = 8 };   // [partiallytrapped] suffix, [silent], [from] confusion, [from] drain
 enum : int32_t { LE_GEM = 1, LE_KNOCKOFF, LE_INCINERATE, LE_STEALEAT, LE_WEAKEN };
 enum : int32_t { LF2_PLAIN = 0, LF2_HEAL, LF2_STATUS, LF2_UNBOOST_ATK, LF2_ABILITY, LF2_UNBOOST_ACC, LF2_SUB, LF2_SUBWEAK };   // -fail|who, |heal, |<status>, |unboost|Attack|[from] ability: X|[of] who, |[from] ability: X|[of] who, |unboost|accuracy|[from] ability: X|[of] who

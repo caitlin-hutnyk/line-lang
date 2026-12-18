@@ -529,6 +529,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
       }
       if (vol) { hitResult = addVolatile(b, target, vol, source, effMove(move.id), true, true); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 1 && (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) && b.M(source).isActive) addVolatileLinked(b, target, C_TRAPPED, source, effMove(move.id), C_TRAPPER);   // secondary.onHit
+      if (md.kind == 1 && move.id == M_THROATCHOP) { addVolatile(b, target, (Vid)(VMOVE | M_THROATCHOP), source, effMove(move.id), true, true); if (EffState* ts = getVol(b, target, (Vid)(VMOVE | M_THROATCHOP))) ts->sourceEffect = EffRef(); }   // secondary.onHit: target.addVolatile('throatchop'): the effect is the secondary object (no id)
       if (md.kind == 1 && move.id == M_TRIATTACK) {   // its secondary's onHit: this.sample(['brn', 'par', 'frz']) -> target.trySetStatus(status, source)
         static const CondId TRI[3] = {C_BRN, C_PAR, C_FRZ}; trySetStatus(b, target, TRI[b.random(3)], source, effMove(move.id)); }
       if (md.kind == 0 && d.sideCondition) {   // rnbmod S144: with no foe left standing a hazard goes to the user's own side
@@ -842,7 +843,7 @@ void runMove(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef source
   const bool had = hasVol(b, pokemon, C_CHOICELOCK);
   const int ptgt = (DEX.moves[moveId].flags & F_POWDER) ? getTarget(b, pokemon, moveId, targetLoc, -1) : -1;
   runMove1(b, moveId, pokemon, targetLoc, sourceEffect, originalTarget, externalMove, ptgt);
-  if (ptgt >= 0 && !had && ptgt != pokemon && hasVol(b, pokemon, C_CHOICELOCK) && hasType(b, ptgt, T_GRASS)) deleteVol(b, pokemon, C_CHOICELOCK);
+  if (ptgt >= 0 && !had && ptgt != pokemon && hasVol(b, pokemon, C_CHOICELOCK) && (hasType(b, ptgt, T_GRASS) || hasAbility(b, ptgt, A_OVERCOAT) || b.M(ptgt).item == I_SAFETYGOGGLES)) deleteVol(b, pokemon, C_CHOICELOCK);
 }
 static void runMove1(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove, int ptgt) {
   (void)ptgt; const Vid v = (Vid)(VMOVE | moveId);

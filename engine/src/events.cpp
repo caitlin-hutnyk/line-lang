@@ -411,6 +411,7 @@ static int romEot(EffRef e) {
     if (e.id == (Vid)(VMOVE | M_ROOST)) return 35;   // rnbmod ROM_EOT roost
     if (e.id == (Vid)(VMOVE | M_DISABLE)) return 22;
     if (e.id == (Vid)(VMOVE | M_ENCORE)) return 23;
+    if (e.id == (Vid)(VMOVE | M_THROATCHOP)) return 38;
     if (e.id == (Vid)(VMOVE | M_CURSE)) return 14;
     return -1;
   }
