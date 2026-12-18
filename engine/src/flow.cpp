@@ -20,6 +20,9 @@ static double orderOf(Choice c) {
     case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_RESIDUAL: return 300; default: return 200; }
 }
 void getActionSpeedA(Battle& b, Action& a) {
+  // rnbmod: the ROM's mid-turn re-sort re-checks Custap (not eaten): <= 1/4 HP (Gluttony 1/2), no opposing Unnerve, a priority <= 0 move
+  if (b.midTurn && a.choice == CH_MOVE && a.pokemon >= 0 && !a.fractionalPriority && hasItem(b, a.pokemon, I_CUSTAPBERRY) && DEX.moves[a.move].priority <= 0 && !custapUnnerved(b, a.pokemon, true)) {
+    const Mon& p = b.M(a.pokemon); if (p.hp <= p.maxhp / 4.0 || (p.hp <= p.maxhp / 2.0 && hasAbility(b, a.pokemon, A_GLUTTONY))) a.fractionalPriority = 0.1; }
   if (a.choice == CH_MOVE) {
     int pr = DEX.moves[a.move].priority;
     int target = getTarget(b, a.pokemon, a.move, a.targetLoc, -1);

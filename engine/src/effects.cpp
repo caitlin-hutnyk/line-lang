@@ -298,6 +298,22 @@ static Relay quickDrawFractionalPriority(Battle& b, HCtx& c) {   // a damaging m
   return U(); }
 static Relay quickClawFractionalPriority(Battle& b, HCtx& c) {
   if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
+// Custap Berry (rnbmod R2 S67, replacing items.js): at the turn start (not mid-turn) a holder at <= 1/4 HP (Gluttony 1/2), with no opposing
+// Unnerve, gets +0.1 whenever it is compared with another battler (an AI mon on the field: always, as the ROM AI's scoring compares) and EATS
+// the berry iff it chose a move other than Focus Punch / Struggle and is not asleep (Truant: refused). The mid-turn re-sort (flow.cpp
+// getActionSpeedA) and the end-of-turn order (events.cpp, S234) re-check it without eating.
+bool custapUnnerved(Battle& b, int r, bool needHp) { int fs[2]; const int n = b.foes(r, fs, true);
+  for (int i = 0; i < n; i++) { const Mon& f = b.M(fs[i]); if (f.fainted || (needHp && !f.hp)) continue; if (f.ability == A_UNNERVE || f.ability == A_ASONEGLASTRIER || f.ability == A_ASONESPECTRIER) return true; } return false; }
+static Relay custapFractionalPriority(Battle& b, HCtx& c) {
+  const int r = c.target; Mon& p = b.M(r);
+  if (b.midTurn || !p.hp) return U();
+  if (custapUnnerved(b, r, true)) return U();
+  if (!(p.hp <= p.maxhp / 4 || (hasAbility(b, r, A_GLUTTONY) && p.hp <= p.maxhp / 2))) return U();
+  bool compared = false; for (int i = 0; i < b.nAct; i++) { const int q = b.activeRef(1, i); if (q >= 0 && !b.M(q).fainted && b.M(q).hp) compared = true; }
+  if (!compared) { b.errors++; b.unsupported = "Custap Berry with no AI mon on the field (the choice comparison)"; return U(); }
+  const MoveId mid = c.srcEff.k == EK_MOVE ? (MoveId)c.srcEff.id : M_NONE;
+  if (mid && mid != M_FOCUSPUNCH && mid != M_STRUGGLE && p.status != C_SLP) { if (eatItem(b, r, true)) b.trace1("-activate " + monName(b, r) + " item: Custap Berry [consumed]"); }
+  return Relay::num(0.1); }
 static Relay kingsRockModifyMove(Battle& b, HCtx& c) {   // a 10% flinch beside the move's own effects, unless it already can flinch
   (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id]; if (m.category == STATUS) return U();
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
@@ -1070,7 +1086,7 @@ void registerHandlers() {
   reg(EK_ABILITY, A_NOGUARD, E_Invulnerability, PRE_ANY, noGuardAnyInvulnerability); reg(EK_ABILITY, A_NOGUARD, E_Accuracy, PRE_ANY, noGuardAnyAccuracy);
   A(A_GUTS, E_ModifyAtk, gutsModifyAtk); A(A_SIMPLE, E_ChangeBoost, simpleChangeBoost);
   A(A_ADAPTABILITY, E_ModifySTAB, adaptabilityModifySTAB); A(A_TOUGHCLAWS, E_BasePower, toughClawsBasePower); A(A_ANALYTIC, E_BasePower, analyticBasePower); A(A_CONTRARY, E_ChangeBoost, contraryChangeBoost);
-  I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority); A(A_QUICKDRAW, E_FractionalPriority, quickDrawFractionalPriority);
+  I(I_BRIGHTPOWDER, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_LAXINCENSE, E_ModifyAccuracy, brightPowderModifyAccuracy); I(I_QUICKCLAW, E_FractionalPriority, quickClawFractionalPriority); I(I_CUSTAPBERRY, E_FractionalPriority, custapFractionalPriority); I(I_CUSTAPBERRY, E_Eat, noop); A(A_QUICKDRAW, E_FractionalPriority, quickDrawFractionalPriority);
   I(I_KINGSROCK, E_ModifyMove, kingsRockModifyMove); I(I_RAZORFANG, E_ModifyMove, kingsRockModifyMove);
   A(A_VITALSPIRIT, E_Update, insomniaUpdate); A(A_VITALSPIRIT, E_SetStatus, vitalSpiritSetStatus); A(A_VITALSPIRIT, E_TryAddVolatile, vitalSpiritTryAddVolatile);
   A(A_HYPERCUTTER, E_TryBoost, hyperCutterTryBoost);

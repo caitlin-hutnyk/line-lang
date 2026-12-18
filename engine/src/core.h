@@ -128,6 +128,7 @@ void directDamage(Battle& b, double d, int target, int source, EffRef eff);   //
 int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
 bool hasDamageCallback(MoveId id);
 bool eatItem(Battle& b, int r, bool force = false, int source = -1, EffRef srcEff = {});
+bool custapUnnerved(Battle& b, int r, bool needHp);   // effects.cpp: an opposing active Unnerve / As One (rnbmod's Custap checks)
 bool useItem(Battle& b, int r, int source = -1, EffRef srcEff = {});
 void whiteHerbCheck(Battle& b, int r);   // effects.cpp: rnbmod's singleEvent('Start', White Herb) once a stage is negative
 ItemId takeItem(Battle& b, int r, int source);
