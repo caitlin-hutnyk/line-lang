@@ -38,6 +38,7 @@ function trainerSets(tname) {
 // player: list of "Handle@Item" strings (box handles / species), in party order
 // BUG-283: box (F)/(M) tag wins; genderless species -> 'N'; untagged gendered species keep the old 'M' default
 const genderFor = (species, g) => { const sp = gen.species.get(toID(species)); return sp && sp.gender === 'N' ? 'N' : (g || (sp && (sp.gender === 'F' || sp.gender === 'M') ? sp.gender : 'M')); };
+const STATS6 = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 function playerSets(specs, realBox) {
   const box = M.loadBox();
   return specs.map(spec => {
@@ -54,10 +55,15 @@ function playerSets(specs, realBox) {
     // "Hitmonlee@Muscle Band{lvl=33}" ran at the box level with no item (BUG-D32, Chelle round 3). Unknown mods are an error, not ignored.
     // species= is a Rare Candy evolution of a box mon (BUG-D41: "Krokorok{species=Krookodile,lvl=36}"); a space splits only before a new key=, so
     // multi-word move names survive (moves=Ice Punch/Thunder Punch)
-    const mods = {}; spec = spec.replace(/\{([^}]*)\}/g, (_, body) => { for (const kv of body.split(/[,;]\s*|\s+(?=\w+=)/).map(x => x.trim()).filter(Boolean)) {
+    const mods = {}; spec = spec.replace(/\{([^}]*)\}/g, (_, body) => { for (const kv of body.split(/[,;]\s*|\s+(?=[\w.]+=)/).map(x => x.trim()).filter(Boolean)) {
       const i = kv.indexOf('='), k = kv.slice(0, i), v = i < 0 ? undefined : kv.slice(i + 1);
-      if (!/^(lvl|ability|moves|nature|species|learn)$/.test(k) || v === undefined) throw new Error(`party mod "${kv}" not supported (lvl= ability= moves=A/B nature= species= learn=New>Old)`);
-      if (k === 'learn') (mods.learn = mods.learn || []).push(v); else mods[k] = v; } return ''; });
+      if (!/^(lvl|ability|moves|nature|species|learn|ivs|iv\.(hp|atk|def|spa|spd|spe))$/.test(k) || v === undefined) throw new Error(`party mod "${kv}" not supported (lvl= ability= moves=A/B nature= species= learn=New>Old ivs=31/31/31/31/31/31 iv.spe=31)`);
+      if (k === 'learn') (mods.learn = mods.learn || []).push(v);
+      // IVs (user, 2026-12-18): ivs= all six in HP/Atk/Def/SpA/SpD/Spe order (or one number for all six), iv.<stat>= one stat (a Heart Scale); 0-31
+      else if (k === 'ivs' || k.startsWith('iv.')) { const vs = v.split('/').map(x => x.trim()), bad = vs.find(x => !/^\d+$/.test(x) || +x > 31);
+        if (bad !== undefined || (k === 'ivs' && vs.length !== 1 && vs.length !== 6) || (k !== 'ivs' && vs.length !== 1)) throw new Error(`party mod "${kv}": an IV is a whole number from 0 to 31${k === 'ivs' ? ', six of them split by / (HP/Atk/Def/SpA/SpD/Spe) or one for all six' : ''}`);
+        mods.ivs = mods.ivs || {}; if (k === 'ivs') STATS6.forEach((st, j) => { mods.ivs[st] = +vs[vs.length === 1 ? 0 : j]; }); else mods.ivs[k.slice(3)] = +vs[0]; }
+      else mods[k] = v; } return ''; });
     const [h, item] = spec.split('@').map(x => (x || '').trim());
     const s = Object.values(box).find(b => toID(b.handle) === toID(h) || toID(b.species) === toID(h));
     if (!s) throw new Error(`${h} not in box`);
@@ -69,7 +75,7 @@ function playerSets(specs, realBox) {
       else if (moves.length < 4) moves.push(mv.name); else throw new Error(`${s.handle} already knows 4 moves: say which one ${mv.name} replaces (${s.handle} learns ${mv.name} over <move>)`); }
     if (mods.lvl && !(+mods.lvl >= 1 && +mods.lvl <= 100)) throw new Error(`${s.handle}: level ${mods.lvl} is not a level from 1 to 100`);
     return {species: mods.species || s.species, level: mods.lvl ? +mods.lvl : s.level, ability: mods.ability || s.ability, item: item || '', nature: mods.nature || s.nature || 'Hardy',
-      ivs: Object.assign({}, IV31, s.ivs || {}), evs: EV0, moves, gender: genderFor(mods.species || s.species, s.gender), handle: s.handle};
+      ivs: Object.assign({}, IV31, s.ivs || {}, mods.ivs || {}), evs: EV0, moves, gender: genderFor(mods.species || s.species, s.gender), handle: s.handle};
   });
 }
 

@@ -425,7 +425,7 @@ function trustText(plan, pc) { const T = trustRows(plan); if (!T.length) return 
 //     Krokorok > Krookodile                 evolution; later changes may call it Krookodile
 //     Krookodile ability: Intimidate        ability / nature (the colon is optional)
 // Each change becomes a party mod on that mon ({lvl=40,learn=Earthquake>Bulldoze}: sim.js playerSets, which checks the moves against the box).
-const EDIT_FORMS = 'write <mon> lvl: 40, <mon> Earthquake > Bulldoze, <mon> Iron Head, <mon> A / B / C / D, <mon> > Krookodile, <mon> ability: X or <mon> nature: X';
+const EDIT_FORMS = 'write <mon> lvl: 40, <mon> Earthquake > Bulldoze, <mon> Iron Head, <mon> A / B / C / D, <mon> > Krookodile, <mon> ability: X, <mon> nature: X, <mon> ivs: 31/31/31/31/31/31 or <mon> spe iv: 31';
 const NATURES = 'hardy lonely brave adamant naughty bold docile relaxed impish lax timid hasty serious jolly naive modest mild quiet bashful rash calm gentle sassy careful quirky'.split(' ');
 function applyEdits(plan) {
   plan.edits = []; const party = plan.party || [], name = p => String(p).replace(/\{.*?\}/g, '').split('@')[0].trim(), alias = [];   // alias: [evolved name, party slot]
@@ -437,6 +437,10 @@ function applyEdits(plan) {
     if ((m = /^(?:lvl|level)\s*:?\s*(\S*)$/i.exec(rest))) { why = 'a level is a whole number from 1 to 100'; if (/^\d+$/.test(m[1]) && +m[1] >= 1 && +m[1] <= 100) mod = 'lvl=' + +m[1]; }
     else if ((m = /^ability\s*:?\s*(.+)$/i.exec(rest))) mod = 'ability=' + m[1].trim();
     else if ((m = /^nature\s*:?\s*(\S+)$/i.exec(rest)) && NATURES.includes(m[1].toLowerCase())) mod = 'nature=' + m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    // IVs (user, 2026-12-18): "<mon> ivs: 31/31/31/31/31/31" (HP/Atk/Def/SpA/SpD/Spe), "<mon> ivs: 31" (all six), "<mon> spe iv: 31" (one stat)
+    else if ((m = /^ivs?\b\s*:?\s*(.*)$/i.exec(rest))) { const vs = m[1].split('/').map(x => x.trim()); why = 'IVs are six whole numbers from 0 to 31 split by / (HP/Atk/Def/SpA/SpD/Spe), or one number for all six';
+      if ((vs.length === 1 || vs.length === 6) && vs.every(x => /^\d+$/.test(x) && +x <= 31)) mod = 'ivs=' + vs.map(Number).join('/'); }
+    else if ((m = /^(hp|atk|def|spa|spd|spe)\s+ivs?\s*:?\s*(.*)$/i.exec(rest))) { why = 'an IV is a whole number from 0 to 31'; if (/^\d+$/.test(m[2].trim()) && +m[2] <= 31) mod = `iv.${m[1].toLowerCase()}=${+m[2]}`; }
     else if ((m = /^>\s*(.+)$/.exec(rest))) { mod = 'species=' + m[1].trim(); alias.push([m[1].trim(), i[1]]); }
     else if ((m = /^(.+?)\s*>\s*(.+)$/.exec(rest))) mod = `learn=${m[1].trim()}>${m[2].trim()}`;
     else if (rest.includes('/')) { const mv = rest.split('/').map(x => x.trim()); why = 'a moveset is 1 to 4 moves split by /'; if (mv.length <= 4 && mv.every(Boolean)) mod = 'moves=' + mv.join('/'); }

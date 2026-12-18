@@ -276,7 +276,8 @@ const savesFromLines = lines => {
 /**
  * The `edit:` changes, read the way the checker reads them (tool/checker/line.js applyEdits): one per line in a block under `edit:`, or split
  * by commas, each starting with a party mon (or the name it evolved into): `<mon> lvl: 40`, `<mon> Earthquake > Bulldoze`, `<mon> Iron Head`,
- * `<mon> A / B / C / D`, `<mon> > Krookodile`. Ability and nature changes don't touch completion and are left out.
+ * `<mon> A / B / C / D`, `<mon> > Krookodile`. Ability, nature and IV changes (`<mon> ivs: 31/0/31/31/31/31`,
+ * `<mon> spe iv: 31`) don't touch completion and are left out.
  * @returns {{mon: string, level?: number, learn?: string, over?: string, moves?: string[], species?: string, line: number}[]}  mon: the party name; line: 0-based
  */
 const editsFromLines = lines => {
@@ -293,7 +294,7 @@ const editsFromLines = lines => {
       const rest = piece.slice(written.length).trim();
       let found;
       if ((found = /^(?:lvl|level)\s*:?\s*(\d+)$/i.exec(rest))) edits.push({ mon, level: +found[1], line: index });
-      else if (/^(ability|nature)\b/i.test(rest)) continue;
+      else if (/^(?:ability|nature|ivs?|(?:hp|atk|def|spa|spd|spe)\s+ivs?)\b/i.test(rest)) continue;
       else if ((found = /^>\s*(.+)$/.exec(rest))) { edits.push({ mon, species: found[1].trim(), line: index }); alias.push([found[1].trim(), mon]); }
       else if ((found = /^(.+?)\s*>\s*(.+)$/.exec(rest))) edits.push({ mon, learn: found[1].trim(), over: found[2].trim(), line: index });
       else if (rest.includes('/')) edits.push({ mon, moves: rest.split('/').map(move => move.trim()).filter(Boolean), line: index });

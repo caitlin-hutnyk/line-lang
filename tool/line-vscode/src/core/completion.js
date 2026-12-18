@@ -109,7 +109,7 @@ const headerKeyDocs = {
   start: 'Starting HP and status: `Mon 214, Mon 124:brn`.',
   sacks: 'Planned deaths: shown, but not counted as risk.',
   save: 'Keep PP of a move back for foes still to come: `save: Togedemaru Fake Out for Combusken, Poliwhirl` keeps one PP per listed foe that is still alive. `<move> spare` in a condition is what is left beyond it.',
-  edit: 'Change party mons for this fight without touching the box, one change per line indented under `edit:` (or split by commas): `Torterra lvl: 40`, `Torterra Earthquake > Bulldoze`, `Togedemaru Iron Head`, `Hitmonlee A / B / C / D`, `Krokorok > Krookodile`, `Krookodile ability: Intimidate`, `Roserade nature: Modest`.',
+  edit: 'Change party mons for this fight without touching the box, one change per line indented under `edit:` (or split by commas): `Torterra lvl: 40`, `Torterra Earthquake > Bulldoze`, `Togedemaru Iron Head`, `Hitmonlee A / B / C / D`, `Krokorok > Krookodile`, `Krookodile ability: Intimidate`, `Roserade nature: Modest`, `Togedemaru ivs: 31/31/31/31/31/31` (HP/Atk/Def/SpA/SpD/Spe; one number sets all six), `Togedemaru spe iv: 31`.',
   turns: 'Turns per fight the checker follows, 1 to 200 (default 40). A fight still going after that is counted as "still going".',
   live: 'Start from a live board (same flags as the stepper).'
 };
@@ -193,7 +193,7 @@ const editContext = (prefix, valueStart, data) => {
   const mon = monAtStart(written, data);
   if (!mon) return { kind: Kind.EditMon, partial: written, start: piece.start };
   const rest = written.slice(mon.length + 1);
-  if (/^\s*(lvl|level|ability|nature)\b/i.test(rest) || /^\s*>/.test(rest)) return { kind: Kind.None };
+  if (/^\s*(?:lvl|level|ability|nature|ivs?|(?:hp|atk|def|spa|spd|spe)\s+ivs?)\b/i.test(rest) || /^\s*>/.test(rest)) return { kind: Kind.None };
   const over = /^\s*[^>/]+?\s*>\s*(.*)$/.exec(rest);
   if (over) return { kind: Kind.EditMove, partial: over[1], start: prefix.length - over[1].length, mon };
   const move = /([^/]*)$/.exec(rest)[1].trimStart();
@@ -554,6 +554,8 @@ const completionItems = (context, data = {}) => {
         item('lvl:', ItemKind.Keyword, { insertText: 'lvl: ', detail: 'Torterra lvl: 40' }),
         item('ability:', ItemKind.Keyword, { insertText: 'ability: ', detail: 'Krookodile ability: Intimidate' }),
         item('nature:', ItemKind.Keyword, { insertText: 'nature: ', detail: 'Roserade nature: Modest' }),
+        item('ivs:', ItemKind.Keyword, { insertText: 'ivs: ', detail: 'Togedemaru ivs: 31/31/31/31/31/31 (HP/Atk/Def/SpA/SpD/Spe; one number sets all six)' }),
+        item('spe iv:', ItemKind.Keyword, { insertText: 'spe iv: ', detail: 'Togedemaru spe iv: 31 (one stat: hp atk def spa spd spe)' }),
         item('>', ItemKind.Keyword, { insertText: '> ', detail: 'evolves: Krokorok > Krookodile' })
       ] : [];
       return [...words, ...(mon ? mon.moves : []).map(move => item(move, ItemKind.Move, { detail: `${mon.species} move (Earthquake > ${move} teaches over it; A / B / C / D is a whole set)` }))];

@@ -67,16 +67,18 @@ edit:
   Togedemaru Iron Head                          # fewer than 4 moves: added at the end
   Hitmonlee Fake Out / Low Kick / Brick Break / Knock Off      # the whole moveset
   Roserade nature: Modest
+  Togedemaru ivs: 31/31/31/31/31/31             # HP/Atk/Def/SpA/SpD/Spe; ivs: 31 sets all six
+  Hitmonlee spe iv: 31                          # one stat: hp atk def spa spd spe (a Heart Scale)
   Krokorok > Krookodile                         # evolves
   Krookodile ability: Intimidate
 ```
 
-Short ones fit on one line with commas: `edit: Torterra lvl: 40, Torterra Earthquake > Bulldoze`. The colon after `lvl`, `ability`
-and `nature` is optional. After `Krokorok > Krookodile` either name works, in later changes and in cases.
+Short ones fit on one line with commas: `edit: Torterra lvl: 40, Torterra Earthquake > Bulldoze`. The colon after `lvl`, `ability`,
+`nature`, `ivs` and `iv` is optional. IVs are whole numbers from 0 to 31; later changes win, so `ivs: 0` then `spe iv: 31` leaves only Speed at 31. After `Krokorok > Krookodile` either name works, in later changes and in cases.
 
 The checker plays the edited mons, completion offers their new moves, and the card lists the team as edited, with an `EDIT:` note
 on each changed mon. A move the mon doesn't know (`Earthquake > Surf`) or a move that doesn't exist is a plan error on the `edit:` line.
-The same changes also work as mods on the party line: `Torterra{lvl=40,learn=Earthquake>Bulldoze}`.
+The same changes also work as mods on the party line: `Torterra{lvl=40,learn=Earthquake>Bulldoze}`, `Togedemaru{ivs=31/0/31/31/31/31,iv.spe=31}`.
 
 Finding names: `./dex find brawly` lists trainers whose name, place or party matches; `./dex trainer "Leader Brawly"` prints the party
 with levels, items, abilities, stats and moves. Forms are written like Showdown: `Zygarde-10%`, `Ampharos-Mega`, `Arcanine-Hisui`.
@@ -370,7 +372,7 @@ Medicham full + Golisopod full
 ```
 trainer: <name>              box: <file> (default box.txt)          party: A@Item, B, ...
 start: A 120, B 60:brn       sacks: B             save: A Fake Out for X, Y        turns: 60
-edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X, C nature: Y
+edit: A lvl: 40, A New > Old, A New, B W / X / Y / Z, C > Evolved, C ability: X, C nature: Y, C ivs: 31/0/31/31/31/31, C spe iv: 31
 
 A [HP] vs X [HP] [if c1, c2] -> Move | Move mega | switch B | send B | U-turn to B | steer | phase | trust name
 HP:    full | any | 40 | 20-45 | 30+ | fainted

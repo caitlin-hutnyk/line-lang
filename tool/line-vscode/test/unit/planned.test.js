@@ -1040,11 +1040,21 @@ test('completion: the edit header, step by step', () => {
   assert.deepEqual([second.context.kind, second.context.partial, second.context.start], ['edit-mon', 'Ma', 'edit: Togedemaru lvl: 40, '.length]);
   const verb = completeWith('edit: Togedemaru ', completionData);
   assert.equal(verb.context.kind, 'edit-verb');
-  assert.deepEqual(verb.items.map(item => item.label), ['lvl:', 'ability:', 'nature:', '>', 'Fake Out', 'Spark', 'Nuzzle']);
+  assert.deepEqual(verb.items.map(item => item.label), ['lvl:', 'ability:', 'nature:', 'ivs:', 'spe iv:', '>', 'Fake Out', 'Spark', 'Nuzzle']);
   const set = completeWith('edit: Togedemaru Fake Out / Sp', completionData);
   assert.deepEqual([set.context.kind, set.context.partial, set.items.map(item => item.label)], ['edit-verb', 'Sp', ['Fake Out', 'Spark', 'Nuzzle']]);
   const forgets = completeWith('edit: Togedemaru Iron Head > ', completionData);
   assert.deepEqual([forgets.context.kind, forgets.items.map(item => item.label)], ['edit-move', ['Fake Out', 'Spark', 'Nuzzle']]);
   assert.equal(completeWith('edit: Togedemaru Iron Head > Sp', completionData).context.partial, 'Sp');
   assert.equal(completeWith('edit: Togedemaru lvl: ', completionData).context.kind, 'none');
+  // IVs (user, 2026-12-18): nothing to complete after them, and they are not read as a moveset (the / in ivs: 31/0/...)
+  assert.equal(completeWith('edit: Togedemaru ivs: 31/', completionData).context.kind, 'none');
+  assert.equal(completeWith('edit: Togedemaru spe iv: ', completionData).context.kind, 'none');
+});
+
+test('edit: IV changes leave the moves alone', () => {
+  const { applyEditsToBox } = require('../../src/core/lines');
+  const box = [{ handle: 'Togedemaru', species: 'Togedemaru', level: 30, moves: ['Fake Out', 'Spark', 'Nuzzle'] }];
+  const lines = ['party: Togedemaru', 'edit:', '  Togedemaru ivs: 31/0/31/31/31/0', '  Togedemaru spe iv: 31', '  Togedemaru ivs: 31'];
+  assert.deepEqual(applyEditsToBox(box, lines)[0].moves, ['Fake Out', 'Spark', 'Nuzzle']);
 });

@@ -824,7 +824,7 @@
           "include": "#comment"
         },
         {
-          "match": "(?i:\\b(lvl|level|ability|nature)\\b\\s*(:)?)",
+          "match": "(?i:\\b(lvl|level|ability|nature|ivs?)\\b\\s*(:)?)",
           "captures": {
             "1": {
               "name": "keyword.operator.edit.line"
