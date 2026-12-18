@@ -679,6 +679,14 @@ static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather a
   return U(); }
 static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && b.weather == C_RAINDANCE) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
 
+// Curse: a non-Ghost user boosts itself (moves.cpp: ActiveMove.curseSelf); a Ghost user curses the target for half its own max HP
+static Relay curseTryHit(Battle& b, HCtx& c) {
+  if (!hasType(b, c.source, T_GHOST)) { b.activeMove.curseSelf = true; return U(); }
+  if (!b.activeMove.curseSelf && hasVol(b, c.target, (Vid)(VMOVE | M_CURSE))) return Relay::f();
+  return U(); }
+static Relay curseHit(Battle& b, HCtx& c) { directDamage(b, b.M(c.source).maxhp / 2.0, c.source, c.source, effMove(M_CURSE)); return U(); }
+static Relay curseResidual(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 4.0, -1, -1, EffRef(), false, false, false, false); return U(); }
+
 // callbacks implemented inline (moves.cpp / flow.cpp / mons.cpp), by (effect key, callback)
 static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|basePowerCallback", "m:pursuit|basePowerCallback", "m:pursuit|beforeTurnCallback",
   "m:bide|beforeMoveCallback", "c:partiallytrapped|durationCallback", "m:hiddenpower|onModifyType", "m:pursuit|onModifyMove", "mc:roost|onType", "m:rollout|basePowerCallback",
@@ -686,7 +694,7 @@ static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|base
   "m:waterspout|basePowerCallback", "m:superfang|damageCallback", "m:payback|basePowerCallback",
   "m:explosion|onTryMove", "m:selfdestruct|onTryMove", "m:acrobatics|basePowerCallback", "m:hex|basePowerCallback",
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
-  "m:heavyslam|basePowerCallback", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
+  "m:heavyslam|basePowerCallback", "m:curse|onModifyMove", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
   "mc:reflect|durationCallback", "mc:lightscreen|durationCallback", "mc:auroraveil|durationCallback", "mc:tailwind|durationCallback"};
 bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return false; }
 
@@ -1050,6 +1058,7 @@ void registerHandlers() {
   M(M_KNOCKOFF, E_BasePower, knockOffBasePower); M(M_KNOCKOFF, E_AfterSubDamage, knockOffAfterSubDamage);
   M(M_GRASSKNOT, E_TryHit, grassKnotTryHit);
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
+  M(M_CURSE, E_TryHit, curseTryHit); M(M_CURSE, E_Hit, curseHit); V((Vid)(VMOVE | M_CURSE), E_Start, noop); V((Vid)(VMOVE | M_CURSE), E_Residual, curseResidual);
   A(A_BERSERK, E_Damage, noop); A(A_BERSERK, E_AfterMoveSecondary, berserkAMS); I(I_FOCUSBAND, E_Damage, focusBandDamage);
   A(A_DRYSKIN, E_TryHit, waterAbsorbTryHit); reg(EK_ABILITY, A_DRYSKIN, E_BasePower, PRE_SOURCE, drySkinSourceBasePower); A(A_DRYSKIN, E_Residual, drySkinResidual); A(A_HYDRATION, E_Residual, hydrationResidual);
   A(A_AFTERMATH, E_DamagingHit, aftermathDamagingHit); A(A_HEAVYMETAL, E_ModifyWeight, heavyMetalWeight); A(A_LIGHTMETAL, E_ModifyWeight, halfWeight); I(I_FLOATSTONE, E_ModifyWeight, halfWeight);

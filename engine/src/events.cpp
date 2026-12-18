@@ -31,7 +31,7 @@ int Battle::random(int from, int to) {
     const ActiveMove* m = hasActiveMove ? &activeMove : nullptr;
     if (krRoll) { krRoll = false; const int c = m->krFlinch * m->chanceMul; return draw(DK_SEC, 2, c, 0) ? 99 : 0; }   // its own roll, beside the move's own secondaries
     const MoveData* md = m ? &DEX.moves[m->id] : nullptr;
-    bool hasSec = md && m && !m->isBideRelease && ((md->hasSecondaries && !m->secondariesDeleted) || (md->hasSelf && !m->selfDeleted));
+    bool hasSec = md && m && !m->isBideRelease && ((md->hasSecondaries && !m->secondariesDeleted) || (md->hasSelf && !m->selfDeleted) || m->curseSelf);   // (Curse: move.self, no chance: no die)
     if (!hasSec) { errors++; unsupported = "unmodelled die: random(100) outside a move with secondaries"; return 0; }
     int cs[8], nc = 0;
     if (md->hasSecondaries && !m->secondariesDeleted) for (auto& s : md->secondaries) if (s.chance >= 0) { const int ch = s.chance * m->chanceMul; bool dup = false; for (int i = 0; i < nc; i++) dup |= cs[i] == ch; if (!dup && nc < 8) cs[nc++] = ch; }
@@ -408,6 +408,7 @@ static int romEot(EffRef e) {
     if (e.id == (Vid)(VMOVE | M_ROOST)) return 35;   // rnbmod ROM_EOT roost
     if (e.id == (Vid)(VMOVE | M_DISABLE)) return 22;
     if (e.id == (Vid)(VMOVE | M_ENCORE)) return 23;
+    if (e.id == (Vid)(VMOVE | M_CURSE)) return 14;
     return -1;
   }
   if (e.k == EK_ITEM) { switch (e.id) { case I_LEFTOVERS: case I_BLACKSLUDGE: return 3; case I_STICKYBARB: case I_TOXICORB: case I_FLAMEORB: return 34; default: return -1; } }

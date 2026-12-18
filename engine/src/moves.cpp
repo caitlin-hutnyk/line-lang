@@ -417,7 +417,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   if (!isSecondary && !isSelf && !sideMove) {
     for (int i = 0; i < n; i++) if (targets[i] >= 0) damage[i] = runEvent(b, E_TryPrimaryHit, targets[i], pokemon, effMove(move.id), Relay::undef());
   }
-  bool mdSelf = (md.kind == 0 && d.hasSelf && !move.selfDeleted) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);
+  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);
   for (int i = 0; i < n; i++) {
     if (damage[i].k == Relay::NUM && damage[i].n == 0) { damage[i] = Relay::t(); targets[i] = -2; }   // HIT_SUBSTITUTE
     if (targets[i] >= 0 && isSecondary && !mdSelf) damage[i] = Relay::t();
@@ -493,10 +493,11 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
   const bool sideMove = move.target == TG_ALL || move.target == TG_FOESIDE || move.target == TG_ALLYSIDE || move.target == TG_ALLYTEAM;
   const MoveData& d = DEX.moves[move.id];
   const Boosts* boosts = nullptr; CondId status = C_NONE; Vid vol = 0; bool onHit = false;
-  if (md.kind == 0) { if (d.hasBoosts) boosts = &d.boosts; status = d.status; vol = d.volatileStatus; onHit = true; }
+  static Boosts CURSE_SELF; if (!CURSE_SELF.n) { CURSE_SELF.add(SPE, -1); CURSE_SELF.add(ATK, 1); CURSE_SELF.add(DEF, 1); }   // Curse's move.self.boosts (key order)
+  if (md.kind == 0) { if (d.hasBoosts) boosts = &d.boosts; status = d.status; vol = move.curseSelf ? 0 : d.volatileStatus; onHit = !move.curseSelf; }
   else if (md.kind == 1) { const SecData& s = d.secondaries[md.sec]; if (s.hasBoosts) boosts = &s.boosts; status = s.status; vol = s.volatileStatus; }
   else if (md.kind == 4) vol = C_FLINCH;   // King's Rock's added secondary
-  else if (md.kind == 2) { boosts = &d.selfBoostsData; vol = d.selfVolatile; }
+  else if (md.kind == 2) { if (move.curseSelf) boosts = &CURSE_SELF; else { boosts = &d.selfBoostsData; vol = d.selfVolatile; } }
   else if (md.kind == 3) { boosts = &d.secondaries[md.sec].selfBoosts; }
   Relay didAnything = damage[0]; for (int i = 1; i < n; i++) didAnything = combineResults(didAnything, damage[i]);
   for (int i = 0; i < n; i++) {
@@ -538,7 +539,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
     damage[i] = combineResults(damage[i], didSomething.k == Relay::NUL ? Relay::f() : didSomething);
     didAnything = combineResults(didAnything, didSomething);
   }
-  bool mdSelf = (md.kind == 0 && d.hasSelf && !move.selfDeleted) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);   // moveData.self
+  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);   // moveData.self
   if (!didAnything.truthy() && !(didAnything.k == Relay::NUM && didAnything.n == 0) && !mdSelf) {
     if (!isSelf && !isSecondary && didAnything.k == Relay::FALSE_) { b.trace1("-fail " + monName(b, source)); lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
   } else if (d.selfSwitch && b.M(source).hp) { Mon& u = b.M(source); u.switchFlag = 2; u.switchFlagMove = move.id; }   // move.selfSwitch: source.switchFlag = move.id
@@ -549,10 +550,10 @@ static void selfDrops(Battle& b, int* targets, int n, int source, ActiveMove& mo
   for (int i = 0; i < n; i++) {
     if (targets[i] == -1) continue;
     if (move.selfDropped) continue;
-    bool hasBoosts = dataKind == 0 ? d.selfBoostsData.n > 0 : d.secondaries[secIdx].selfBoosts.n > 0;
+    bool hasBoosts = dataKind == 0 ? (move.curseSelf || d.selfBoostsData.n > 0) : d.secondaries[secIdx].selfBoosts.n > 0;
     if (!isSecondary && hasBoosts) {
       int roll = b.random(100);
-      int chance = dataKind == 0 ? d.selfChance : -1;
+      int chance = dataKind == 0 && !move.curseSelf ? d.selfChance : -1;
       if (chance < 0 || roll < chance) moveHit(b, source, source, move, {dataKind == 0 ? 2 : 3, secIdx}, isSecondary, true);
       if (!d.multihit) move.selfDropped = true;
     } else moveHit(b, source, source, move, {dataKind == 0 ? 2 : 3, secIdx}, isSecondary, true);
@@ -757,6 +758,10 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     case M_BLIZZARD: if (b.weather == C_HAIL) move.accuracy = 0; break;
     default: break; }
   if (move.id == M_PURSUIT && target >= 0 && (b.M(target).beingCalledBack || b.M(target).switchFlag)) move.accuracy = 0;   // singleEvent('ModifyMove'): Pursuit
+  if (move.id == M_CURSE) {   // onModifyMove: a non-Ghost user's Curse targets itself (nonGhostTarget); a Ghost's at an ally: a random foe
+    const Tgt base = move.target;
+    if (!hasType(b, pokemon, T_GHOST)) move.target = TG_SELF; else if (target >= 0 && target / 6 == pokemon / 6) move.target = TG_RANDOMNORMAL;
+    if (move.target != base) target = getRandomTarget(b, pokemon, move.target); }
   if (move.id == M_SHELLSIDEARM) {   // rnbmod S204 onModifyMove: physical when its physical damage estimate is higher (boosted stored stats; no contact flag)
     if (target < 0) move.category = SPECIAL;
     else { auto st = [&](int r, int k) { const int s = b.M(r).boosts[k]; const int nn = s >= 0 ? 2 + s : 2, dd = s >= 0 ? 2 : 2 - s; return (int)std::floor((double)b.M(r).stats[k] * nn / dd); };
