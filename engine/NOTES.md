@@ -588,3 +588,18 @@ keys merged per effect):
   Future Sight 12, Hex 12, Choice Band 11, Venoshock 10.
 - Overall top blockers (trainer side, all 445): doubles 77, Stealth Rock 69, Substitute 47, Flare Blitz 33, Flying Gem 30, Bright Powder 30,
   Heavy Slam 30.
+
+## Parity pass (2026-12-17)
+Ported, each with focused singles + doubles random walks at 0 mismatches (diff.js; FOCUS = the effect + its partners) and shadow runs on the
+plans that use it: Spiky Shield, Encore, Leppa, Corrosion, Flare Blitz, Flash Fire, mega evolution, Adaptability, Aftermath, Heavy/Light
+Metal, Float Stone, Heavy Slam, Heat Crash, Water Bubble, Cheek Pouch, Venoshock, Freeze-Dry, Psychic Fangs (+ C10 screens through an
+immunity), Iron Ball, Shed Shell, Download (out of the core-coded list), Quick Draw, Tri Attack, Shell Side Arm, Triple Kick/Axel (per-hit
+accuracy, S205 2-PP rule), Compound Eyes on later hits, Berserk (S105), Focus Band (confusion hits count), Dry Skin, Hydration, Assurance,
+Bolt Beak, Fishious Rend, Curse (both forms; EOT order 14, CTL and EOT-berry lists), Prankster (out of the core-coded list; Dark immunity),
+Me First (useMoveNested: the called move stays battle.activeMove after it, as in Showdown; S298 doubles random target).
+Fixes found on the way: getDamage / screens read the active move's category; a doubles spread's __rnbHpAfterHit is read after the per-target
+berry steps; Triple Kick's targetsCopy is reset before its per-hit accuracy roll.
+Plan survey (244 plans in play/): 21 fully ported (was 4); wi2, wi3, wi4, wi-1, koko, greg run whole on the engine.
+Still missing, by plan count: Relic Song 30, White Herb 10, Custap 9 (core-coded), Mold Breaker 8, Hyper Cutter 7, Toxic/Flame Orb 6, Choice
+Scarf 6, Endeavor, Trick Room, Counter (needs beforeTurnMove for it + the volatile's slot/damage in io), Overcoat, Final Gambit, Solar Beam,
+Gyro Ball, Cursed Body, Sticky Hold, Protean, Water Shuriken, Infiltrator 5 each; Taunt and Leech Seed are not ported either.
