@@ -2,6 +2,7 @@
 
 const vscode = require('vscode');
 const { splitLines } = require('./core/viewmodel');
+const { hasBlockMark } = require('./core/lines');
 const { moveCaseAbove } = require('./core/move');
 
 /**
@@ -15,7 +16,12 @@ const { moveCaseAbove } = require('./core/move');
  */
 const moveCase = async (uri, from, to) => {
   const document = await vscode.workspace.openTextDocument(uri);
-  const result = moveCaseAbove(splitLines(document.getText()), from, to);
+  const raw = String(document.getText()).split(/\r?\n/);
+  let result = moveCaseAbove(splitLines(document.getText()), from, to);
+  // the move works on the text with block comments blanked out; the lines it writes are the real ones, and a ### block comment that opens or
+  // closes in the lines it reorders could end up around other cases, so it is not moved then
+  if (result.ok && raw.slice(result.startLine, result.endLine + 1).some(hasBlockMark)) result = { ok: false, reason: 'a ### block comment opens or closes between them' };
+  if (result.ok) result.lines = [...raw.slice(result.firstLine, result.endLine + 1), ...raw.slice(result.startLine, result.firstLine)];
   if (!result.ok) {
     await vscode.window.showWarningMessage(`Line: not moved, ${result.reason}.`);
     return { ok: false, reason: result.reason };

@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { statements, logicalLines, statementPrefix, locateCases, inheritedOurNames, partyNamesFromLines } = require('../../src/core/lines');
+const { statements, logicalLines, statementPrefix, locateCases, inheritedOurNames, partyNamesFromLines, maskBlocks } = require('../../src/core/lines');
 const { completionContext } = require('../../src/core/completion');
 const { moveCaseAbove } = require('../../src/core/move');
 const { partyAdditions, appendToParty } = require('../../src/core/party');
@@ -45,7 +45,7 @@ test('statements: the same joins as the checker, on these examples and every .li
   for (const dir of ['tool/checker/plans', 'play', 'v2'].map(d => path.join(__dirname, '..', '..', '..', '..', d))) if (fs.existsSync(dir)) walk(dir);
   assert.ok(files.length > 10, `${files.length} files`);
   for (const text of files) {
-    const lines = text.split('\n');
+    const lines = maskBlocks(text.split('\n'));   // the editor reads every document through maskBlocks (viewmodel.js splitLines)
     const ours = logicalLines(lines).map(line => line.trim()), theirs = joinLines(text).map(line => line.replace(/#.*/, '').trim());
     // the checker keeps a live: line's # and strips comments again after joining; compare the code
     assert.deepStrictEqual(ours.map(line => (/^live:/i.test(line) ? line : line.replace(/#.*/, '').trim())), theirs.map((line, i) => (/^live:/i.test(ours[i]) ? ours[i] : line)));

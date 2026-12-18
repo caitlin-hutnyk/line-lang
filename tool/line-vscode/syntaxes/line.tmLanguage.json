@@ -7,6 +7,9 @@
   ],
   "patterns": [
     {
+      "include": "#block-comment"
+    },
+    {
       "include": "#comment"
     },
     {
@@ -848,6 +851,11 @@
           "name": "punctuation.separator.slash.line"
         }
       ]
+    },
+    "block-comment": {
+      "name": "comment.block.line",
+      "begin": "(?<!#)###(?!#)",
+      "end": "(?<!#)###(?!#)"
     }
   }
 }

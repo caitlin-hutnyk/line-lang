@@ -180,6 +180,9 @@ party: Medicham, Golisopod,
 - Headers (`party:`, `start:`, `sacks:`, `ends:` ...) go on after a trailing comma or before a leading one; `live:` also before a leading `--`; `plan:` onto any deeper line.
   A block header ending in `:` never takes the next line.
 - Comments (`#`) are allowed at the end of each piece. Every message names the statement's first line.
+- Block comments: a run of exactly three `#` opens one and the next such run closes it (same line or later). The commented text is blanked
+  before anything else, so line numbers never move. `#`, `##`, `####` are line comments; a `###` after a line comment's `#` is part of that
+  comment; a `trainer:` line keeps `#2` in the name; a `live:` line never opens one. A block left open is a plan error naming its line.
 - One-line files read exactly as before (all repo `.line` files checked: same parse). The editor reads statements the same way (completion, the party line, moving a case).
 
 ## Gauntlets: several fights in one file

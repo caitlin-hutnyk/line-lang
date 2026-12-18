@@ -25,7 +25,7 @@ code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix      # or: cur
 
 ## What you get
 
-- **Syntax colours** for headers, cases, conditions, `if` / `then`, `def` and comments.
+- **Syntax colours** for headers, cases, conditions, `if` / `then`, `def` and comments, `###` … `###` block comments included (Shift+Option+A).
 - **Errors as you type.** A misspelled mon, move, foe or condition gets a red squiggle. Some come with a quick fix: Cmd/Ctrl+. offers "did you mean `me def -1`?".
 - **Numbers above every case.** These show how often fights get there, how often something dies there, the AI's picks, and what comes next (`next: 45% → unplanned steer · 36% → Gust`).
 - **Warnings.** A case that can never run, or one that switches a mon to itself, gets a yellow squiggle and a link to the case that gets there first.

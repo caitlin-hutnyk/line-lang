@@ -2,6 +2,7 @@
 
 const vscode = require('vscode');
 const { isElseLine, stripComment, statements } = require('./core/lines');
+const { splitLines } = require('./core/viewmodel');
 
 /*
  * Quick fixes for what the checker reports:
@@ -77,7 +78,7 @@ class LineCodeActions {
         const suggestion = /write a send-in as "(.+)", not with "if .+ fainted"$/.exec(diagnostic.message || '');
         if (!suggestion || !/\bfainted\b/i.test(stripComment(text))) continue;
         // a statement over several lines is rewritten whole: from its first line's code to the end of its last line's code
-        const all = []; for (let k = 0; k < document.lineCount; k++) all.push(document.lineAt(k).text);
+        const all = splitLines(document.getText());
         const code = rewritableRange(text), last = statements(all).end[line], lastCode = stripComment(document.lineAt(last).text).trimEnd().length;
         actions.push(fixOf(`Write it as a send-in: ${suggestion[1]}`, diagnostic, edit => edit.replace(document.uri, new vscode.Range(line, code.start, last, last === line ? code.end : lastCode), suggestion[1])));
       }

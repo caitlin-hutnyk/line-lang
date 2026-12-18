@@ -81,6 +81,9 @@ class AutoParty {
     ];
     if (said.length) vscode.window.setStatusBarMessage(`Line: ${said.join('; ')}`, 4000);
     if (!result.edits.length) return;
+    // the edits are built from the text with block comments blanked out: a line whose real text differs (a ### block on it) is left alone
+    const raw = String(document.getText()).split(/\r?\n/);
+    if (result.edits.some(({ line }) => raw[line] !== lines[line])) return;
     const edit = new vscode.WorkspaceEdit();
     for (const { line, text } of result.edits) edit.replace(document.uri, new vscode.Range(line, 0, line, lines[line].length), text);
     this.applying = true;

@@ -5,6 +5,7 @@ const vscode = require('vscode');
 const { completionContext, completionItems, Kind, ItemKind } = require('./core/completion');
 const { partyNamesFromLines, trainersFromLines, trainerAt, boxPathFromLines, inheritedOurNames, helpersFromLines, savesFromLines, statementPrefix, applyEditsToBox } = require('./core/lines');
 const { splitLines } = require('./core/viewmodel');
+const { maskBlocks } = require('./core/lines');
 const { appendToParty, boxMonsOutsideParty } = require('./core/party');
 
 const kindOf = {
@@ -40,6 +41,8 @@ class LineCompletion {
   async provideCompletionItems(document, position) {
     const root = this.service.rootFor(document.uri.fsPath);
     const lines = splitLines(document.getText());
+    // nothing to complete inside a ### block comment
+    if (maskBlocks([...lines.slice(0, position.line).map((_, k) => document.lineAt(k).text), document.lineAt(position.line).text.slice(0, position.character)]).open !== null) return [];
     // a line that continues a statement (Line statements can run over several lines) is completed as the whole statement so far
     const { text: lineText, shift } = statementPrefix(lines, position.line);
     // the box as this plan's edit: lines leave it (a level-up, a taught move), so moves complete the way the checker will play them
@@ -67,7 +70,7 @@ class LineCompletion {
       item.sortText = String(index).padStart(4, '0');
       if (entry.addsToParty) {
         const party = appendToParty(lines, [entry.addsToParty]);
-        if (party) item.additionalTextEdits = [vscode.TextEdit.replace(new vscode.Range(party.line, 0, party.line, lines[party.line].length), party.text)];
+        if (party && document.lineAt(party.line).text === lines[party.line]) item.additionalTextEdits = [vscode.TextEdit.replace(new vscode.Range(party.line, 0, party.line, lines[party.line].length), party.text)];
       }
       if (entry.retrigger) item.command = { command: 'editor.action.triggerSuggest', title: 'Suggest' };
       return item;

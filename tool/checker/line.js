@@ -164,8 +164,28 @@ function continues(stmt, next) {   // stmt: the statement so far (trimmed code),
   if (/:$/.test(stmt)) return false; return !/->/.test(stmt) || OPEN_TAIL.test(stmt) || LEAD.test(next); }
 // an edit: block's lines are one change each: joined with a comma (unless one is already there); everything else joins with a space
 const glue = (stmt, next) => (/^edit:/i.test(stmt) && !/[:,]$/.test(stmt) && !/^,/.test(next) ? ', ' : ' ');
+// Block comments (user, 2026-12-18): a run of exactly three # opens one and the next run of exactly three closes it, on the same line or a
+// later one (CoffeeScript's ###). #, ## and #### stay line comments, and a ### after a line comment's # is part of that comment. A trainer:
+// line's #2 stays part of the name; a live: line never opens one (its text is the game's). The commented text becomes spaces, so every line
+// keeps its length and its number; `open` is the line of a block that never closes (null when all are closed).
+function maskBlocks(lines) {
+  const out = []; let open = null;
+  const runAt = (raw, i) => { let e = i; while (raw[e] === '#') e++; return e - i; };
+  const triple = (raw, i) => { for (let j = raw.indexOf('#', i); j >= 0; j = raw.indexOf('#', j)) { const n = runAt(raw, j); if (n === 3) return j; j += n; } return -1; };
+  lines.forEach((raw, k) => {
+    if (open === null && /^\s*live:/i.test(raw)) { out.push(raw); return; }
+    const trainer = /^\s*trainer:/i.test(raw); let s = '', i = 0;
+    while (i < raw.length) {
+      if (open !== null) { const j = triple(raw, i); if (j < 0) { s += ' '.repeat(raw.length - i); break; } s += ' '.repeat(j + 3 - i); i = j + 3; open = null; continue; }
+      const h = raw.indexOf('#', i); if (h < 0) { s += raw.slice(i); break; }
+      const n = runAt(raw, h);
+      if (n === 3) { s += raw.slice(i, h) + '   '; i = h + 3; open = k; continue; }
+      if (trainer && n === 1 && /\d/.test(raw[h + 1] || '')) { s += raw.slice(i, h + 1); i = h + 1; continue; }
+      s += raw.slice(i); break; }   // a line comment: the rest of the line, as before (codeOf strips it)
+    out.push(s); });
+  out.open = open; return out; }
 function joinLines(text) {   // physical lines -> the same number of lines, each statement whole on its first line
-  const L = text.split('\n'), out = L.slice(); let at = -1, ind = 0, stmt = '';
+  const L = maskBlocks(text.split('\n')), out = L.slice(); out.open = L.open; let at = -1, ind = 0, stmt = '';
   L.forEach((raw, k) => { const code = codeOf(raw).trim(); if (!code) { out[k] = ''; return; }
     if (at >= 0 && indentOf(raw) > ind && continues(stmt, code)) { stmt += glue(stmt, code) + code; out[at] = ' '.repeat(ind) + stmt; out[k] = ''; return; }
     at = k; ind = indentOf(raw); stmt = code; out[k] = ' '.repeat(ind) + code; });
@@ -199,7 +219,8 @@ const after = c => ({inherit: true, our: c.our.map((q, k) => { const a = c.acts[
 const EXPECT = 'expected: <mon> [HP] [+ <mon> [HP]] vs <foe> [HP] [+ <foe> [HP]] [if ...] -> <action> [| <action>]';
 function parse(text) {
   const plan = {cases: [], rules: [], errors: [], defs: {}}; const stack = [];   // stack: {t: 'case'|'block'|'then'|'def', ind, c, mu, parent}
-  joinLines(text).forEach((raw, k) => { const s = (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, '')).trim(), at = `line ${k + 1}: `, err = e => { plan.errors.push(at + e); }; if (!s) return; let m;
+  const JL = joinLines(text); if (JL.open !== null && JL.open !== undefined) plan.errors.push(`line ${JL.open + 1}: ### opens a block comment that is never closed (close it with another ###)`);
+  JL.forEach((raw, k) => { const s = (/^\s*live:/i.test(raw) ? raw : raw.replace(/^\s*trainer:/i.test(raw) ? /#(?!\d).*/ : /#.*/, '')).trim(), at = `line ${k + 1}: `, err = e => { plan.errors.push(at + e); }; if (!s) return; let m;
     const ind = /^[ \t]*/.exec(raw)[0].replace(/\t/g, '    ').length; while (stack.length && stack[stack.length - 1].ind >= ind) stack.pop();
     const box = [...stack].reverse().find(x => x.t !== 'case'), top = stack[stack.length - 1];
     if ((m = /^def\s+(.*?)\s*:$/i.exec(s))) {   // a helper: its cases decide once a case calls it (-> name)
@@ -446,4 +467,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

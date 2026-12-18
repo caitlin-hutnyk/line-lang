@@ -9,13 +9,16 @@ const { benchOf } = require('./tree');
 const { STEER_BY_LINE } = require('./blocked');
 const { readSteerTotals, plannedSteers, isSteerCase } = require('./planned');
 const { formatPercent } = require('./tree');
+const { maskBlocks } = require('./lines');
 
 /*
  * The infoview shows plain data, not report objects: this turns a service state plus the current document text into
  * the JSON the webview renders, so the panel logic is testable without VS Code.
  */
 
-const splitLines = text => String(text).split(/\r?\n/);
+// the document's lines with `###` block comments blanked out (same lengths), so everything reads them like the checker does; code that writes
+// lines back takes the real text from the document (move-command.js, auto-party.js, completion.js)
+const splitLines = text => maskBlocks(String(text).split(/\r?\n/));
 
 const formatSeconds = seconds => (seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds)));
 

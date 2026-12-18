@@ -17,6 +17,18 @@ Torterra vs Zeraora -> Stomping Tantrum
 
 Line is **case-insensitive** (`VS`, `If`, `fake out` all work), `#` starts a comment, and blank lines don't matter.
 
+`###` opens a **block comment** and the next `###` closes it, on the same line or any later one; everything in between is ignored.
+`#`, `##` and `####` stay one-line comments, so `## Dragapult` still works as a header. In VS Code, Shift+Option+A (Shift+Alt+A)
+puts a selection inside `###` … `###`.
+
+```
+Muk-Alola vs Drampa full -> Knock Off
+###  the old Primarina idea
+Muk-Alola vs Drampa -> switch Primarina
+Primarina vs Drampa -> Moonblast
+###
+```
+
 Contents: [Header](#header) · [Cases](#cases) · [HP](#hp) · [Actions](#actions) · [Conditions](#conditions) ·
 [Order matters](#order-matters-first-match-wins) · [Blocks](#matchup-blocks) · [If lines](#if-lines-divergences) ·
 [Phases (def)](#phases-def) · [Steer](#steer-on-purpose) · [Trust blocks](#trust-blocks) · [Doubles](#doubles) ·

@@ -2,7 +2,8 @@
 
 /*
  * Small helpers over the text of a .line file, shared by diagnostics, code lenses and completion.
- * They mirror tool/checker/line.js: `#` starts a comment (except on a `live:` line), the checker trims the
+ * They mirror tool/checker/line.js: `#` starts a comment (except on a `live:` line), `###` opens and closes a block comment
+ * (maskBlocks; the editor reads every document through it, see viewmodel.js splitLines), the checker trims the
  * rest and collapses nothing, and the report prints each case with its whitespace collapsed.
  */
 
@@ -10,6 +11,38 @@ const HEADER_KEYS = ['trainer', 'box', 'party', 'start', 'sacks', 'save', 'turns
 
 /** Everything the checker looks at on this line: the text before a `#` comment (a `live:` line keeps its `#`; on a `trainer:` line `#<digit>` is part of the name: Team Aqua Grunt Museum #1). */
 const stripComment = line => (/^\s*live:/i.test(line) ? line : line.replace(/^\s*trainer\s*:/i.test(line) ? /#(?!\d).*/ : /#.*/, ''));
+
+/**
+ * Block comments, exactly as tool/checker/line.js maskBlocks reads them: a run of exactly three `#` opens one and the next such run closes it,
+ * on the same line or a later one. `#`, `##` and `####` stay line comments, a `###` after a line comment's `#` is part of that comment, a
+ * `trainer:` line's `#2` stays in the name and a `live:` line never opens one. The commented text becomes spaces, so every line keeps its
+ * length and its number. `open` on the result: the line of a block that is still open at the end (null when none is).
+ * @param {string[]} lines
+ * @returns {string[] & {open: number|null}}
+ */
+const maskBlocks = lines => {
+  const out = []; let open = null;
+  const runAt = (raw, i) => { let e = i; while (raw[e] === '#') e++; return e - i; };
+  const triple = (raw, i) => { for (let j = raw.indexOf('#', i); j >= 0; j = raw.indexOf('#', j)) { const n = runAt(raw, j); if (n === 3) return j; j += n; } return -1; };
+  lines.forEach((raw, k) => {
+    if (open === null && /^\s*live:/i.test(raw)) { out.push(raw); return; }
+    const trainer = /^\s*trainer\s*:/i.test(raw); let s = '', i = 0;
+    while (i < raw.length) {
+      if (open !== null) { const j = triple(raw, i); if (j < 0) { s += ' '.repeat(raw.length - i); break; } s += ' '.repeat(j + 3 - i); i = j + 3; open = null; continue; }
+      const h = raw.indexOf('#', i); if (h < 0) { s += raw.slice(i); break; }
+      const n = runAt(raw, h);
+      if (n === 3) { s += raw.slice(i, h) + '   '; i = h + 3; open = k; continue; }
+      if (trainer && n === 1 && /\d/.test(raw[h + 1] || '')) { s += raw.slice(i, h + 1); i = h + 1; continue; }
+      s += raw.slice(i); break;
+    }
+    out.push(s);
+  });
+  out.open = open;
+  return out;
+};
+
+/** True when a `###` block comment opens or closes on this line. */
+const hasBlockMark = line => /(^|[^#])###(?!#)/.test(String(line));
 
 /** The form the checker prints for a case: comment gone, trimmed, runs of whitespace collapsed to one space. */
 const normalizeLine = line => stripComment(line).trim().replace(/\s+/g, ' ');
@@ -326,6 +359,8 @@ module.exports = {
   continues,
   statementPrefix,
   stripComment,
+  maskBlocks,
+  hasBlockMark,
   normalizeLine,
   toId,
   speciesId,
