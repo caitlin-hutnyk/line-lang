@@ -500,6 +500,17 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   ok('abilityLive', m('unburden', {unburden: {}}) && !m('unburden') && m('flashfire', {flashfire: {}}) && !m('flashfire') && m('slowstart', {}, {counter: 5}) && !m('slowstart', {}, {counter: 0}) && !m('intimidate', {unburden: {}}), ''); }
 // doubles has what singles has (Caitlin, 2026-12-17, josue-andres.line: "seems like we still have some missing features"): pivots with a target, a mon named
 // in stages / first turn / PP, steer, phases and trust blocks for the whole turn, a lone send, the warning for a move without its target
+// a pinch ability splits its holder's range at 1/3 (Caitlin, 2026-12-18, wi-shelly.line: "flip turn and uturn always kills mienshao but it didn't die"):
+// Primarina 131-159 after Fake Out takes Close Combat to 37-79, Torrent is on only at 65 or less; Flip Turn was priced 105-124 (Torrent) at every HP,
+// so the Mienshao that lives Flip Turn 70-84 + U-turn 104-123 (about 3%) never reached a case
+{ const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-pinch-${process.pid}.txt`);
+  fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 65\nJolly Nature\nIVs: 25 HP / 15 Atk / 1 Def / 6 SpA / 0 SpD / 24 Spe\n- Draining Kiss\n- Flip Turn\n- Encore\n- Moonblast\n\n'
+    + 'Beedrill\nLevel: 65\nSassy Nature\nAbility: Adaptability\nIVs: 22 HP / 16 Atk / 30 Def / 17 SpD / 27 Spe\n- Drill Run\n- Poison Jab\n- U-turn\n- Leech Life\n\n'
+    + 'Copperajah\nAbility: Heavy Metal\nLevel: 65\nNaughty Nature\nIVs: 30 HP / 16 Atk / 4 Def / 17 SpA / 15 SpD / 9 Spe\n- Heavy Slam\n- Body Press\n- High Horsepower\n- Play Rough\n');
+  const f = tmpLine('pinch', `trainer: Aqua Admin Shelly Weather Institute\nbox: ${box}\nparty: Primarina, Beedrill@Beedrillite, Copperajah\n\nPrimarina vs Mienshao full -> Flip Turn to Beedrill\nBeedrill vs Mienshao -> U-turn mega to Copperajah\nCopperajah vs Mienshao -> steer\nany vs any -> steer\n`),
+    t = cp.spawnSync(process.execPath, [P, f, '--jobs', '1'], {encoding: 'utf8', maxBuffer: 1e8}).stdout; fs.unlinkSync(f); fs.unlinkSync(box);
+  const l = t.split('\n').find(q => /^ *7  Copperajah vs Mienshao/.test(q)) || '', p = +((/([\d.]+)%/.exec(l) || [])[1] || 0);
+  ok('pinch ability: a range straddling 1/3 splits (Torrent Flip Turn only at 65 or less; Mienshao lives about 3%)', p > 1.5 && p < 5, l.trim() || t.slice(0, 300)); }
 { const fs = require('fs'), L = require('./line'), box = path.join(require('os').tmpdir(), `rnbtest-dbl-${process.pid}.txt`);
   const mon = (n, ab, nat, iv, mv) => `${n}\nAbility: ${ab}\nLevel: 65\n${nat} Nature\nIVs: ${iv}\n${mv.map(m => '- ' + m).join('\n')}\n`;
   fs.writeFileSync(box, [mon('Floatzel', 'Water Veil', 'Brave', '1 HP / 25 Atk / 29 Def / 6 SpA / 21 SpD / 0 Spe', ['Fake Out', 'Aqua Jet', 'Flip Turn', 'Liquidation']), mon('Togedemaru', 'Iron Barbs', 'Relaxed', '18 HP / 22 Atk / 29 Def / 12 SpA / 25 SpD / 16 Spe', ['Fake Out', 'Spiky Shield', 'Smart Strike', 'Zing Zap']),

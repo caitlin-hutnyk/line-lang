@@ -571,7 +571,9 @@ let KO = null; function settle(r, box, idle) { KO = null;
   let aiRoll = false; const e = r.ev; if (!e || e.some(x => x.stop) || r.rec.some((x, i) => x.t < 0 && !e.some(y => y.roll !== undefined && y.pos === i))) return null; const point = box.every((b, i) => b[0] === b[1] || idle[i]);
   if (!point && r.hs && MODE === 'any') return null;
   if (MODE === 'model') { const k = r.rec.findIndex(x => x.t < 0); if (k >= 0 && r.rec.slice(k).some(x => x.kind === 'ai')) aiRoll = true; }
-  const FQi = i => (r.frd.has('all') ? FR : r.frd.has('quart' + i) ? [1, 1 / 2, 1 / 4, 0] : r.frd.has('half' + i) ? [1, 1 / 2, 0] : [1, 0]), iv = box.map(b => b.slice()), mx = r.mx, pend = iv.map(() => []), cum = iv.map(() => [0, 0]), healed = {}; 
+  // a pinch ability (fieldReads adds its holder as a bare index) splits at 1/3 too: without it a range straddling 1/3 was one block and
+  // Torrent's x1.5 was spread linearly over it (WI Shelly: Primarina 37-79 after Close Combat, Flip Turn priced 105-124 at every HP, 2026-12-18)
+  const FQ0 = i => (r.frd.has('all') ? FR : r.frd.has('quart' + i) ? [1, 1 / 2, 1 / 4, 0] : r.frd.has('half' + i) ? [1, 1 / 2, 0] : [1, 0]), FQi = i => { const f = FQ0(i); return r.frd.has(i) && !f.includes(1 / 3) ? [...f, 1 / 3].sort((a, b) => b - a) : f; }, iv = box.map(b => b.slice()), mx = r.mx, pend = iv.map(() => []), cum = iv.map(() => [0, 0]), healed = {}; 
   const cell = (i, h) => { let c = 0; for (const f of FQi(i)) { const t = mx[i] * f; if (h > t) c++; if (h >= t) c++; } return c; }, ok = i => iv[i][0] === iv[i][1] || cell(i, iv[i][0]) === cell(i, iv[i][1]);
   for (let i = 0; i < iv.length; i++) if (!idle[i] && !ok(i)) return null;
   for (const x of e) { if (x.roll !== undefined) { if (x.roll < 0) return null; if (x.pinch && iv[x.by][0] <= mx[x.by] / 3 && iv[x.by][1] > mx[x.by] / 3) return null; pend[x.roll].push(x); continue; }
