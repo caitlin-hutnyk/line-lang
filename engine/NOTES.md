@@ -145,6 +145,14 @@
   -6, `[from] item: Weakness Policy`); `-enditem` of Knock Off, Incinerate, Bug Bite, gems and Rindo's `[weaken]` (eat / use were LOG records
   already); confusion's `-start`; every `-fail` and `-immune` site (the places that counted `logImmune` / `logFailHeal` for rnbmod's
   last-move-failed flag mark most of them).
+- The battle events (2026-12-20, the editor's "Your Tailwind ends."): `LX_END` (the `-end` of confusion, Substitute, Encore, Disable, Bide
+  in its onBeforeMove, a partial trap with `[partiallytrapped]`), `LX_START2` (`-start` of Encore, Disable, Bide, Curse, Flash Fire, Smack
+  Down, Focus Energy but `[silent]` from Psych Up / Transform), `LX_ACTIVATE` (confusion, Protect / Spiky Shield, Endure, Focus Band, Quick
+  Claw), `LX_ABILITY` (Sturdy's hold), `LX_SIDEEND` (screens and Tailwind from `removeSideCondition`, whatever removes them; hazards from
+  Rapid Spin with `[from] move|[of]`, Toxic Spikes absorbed with `[of]`), `LX_WEATHER` (set, ability `[from]|[of]`, `[upkeep]` at the field
+  residual, `none` on clear), `LX_MEGA`, and `cant` for Queenly Majesty. Belly Drum / Anger Point boosts render as `-setboost` (battle.js
+  boost()). `diff.js --log`, 600 walks each: the Brawly fixture 22,031 steps, `RNB_FIX_RANDOM` 21,075 steps, with `RNB_FIX_MEGA` too:
+  0 mismatches.
 - In normal runs nothing changes: no LOGX records, and the move / switch LOG records stay as they were (they are skipped only in full mode).
 - Checks: `RNB_ENGINE_LOGCHECK=1` (each engine replay also on JS, `readView` = the fields readLog reads, plus the rest of those lines' text):
   brawly2 3,829, roxanne 9,239, brawly_loop 650, brawly2_order 341, brawly 190 replays, 0 mismatches, 0 text differences. `diff.js --log`

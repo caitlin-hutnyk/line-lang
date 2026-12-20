@@ -38,10 +38,20 @@ enum LogX : int32_t {
   LX_START,        // who, from effect, of, fatigue                       |-start|who|confusion[...]
   LX_FAIL,         // who, mode (LF2_*), extra                            |-fail|who[|heal]...
   LX_IMMUNE,       // who, from effect, ohko                              |-immune|who[|[from] X]
+  // the battle events tree.js readLog also reads (2026-12-20: "Tailwind ends", confusion, Encore ...)
+  LX_END,          // who, condition effect, trap (1: [partiallytrapped], the effect is the trapping move)   |-end|who|Name[|[partiallytrapped]]
+  LX_ACTIVATE,     // who, code (LV_*)                                    |-activate|who|confusion / move: Protect / ...
+  LX_ABILITY,      // who, ability                                         |-ability|who|Sturdy
+  LX_SIDEEND,      // side, move (the side condition), from move, of      |-sideend|p1: Player|Name[|[from] move: X][|[of] Y]
+  LX_WEATHER,      // weather (0: none), mode (LW_*), ability, of         |-weather|RainDance[|[upkeep]][|[from] ability: X|[of] Y]
+  LX_MEGA,         // who, species                                         |-mega|who|Species
+  LX_START2,       // who, condition effect, move, of                      |-start|who|Name[|Move][|[of] Y]   (the -start lines but confusion / Substitute)
 };
+enum : int32_t { LV_CONFUSION = 1, LV_PROTECT, LV_ENDURE, LV_FOCUSBAND, LV_QUICKCLAW };
+enum : int32_t { LW_SET = 0, LW_UPKEEP, LW_ABILITY };
 constexpr int32_t LX_INACTIVE = 0x100, LX_SLOTB = 0x200, LX_N = 7;   // ref bits: not active ('p1: X'), in the second slot ('p1b: X'; LOG records too)
 enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3, LA_RETARGET = 4, LA_SPREAD = 5 };   // RETARGET: p1 = the new target (battle.retargetLastMove); SPREAD: p1 = count, p2.. = the targets hit
-enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5, LC_THROATCHOP = 6 };
+enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5, LC_THROATCHOP = 6, LC_QUEENLY = 7 };
 enum : int32_t { LF_TRAPPED = 1, LF_SILENT = 2, LF_CONFUSION = 4, LF_DRAIN = 8 };   // [partiallytrapped] suffix, [silent], [from] confusion, [from] drain
 enum : int32_t { LE_GEM = 1, LE_KNOCKOFF, LE_INCINERATE, LE_STEALEAT, LE_WEAKEN };
 enum : int32_t { LF2_PLAIN = 0, LF2_HEAL, LF2_STATUS, LF2_UNBOOST_ATK, LF2_ABILITY, LF2_UNBOOST_ACC, LF2_SUB, LF2_SUBWEAK };   // -fail|who, |heal, |<status>, |unboost|Attack|[from] ability: X|[of] who, |[from] ability: X|[of] who, |unboost|accuracy|[from] ability: X|[of] who

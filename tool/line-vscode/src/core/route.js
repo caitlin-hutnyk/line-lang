@@ -258,6 +258,32 @@ const percentText = share => {
   return '<0.1%';
 };
 
+/** Do two HP spans lists ([mon, lo, hi]) agree on every mon both name? (no spans on either side: they do) */
+const spansMeet = (ends, starts) => (ends || []).every(([mon, lo, hi]) => (starts || []).every(([other, from, to]) => other !== mon || (lo <= to && from <= hi)));
+
+/**
+ * The way each edge of a path goes (2026-12-20). An edge holds every way between two situations: Bullet Punch 67-79 and its crit 100-118 both
+ * leave Arcanine in the 97-148 box, and the edge text is the likeliest of them. When the next turn of the path only happens from part of
+ * that box (a crit that kills only at <= 112 HP), the turn before must show the way that leaves the mon there: the crit. Backwards over the
+ * chain, each edge keeps its likeliest replayed way (edge.paths[] with text) whose end HP meets where the next chosen way starts; its usual
+ * text when that one does, or when none does or the tree has no ways (an older tree).
+ * @returns {Array<object>} per link: the edge to describe (the edge itself, or a copy with that way's text, events and probability)
+ */
+const waysOf = chain => {
+  const out = new Array(chain.length);
+  let starts = null;
+  for (let k = chain.length - 1; k >= 0; k--) {
+    const edge = chain[k].edge || {};
+    const ways = (Array.isArray(edge.paths) ? edge.paths : []).filter(way => typeof way.text === 'string');
+    const usual = ways.find(way => way.text === edge.text) || ways[0] || null;
+    let way = usual;
+    if (starts && usual && !spansMeet(usual.hp, starts)) way = ways.filter(other => spansMeet(other.hp, starts)).sort((a, b) => b.p - a.p)[0] || usual;
+    out[k] = way && way !== usual ? { ...edge, text: way.text, events: way.events || edge.events, p: way.p, hp: way.hp } : edge;
+    starts = way ? way.from : null;
+  }
+  return out;
+};
+
 const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeStep = null) => {
   const segments = segmentsOf(route);
   const lines = segments.map((segment, position) => segmentPieces(segment, position === 0, lineOf));
@@ -267,7 +293,20 @@ const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeS
   // the likeliest concrete path, turn by turn (oldest first); a tree reader without describeStep gets no turns
   const chain = [];
   for (let link = rep; link; link = link.prev) chain.push(link);
-  const turns = describeStep ? chain.reverse().map(link => describeStep(link.node, link.edge, lineOf)) : [];
+  chain.reverse();
+  const edges = describeStep ? waysOf(chain) : [];
+  // a turn after a way that is not its edge's usual one starts from that way's HP (97-115 after the crit, not the edge's 97-148)
+  const narrowed = (node, ends) => {
+    if (!ends) return node;
+    const side = mon => {
+      const span = mon && Array.isArray(mon.hp) ? ends.find(([index]) => index === mon.mon) : null;
+      return span ? { ...mon, hp: [Math.max(mon.hp[0], span[1]), Math.min(mon.hp[1], span[2])] } : mon;
+    };
+    return { ...node, me: side(node.me), foe: side(node.foe) };
+  };
+  const turns = describeStep ? chain.map((link, k) => describeStep(k > 0 && edges[k - 1] !== chain[k - 1].edge ? narrowed(link.node, edges[k - 1].hp) : link.node, edges[k], lineOf)) : [];
+  // that path is then the one with those ways: its share shrinks by each way's part of its edge
+  for (let k = 0; k < edges.length; k++) if (edges[k] !== chain[k].edge && chain[k].edge.p > 0) repShare *= edges[k].p / chain[k].edge.p;
   return {
     share,
     shareText,
@@ -320,4 +359,4 @@ const describeGoalsRoutes = (index, goals, lineOf) => {
 /** How the fight gets to a goal (all its nodes together): the likeliest routes with their share of the goal, up to three. */
 const describeGoalRoutes = (index, goal, lineOf) => describeGoalsRoutes(index, [goal], lineOf);
 
-module.exports = { computeRouteMaps, describeNodeRoutes, describeGoalRoutes, describeGoalsRoutes, describeRoute, keyEvents, stepFor, extendRoute, MAX_ROUTES_PER_NODE };
+module.exports = { computeRouteMaps, describeNodeRoutes, describeGoalRoutes, describeGoalsRoutes, describeRoute, keyEvents, stepFor, extendRoute, waysOf, spansMeet, MAX_ROUTES_PER_NODE };

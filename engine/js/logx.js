@@ -4,8 +4,11 @@
 // (engine id order: sorted dex.json keys), names: {move, item, ability} (by engine id - 1), VMOVE}
 'use strict';
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
-const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14};   // hooks.h LogX
-const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
+const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14,
+  END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21};   // hooks.h LogX
+const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw'];   // hooks.h LV_*
+const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow'};
+const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop', 'ability: Queenly Majesty'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 // the records in order; an attribute record goes on the last |move| line rendered so far (battle.attrLastMove; [still] also blanks its target)
 function renderLines(recs, ctx) {
   const out = []; let mv = -1;
@@ -46,12 +49,14 @@ function effX(code, ctx) {   // an effect code (EffKind << 16 | id) -> the dex e
   else if (k === 4) e = dex.conditions.getByID(I.conditions[id - 1]); else if (k === 5) e = dex.conditions.getByID(id & ctx.VMOVE ? I.moves[(id & ~ctx.VMOVE) - 1] : I.conditions[id - 1]);
   else if (k === 7) e = dex.conditions.getByID(['', 'drain', 'recoil', 'confused'][id] || ''); else e = {name: '', fullname: ''};
   C.set(code, e); return e; }
+// a volatile's name from its condition effect (EffKind << 16 | Vid): a move's own volatile by the move's name, else the condition's
+function condName(code, ctx) { const id = code & 0xffff; return id & ctx.VMOVE ? ctx.names.move[(id & ~ctx.VMOVE) - 1] : (ctx.dex.conditions.getByID(ctx.ids.conditions[id - 1]) || {}).name || ctx.ids.conditions[id - 1]; }
 function renderX(k, p, ctx) {
-  const who = monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
+  const who = k === LX.SIDEEND || k === LX.WEATHER ? '' : monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
   const fe = c => effX(c, ctx).fullname;
   switch (k) {
     case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}`;
-    case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 ? '|' + N.move[p[3] - 1] : ''}`;
+    case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;
       if (f & 1) s += `|[from] ${from}|[partiallytrapped]`; else if (f & 2) s += '|[silent]'; else if (f & 4) s += '|[from] confusion'; else if (f & 8) s += `|[from] drain|[of] ${monX(p[6], ctx)}`;
@@ -60,7 +65,8 @@ function renderX(k, p, ctx) {
     case LX.SWITCH: return `|${p[7] ? 'drag' : 'switch'}|${who}|${ctx.mons[p[1] & 0xff].details}|${hp(p[3], p[4], p[5])}${p[6] ? '|[from] ' + effX(p[6], ctx).name : ''}`;
     case LX.STATUS: return `|-status|${who}|${st(p[2])}${p[3] ? '|[from] ' + fe(p[3]) : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.CURE: return `|-curestatus|${who}|${st(p[2])}|${p[3] ? '[from] ' + fe(p[3]) : p[4] ? '[silent]' : '[msg]'}`;
-    case LX.BOOST: return `|${p[4] ? '-unboost' : '-boost'}|${who}|${BOOSTS[p[2]]}|${p[3]}${p[5] ? '|[from] ' + fe(p[5]) : ''}`;
+    case LX.BOOST: if (p[5] && ['Belly Drum', 'Anger Point'].includes(effX(p[5], ctx).name)) return `|-setboost|${who}|atk|${p[3]}|[from] ${fe(p[5])}`;   // battle.js boost(): the stage it is set to
+      return `|${p[4] ? '-unboost' : '-boost'}|${who}|${BOOSTS[p[2]]}|${p[3]}${p[5] ? '|[from] ' + fe(p[5]) : ''}`;
     case LX.ENDITEM: return `|-enditem|${who}|${N.item[p[2] - 1]}` + ['', '|[from] gem', `|[from] move: Knock Off|[of] ${monX(p[4], ctx)}`, '|[from] move: Incinerate', `|[from] stealeat|[move] Bug Bite|[of] ${monX(p[4], ctx)}`, '|[weaken]'][p[3]];
     case LX.START: return p[4] === 2 ? `|-start|${who}|Substitute` : `|-start|${who}|confusion${p[4] ? '|[fatigue]' : p[2] ? `|[from] ${fe(p[2])}|[of] ${monX(p[3], ctx)}` : ''}`;
     case LX.FAIL: switch (p[2]) {
@@ -70,6 +76,16 @@ function renderX(k, p, ctx) {
       case 6: return `|-fail|${who}|move: Substitute`; case 7: return `|-fail|${who}|move: Substitute|[weak]`;
       default: return `|-fail|${who}`; }
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
+    // the battle events (2026-12-20): a condition's name as its -start / -end line says it (readView compares it without "move: " / "ability: ")
+    case LX.END: return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
+    case LX.START2: return `|-start|${who}|${condName(p[2], ctx)}${p[3] ? '|' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`;
+    case LX.ACTIVATE: return `|-activate|${who}|${ACTIVATES[p[2]]}`;
+    case LX.ABILITY: return `|-ability|${who}|${N.ability[p[2] - 1]}`;
+    case LX.SIDEEND: { const side = 'p' + (p[1] + 1) + ': Player', nm = N.move[p[2] - 1], pre = !p[3] && (['Aurora Veil', 'Light Screen', 'Tailwind'].includes(nm) || (nm === 'Toxic Spikes' && p[4] >= 0)) ? 'move: ' : '';   // (moves.js: their onSideEnd / the absorb line say 'move: X', Reflect and a hazard spun away do not)
+      return `|-sideend|${side}|${pre}${nm}${p[3] ? '|[from] move: ' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`; }
+    case LX.WEATHER: { const w = p[1] ? WEATHERS[ctx.ids.conditions[p[1] - 1]] || ctx.ids.conditions[p[1] - 1] : 'none';
+      return `|-weather|${w}${p[2] === 1 ? '|[upkeep]' : p[2] === 2 ? `|[from] ability: ${N.ability[p[3] - 1]}|[of] ${monX(p[4], ctx)}` : ''}`; }
+    case LX.MEGA: return `|-mega|${who}`;
   }
   return '|';
 }
@@ -83,17 +99,28 @@ function parseStream(ints, Lay, skip) {
   return out;
 }
 // tree.js readLog's view of a log: |split| pairs as their secret line, then each line it reads cut to the fields it reads (a JSON string a line)
-const READ = /^\|(move|cant|-crit|-miss|-damage|-heal|faint|switch|drag|-status|-curestatus|-boost|-unboost|-enditem|-start|-fail|-immune)\|/;
-// (a -start line only for confusion / Substitute: readLog skips the others)
-const isRead = l => READ.test(l) && (!l.startsWith('|-start|') || /confusion|Substitute/.test(l.split('|')[3] || ''));
+const READ = /^\|(move|cant|-crit|-miss|-damage|-heal|faint|switch|drag|-status|-curestatus|-boost|-unboost|-enditem|-start|-fail|-immune|-end|-activate|-sideend|-weather|-fieldend|-fieldstart|-mega|-clearallboost|-ability)\|/;
+// the battle events readLog also reads (2026-12-20: Tailwind ends, confusion, Encore ...): -start but typechange / [silent], -end of a mon but
+// [silent], -activate of confusion / Protect / Endure / Sturdy / Disguise / Ice Face / Focus Band / Quick Claw, -fieldstart only [from] an ability
+const ACT = /^(confusion|move: (Protect|Endure)|ability: (Disguise|Ice Face)|item: (Focus Band|Quick Claw))$/;
+const isRead = l => { if (!READ.test(l)) return false; const p = l.split('|'), t = p[1];
+  if (t === '-start') return p[3] !== 'typechange' && !p.includes('[silent]');
+  if (t === '-end') return /^p[12][ab]?: /.test(p[2] || '') && !p.includes('[silent]');
+  if (t === '-activate') return /^p[12][ab]?: /.test(p[2] || '') && ACT.test(p[3] || '');
+  if (t === '-fieldstart') return p.some(q => q && q.startsWith('[from]'));
+  if (t === '-ability') return p[3] === 'Sturdy';
+  return true; };
 function readLines(log) { const out = []; for (let i = 0; i < log.length; i++) { const l = log[i]; if (l.startsWith('|split|')) { if (log[i + 1] !== undefined && isRead(log[i + 1])) out.push(log[i + 1]); i += 2; continue; } if (isRead(l)) out.push(l); } return out; }
+const plain = s => String(s || '').replace(/^(move|ability|item): /, '');
 function readView(log) {
   const hv = q => { const m = /^(\d+)/.exec(q || ''); return m ? +m[1] : null; }, fr = p => (p.find(q => q && q.startsWith('[from]')) || '').replace(/^\[from\]\s*(item: |ability: )?/, '');
   return readLines(log).map(l => { const p = l.split('|'), t = p[1]; let v;
     if (t === 'move') v = [p[2], p[3], p[4], p.includes('[miss]')]; else if (t === 'cant' || t === '-status' || t === '-curestatus') v = [p[2], p[3]];
     else if (t === '-damage' || t === '-heal') v = [p[2], hv(p[3]), fr(p)]; else if (t === 'switch' || t === 'drag') v = [p[2], hv(p[4])];
-    else if (t === '-boost' || t === '-unboost') v = [p[2], p[3], p[4]]; else if (t === '-enditem') v = [p[2], p[3], p.includes('[eat]')];
-    else if (t === '-start') v = [p[2], p[3]]; else v = [p[2]];
+    else if (t === '-boost' || t === '-unboost') v = [p[2], p[3], p[4]]; else if (t === '-enditem') v = [p[2], p[3], p.includes('[eat]'), /Knock Off|Thief|Covet|Incinerate|Bug Bite|Pluck/.test(fr(p)) ? fr(p) : ''];
+    else if (t === '-start') v = [p[2], plain(p[3]), p.includes('[fatigue]')]; else if (t === '-end' || t === '-activate' || t === '-ability') v = [p[2], plain(p[3])];
+    else if (t === '-sideend') v = [p[2].slice(0, 2), plain(p[3]), plain(fr(p))]; else if (t === '-weather') v = [p[2], p.includes('[upkeep]'), fr(p)];
+    else if (t === '-fieldend') v = [p[2]]; else if (t === '-fieldstart') v = [p[2], fr(p)]; else if (t === '-clearallboost') v = []; else v = [p[2]];
     return JSON.stringify([t, ...v]); });
 }
 module.exports = {LXB, LX, renderLines, renderLine, parseStream, readLines, readView};

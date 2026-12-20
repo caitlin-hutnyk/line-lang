@@ -165,7 +165,9 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
   return Relay::t();
 }
 bool removeSideCondition(Battle& b, int s, Vid v) {
-  Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--; return true; }
+  Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--;
+    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
+    return true; }
   return false;
 }
 bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
@@ -173,12 +175,14 @@ bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
   b.weather = w; EffState& s = b.weatherState; s = EffState(); s.id = w; s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); b.wHasOrder = true; b.wHasSlot = source >= 0;
   const ItemId rock = w == C_RAINDANCE ? I_DAMPROCK : w == C_SUNNYDAY ? I_HEATROCK : w == C_SANDSTORM ? I_SMOOTHROCK : I_ICYROCK;
   s.duration = srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, rock) ? 8 : 5;   // R&B: an ability's weather is permanent
+  if (srcEff.k == EK_ABILITY) hkLogX(b, LX_WEATHER, w, LW_ABILITY, srcEff.id, hkRef(b, source)); else hkLogX(b, LX_WEATHER, w, LW_SET);
   eachEvent(b, E_WeatherChange);
   return true;
 }
 bool clearWeather(Battle& b) {
   if (!b.weather) return false;
   b.weather = C_NONE; b.weatherState = EffState(); b.wHasSlot = false;
+  hkLogX(b, LX_WEATHER, 0, LW_SET);
   eachEvent(b, E_WeatherChange);
   return true;
 }
@@ -473,7 +477,7 @@ bool runMegaEvo(Battle& b, int r) {
   m.speed = m.stats[SPE];
   m.baseSpecies = sp;
   if (m.megaHp != m.baseMaxhp) { const int nm = m.megaHp; m.hp = m.hp <= 0 ? 0 : (int16_t)std::max(1, nm - (m.maxhp - m.hp)); m.baseMaxhp = m.maxhp = (int16_t)nm; }
-  b.trace1("-mega " + monName(b, r) + " " + d.name);
+  b.trace1("-mega " + monName(b, r) + " " + d.name); hkLogX(b, LX_MEGA, hkRef(b, r), sp);
   m.moveThisTurnResult = TR_TRUE; m.formeRegression = true;
   const AbilityId ab = m.megaAbility; setAbility(b, r, ab, -1, EffRef(), true); m.baseAbility = ab;
   const int s = r / 6; Side& sd = b.side[s];
@@ -518,7 +522,7 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
     if (un) by = -by;
     if (by) {
       success = anySuccess = true;
-      if (!eff.none()) lxBoost(b, target, bo.stat[i], by, un, eff.k == EK_ITEM ? eff : EffRef());   // a move / ability (after its '-ability' line) / item ([from] item: X)
+      if (!eff.none()) lxBoost(b, target, bo.stat[i], by, un, eff.k == EK_ITEM || (eff.k == EK_MOVE && eff.id == M_BELLYDRUM) || (eff.k == EK_ABILITY && eff.id == A_ANGERPOINT) ? eff : EffRef());   // (Belly Drum / Anger Point: '-setboost')   // a move / ability (after its '-ability' line) / item ([from] item: X)
       if (eff.k == EK_ABILITY && !boosted) boosted = true;
       runEvent(b, E_AfterEachBoost, target, source, eff, Relay::obj(0, &cur));
     } else if (eff.k == EK_ABILITY) { if (isSecondary || isSelf) lxBoost(b, target, bo.stat[i], by, un, EffRef()); }

@@ -56,6 +56,10 @@ static Relay toxResidual(Battle& b, HCtx& c) {
   return U();
 }
 static Relay noop(Battle& b, HCtx& c) { (void)b; (void)c; return U(); }   // log-only callbacks (onStart messages, onEnd messages)
+// their lines for --tree's replays (the ones tree.js readLog reads; the [silent] ones stay noop): -start / -end of the volatile itself
+template <int V> static Relay logStart(Battle& b, HCtx& c) { hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)V)), 0, hkRef(b, c.source)); return U(); }
+template <int V> static Relay logEnd(Battle& b, HCtx& c) { hkLogX(b, LX_END, hkRef(b, c.target), hkEff(effCond((Vid)V)), 0); return U(); }
+static Relay trapEnd(Battle& b, HCtx& c) { hkLogX(b, LX_END, hkRef(b, c.target), hkEff(c.st ? c.st->sourceEffect : EffRef()), 1); return U(); }
 
 // ---------------------------------------------------------------- volatiles
 static Relay confusionStart(Battle& b, HCtx& c) {
@@ -69,7 +73,7 @@ static Relay confusionBeforeMove(Battle& b, HCtx& c) {
   int r = c.target; EffState* cf = getVol(b, r, C_CONFUSION); if (!cf) return U();
   cf->time--;
   if (!cf->time) { removeVolatile(b, r, C_CONFUSION); return U(); }
-  b.trace1("-activate " + monName(b, r) + " confusion");
+  b.trace1("-activate " + monName(b, r) + " confusion"); hkLogX(b, LX_ACTIVATE, hkRef(b, r), LV_CONFUSION);
   if (!b.randomChance(33, 100)) return U();
   b.activeTarget = (int8_t)r;
   // getConfusionDamage(pokemon, 40)
@@ -98,7 +102,7 @@ static Relay trapTrapPokemon(Battle& b, HCtx& c) {
   return U();
 }
 // Bide (moves.js bide.condition)
-static Relay bideStart(Battle& b, HCtx& c) { (void)b; c.st->totalDamage = 0; return U(); }
+static Relay bideStart(Battle& b, HCtx& c) { c.st->totalDamage = 0; hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)(VMOVE | M_BIDE))), 0, -1); return U(); }
 static bool effIsMoveLike(EffRef e) { return e.k == EK_MOVE || (e.k == EK_PSEUDO && e.id == PS_CONFUSED); }
 static Relay bideDamage(Battle& b, HCtx& c) {
   (void)b;
@@ -110,6 +114,7 @@ static Relay bideBeforeMove(Battle& b, HCtx& c) {
   int r = c.target;
   if (c.st->duration == 1) {
     // (rnbmod adds a |move| line here only with RNB_BIDE_MOVELINE_ON: the checker path refuses that env)
+    hkLogX(b, LX_END, hkRef(b, r), hkEff(effCond((Vid)(VMOVE | M_BIDE))), 0);   // -end|X|move: Bide (onBeforeMove, before it hits or fails)
     int target = c.st->lastDamageSource;
     if (target < 0 || !c.st->totalDamage) { b.trace1("-fail " + monName(b, r)); lxAttr(b, LA_STILL); lxFail(b, r, LF2_PLAIN); return Relay::f(); }
     if (!b.M(target).isActive) { int pt = getRandomTarget(b, r, TG_NORMAL); if (pt < 0) { b.logMiss++; lxMiss(b, r, -1); return Relay::f(); } target = pt; }
@@ -297,7 +302,7 @@ static Relay quickDrawFractionalPriority(Battle& b, HCtx& c) {   // a damaging m
   if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].category != STATUS && b.randomChance(3, 10)) { b.trace1("-activate " + monName(b, c.target) + " ability: Quick Draw"); return Relay::num(0.1); }
   return U(); }
 static Relay quickClawFractionalPriority(Battle& b, HCtx& c) {
-  if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
+  if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_QUICKCLAW); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
 // Custap Berry (rnbmod R2 S67, replacing items.js): at the turn start (not mid-turn) a holder at <= 1/4 HP (Gluttony 1/2), with no opposing
 // Unnerve, gets +0.1 whenever it is compared with another battler (an AI mon on the field: always, as the ROM AI's scoring compares) and EATS
 // the berry iff it chose a move other than Focus Punch / Struggle and is not asleep (Truant: refused). The mid-turn re-sort (flow.cpp
@@ -332,7 +337,7 @@ static Relay queenlyFoeTryMove(Battle& b, HCtx& c) {   // onFoeTryMove(target = 
   if (!b.hasActiveMove) return U(); const ActiveMove& m = b.activeMove;
   if (m.target == TG_FOESIDE || (m.target == TG_ALL && m.id != M_PERISHSONG && m.id != M_FLOWERSHIELD && m.id != M_ROTOTILLER)) return U();
   const int h = c.holder; if (((c.source >= 0 && c.source / 6 == h / 6) || m.target == TG_ALL) && m.priority > 0.1) {
-    lxAttr(b, LA_STILL); b.logCant++; b.trace1("cant " + monName(b, h) + " ability: Queenly Majesty"); return Relay::f(); }   // (the cant line: rnbmod keeps the old __rnbLMF)
+    lxAttr(b, LA_STILL); b.logCant++; b.trace1("cant " + monName(b, h) + " ability: Queenly Majesty"); hkLogX(b, LX_CANT, hkRef(b, h), LC_QUEENLY, m.id, hkRef(b, c.target)); return Relay::f(); }   // (the cant line: rnbmod keeps the old __rnbLMF)
   return U(); }
 static Relay lightBallModify(Battle& b, HCtx& c) { if (DEX.species[T(b, c).baseSpecies].baseSpecies == "Pikachu") b.chainModifyF(2); return U(); }
 static Relay toxicOrbResidual(Battle& b, HCtx& c) { trySetStatus(b, c.target, C_TOX, c.target, {EK_ITEM, I_TOXICORB}); return U(); }
@@ -492,7 +497,7 @@ static Relay sturdyTryHit(Battle& b, HCtx& c) {
 static bool effIsMoveLike(EffRef e);
 static Relay sturdyDamage(Battle& b, HCtx& c) {
   Mon& t = T(b, c);
-  if (t.hp == t.maxhp && c.relay.k == Relay::NUM && c.relay.n >= t.hp && effIsMoveLike(c.srcEff)) return Relay::num(t.hp - 1);
+  if (t.hp == t.maxhp && c.relay.k == Relay::NUM && c.relay.n >= t.hp && effIsMoveLike(c.srcEff)) { hkLogX(b, LX_ABILITY, hkRef(b, c.target), A_STURDY); return Relay::num(t.hp - 1); }
   return U(); }
 // Blaze: a Fire move x1.5 Atk / SpA at HP <= 1/3; Thick Fat: Fire / Ice moves against the holder x0.5 Atk / SpA (onSourceModifyAtk / SpA)
 static Relay blazeModify(Battle& b, HCtx& c) { Mon& a = T(b, c); if (b.hasActiveMove && b.activeMove.type == T_FIRE && a.hp <= a.maxhp / 3.0) b.chainModifyF(1.5); return U(); }
@@ -698,7 +703,7 @@ static Relay smackDownStart(Battle& b, HCtx& c) {
   if (hasVol(b, p, (Vid)(VMOVE | M_MAGNETRISE))) { applies = true; deleteVol(b, p, (Vid)(VMOVE | M_MAGNETRISE)); }
   if (hasVol(b, p, (Vid)(VMOVE | M_TELEKINESIS))) { applies = true; deleteVol(b, p, (Vid)(VMOVE | M_TELEKINESIS)); }
   if (!applies) return Relay::f();
-  b.trace1("-start " + monName(b, p) + " Smack Down");
+  b.trace1("-start " + monName(b, p) + " Smack Down"); hkLogX(b, LX_START2, hkRef(b, p), hkEff(effCond((Vid)(VMOVE | M_SMACKDOWN))), 0, -1);
   return U(); }
 static Relay smackDownRestart(Battle& b, HCtx& c) {
   int p = c.target;
@@ -740,20 +745,20 @@ static Relay stallRestart(Battle& b, HCtx& c) { (void)b; if (c.st->hasCounter) c
 // first turn is reset (the lock itself is refused: c:lockedmove); NOT_FAIL
 static Relay protectTryHit(Battle& b, HCtx& c) {
   if (!b.hasActiveMove || !(b.activeMove.flags & F_PROTECT)) return U();
-  b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect");
+  b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_PROTECT);
   if (c.source >= 0) { EffState* lm = getVol(b, c.source, C_LOCKEDMOVE); if (lm && lm->duration == 2) deleteVol(b, c.source, C_LOCKEDMOVE); }
   return Relay::notFail(); }
 // Spiky Shield's volatile: Protect's onTryHit, and a contact move takes 1/8 of the attacker's max HP (this.damage(source.baseMaxhp / 8, source, target): the condition is the effect)
 static Relay spikyShieldTryHit(Battle& b, HCtx& c) {
   if (!b.hasActiveMove || !(b.activeMove.flags & F_PROTECT)) return U();
-  b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect");
+  b.logProtect++; b.trace1("-activate " + monName(b, c.target) + " move: Protect"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_PROTECT);
   if (c.source >= 0) { EffState* lm = getVol(b, c.source, C_LOCKEDMOVE); if (lm && lm->duration == 2) deleteVol(b, c.source, C_LOCKEDMOVE); }
   if (c.source >= 0 && checkMoveMakesContact(b, b.activeMove.flags, c.source, c.target)) battleDamage(b, b.M(c.source).baseMaxhp / 8.0, c.source, c.target, EffRef(), false, true, true, false);
   return Relay::notFail(); }
 // the endure volatile's onDamage (priority -10): a move's (or confusion's) damage that would KO leaves 1 HP ('-activate|X|move: Endure')
 static Relay endureDamage(Battle& b, HCtx& c) {
   Mon& t = T(b, c);
-  if (effIsMoveLike(c.srcEff) && c.relay.k == Relay::NUM && c.relay.n >= t.hp) { b.trace1("-activate " + monName(b, c.target) + " move: Endure"); return Relay::num(t.hp - 1); }
+  if (effIsMoveLike(c.srcEff) && c.relay.k == Relay::NUM && c.relay.n >= t.hp) { b.trace1("-activate " + monName(b, c.target) + " move: Endure"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_ENDURE); return Relay::num(t.hp - 1); }
   return U(); }
 
 
@@ -787,7 +792,7 @@ static Relay berserkAMS(Battle& b, HCtx& c) {   // rnbmod S105: HP at the move's
   return U(); }
 static Relay focusBandDamage(Battle& b, HCtx& c) {   // 10% (rolled on every damage) to hold on at 1 HP against a move
   if (b.randomChance(1, 10) && c.relay.k == Relay::NUM && c.relay.n >= T(b, c).hp && effIsMoveLike(c.srcEff)) {   // (confusion: effectType Move)
-    b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); return Relay::num(T(b, c).hp - 1); }
+    b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_FOCUSBAND); return Relay::num(T(b, c).hp - 1); }
   return U(); }
 static Relay drySkinSourceBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_FIRE) b.chainModifyF(1.25); return U(); }
 static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Utility Umbrella / Cloud Nine: not in the supported set)
@@ -838,7 +843,7 @@ bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k 
 // The four plain weathers (rain, sun, sand, hail: from the location, a move or an ability) run here. Their readers: speed abilities (mons.cpp
 // getStatSpe), Thunder / Hurricane / Blizzard / Weather Ball (moves.cpp useMove), Synthesis & co (mons.cpp battleHeal), the sand / hail tick
 // (below), Rain Dish. Any other reader (Solar Beam, Growth, Forecast, Dry Skin, Utility Umbrella, Sand Veil...) is refused by the capability rule.
-static Relay fieldResidualWeather(Battle& b, HCtx& c) { (void)c; eachEvent(b, E_Weather); return U(); }
+static Relay fieldResidualWeather(Battle& b, HCtx& c) { (void)c; hkLogX(b, LX_WEATHER, b.weather, LW_UPKEEP); eachEvent(b, E_Weather); return U(); }
 static Relay weatherTick(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 16.0, -1, -1, EffRef(), false, false, false, false);
   if (b.rnbDeferFaint && !T(b, c).hp) { const Side& sd = b.side[c.target / 6]; bool out = true; for (int i = 0; i < sd.n; i++) out &= !sd.team[i].hp; if (out) faintMessages(b); }   // RNB_WEATHER_WIPE: a team wiped by the weather faints at once
   return U(); }
@@ -867,7 +872,7 @@ static Relay spikesSwitchIn(Battle& b, HCtx& c) {
   static const int A[4] = {0, 3, 4, 6}; hazardDamage(b, p, A[std::min<int>(3, c.st->layers)] * b.M(p).maxhp / 24.0); return U(); }
 static Relay toxicSpikesSwitchIn(Battle& b, HCtx& c) {
   const int p = c.holder; if (isGrounded(b, p) <= 0) return U();
-  if (hasType(b, p, T_POISON)) { removeSideCondition(b, p / 6, (Vid)(VMOVE | M_TOXICSPIKES)); return U(); }
+  if (hasType(b, p, T_POISON)) { if (removeSideCondition(b, p / 6, (Vid)(VMOVE | M_TOXICSPIKES))) hkLogX(b, LX_SIDEEND, p / 6, M_TOXICSPIKES, 0, hkRef(b, p)); return U(); }
   if (hasType(b, p, T_STEEL) || hasItem(b, p, I_HEAVYDUTYBOOTS)) return U();
   trySetStatus(b, p, c.st->layers >= 2 ? C_TOX : C_PSN, b.activeRef(1 - p / 6), EffRef()); return U(); }
 static Relay screenModifyDamage(Battle& b, HCtx& c) {   // Reflect / Light Screen / Aurora Veil onAnyModifyDamage(damage, source, target, move)
@@ -955,14 +960,17 @@ static Relay motorDriveTryHit(Battle& b, HCtx& c) {
   return Relay::nul(); }
 static Relay mercilessCritRatio(Battle& b, HCtx& c) { if (c.source >= 0 && (b.M(c.source).status == C_PSN || b.M(c.source).status == C_TOX)) return Relay::num(5); return U(); }
 static void rapidSpin(Battle& b, int user) {   // (Leech Seed is refused)
-  for (MoveId m : {M_SPIKES, M_TOXICSPIKES, M_STEALTHROCK, M_STICKYWEB}) if (b.M(user).hp) removeSideCondition(b, user / 6, (Vid)(VMOVE | m));
+  for (MoveId m : {M_SPIKES, M_TOXICSPIKES, M_STEALTHROCK, M_STICKYWEB}) if (b.M(user).hp && removeSideCondition(b, user / 6, (Vid)(VMOVE | m)))
+    hkLogX(b, LX_SIDEEND, user / 6, m, b.hasActiveMove ? b.activeMove.id : M_RAPIDSPIN, hkRef(b, user));
   if (b.M(user).hp && hasVol(b, user, C_PARTIALLYTRAPPED)) removeVolatile(b, user, C_PARTIALLYTRAPPED); }
 static Relay rapidSpinAfterHit(Battle& b, HCtx& c) { if (b.hasActiveMove && b.activeMove.hasSheerForce) return U(); rapidSpin(b, c.source); return U(); }
 // ---------------------------------------------------------------- crit ratio, Sniper, Ice Scales, Rock Head, Unnerve, gems
 static Relay iceScalesSourceModifySpA(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.category == SPECIAL) b.chainModifyF(0.5); return U(); }
 static Relay sniperModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && c.source >= 0 && b.activeMove.crit[c.source]) b.chainModifyF(1.5); return U(); }   // c.source = the defender
 static Relay scopeLensCritRatio(Battle& b, HCtx& c) { (void)b; return Relay::num(c.relay.n + 1); }
-static Relay focusEnergyStart(Battle& b, HCtx& c) { if (hasVol(b, c.target, (Vid)(VMOVE | M_DRAGONCHEER))) return Relay::f(); return U(); }   // (the rest: the '-start' line)
+static Relay focusEnergyStart(Battle& b, HCtx& c) { if (hasVol(b, c.target, (Vid)(VMOVE | M_DRAGONCHEER))) return Relay::f();
+  if (!(c.srcEff.k == EK_MOVE && (c.srcEff.id == M_PSYCHUP || c.srcEff.id == M_TRANSFORM)) && c.srcEff.k != EK_ABILITY) hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)(VMOVE | M_FOCUSENERGY))), 0, -1);   // ('[silent]' from Psych Up / Transform / Costar / Imposter)
+  return U(); }   // (the rest: the '-start' line)
 static Relay focusEnergyCritRatio(Battle& b, HCtx& c) { (void)b; return Relay::num(c.relay.n + 2); }
 static Relay compoundEyesSourceModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(5325, 4096); return U(); }
 static Relay wideLensSourceModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM) b.chainModify(4505, 4096); return U(); }   // (the ROM accuracy step applies the lens itself: romAccuracy)
@@ -1000,6 +1008,7 @@ static Relay disableStart(Battle& b, HCtx& c) {
   for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == p.lastMove && !p.moves[k].pp) return Relay::f();
   c.st->move = p.lastMove;
   if (c.st->duration > 4) c.st->duration = 4;
+  hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)(VMOVE | M_DISABLE))), p.lastMove, -1);
   return U(); }
 static Relay disableBeforeMove(Battle& b, HCtx& c) {
   if (!b.hasActiveMove || !c.st || b.activeMove.id != c.st->move) return U();
@@ -1010,7 +1019,7 @@ static Relay encoreStart(Battle& b, HCtx& c) {
   const Mon& p = T(b, c); const MoveId mv = p.lastMove; if (!mv) return Relay::f();
   const MoveSlot* ms = nullptr; for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == mv) ms = &p.moves[k];
   if ((DEX.moves[mv].flags & F_FAILENCORE) || !ms || ms->pp <= 0) return Relay::f();
-  c.st->move = mv; return U(); }   // (Showdown's duration++ when the target already moved, undone by rnbmod)
+  c.st->move = mv; hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)(VMOVE | M_ENCORE))), 0, -1); return U(); }   // (Showdown's duration++ when the target already moved, undone by rnbmod)
 static Relay encoreOverrideAction(Battle& b, HCtx& c) { (void)b; if (c.st && c.st->move && c.relay.k == Relay::OBJ && (MoveId)(int)c.relay.n != c.st->move) return Relay::obj(c.st->move); return U(); }
 static Relay encoreResidual(Battle& b, HCtx& c) { const Mon& p = T(b, c); const MoveSlot* ms = nullptr; for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id == c.st->move) ms = &p.moves[k];
   if (!ms || ms->pp <= 0) removeVolatile(b, c.target, (Vid)(VMOVE | M_ENCORE)); return U(); }
@@ -1090,9 +1099,9 @@ void registerHandlers() {
   S(C_TOX, E_Start, toxStart); S(C_TOX, E_SwitchIn, toxStart); S(C_TOX, E_Residual, toxResidual);
   S(C_BRN, E_Start, brnStart); S(C_BRN, E_Residual, brnResidual);
   // volatiles
-  V(C_CONFUSION, E_Start, confusionStart); V(C_CONFUSION, E_End, noop); V(C_CONFUSION, E_BeforeMove, confusionBeforeMove);
+  V(C_CONFUSION, E_Start, confusionStart); V(C_CONFUSION, E_End, logEnd<C_CONFUSION>); V(C_CONFUSION, E_BeforeMove, confusionBeforeMove);
   V(C_FLINCH, E_BeforeMove, flinchBeforeMove);
-  V(C_PARTIALLYTRAPPED, E_Start, trapStart); V(C_PARTIALLYTRAPPED, E_Residual, trapResidual); V(C_PARTIALLYTRAPPED, E_End, noop); V(C_PARTIALLYTRAPPED, E_TrapPokemon, trapTrapPokemon);
+  V(C_PARTIALLYTRAPPED, E_Start, trapStart); V(C_PARTIALLYTRAPPED, E_Residual, trapResidual); V(C_PARTIALLYTRAPPED, E_End, trapEnd); V(C_PARTIALLYTRAPPED, E_TrapPokemon, trapTrapPokemon);
   Vid bide = (Vid)(VMOVE | M_BIDE);
   regConst(EK_COND, bide, E_LockMove, PRE_ON, Relay::obj(M_BIDE)); V(bide, E_Start, bideStart); V(bide, E_Damage, bideDamage); V(bide, E_BeforeMove, bideBeforeMove);
   V(bide, E_MoveAborted, bideMoveAborted); V(bide, E_End, noop);
@@ -1144,7 +1153,7 @@ void registerHandlers() {
   I(I_PECHABERRY, E_Update, pechaUpdate); I(I_PECHABERRY, E_Eat, pechaEat); I(I_ASPEARBERRY, E_Update, aspearUpdate); I(I_ASPEARBERRY, E_Eat, aspearEat);
   A(A_LIGHTNINGROD, E_TryHit, lightningRodTryHit); reg(EK_ABILITY, A_LIGHTNINGROD, E_RedirectTarget, PRE_ANY, lightningRodRedirect);
   for (MoveId m : {M_FOLLOWME, M_RAGEPOWDER}) { M(m, E_Try, followMeTry); V((Vid)(VMOVE | m), E_Start, noop); reg(EK_COND, (uint16_t)(VMOVE | m), E_RedirectTarget, PRE_FOE, m == M_FOLLOWME ? followMeRedirect : ragePowderRedirect); }
-  A(A_FLASHFIRE, E_TryHit, flashFireTryHit); A(A_FLASHFIRE, E_End, flashFireEnd); V(C_FLASHFIRE, E_Start, noop); V(C_FLASHFIRE, E_End, noop); V(C_FLASHFIRE, E_ModifyAtk, flashFireModify); V(C_FLASHFIRE, E_ModifySpA, flashFireModify);
+  A(A_FLASHFIRE, E_TryHit, flashFireTryHit); A(A_FLASHFIRE, E_End, flashFireEnd); V(C_FLASHFIRE, E_Start, logStart<C_FLASHFIRE>); V(C_FLASHFIRE, E_End, noop); V(C_FLASHFIRE, E_ModifyAtk, flashFireModify); V(C_FLASHFIRE, E_ModifySpA, flashFireModify);
   A(A_MOTORDRIVE, E_TryHit, motorDriveTryHit); regConst(EK_ABILITY, A_BATTLEARMOR, E_CriticalHit, PRE_ON, Relay::f());
   regUnreached(EK_ABILITY, A_SKILLLINK, "onModifyMove"); regUnreached(EK_MOVE, M_THUNDERWAVE, "onModifyMove");   // moves.cpp hitStepMoveHitLoop, useMove
   A(A_MERCILESS, E_ModifyCritRatio, mercilessCritRatio); M(M_RAPIDSPIN, E_AfterHit, rapidSpinAfterHit); M(M_RAPIDSPIN, E_AfterSubDamage, rapidSpinAfterHit);
@@ -1229,15 +1238,15 @@ void registerHandlers() {
   V(C_GEM, E_BasePower, gemBasePower);
   A(A_UNBURDEN, E_AfterUseItem, unburdenAfterUseItem); A(A_UNBURDEN, E_TakeItem, unburdenTakeItem); A(A_UNBURDEN, E_End, unburdenEnd);
   regUnreached(EK_COND, C_UNBURDEN, "onModifySpe");   // (rnbmod's getStat('spe') reads the volatile itself)
-  M(M_SUBSTITUTE, E_TryHit, substituteTryHit); M(M_SUBSTITUTE, E_Hit, substituteHit); V(V_SUBSTITUTE, E_Start, substituteStart); V(V_SUBSTITUTE, E_End, noop);
+  M(M_SUBSTITUTE, E_TryHit, substituteTryHit); M(M_SUBSTITUTE, E_Hit, substituteHit); V(V_SUBSTITUTE, E_Start, substituteStart); V(V_SUBSTITUTE, E_End, logEnd<V_SUBSTITUTE>);
   V(V_SUBSTITUTE, E_TryPrimaryHit, substituteTryPrimaryHit);
   for (MoveId m : {M_BOUNCE, M_FLY, M_DIG}) { M(m, E_TryMove, chargeTryMove); V((Vid)(VMOVE | m), E_Invulnerability, m == M_DIG ? undergroundInvulnerability : airborneInvulnerability); }
   reg(EK_COND, (uint16_t)(VMOVE | M_BOUNCE), E_BasePower, PRE_SOURCE, airborneSource2x); reg(EK_COND, (uint16_t)(VMOVE | M_FLY), E_ModifyDamage, PRE_SOURCE, airborneSource2x);
   reg(EK_COND, (uint16_t)(VMOVE | M_DIG), E_ModifyDamage, PRE_SOURCE, undergroundSource2x); V((Vid)(VMOVE | M_DIG), E_Immunity, sandHailImmune);
   V(C_TWOTURNMOVE, E_Start, twoTurnStart); V(C_TWOTURNMOVE, E_End, twoTurnEnd); V(C_TWOTURNMOVE, E_LockMove, twoTurnLockMove); V(C_TWOTURNMOVE, E_MoveAborted, twoTurnMoveAborted);
   const Vid dis = (Vid)(VMOVE | M_DISABLE);
-  { const Vid enc = (Vid)(VMOVE | M_ENCORE); V(enc, E_Start, encoreStart); V(enc, E_OverrideAction, encoreOverrideAction); V(enc, E_Residual, encoreResidual); V(enc, E_End, noop); V(enc, E_DisableMove, encoreDisableMove); }
-  M(M_DISABLE, E_TryHit, disableTryHit); V(dis, E_Start, disableStart); V(dis, E_End, noop); V(dis, E_BeforeMove, disableBeforeMove); V(dis, E_DisableMove, disableDisableMove);
+  { const Vid enc = (Vid)(VMOVE | M_ENCORE); V(enc, E_Start, encoreStart); V(enc, E_OverrideAction, encoreOverrideAction); V(enc, E_Residual, encoreResidual); V(enc, E_End, logEnd<VMOVE | M_ENCORE>); V(enc, E_DisableMove, encoreDisableMove); }
+  M(M_DISABLE, E_TryHit, disableTryHit); V(dis, E_Start, disableStart); V(dis, E_End, logEnd<VMOVE | M_DISABLE>); V(dis, E_BeforeMove, disableBeforeMove); V(dis, E_DisableMove, disableDisableMove);
   // moves
   M(M_BUGBITE, E_Hit, bugBiteHit); M(M_FAKEOUT, E_Try, fakeOutTry); M(M_WAKEUPSLAP, E_Hit, wakeUpSlapHit); M(M_LOWKICK, E_TryHit, lowKickTryHit);
   M(M_BRICKBREAK, E_TryHit, brickBreakTryHit); M(M_SUCKERPUNCH, E_Try, suckerPunchTry); M(M_RETALIATE, E_BasePower, retaliateBasePower);
@@ -1246,7 +1255,7 @@ void registerHandlers() {
   M(M_KNOCKOFF, E_BasePower, knockOffBasePower); M(M_KNOCKOFF, E_AfterSubDamage, knockOffAfterSubDamage);
   M(M_GRASSKNOT, E_TryHit, grassKnotTryHit);
   M(M_THOUSANDARROWS, E_Effectiveness, thousandArrowsEffectiveness);
-  M(M_CURSE, E_TryHit, curseTryHit); M(M_CURSE, E_Hit, curseHit); V((Vid)(VMOVE | M_CURSE), E_Start, noop); V((Vid)(VMOVE | M_CURSE), E_Residual, curseResidual);
+  M(M_CURSE, E_TryHit, curseTryHit); M(M_CURSE, E_Hit, curseHit); V((Vid)(VMOVE | M_CURSE), E_Start, logStart<VMOVE | M_CURSE>); V((Vid)(VMOVE | M_CURSE), E_Residual, curseResidual);
   A(A_PRANKSTER, E_ModifyPriority, pranksterModifyPriority);
   M(M_MEFIRST, E_TryHit, meFirstTryHit); V((Vid)(VMOVE | M_MEFIRST), E_BasePower, meFirstBasePower);
   A(A_BERSERK, E_Damage, noop); A(A_BERSERK, E_AfterMoveSecondary, berserkAMS); I(I_FOCUSBAND, E_Damage, focusBandDamage);

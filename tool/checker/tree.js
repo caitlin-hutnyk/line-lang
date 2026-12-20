@@ -77,7 +77,8 @@ module.exports = async function tree(x, print, opt) {
       else if (t === '-enditem') beats.push({k: 'item', who: who(p[2]), item: p[3], eaten: p.includes('[eat]'), lost: from && /Knock Off|Thief|Covet|Incinerate|Bug Bite|Pluck/.test(from) ? fromOf(from) : ''});
       else if (t === '-start' && p[3] !== 'typechange' && !p.includes('[silent]')) beats.push({k: 'start', who: who(p[2]), what: plain(p[3]), fatigue: p.includes('[fatigue]')});
       else if (t === '-end' && who(p[2]) >= 0 && !p.includes('[silent]')) beats.push({k: 'end', who: who(p[2]), what: plain(p[3])});
-      else if (t === '-activate' && who(p[2]) >= 0 && /^(confusion|move: (Protect|Endure)|ability: (Sturdy|Disguise|Ice Face)|item: (Focus Band|Quick Claw))$/.test(p[3] || '')) beats.push({k: 'act', who: who(p[2]), what: plain(p[3])});
+      else if (t === '-activate' && who(p[2]) >= 0 && /^(confusion|move: (Protect|Endure)|ability: (Disguise|Ice Face)|item: (Focus Band|Quick Claw))$/.test(p[3] || '')) beats.push({k: 'act', who: who(p[2]), what: plain(p[3])});
+      else if (t === '-ability' && p[3] === 'Sturdy' && who(p[2]) >= 0) beats.push({k: 'act', who: who(p[2]), what: 'Sturdy'});   // (Sturdy's hold is an -ability line)
       else if (t === '-sideend') beats.push({k: 'side', side: sideOf(p[2]), what: plain(p[3]), from: fromOf(from)});
       else if (t === '-weather') { const w = {RainDance: 'rain', SunnyDay: 'sun', Sandstorm: 'sandstorm', Hail: 'hail', Snow: 'snow', DesolateLand: 'harsh sun', PrimordialSea: 'heavy rain', DeltaStream: 'strong winds'}[p[2]] || p[2];
         if (p.includes('[upkeep]')) wx = w; else if (p[2] === 'none') { beats.push({k: 'weather', what: wx || 'the weather', end: true}); wx = ''; } else { beats.push({k: 'weather', what: w, from: fromOf(from)}); wx = w; } }
@@ -145,7 +146,7 @@ module.exports = async function tree(x, print, opt) {
 
   // ---------- what each edge says: its ways (paths by events), the likeliest replayed ----------
   for (const e of edges) { const n = e.from, c = n.c, foeName = nm(c.d.foe);
-    const W = new Map(); for (const [o, p] of e.outs) { const ev = evOf(o, foeName), k = ev.join('|'); let w = W.get(k); if (!w) W.set(k, w = {p: 0, events: ev, best: null, bp: -1}); w.p += p; if (p > w.bp) { w.bp = p; w.best = o; } }
+    const W = new Map(); for (const [o, p] of e.outs) { const ev = evOf(o, foeName), k = ev.join('|'); let w = W.get(k); if (!w) W.set(k, w = {p: 0, events: ev, best: null, bp: -1, outs: []}); w.p += p; w.outs.push(o); if (p > w.bp) { w.bp = p; w.best = o; } }
     e.paths = [...W.values()].sort((a, b) => b.p - a.p); e.events = e.paths.length ? e.paths[0].events : [];
     { const A = new Map(); for (const [o, p] of e.outs) { const a = aiPick(o); if (a) A.set(a, (A.get(a) || 0) + p); } e.picks = [...A].map(([move, p]) => ({move, p: p / e.p})).sort((a, b) => b.p - a.p); }
     e.sends = []; { const S = new Map(); for (const [o, p] of e.outs) for (const l of o.why || []) { const m = /^AI sends (.+)$/.exec(l); if (m) S.set(m[1], (S.get(m[1]) || 0) + p); } for (const [k, p] of S) e.sends.push({mon: fidxOf(k), name: k, p: p / e.p}); e.sends.sort((a, b) => b.p - a.p); }
@@ -166,7 +167,13 @@ module.exports = async function tree(x, print, opt) {
     const o0 = e.outs.length ? e.outs.reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null;
     if (o0 && o0.me) { const mi = idxOf(o0.me.split(' + ')[0]), fi = fidxOf(o0.foe.split(' + ')[0]); let hm = null, hf = null; for (const [o] of e.outs) { if (mi < NAMES.length) hm = hull(hm, [OA.BXL(o, mi), OA.BXH(o, mi)]); if (fi >= 0) hf = hull(hf, [OA.BXL(o, fi), OA.BXH(o, fi)]); }
       const clip = (r, i) => (r && e.to ? [Math.max(r[0], e.to.c.box[i][0]), Math.min(r[1], e.to.c.box[i][1])] : r);   // an outcome split between nodes: this node's part
-      e.after = {me: mi < NAMES.length ? {mon: mi, name: nm(mi), hp: clip(hm, mi)} : null, foe: fi >= 0 ? {mon: fi, name: nm(fi), hp: clip(hf, fi)} : null}; } else e.after = null; }
+      e.after = {me: mi < NAMES.length ? {mon: mi, name: nm(mi), hp: clip(hm, mi)} : null, foe: fi >= 0 ? {mon: fi, name: nm(fi), hp: clip(hf, fi)} : null}; } else e.after = null;
+    // each replayed way on its own (2026-12-20): its text, and the HP it starts from and ends at for the two mons of each end, so that "how you
+    // get here" can tell the ways of an edge apart (a crit on this turn may be the only way the next turn's death happens: then the route shows the crit)
+    const ends = [e.from.c.d ? [e.from.c.d.me, e.from.c.d.foe] : [], e.to && e.to.c.d ? [e.to.c.d.me, e.to.c.d.foe] : []];
+    for (const w of e.paths) { const rd = e.reads.find(r => r.w === w); if (rd) { w.text = sayBeats(rd.beats, false); }
+      const span = (ids, lo, hi, clipTo) => ids.filter(i => i >= 0 && i < NAMES.length).map(i => { let r = null; for (const o of w.outs) r = hull(r, [lo(o, i), hi(o, i)]); if (r && clipTo) r = [Math.max(r[0], clipTo[i][0]), Math.min(r[1], clipTo[i][1])]; return r ? [i, r[0], r[1]] : null; }).filter(Boolean);
+      w.from = span(ends[0], OA.FRL, OA.FRH, null); w.hp = e.to ? span(ends[1], OA.BXL, OA.BXH, e.to.c.box) : []; } }
 
   // ---------- node facts: Speed order, items, the AI's picks ----------
   const FX = await FXP; let fk = 0;   // per node with a situation: {turn, mons: [me, foe] as {spe, item, ability} | null} | null (no battle)
@@ -275,7 +282,7 @@ module.exports = async function tree(x, print, opt) {
       nodes: nodes.map(n => ({id: n.id, key: key(n), step: n.step, turn: n.turn, p: n.p, case: n.c.fact && n.c.cl ? n.c.cl.line : null, action: actText(n), forced: !!(n.c.d && n.c.d.forced), goal: n.goal ? n.goal.id : null, blocked: blockedOf(n.c), scope: n.c.scope || [], decided: decided(n, null), helper: n.c.cl && n.c.fact ? n.c.cl.helper || null : null, via: (n.c.via || [])[0] ? n.c.via[0].line : null, events: n.events === undefined ? null : n.events,
         me: n.me || null, foe: n.foe || null, mons: n.mons || [], field: n.field || [], first: n.first || {who: null, why: ''}, ai: n.ai || [], dmg: n.dmg || [], out: n.out.map(e => e.id), in: n.in.map(e => e.id), lost: n.lost || 0})),
       helpers: Object.values(PLAN.defs || {}).map(h => ({name: h.name, line: h.line, cases: (PLAN.cases || []).filter(c => c.then === h.line && c.helper).map(c => c.line)})),
-      edges: edges.map(e => ({id: e.id, from: e.from.id, to: e.to ? e.to.id : null, end: e.end, decidedBy: e.to ? decided(e.to, e.from) : null, p: e.p, share: e.p / e.from.p, text: e.text, first: e.first, hits: e.hits, events: e.events, paths: e.paths.map(w => ({p: w.p, events: w.events})), after: e.after, deaths: e.deaths.map(({p, ...d}) => d), sends: e.sends})),
+      edges: edges.map(e => ({id: e.id, from: e.from.id, to: e.to ? e.to.id : null, end: e.end, decidedBy: e.to ? decided(e.to, e.from) : null, p: e.p, share: e.p / e.from.p, text: e.text, first: e.first, hits: e.hits, events: e.events, paths: e.paths.map(w => ({p: w.p, events: w.events, ...(w.text !== undefined ? {text: w.text} : {}), from: w.from, hp: w.hp})), after: e.after, deaths: e.deaths.map(({p, ...d}) => d), sends: e.sends})),
       goals: goals.map(g => ({id: g.id, p: g.p, error: g.p >= BAR, nodes: g.nodes.map(n => n.id), steps: g.t, me: {mon: g.d.me, name: nm(g.d.me), hp: g.box[g.d.me], status: g.n0.mons[g.d.me].status}, foe: {mon: g.d.foe, name: nm(g.d.foe), hp: g.box[g.d.foe], status: g.n0.mons[g.d.foe].status},
         mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub})),
       traces: traces.map(t => ({cause: t.cause, p: t.p, mon: t.mon, summary: t.summary, events: t.key, concrete: t.concrete, steps: t.steps}))};

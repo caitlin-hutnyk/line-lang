@@ -305,3 +305,22 @@ test('a goal at the very start has no route; cut branches and unreachable nodes 
   assert.ok(Math.abs(entries[0].mass - 0.9) < 1e-9);
   assert.equal(route.describeGoalRoutes(indexTree(cut), cut.goals[0], sameLines)[0].shareText, '100%');
 });
+
+// "How you get here" shows the way of an edge the next turn needs (2026-12-20, ashley.line): Bullet Punch 67-79 and its crit 100-118 share an
+// edge into Arcanine's 97-148 box, and the death next turn (a 112 crit) only happens from 97-118, so the turn before shows the crit
+test('a route step shows the way that leads into the next step (the crit the death needs)', () => {
+  const plain = { p: 0.476, events: ['Scizor Bullet Punch'], text: 'Arcanine-Hisui comes in; Scizor Bullet Punch 67-79', from: [[3, 17, 121]], hp: [[5, 136, 148], [8, 194, 194]] };
+  const crit = { p: 0.032, events: ['Scizor Bullet Punch', 'Bullet Punch crit'], text: 'Arcanine-Hisui comes in; Scizor Bullet Punch 100-118 crit', from: [[3, 17, 121]], hp: [[5, 97, 115], [8, 194, 194]] };
+  const hit = { id: 'e14', p: 0.508, text: plain.text, events: plain.events, paths: [plain, crit] };
+  const death = { id: 'e19', p: 0.0012, text: 'Scizor Bullet Punch 112 crit; Arcanine-Hisui faints', paths: [{ p: 0.0012, events: [], text: 'Scizor Bullet Punch 112 crit; Arcanine-Hisui faints', from: [[5, 97, 118], [8, 194, 194]], hp: [] }] };
+  const [first, second] = route.waysOf([{ edge: hit }, { edge: death }]);
+  assert.equal(first.text, crit.text);
+  assert.equal(first.p, crit.p);
+  assert.equal(second, death);
+  // with no turn after it, or one that starts anywhere, the edge keeps its usual (likeliest) text
+  assert.equal(route.waysOf([{ edge: hit }])[0], hit);
+  const anywhere = { ...death, paths: [{ ...death.paths[0], from: [[5, 0, 215]] }] };
+  assert.equal(route.waysOf([{ edge: hit }, { edge: anywhere }])[0], hit);
+  // an older tree without ways: unchanged
+  assert.equal(route.waysOf([{ edge: { text: 'x' } }, { edge: death }])[0].text, 'x');
+});
