@@ -57,6 +57,10 @@ module.exports = async function tree(x, print, opt) {
     const lines = []; for (let i = 0; i < r.log.length; i++) { const l = r.log[i]; if (l.startsWith('|split|')) { if (r.log[i + 1] !== undefined) lines.push(r.log[i + 1]); i += 2; continue; } lines.push(l); }
     const all = x.mons(r.bat), who = s => { const m = /^(p[12])[a-z]?: (.*)$/.exec(s || ''); if (!m) return -1; return all.findIndex(p => p.side.id === m[1] && p.name === m[2]); };
     const hp = hp0.slice(), beats = []; let cur = null, crit = false;
+    // what the game says on screen that is not a hit (user, 2026-12-20: "Tailwind petered out", confusion): whose side a side condition is on, the weather
+    const ourSide = isFoe(all.findIndex(p => p.side.id === 'p1')) ? 'p2' : 'p1', sideOf = s => (/^(p[12])/.exec(s || '') || [])[1] === ourSide ? 'our' : 'their';
+    const plain = s => String(s || '').replace(/^(move|ability|item): /, ''), fromOf = from => (from || '').replace(/^\[from\]\s*(item: |ability: |move: )?/, '');
+    let wx = '';
     for (const l of lines) { const p = l.split('|'), t = p[1], from = p.find(q => q && q.startsWith('[from]')), hv = s => { const m = /^(\d+)/.exec(s || ''); return m ? +m[1] : null; };
       if (t === 'move') { cur = {by: who(p[2]), move: p[3]}; crit = false; beats.push({k: 'move', by: cur.by, move: p[3], target: who(p[4]), miss: p.includes('[miss]')}); }
       else if (t === 'cant') { beats.push({k: 'cant', who: who(p[2]), why: p[3]}); cur = null; }
@@ -70,8 +74,17 @@ module.exports = async function tree(x, print, opt) {
       else if (t === '-status') beats.push({k: 'status', who: who(p[2]), s: p[3]});
       else if (t === '-curestatus') beats.push({k: 'cure', who: who(p[2]), s: p[3]});
       else if (t === '-boost' || t === '-unboost') beats.push({k: 'boost', who: who(p[2]), stat: p[3], n: (t === '-boost' ? 1 : -1) * +p[4]});
-      else if (t === '-enditem') beats.push({k: 'item', who: who(p[2]), item: p[3], eaten: p.includes('[eat]')});
-      else if (t === '-start' && /confusion|Substitute/.test(p[3] || '')) beats.push({k: 'start', who: who(p[2]), what: p[3]});
+      else if (t === '-enditem') beats.push({k: 'item', who: who(p[2]), item: p[3], eaten: p.includes('[eat]'), lost: from && /Knock Off|Thief|Covet|Incinerate|Bug Bite|Pluck/.test(from) ? fromOf(from) : ''});
+      else if (t === '-start' && p[3] !== 'typechange' && !p.includes('[silent]')) beats.push({k: 'start', who: who(p[2]), what: plain(p[3]), fatigue: p.includes('[fatigue]')});
+      else if (t === '-end' && who(p[2]) >= 0 && !p.includes('[silent]')) beats.push({k: 'end', who: who(p[2]), what: plain(p[3])});
+      else if (t === '-activate' && who(p[2]) >= 0 && /^(confusion|move: (Protect|Endure)|ability: (Sturdy|Disguise|Ice Face)|item: (Focus Band|Quick Claw))$/.test(p[3] || '')) beats.push({k: 'act', who: who(p[2]), what: plain(p[3])});
+      else if (t === '-sideend') beats.push({k: 'side', side: sideOf(p[2]), what: plain(p[3]), from: fromOf(from)});
+      else if (t === '-weather') { const w = {RainDance: 'rain', SunnyDay: 'sun', Sandstorm: 'sandstorm', Hail: 'hail', Snow: 'snow', DesolateLand: 'harsh sun', PrimordialSea: 'heavy rain', DeltaStream: 'strong winds'}[p[2]] || p[2];
+        if (p.includes('[upkeep]')) wx = w; else if (p[2] === 'none') { beats.push({k: 'weather', what: wx || 'the weather', end: true}); wx = ''; } else { beats.push({k: 'weather', what: w, from: fromOf(from)}); wx = w; } }
+      else if (t === '-fieldend') beats.push({k: 'field', what: plain(p[2]), end: true});
+      else if (t === '-fieldstart' && from) beats.push({k: 'field', what: plain(p[2]), from: fromOf(from)});
+      else if (t === '-mega') beats.push({k: 'mega', who: who(p[2])});
+      else if (t === '-clearallboost') beats.push({k: 'haze'});
       else if (t === '-fail' || t === '-immune') beats.push({k: 'fail', who: who(p[2])}); }
     const rolls = (r.ev || []).filter(e => e.roll !== undefined); let k = 0;   // damage rolls, in the order of the hits
     for (const b of beats) if (b.k === 'hit' && rolls[k] && rolls[k].roll === b.target && rolls[k].by === b.by) { b.lo = rolls[k].lo; b.hi = rolls[k].hi; k++; }
@@ -84,7 +97,7 @@ module.exports = async function tree(x, print, opt) {
         const hits = [], notes = [], bs = []; let j = i + 1, miss = b.miss, fail = false;
         for (; j < L.length; j++) { const q = L[j];
           if (q.k === 'hit' && q.by === b.by && q.move === b.move) hits.push(q); else if (q.k === 'miss') miss = true; else if (q.k === 'fail') fail = true;
-          else if (q.k === 'item') { if (!q.eaten) notes.push(`${nm(q.who)} ${q.item}`); } else if (q.k === 'boost' && (q.who === b.by || q.who === b.target)) bs.push(`${q.who === b.by ? '' : nm(q.who) + ' '}${q.stat} ${q.n > 0 ? '+' : ''}${q.n}`); else break; }
+          else if (q.k === 'item') { if (q.lost) notes.push(`${nm(q.who)} ${q.item} lost`); else if (!q.eaten) notes.push(`${nm(q.who)} ${q.item}`); } else if (q.k === 'boost' && (q.who === b.by || q.who === b.target)) bs.push(`${q.who === b.by ? '' : nm(q.who) + ' '}${q.stat} ${q.n > 0 ? '+' : ''}${q.n}`); else break; }
         let s = `${nm(b.by)} ${b.move}`;
         if (miss) s += ' misses'; else if (fail && !hits.length) s += ' fails';
         else if (hits.length) { const dm = h => (exact || h.lo === undefined ? '' + h.dmg : h.lo === h.hi ? '' + h.lo : h.lo + '-' + h.hi) + (h.crit ? ' crit' : '');
@@ -100,7 +113,15 @@ module.exports = async function tree(x, print, opt) {
       else if (b.k === 'status') out.push(`${nm(b.who)} ${{par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen'}[b.s] || b.s}`);
       else if (b.k === 'cure') out.push(`${nm(b.who)} ${b.s === 'slp' ? 'wakes up' : 'cured of ' + b.s}`);
       else if (b.k === 'boost') out.push(`${nm(b.who)} ${b.stat} ${b.n > 0 ? '+' : ''}${b.n}`);
-      else if (b.k === 'start') out.push(`${nm(b.who)} ${b.what.replace(/^move: /, '')}`);
+      else if (b.k === 'start') out.push(`${nm(b.who)} ${b.what === 'confusion' ? 'confused' + (b.fatigue ? ' (fatigue)' : '') : b.what + ' starts'}`);
+      else if (b.k === 'end') out.push(`${nm(b.who)} ${b.what === 'confusion' ? 'snaps out of confusion' : b.what + ' ends'}`);
+      else if (b.k === 'act') out.push(`${nm(b.who)} ${{confusion: 'is confused', Protect: 'protects itself', Endure: 'endures the hit', Sturdy: 'hangs on (Sturdy)', 'Focus Band': 'hangs on (Focus Band)', 'Quick Claw': 'moves first (Quick Claw)', Disguise: 'Disguise busted', 'Ice Face': 'Ice Face breaks'}[b.what] || b.what}`);
+      else if (b.k === 'side') out.push(`${b.side} ${b.what} ${/^(Stealth Rock|Spikes|Toxic Spikes|Sticky Web)$/.test(b.what) ? 'cleared' + (b.from ? ' (' + b.from + ')' : '') : 'ends'}`);
+      else if (b.k === 'weather') out.push(b.end ? `${b.what} ends` : `${b.what} starts${b.from ? ' (' + b.from + ')' : ''}`);
+      else if (b.k === 'field') out.push(b.end ? `${b.what} ends` : `${b.what} starts${b.from ? ' (' + b.from + ')' : ''}`);
+      else if (b.k === 'mega') out.push(`${nm(b.who)} mega evolves`);
+      else if (b.k === 'haze') out.push('all stat changes are gone');
+      else if (b.k === 'item' && b.lost) out.push(`${nm(b.who)} ${b.item} lost`);
       else if (b.k === 'fail') out.push(`${b.who >= 0 ? nm(b.who) + ': ' : ''}it failed`);
       else if (b.k === 'miss') out.push('miss');
       // 'item' beats: the heal or the switch they cause says it already

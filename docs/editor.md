@@ -36,6 +36,8 @@ code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix      # or: cur
   - a clickable fight tree from turn 1
   - a table of all cases. Click a row to jump to that line.
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
+  Each turn also says what the game says on screen besides the hits: Tailwind, screens, weather and terrain ending, confusion (and the
+  self-hit), Encore, Taunt and Substitute starting and ending, Protect, Sturdy and Focus Band, a mega evolution, an item knocked off.
 
   ![How you get here](images/editor-how-you-get-here.webp)
 - **Completion** for your box mons and their moves, the trainer's foes, trainer names, items and condition words.

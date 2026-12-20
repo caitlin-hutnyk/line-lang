@@ -218,6 +218,11 @@ const treeOf = (f, ...a) => JSON.parse(cp.spawnSync(process.execPath, [P, f, '--
   ok('then: a then case acts only after its parent', use(12) > 1 && use(8) === 0 && use(10) === 0 && J.nodes.filter(n => n.case === 12).every(n => n.scope.join() === '11'), `line 12 x${use(12).toFixed(2)}, line 8 ${use(8)}, line 10 ${use(10)}`); }
 { const f = tmpLine('thens', THEN), m = JSON.parse(cp.spawnSync(process.execPath, [P, f, '--sample', '--n', '400', '--json'], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop()); require('fs').unlinkSync(f); const u = n => ((m.cases || []).find(c => c.line === n) || {}).p || 0;
   ok('then: sampled fights follow then cases too', u(12) > 1 && u(8) === 0 && u(10) === 0, `line 12 x${u(12).toFixed(2)}, line 8 ${u(8)}, line 10 ${u(10)}`); }
+// the turn-by-turn says what the game says on screen (user, 2026-12-20: Tailwind ran out a turn before the line needed it, and nothing said so):
+// Tailwind set on turn 1 lasts 4 turns with that one (ROM rule tailwind-4-turns), so "our Tailwind ends" is on the turn-4 outcomes and no earlier
+{ const f = tmpLine('tailwind', 'trainer: Leader Wattson\nbox: examples/youtube/smallant-wattson/box.txt\nparty: Torterra, Hitmonlee\nedit: Torterra Tailwind > Mega Drain\n\nTorterra vs Magnezone if first turn -> Tailwind\nTorterra vs any -> Synthesis\n'),
+    J = treeOf(f); require('fs').unlinkSync(f); const N = new Map(J.nodes.map(n => [n.id, n])), turns = new Set(J.edges.filter(e => /our Tailwind ends/.test(e.text)).map(e => (N.get(e.from) || {}).turn));
+  ok('tree: battle events: our Tailwind ends at the end of its 4th turn', turns.size === 1 && turns.has(4), `Tailwind ends on turns ${[...turns].join(', ') || 'none'} (want 4)`); }
 { const N = require('./next.js'), L = require('./line'), plan = L.parse(THEN), mon = (n, hp, mx, pid) => ({n, hp, mx, st: '', item: 1, pid, boosts: {}, first: false});
   const ours = [mon('Obstagoon', 100, 124, 1), mon('Donphan', 90, 124, 2)], theirs = [mon('Chimecho', 0, 102, 11), mon('Swoobat', 50, 100, 12), mon('Girafarig', 99, 99, 13)];
   const D = (me, foe) => ({dbl: false, forced: false, need: [true], ours, theirs, mes: [me], foes: [foe], foeAct: [foe], f: {sides: [{}, {}]}}), D1 = D(ours[0], theirs[1]), D2 = D(ours[1], theirs[2]), f = path.join(require('os').tmpdir(), `rnbtest-next-${process.pid}.line`);

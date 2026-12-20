@@ -206,3 +206,20 @@ test('no panel text has an em or en dash', () => {
   assert.ok(files.length > 20);
   for (const file of files) assert.ok(!/[–—]/.test(fs.readFileSync(file, 'utf8')), `${path.relative(path.join(__dirname, '..', '..'), file)} has an em or en dash`);
 });
+
+// what the game says on screen besides hits (user, 2026-12-20): side conditions, weather and field ending, confusion, volatile effects, items
+// knocked off (tool/checker/tree.js sayBeats words them; these are its wordings)
+test('turn: battle events in the game\'s words', () => {
+  assert.deepEqual(say('Solrock Rock Slide 20-24; our Tailwind ends; their Reflect ends; rain ends; Trick Room ends'), [
+    'Solrock: Rock Slide, 20-24', 'Your Tailwind ends.', 'Roxanne\'s Reflect ends.', 'The rain stops.', 'Trick Room ends.'
+  ]);
+  assert.deepEqual(say('Hitmonlee is confused; Hitmonlee -12 (confusion); Hitmonlee snaps out of confusion; Hitmonlee confused (fatigue)'), [
+    'Hitmonlee is confused.', 'Hitmonlee hurts itself in confusion, 12 HP.', 'Hitmonlee snaps out of confusion.', 'Hitmonlee becomes confused (fatigue).'
+  ]);
+  assert.deepEqual(say('Hitmonlee Knock Off 30-36 [Solrock Starf Berry lost]; Solrock Encore starts; Solrock Encore ends; Solrock Substitute starts; Solrock Substitute ends'), [
+    'Hitmonlee: Knock Off, 30-36', 'Solrock loses its Starf Berry.', 'Solrock must repeat its move (Encore).', 'Solrock\'s Encore ends.', 'Solrock puts up a substitute.', 'Solrock\'s substitute fades.'
+  ]);
+  assert.deepEqual(say('sandstorm starts (Sand Stream); their Stealth Rock cleared (Rapid Spin); Solrock protects itself; Solrock hangs on (Sturdy); Solrock mega evolves; all stat changes are gone'), [
+    'A sandstorm kicks up (Sand Stream).', 'Roxanne\'s Stealth Rock is cleared (Rapid Spin).', 'Solrock protects itself.', 'Solrock hangs on (Sturdy).', 'Solrock mega evolves.', 'All stat changes are gone.'
+  ]);
+});

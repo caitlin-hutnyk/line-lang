@@ -29,6 +29,14 @@ const CHIP_CAUSES = { psn: 'poison', tox: 'poison', brn: 'its burn' };
 /** The status a secondary effect of a move ("Spark paralysis (30%)") is told with, in the checker's wording of the status. */
 const EFFECT_KINDS = { paralysis: 'par', flinch: 'flinch', freeze: 'frz', burn: 'brn', poison: 'psn', sleep: 'slp' };
 
+/** Weather as the game words it starting and ending (tool/checker/tree.js says "rain starts (Drizzle)", "rain ends"). */
+const WEATHER_START = { rain: 'It starts to rain', sun: 'The sunlight turns harsh', sandstorm: 'A sandstorm kicks up', hail: 'It starts to hail', snow: 'It starts to snow' };
+const WEATHER_END = { rain: 'The rain stops', sun: 'The sunlight fades', sandstorm: 'The sandstorm subsides', hail: 'The hail stops', snow: 'The snow stops', 'the weather': 'The weather clears' };
+/** A volatile effect starting or ending on a mon ("Decidueye Encore starts"): the game's words where they are short, else "<mon>: <effect> starts". */
+const STARTS = { Substitute: 'puts up a substitute', Encore: 'must repeat its move (Encore)', Taunt: 'is taunted', Yawn: 'grows drowsy', 'Leech Seed': 'is seeded', Torment: 'is tormented', Attract: 'falls in love' };
+const ENDS = { Substitute: "'s substitute fades" };
+const HAPPENS = ['is confused', 'snaps out of confusion', 'protects itself', 'endures the hit', 'hangs on (Sturdy)', 'hangs on (Focus Band)', 'moves first (Quick Claw)', 'mega evolves'];
+
 const signed = number => (number > 0 ? `+${number}` : String(number));
 
 /** "Atk -2", "+1 all stats", "Atk +1, Def +1": the given (stat, stage) pairs, as the stages are after the change. */
@@ -155,6 +163,18 @@ const describeTurn = (tree, node, edge) => {
   for (const segment of String(edge.text || '').split(';').map(part => part.trim()).filter(Boolean)) {
     const lead = longestFirst.find(name => segment.startsWith(`${name} `));
     if (!lead) {
+      // side conditions, weather and field (no mon leads them): "our Tailwind ends", "their Spikes cleared (Rapid Spin)", "rain starts (Drizzle)"
+      let found;
+      if ((found = /^(our|their) (.+?) (ends|cleared)(?: \((.+)\))?$/.exec(segment))) {
+        const owner = found[1] === 'our' ? 'Your' : `${trainer}'s`;
+        say(found[3] === 'ends' ? `${owner} ${found[2]} ends.` : `${owner} ${found[2]} ${/s$/.test(found[2]) ? 'are' : 'is'} cleared${found[4] ? ` (${found[4]})` : ''}.`);
+        continue;
+      }
+      if ((found = /^(.+?) (starts|ends)(?: \((.+)\))?$/.exec(segment)) && (WEATHER_START[found[1]] || WEATHER_END[found[1]] || /^(heavy rain|harsh sun|strong winds)$/.test(found[1]))) {
+        const words = found[2] === 'ends' ? WEATHER_END[found[1]] || `The ${found[1]} ends` : WEATHER_START[found[1]] || `The ${found[1]} starts`;
+        say(`${words}${found[3] ? ` (${found[3]})` : ''}.`);
+        continue;
+      }
       say(/^miss$/.test(segment) ? 'It misses.' : `${segment.charAt(0).toUpperCase()}${segment.slice(1)}${/[.!?]$/.test(segment) ? '' : '.'}`);
       continue;
     }
@@ -176,11 +196,19 @@ const describeTurn = (tree, node, edge) => {
     else if ((match = /^can't move \((.+)\)$/.exec(rest))) say(`${who} can't move (${match[1]}).`);
     else if (rest === 'wakes up') say(`${who} wakes up.`);
     else if ((match = /^cured of (\S+)$/.exec(rest))) say(`${who} is cured of ${CURE_WORDS[match[1]] || match[1]}.`);
+    else if ((match = /^confused( \(fatigue\))?$/.exec(rest))) say(`${who} becomes confused${match[1] ? ' (fatigue)' : ''}.`);
+    else if (HAPPENS.includes(rest)) say(`${who} ${rest}.`);
+    else if (rest === 'Disguise busted') say(`${who}'s Disguise is busted.`);
+    else if (rest === 'Ice Face breaks') say(`${who}'s Ice Face breaks.`);
+    else if ((match = /^(.+) lost$/.exec(rest))) say(`${who} loses its ${match[1]}.`);
+    else if ((match = /^(.+) starts$/.exec(rest))) say(STARTS[match[1]] ? `${who} ${STARTS[match[1]]}.` : `${who}: ${match[1]} starts.`);
+    else if ((match = /^(.+) ends$/.exec(rest))) say(ENDS[match[1]] ? `${who}${ENDS[match[1]]}.` : `${who}'s ${match[1]} ends.`);
     else if (Object.values(STATUS_WORDS).includes(rest)) {
       const kind = Object.keys(STATUS_WORDS).find(key => STATUS_WORDS[key] === rest);
       const cause = because(kind === 'tox' ? 'psn' : kind);
       say(rest === 'asleep' ? `${who} falls asleep${cause}.` : `${who} is ${rest}${cause}.`);
     } else if ((match = /^takes (\d+)$/.exec(rest))) say(`${who} takes ${match[1]} damage.`);
+    else if ((match = /^-(\d+) \(confusion\)$/.exec(rest))) say(`${who} hurts itself in confusion, ${match[1]} HP.`);
     else if ((match = /^([-+])(\d+)(?: \((.+)\))?$/.exec(rest))) {
       const from = match[3] ? ` (${CHIP_CAUSES[match[3]] || match[3]})` : '';
       say(match[1] === '-' ? `${who} loses ${match[2]} HP${from}.` : `${who} regains ${match[2]} HP${from}.`);
@@ -212,8 +240,10 @@ const describeTurn = (tree, node, edge) => {
       for (const note of (notes || '').split(/,\s*/).filter(Boolean)) {
         const item = longestFirst.find(name => note.startsWith(`${name} `));
         const held = item ? note.slice(item.length).trim() : note;
-        // an item that went off (Eject Button, Focus Sash); a berry that was not eaten is said by the faint that follows
-        if (!/Berry$/.test(held)) say(`${item ? `${item}'s ` : ''}${held} goes off.`);
+        // an item knocked off or stolen ("Starf Berry lost"); one that went off (Eject Button, Focus Sash); a berry that was not eaten is said by
+        // the faint that follows
+        if (/ lost$/.test(held)) say(`${item || who} loses its ${held.replace(/ lost$/, '')}.`);
+        else if (!/Berry$/.test(held)) say(`${item ? `${item}'s ` : ''}${held} goes off.`);
       }
     } else say(`${segment}${/[.!?]$/.test(segment) ? '' : '.'}`);
   }
