@@ -32,7 +32,7 @@ death run to run).
     sacks     ["Mon", ...] planned deaths: shown, but not counted as risk
     rules     read top to bottom, first match wins: {"when": "<condition>", "do": "move X" | "move X mega" | "switch Y"}
 Conditions use `foe`, `me`, `forced` (a replacement or pivot is being chosen), `hp('Mon')`, `full('Mon')`, `dead('Mon')`, `status('Mon')`, `foehp`, `foestatus`,
-`first` (our active mon's first turn in: First Impression / Fake Out work), `web` (our Sticky Web is up), `rocks` (Stealth Rock on our side)
+`first` (our active mon's first turn in: First Impression / Fake Out work), `web` (a Sticky Web on our side), `fweb` (our Sticky Web on the foe's side), `rocks` (Stealth Rock on our side)
 with `== && || !`. A `switch` to a fainted or active mon is skipped. With no matching rule a replacement is the next living mon; a missing move rule is reported as MISSING RULE.
 
 An unknown condition names the rewrites that parse: `unknown condition "Torterra def -1": did you mean "me def -1"?` (stages take `me`/`foe`, not a mon's name; stat and status words like `defense`, `speed`, `burned`, `badly poisoned`; typos of fixed words like `frist turn`). `line.js` `suggestCond`.
@@ -84,7 +84,7 @@ Start from the header alone, add one explicit situation at a time, rerun. Only n
 PLAN ERROR (`line 50: else isn't part of Line any more: spots no case covers are unplanned steers; delete this line`).
 Format and conditions: top of `line.js`; example: `plans/matt.line`.
 
-    Araquanid 1-169 vs Mamoswine any if web -> Liquidation     # our mon + HP vs foe + HP -> action
+    Araquanid 1-169 vs Mamoswine any if foe web -> Liquidation     # our mon + HP vs foe + HP -> action
     Kingdra fainted vs Kartana any          -> send Pyroar     # send = after a faint/pivot; switch = instead of a move
     Primarina vs Dragapult -> Moonblast                         # HP is optional: no HP = any HP (fainted too); any = above 0
     Togedemaru vs Combusken:                                    # matchup block: indented "[if] [conditions] -> action" lines

@@ -190,6 +190,7 @@ electric terrain | grassy terrain | misty terrain | psychic terrain
 trick room
 our tailwind | foe reflect | our light screen | foe aurora veil | our safeguard
 web / no web       rocks / no rocks
+foe web / no foe web
 spikes / no spikes / spikes 2 / spikes 3       # layers on our side; "spikes 2" = at least 2
 toxic spikes / no toxic spikes / toxic spikes 2 # "no spikes 2" = fewer than 2
 ```

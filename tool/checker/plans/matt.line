@@ -4,8 +4,8 @@ party: Araquanid, Kingdra@Sitrus Berry, Primarina@Sitrus Berry, Pyroar@Silk Scar
 start: Primarina 214, Krookodile 214, Golisopod 198
 sacks: Kingdra, Pyroar
 
-Araquanid any vs Mamoswine any if no web -> Sticky Web
-Araquanid any vs Mamoswine any if web -> Liquidation
+Araquanid any vs Mamoswine any if no foe web -> Sticky Web
+Araquanid any vs Mamoswine any if foe web -> Liquidation
 Araquanid any vs Dracovish any -> switch Kingdra
 Araquanid fainted vs Dracovish any -> send Kingdra
 Kingdra any vs Dracovish any -> Dragon Pulse
