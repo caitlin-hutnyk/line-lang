@@ -61,7 +61,7 @@ const KEYWORDS = [
   'first turn', 'not first turn', 'trick room', 'electric terrain', 'grassy terrain', 'misty terrain', 'psychic terrain', 'light screen', 'aurora veil', 'came in',
   'trainer', 'box', 'party', 'start', 'sacks', 'save', 'turns', 'live', 'def', 'vs', 'if', 'then', 'for', 'and', 'no', 'not', 'to', 'switch', 'send', 'steer', 'mega',
   'full', 'any', 'fainted', 'none', 'me', 'foe', 'our', 'crit', 'ate', 'flinched', 'left', 'ready', 'spare', 'web', 'rocks', 'sun', 'rain', 'sand', 'hail', 'tailwind', 'reflect',
-  'safeguard', 'brn', 'par', 'psn', 'tox', 'slp', 'frz', 'healthy', 'alive', 'confused', 'substitute', 'item', 'atk', 'spa', 'spd', 'spe'
+  'safeguard', 'brn', 'par', 'psn', 'tox', 'slp', 'frz', 'healthy', 'alive', 'confused', 'encore', 'substitute', 'item', 'atk', 'spa', 'spd', 'spe'
 ];
 const shout = text => text.replace(new RegExp(String.raw`\b(${KEYWORDS.join('|').replace(/ /g, String.raw`\s`)})\b`, 'g'), word => word.toUpperCase());
 /** Words in the written case of a title: "Fake Out" stays, `first turn` becomes `First Turn`. */
@@ -87,6 +87,7 @@ const LINES = [
   'Togedemaru vs Combusken -> Mega Punch',
   'Togedemaru vs Combusken -> Mega Punch mega',
   'Togedemaru vs Hitmontop if Sand Attack left and Trick Room spare -> Spark',
+  'Togedemaru vs Hitmontop if foe not encore, me encore -> Encore',
   '  if flinched and me crit -> Gust',
   '  then Togedemaru vs Hitmontop if no Fake Out left -> Spark',
   '  first turn and Fake Out left -> Fake Out',
@@ -144,6 +145,9 @@ test('grammar: a name that is made of keyword words in another case is still a n
   const pp = tokens(grammar, 'Togedemaru vs Hitmontop if Sand Attack left and Trick Room spare and Rain Dance 1-2 left -> Spark');
   assert.deepEqual(['Sand Attack', 'Trick Room', 'Rain Dance'].map(word => scopeOf(pp, word)), Array(3).fill('support.function.move.line'));
   assert.ok(pp.every(token => token.scope !== 'support.constant.field.line'), 'no weather in a move name');
+  // encore is a condition, and a move when it is about its PP
+  assert.equal(scopeOf(tokens(grammar, 'Togedemaru vs Hitmontop if foe not encore -> Spark'), 'encore'), 'constant.language.status.line');
+  assert.equal(scopeOf(tokens(grammar, 'Togedemaru vs Hitmontop if Encore 5 left -> Spark'), 'Encore'), 'support.function.move.line');
   // the same words alone are the conditions
   const field = tokens(grammar, 'Togedemaru vs Hitmontop if Sand and Trick Room and Rain -> Spark');
   assert.deepEqual(['Sand', 'Trick Room', 'Rain'].map(word => scopeOf(field, word)), Array(3).fill('support.constant.field.line'));
