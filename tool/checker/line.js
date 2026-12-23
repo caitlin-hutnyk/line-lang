@@ -72,6 +72,13 @@ const lev = (a, b) => { const d = Array.from({length: a.length + 1}, (_, i) => [
 // start: "Mon 140:tox": the status after the HP must be a real one. The sim stores any word as a status ("txc" became a status that did nothing yet
 // blocked burns and poison: Torkoal looked safer than it was; user 2026-12-13). Words (toxic, burned) are read as the status; none/ok/healthy = no status.
 // a state's hazard layers on our side as the words a case writes: spikes, spikes 2, toxic spikes ... (report tags; the editor's Fill turns them into conditions)
+// the field at an open spot, for its row: "trick room 2 turns left", "sand" (no turn count: it does not run out), "me confused". rows: [{d, w}],
+// every battle at the spot with its weight; name(i, d): the word for mon i. Turns left count the turn being chosen now (1 = its last turn).
+// What only some of the battles have says so: "foe tailwind 1-2 turns left (60% of these)"; under 1% it is left out. No commas: a row's tags are split at them
+function fieldTags(rows, name) { const M = new Map(), tot = rows.reduce((a, r) => a + r.w, 0) || 1, all = rows.length;
+  for (const {d, w} of rows) for (const f of d.fx || []) { if (/^\d+:no item$/.test(f)) continue; const m = /^(\d+):(.*)$/.exec(f), k = m ? `${name(+m[1], d)} ${m[2]}` : f, t = (d.fxt || {})[f]; let e = M.get(k); if (!e) M.set(k, e = {w: 0, n: 0, lo: 99, hi: 0});
+    e.w += w; e.n++; if (t) { e.lo = Math.min(e.lo, t); e.hi = Math.max(e.hi, t); } }
+  return [...M].filter(([, e]) => e.n === all || e.w >= 0.01 * tot).map(([k, e]) => `${k}${e.hi ? ` ${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi} turn${e.hi === 1 ? '' : 's'} left` : ''}${e.n === all ? '' : ` (${Math.min(99, Math.round(100 * e.w / tot))}% of these)`}`); }
 const hzTags = d => [d.spikes ? 'spikes' + (d.spikes > 1 ? ' ' + d.spikes : '') : '', d.tspikes ? 'toxic spikes' + (d.tspikes > 1 ? ' ' + d.tspikes : '') : ''].filter(Boolean);
 const startStatus = (mon, v) => { const ps = String(v).split(':'); if (ps.length < 2) return {v}; const raw = ps[1].trim(), w = raw.toLowerCase();
   let st = ST.includes(w) || /^slp[1-3]$/.test(w) ? w : ['', 'none', 'ok', 'healthy'].includes(w) ? '' : STATUS[id(w)] === 'healthy' ? '' : STATUS[id(w)];
@@ -491,4 +498,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

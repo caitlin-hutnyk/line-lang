@@ -136,6 +136,7 @@ module.exports = async function tree(x, print, opt) {
     g.conds = g.st.split(', ').filter(s => s && s !== 'send' && !/^!! /.test(s) && !/^steer by line /.test(s) && !/ fnt$/.test(s));
     { const cu = /cannot use (.+) here$/.exec(g.reason || ''); if (cu) g.conds.push('no ' + cu[1] + ' left'); }   // out of PP: the suggested case says so
     const fx = (d.fx || []).filter(f => !/^\d+:no item$/.test(f) && g.nodes.every(q => (q.c.d.fx || []).includes(f))).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${+m[1] === d.me ? 'me' : +m[1] === d.foe ? 'foe' : nm(+m[1])} ${m[2]}` : f; }); g.conds.push(...fx);   // field facts true in every node of the goal
+    g.tags = [...g.conds.slice(0, g.conds.length - fx.length), ...LIN.fieldTags(g.nodes.map(q => ({d: q.c.d, w: q.p})), (i, d1) => (i === d1.me ? 'me' : i === d1.foe ? 'foe' : nm(i)))];   // the same for reading: with the turns left
     const pin = n0.in.slice().sort((a, b) => b.p - a.p)[0]; g.parentCase = pin && pin.from.c.cl ? pin.from.c.cl.line : null;
     g.stub = `${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.conds.length ? ' if ' + g.conds.join(', ') : ''} -> ${d.forced ? 'send ' : ''}`;
     g.ai = null; if (d.forced) g.ai = []; else if (d.moves && d.moves.length) { const pts = (n0.c.parts || []).slice().sort((a, b) => b.w - a.w).slice(0, 4); for (const q of pts.length ? pts : [{h: n0.c.box.map(b => b[0]), w: 1}]) gask.push([g, q]); } }
@@ -212,7 +213,7 @@ module.exports = async function tree(x, print, opt) {
       helpers: Object.values(PLAN.defs || {}).map(h => ({name: h.name, line: h.line, cases: (PLAN.cases || []).filter(c => c.then === h.line && c.helper).map(c => c.line)})),
       edges: edges.map(e => ({id: e.id, from: e.from.id, to: e.to ? e.to.id : null, end: e.end, decidedBy: e.to ? decided(e.to, e.from) : null, p: e.p, share: e.p / e.from.p, text: e.text, first: e.first, hits: e.hits, events: e.events, paths: e.paths.map(w => ({p: w.p, events: w.events, ...(w.text !== undefined ? {text: w.text} : {}), from: w.from, hp: w.hp})), after: e.after, deaths: e.deaths.map(({p, ...d}) => d), sends: e.sends})),
       goals: goals.map(g => ({id: g.id, p: g.p, error: g.p >= BAR, nodes: g.nodes.map(n => n.id), steps: g.t, me: {mon: g.d.me, name: nm(g.d.me), hp: g.box[g.d.me], status: g.n0.mons[g.d.me].status}, foe: {mon: g.d.foe, name: nm(g.d.foe), hp: g.box[g.d.foe], status: g.n0.mons[g.d.foe].status},
-        mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub})),
+        mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, tags: g.tags, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub})),
       traces: traces.map(t => ({cause: t.cause, p: t.p, mon: t.mon, summary: t.summary, events: t.key, concrete: t.concrete, steps: t.steps}))};
     print(JSON.stringify(J)); return; }
 
@@ -245,7 +246,7 @@ module.exports = async function tree(x, print, opt) {
       P(`         ${pcs(e.p / n.p)} ${dst.padEnd(26)} ${e.text}${evs}${also}${pk}${deaths}${aft}`); }
     if (n.lost > 0.01 * n.p && n.lost > 1e-5) P(`         !! ${pcs(n.lost / n.p)} of this node's fights reach no next state: the checker lost them (a checker bug; its odds here are not trustworthy)`); }
   const goalText = g => { const d = g.d;
-      P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.st ? '  [' + g.st + ']' : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
+      P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.tags.length || d.forced ? '  [' + [...(d.forced ? ['send'] : []), ...g.tags].join(', ') + ']' : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
       if (g.p > 0.2 * steer || opt.v) P('       party: ' + NAMES.slice(0, N1).map((z, i) => z + ' ' + rgCase(g.box[i], i)).join(', '));
       if (g.blocked) P(`       why: ${LIN.blockedText(PLAN, g.blocked)}`); else if (g.reason && !g.planned) P(`       why: ${g.reason}`);
       if (g.ai && g.ai.length) P('       AI there: ' + g.ai.map(a => `${a.move} ${pc(a.p)}`).join(', '));

@@ -585,6 +585,18 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     const got = [at(`${V} if Floatzel first turn -> steer\n${V} if Togedemaru first turn and Wyrdeer spa +1 and Floatzel atk -1 -> low\n\ndef low:\n  ${V} if Fake Out left -> steer\n  ${V} if Togedemaru Spiky Shield 3 left -> trust t\n\ntrust t:\n  plan: x\n  ends: Hawlucha fainted\n  risk: 1%\n`), at(`Floatzel fainted + Togedemaru vs any + any -> send Drapion\n`, {forced: true, need: [true, false], mes: [Object.assign({}, o[0], {hp: 0}), o[1]]})];
     ok('next: doubles conditions, a phase, a trust block and a lone send', got.join() === '12,7', got.join()); }
   fs.unlinkSync(box); }
+// an open spot's row says what the field is and for how many more turns (Caitlin, 2026-12-23, vanessa.line: Trick Room was in the tree's paste
+// text only, the quick report had no field effect at all): exact, sampled and tree, the count falling to 1 on the last turn
+{ const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-field-${process.pid}.txt`), L = require('./line');
+  fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 73\nJolly Nature\n- Draining Kiss\n- Moonblast\n\nTorterra\nAbility: Shell Armor\nLevel: 73\nJolly Nature\n- Earthquake\n- Synthesis\n');
+  const go = (field, n, ...a) => { const f = tmpLine('field', `trainer: Cool Trainer Cristin\nbox: ${box}\nparty: Primarina, Torterra\nlive: --start "Primarina=218, Torterra=231" --start-foe "Hippowdon=0, Tyranitar=0, Stoutland=0, Dracozolt=227" --foe-active "Dracozolt" ${field}\nturns: 6\n\n${n ? 'Primarina vs Dracozolt -> switch Torterra\n' : ''}${n > 1 ? 'Torterra vs Dracozolt -> Synthesis\n' : ''}`),
+    r = cp.spawnSync(process.execPath, [P, f, ...a], {encoding: 'utf8', maxBuffer: 1e8}); fs.unlinkSync(f); return r.stdout; }, tags = t => (/ERROR .* vs Dracozolt full  \[(.*?)\]   (?:turn|step)/.exec(t) || [0, 'none'])[1];
+  const all = '--tr 3 --weather rain=4 --start-pside "tailwind=2" --start-aside "reflect=5"', want = 'rain 3 turns left, trick room 2 turns left, our tailwind 1 turn left, foe reflect 4 turns left', got = [[], ['--sample'], ['--tree']].map(a => tags(go(all, 1, ...a)));
+  ok('field tags: the turns left, exact, sampled and tree', got.every(t => t === want), [...new Set(got)].join(' | '));
+  const J = JSON.parse(go('--tr 3 --weather sand', 1, '--tree', '--json').trim().split('\n').pop()), g = J.goals[0];
+  ok('field tags: weather that stays has no count; the paste text is case syntax', g.tags.join() === 'sand,trick room 2 turns left' && / if sand, trick room -> $/.test(g.stub) && !require('./tree_schema').validate(J).length, g.tags.join() + ' | ' + g.stub);
+  const T = L.fieldTags([{d: {me: 0, fx: ['sand', '0:confused', '1:no item'], fxt: {sand: 1}}, w: 3}, {d: {me: 0, fx: ['sand', 'trick room'], fxt: {sand: 3, 'trick room': 2}}, w: 1}], () => 'me');
+  ok('field tags: what only some of the fights have says how many', T.join() === 'sand 1-3 turns left,me confused (75% of these),trick room 2 turns left (25% of these)', T.join()); fs.unlinkSync(box); }
 // PP stalls (Caitlin, 2026-12-23, cristin.line): "foe <move> left" reads the foe's PP; Dracozolt's Bolt Beak has 10 PP and `used` of them gone
 { const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-stall-${process.pid}.txt`);
   fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 73\nJolly Nature\nIVs: 25 HP / 15 Atk / 1 Def / 6 SpA / 0 SpD / 24 Spe\n- Draining Kiss\n- Flip Turn\n- Encore\n- Moonblast\n\n'

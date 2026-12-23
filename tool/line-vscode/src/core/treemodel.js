@@ -278,8 +278,8 @@ const relabelNext = parts => parts.map(part => (part.kind === 'cut' ? { ...part,
 
 const normalizeText = text => String(text).toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** The tags of a text row and of a tree goal, told apart from the `send` word the text report adds to a send-in. */
-const tagKey = tags => tags.filter(tag => tag !== 'send').map(normalizeText).sort().join('|');
+/** The tags of a text row and of a tree goal, told apart from the `send` word the text report adds to a send-in; the turns an effect has left are not part of it. */
+const tagKey = tags => tags.filter(tag => tag !== 'send' && !/% of these\)$/.test(tag)).map(tag => normalizeText(tag).replace(/ \d+(-\d+)? turns? left$/, '')).sort().join('|');
 
 /**
  * A situation in the words both sides share: the tree writes a mon's status into it ("Torterra 19-38 (psn) vs Purugly full"), the report
@@ -449,4 +449,4 @@ const applyTreeExtras = (model, source, context) => {
 
 const relabelNextBranches = nodes => nodes.map(relabelCuts);
 
-module.exports = { applyTree, applyTreeExtras, usageFromUses, caseAi, goalToSteer, mapBlockedWithMove, blockedCaseWarnings, steerShareOf, NOT_FOLLOWED };
+module.exports = { applyTree, applyTreeExtras, usageFromUses, caseAi, goalToSteer, mapBlockedWithMove, blockedCaseWarnings, steerShareOf, spotTags, NOT_FOLLOWED };

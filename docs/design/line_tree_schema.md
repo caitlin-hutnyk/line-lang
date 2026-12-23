@@ -159,6 +159,7 @@ Nodes in the same situation (same matchup and conditions, any HP; for a blocked 
   "mons": [{"mon": 0, "name": "Masquerain", "hp": [1, 42], "status": ""}, "..."],
   "forced": false, "afterDeath": false,
   "conds": [],                       // what else holds there, in case syntax ("foe spe +4", "me par", "web", "our reflect")
+  "tags": [],                        // the same for reading: field effects with the turns left ("trick room 2 turns left"), and those only some fights there have ("sand 1-3 turns left (60% of these)")
   "reason": null,                    // null = no case matches; "steer by line 12" = a deliberate -> steer; else why the matching case cannot act ("Masquerain cannot use Gust here")
   "blocked": null,                   // a case matched but can't act: {"line": 17, "why": "Paras is already in", "fits": 19}, else null (no case, or a planned steer)
   "planned": null,                   // a planned steer: {"line": 12} (the -> steer case; reason is "steer by line 12"), else null

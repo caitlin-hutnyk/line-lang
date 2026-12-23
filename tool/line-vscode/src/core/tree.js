@@ -504,7 +504,8 @@ const describeGoal = (index, goal, position) => {
     situation: goalSituation(index, goal),
     meName: goal.me.name,
     foeName: goal.foe.name,
-    tags: goal.conds || [],
+    // with the turns left ("trick room 2 turns left"); a tree of an older checker has only the conditions
+    tags: goal.tags || goal.conds || [],
     afterDeath: Boolean(goal.afterDeath),
     forced: Boolean(goal.forced),
     // our mon has fainted (hp 0): the spot is a send-in

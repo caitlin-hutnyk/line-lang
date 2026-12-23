@@ -351,3 +351,15 @@ test('doubles report: a target and a move name with spaces survive the parse', (
     { mon: 'C', picks: [{ move: 'Protect', percent: 100 }] }
   ]);
 });
+
+test('field effects are blue labels with their turns left, and the row still finds its goal when only the count differs', () => {
+  const { parseReport } = require('../../src/core/report');
+  const row = "   70.0%  ERROR Copperajah 112-186 vs Reuniclus full  [me spa -1, trick room 2 turns left, sand (60% of these)]   turn 5";
+  const report = parseReport(`UNPLANNED STEERS (no case covers this):\n${row}\n\nunplanned death 0%   win 0%   planned steer 0%   unplanned steer 70.0%\n`);
+  assert.deepEqual(report.steer[0].tags, ['me spa -1', 'trick room 2 turns left', 'sand (60% of these)']);
+  const { foldTags } = require('../../src/core/chips');
+  assert.deepEqual(foldTags(report.steer[0].tags, { me: 'Copperajah', foe: 'Reuniclus' }), ['Copperajah spa -1', 'trick room 2 turns left', 'sand (60% of these)']);
+  const { spotTags } = require('../../src/core/treemodel');
+  assert.equal(spotTags(report.steer[0].tags, 'Copperajah', 'Reuniclus'), spotTags(['Copperajah spa -1', 'trick room 1-2 turns left'], 'Copperajah', 'Reuniclus'));
+  assert.notEqual(spotTags(['trick room 2 turns left'], 'a', 'b'), spotTags([], 'a', 'b'));
+});

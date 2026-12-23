@@ -129,7 +129,7 @@ module.exports = x => {
     for (const way of waysOf(g)) { print(`          way ${pct(way.share)}:`); for (const q of way.steps) { print(`            T${q.t}  ${side(q.mes, q.hp, q.st)} vs ${side(q.foes, q.hp, q.st)}  [line ${q.line}]${q.forced ? ' send-in:' : ''} ${act(q.text)}`); const said = typeof q.say === 'string' ? q.say : q.ev.join('; '); if (said) print('                ' + said); } } };
   // the steers of one fight, as the report prints them: rendered while that fight's names, HP and AI are loaded (a gauntlet's fights each
   // have their own); eager: the doubles AI odds now (a later fight replaces the battle state they read), else when the row is printed
-  const sts0 = g => { const sts = [...g.sts].filter(Boolean); return sts.length ? `  [${sts[0]}${sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''}]` : ''; }, turnOf = g => `   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`;
+  const sts0 = g => { const sts = [...g.sts].filter(Boolean), fd = require('./line').fieldTags(g.ps.map(s => ({d: s.p.d, w: s.p.w})), i => x.NAMES[i]); return sts.length || fd.length ? `  [${[...sts.slice(0, 1), ...fd].join(', ')}${sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''}]` : ''; }, turnOf = g => `   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`;
   const waysLines = g => { const L = []; printWays(l => L.push(l), g); return L; };
   // the ways of the causes the report lists, printed as an open spot's are; while this fight's names and HP are loaded
   const causeWays = (T, o) => { if (o.ways) for (const v of Object.values(T.causes).filter(v => !v.sack).sort((a, b) => b.p - a.p).slice(0, o.v ? 99 : 6)) v.ways = waysLines(v); };
