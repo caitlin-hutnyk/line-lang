@@ -103,7 +103,7 @@ function caseAct(c, d, box) { if (DBL) return caseAct2(c, d, box);   // {act} or
 let TURN = 0; const sitOf = d => JSON.stringify([d.me, d.foe, d.forced, (d.web ? 1 : 0) + (d.fweb ? 2 : 0), d.rocks + '' + (d.spikes || 0) + (d.tspikes || 0), d.status, d.boosts, d.fx, PLAN.ready ? d.rdy : undefined].slice(0, PLAN.ready ? 9 : 8));
 // a --try option's case (once) claims the open spot's own HP boxes and nothing the plan already covers there: it claimed every HP at that step, so
 // line 11's 58% of fights counted into the rows of a 30% spot (KO 296.5%; Caitlin's danielle.line, 2026-12-15)
-const spotKey = (d, scope, evt) => JSON.stringify([d, scope || [], evt || []]);
+const spotKey = (d, scope, evt) => JSON.stringify([d && Object.assign({}, d, {fxt: undefined, fpp: PLAN.foePP ? d.fpp : null}), scope || [], evt || []]);   // the turns a field effect has left, and foe PP nobody asks for, make no other spot
 const boxesOf = (c, d, scope, evt) => { if (!c.once) return [caseBox(c, d, evt)]; if (c.sit !== sitOf(d)) return []; const k = spotKey(d, scope, evt); return c.spots.filter(q => q.k === k).map(q => q.box); };
 function pieces(d, box, scope, evt, prev) {   // [{box, c, act|err, via}] covering box; c null = steer; prev = the case of the step before (an automatic turn goes on with it); scope = then-parents / helpers in reach on this branch, evt = the last step's events (line.js)
   const au = autoAct(d); if (au) return [{box, c: prev || AUTOC, act: au, auto: true, via: []}];
@@ -413,7 +413,8 @@ const keyMode = b => (PLAN && PLAN.__km) || (() => { const all = [...b.p1.pokemo
 const SKC = new WeakMap();   // a facade mon (engine) -> its part of skey at a version of its fields, for a plan and mode
 // which PP the state key keeps apart is part of a stored step: its outs are grouped by that key, so a step stored for a plan without a PP
 // condition is no answer once the plan has one (the warm editor checker, cristin.line, 2026-12-23)
-const ppSig = () => (PLAN && PLAN.foePP ? 'foe' : '') + '/' + [...ppKeep()].sort().join();
+// (nothing for a plan without one: the key also seeds the thinning of HP points, so its numbers stay what they were)
+const ppSig = () => (PLAN && (PLAN.foePP || ppKeep().size) ? ['pp:' + (PLAN.foePP ? 'foe' : '') + '/' + [...ppKeep()].sort().join()] : []);
 function skey(b) {
   const km = keyMode(b), ppOf = (m, foe) => ((foe && PLAN && PLAN.foePP ? m.pp >= HORIZON : km.ppNear ? m.pp > 2 : m.pp >= HORIZON / 2 - 2) && (foe || !ppKeep().has(m.id)) ? 'ok' : m.pp);
   const mon = p => { if (p.__ver === undefined) return mon0(p); const e = SKC.get(p); if (e !== undefined && e.v === p.__ver && e.P === PLAN && e.M === MODE) return e.s; const s = mon0(p); SKC.set(p, {v: p.__ver, P: PLAN, M: MODE, s}); return s; };
@@ -1073,7 +1074,7 @@ const steps = []; const LEVELS = [], LEVEL0 = []; while (cases.length && turn < 
     c.act = akey; c.outs = []; const onFail = f => { f.cs = c; f.node = turn; fails.push(f); if (FIRST_FAIL && MODE === 'any' && !fails.some(x => x.confirmed)) { const cf = confirm(f); if (cf) f.confirmed = cf; } };
     const floor = MODE === 'model' && EPS > 0 ? EPS / Math.pow(10, Math.ceil(Math.log10(c.p) - 1e-9)) * (c.cl && c.cl.once ? 10 : 1) : 0; c.cutBy = {};
     c.go = () => {
-    const ck = c.ck = sha(c.inner || 0, floor, snapId(c.snap), JSON.stringify(c.box), akey, MODE, AIKEY, ppSig(), HORIZON, USE_BOUNDS, ...(c.inner && c.hint ? [JSON.stringify(c.hint)] : [])), hit = USE_CACHE && storeGet(ck);
+    const ck = c.ck = sha(c.inner || 0, floor, snapId(c.snap), JSON.stringify(c.box), akey, MODE, AIKEY, ...ppSig(), HORIZON, USE_BOUNDS, ...(c.inner && c.hint ? [JSON.stringify(c.hint)] : [])), hit = USE_CACHE && storeGet(ck);
     if (hit) { HITS++; c.cutBy = hit.cutBy; c.cutOuts = c.inner ? OR.entryCuts(hit) : null; c.outs = c.sortedOuts = OR.entryOuts(hit); let conf = fails.some(x => x.confirmed); for (const f of hit.fails) { if (conf) break; const g = Object.assign({}, f); onFail(g); if (g.confirmed) conf = true; } c.explored = null; return; }   /* (one scan of the request's fails, not one per stored fail: only the pushed copy can become confirmed) */
     let res0 = null; c.explored = new Promise(ok => { res0 = ok; });   // resolved when the case's last path is in (pipelining)
     MISSES++; let left = 1; const fl = [], pure = [], pureCuts = [], cuts = []; c.cutOuts = c.inner ? [] : null;

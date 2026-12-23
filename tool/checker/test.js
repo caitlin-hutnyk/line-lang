@@ -608,7 +608,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   ok('foe PP: no foe <move> left / <foe> <move> 0 left / a count, exact and sampled', turns(a) === '7' && turns(b) === '7' && turns(c) === '3' && /planned steer (100\.0|99\.\d+)%/.test(a) && /planned steer (100\.0|99\.\d+)%/.test(d), [a, b, c].map(turns).join() + ' ' + (/planned steer \S+/.exec(d) || [d.slice(0, 200)])[0]);
   const e1 = go('stalle', 7, 'no Bolt Beak left'), e2 = go('stallf', 7, 'foe Crunch left');
   ok('foe PP: the plan errors say what to write', /Primarina does not know Bolt Beak \(for the foe's PP write "no foe Bolt Beak left"\)/.test(e1) && /Dracozolt does not know Crunch \(it knows Draco Meteor, Dragon Rush, Bolt Beak, Earthquake\)/.test(e2), (/PLAN ERROR.*/.exec(e1) || [''])[0] + ' | ' + (/PLAN ERROR.*/.exec(e2) || [''])[0]);
-  const J = JSON.parse(go('stallg', 8, 'no foe Bolt Beak left', '--tree', '--json').trim().split('\n').pop()), g = (J.nodes || []).filter(n => n.goal), bad2 = require('./tree_schema').validate(J);
+  const J = JSON.parse(go('stallg', 8, 'no foe Bolt Beak left', '--tree', '--json').split('\n').find(l => l.startsWith('{'))), g = (J.nodes || []).filter(n => n.goal), bad2 = require('./tree_schema').validate(J);
   ok('tree: a node says which moves are out of PP (dry)', g.length > 0 && g.every(n => n.foe.dry.includes('Bolt Beak')) && J.nodes[0].foe.dry.length === 0 && !bad2.length, JSON.stringify(g.map(n => n.foe.dry)).slice(0, 80) + ' ' + bad2.slice(0, 2).join('; '));
   // a PP condition written into an open file: the warm checker must not answer from steps it stored for the plan without one (Caitlin, 2026-12-23:
   // "no foe Bolt Beak left" matched on the first turn), exact and sampled
