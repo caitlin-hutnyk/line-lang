@@ -32,6 +32,14 @@ mag({}, 'Primarina', 0, 1e-5); mag({start: {Torterra: 257}}, 'Primarina', 0.196,
   fs.writeFileSync(f, 'trainer: Team Aqua Grunt Weather Inst #1\nbox: ' + box + '\nparty: Roserade, Drapion@Black Glasses, Hawlucha\n\nRoserade vs Barbaracle -> Magical Leaf\nRoserade vs Starmie -> switch Drapion\nDrapion vs Starmie -> Knock Off\nDrapion vs Scolipede -> switch Hawlucha\nHawlucha vs Scolipede -> Acrobatics\n');
   const go = (...a) => cp.spawnSync(process.execPath, [P, f, '--horizon', '5', '--jobs', '1', ...a], {encoding: 'utf8', maxBuffer: 1e8}).stdout || '', runs = t => +(/(\d+) runs?,/.exec(t) || [])[1], body = t => t.replace(/^.*\d+ runs?,.*$/gm, '');
   const a = go(), b = go('--no-defer'); fs.unlinkSync(f); fs.unlinkSync(box); ok('multi-hit with a flinch item: same odds as hit by hit', runs(a) > 0 && 2 * runs(a) < runs(b) && body(a) === body(b), `${runs(a)} runs, hit by hit ${runs(b)}`); }
+// a Flare Blitz burn that Rawst cures between the two hits of a Dual Wingbeat: the first hit is halved, the second is not, and each draws its own
+// crit (the shared crit count threw "two hits with different damage" on lilycove-rival.line, 2026-12-23). The odds are compared; the survivor's top HP may read 1 lower hit by hit (a range label, same damages)
+{ const fs = require('fs'), os = require('os'), f = path.join(os.tmpdir(), 'rawst-multihit-' + process.pid + '.line'), box = f + '.txt';
+  fs.writeFileSync(box, 'Torterra\nAbility: Overgrow\nLevel: 88\nRelaxed Nature\nIVs: 0 Spe\n- Dual Wingbeat\n- Synthesis\n- Growl\n- Withdraw\n');
+  fs.writeFileSync(f, 'trainer: Collector Hector\nbox: ' + box + '\nparty: Torterra@Rawst Berry\n\nTorterra vs Heatmor full -> Dual Wingbeat\n');
+  const go = (env, ...a) => { const r = cp.spawnSync(process.execPath, [P, f, '--horizon', '2', '--jobs', '1', ...a], {encoding: 'utf8', maxBuffer: 1e8, env: {...process.env, ...env}}); return (r.stdout || '') + (r.stderr || ''); }, body = t => t.replace(/^(.*\d+ runs?,.*|\(waiting.*)$/gm, '').replace(/(Heatmor 1)-\d+/g, '$1').trim();
+  const a = go({}), j = go({RNB_ENGINE: '0'}), b = go({}, '--no-defer'); fs.unlinkSync(f); fs.unlinkSync(box);
+  ok('multi-hit with a burn cured between the hits: same odds as hit by hit', /\d+ runs?,/.test(a) && !/ERROR Error/.test(a + j) && body(a) === body(b) && body(j) === body(b), (/^ERROR.*$/m.exec(a + j) || [''])[0]); }
 // planned deaths do not count as risk
 { const m = prove('edward', '--full', ...set({start: {Obstagoon: '124:brn', Donphan: 110}, sacks: ['Donphan']})); ok('sack not counted', m.anyDeath === 0 && m.deaths.Donphan > 0.01, `${m.verdict} ${m.anyDeath}`); }
 for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon', {start: {Pikachu: 5}}], ['bad rule', {rules: [{when: 'foe==', do: 'move Surf'}]}], ['unknown move', {rules: [{when: 'true', do: 'move Surf'}]}]]) ok('plan error: ' + w, prove('magma_g5', ...set(o)).verdict === 'PLAN ERROR', '');

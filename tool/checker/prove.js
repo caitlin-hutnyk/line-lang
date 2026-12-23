@@ -295,11 +295,14 @@ let CRITD = null, DEFER_OK = null;
 function critTail(k, num, den) { const t = [], C = [1]; for (let j = 1; j <= k; j++) C[j] = C[j - 1] * (k - j + 1) / j; let s = 0; for (let j = k; j >= 0; j--) { s += C[j] * num ** j * (den - num) ** (k - j); t[j] = s; } return t; }   // t[j] / den^k = P(at least j of k crit)
 function critDie(c, num, den) {   // -> true / false, or null: an ordinary die
   const {b, pk, tg, mv} = c; if (mv.hit === 1) { const mh = mv.multihit, k = typeof mh === 'number' ? mh : mh[0] === 2 && mh[1] === 5 && !pk.hasItem('loadeddice') ? MHK : 0;
-    mv.__dfc = k > 1 && k <= 5 && !mv.lastHit && !FULLHP.has(tg.ability) && !pk.volatiles.gem && DEFER_OK(b, pk, tg, mv) ? {tg, on: true, t: critTail(k, num, den)} : null; }
+    mv.__dfc = k > 1 && k <= 5 && !mv.lastHit && !FULLHP.has(tg.ability) && !pk.volatiles.gem && !curesMid(pk) && !curesMid(tg) && DEFER_OK(b, pk, tg, mv) ? {tg, on: true, t: critTail(k, num, den)} : null; }
   const st = mv.__dfc; if (!st || st.tg !== tg) return null; if (!st.on) return false;
   const p = st.t[mv.hit] / st.t[mv.hit - 1]; return st.on = choose(2, [p, 1 - p], 'chance', v => (v ? '' : mv.name + ' crit')) === 0; }
 const FULLHP = new Set(['multiscale', 'shadowshield', 'terashell']);   // the first hit's damage differs from the others'
 // (and a gem: R&B boosts only the first hit, rnbmod ROM-DIFF C13; it is already used up at the first getDamage, so its 'gem' volatile is the test)
+// (and a status its holder's berry has not cured yet: a Flare Blitz burn waits for the next move's hits (rnbmod __rnbHoldBerry), so Rawst Salamence's
+// first Dual Wingbeat hit is halved and the second is not. Each hit then draws its own crit; the rolls are still one die, from each hit's own table)
+const CUREB = new Set(['lumberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry']), curesMid = p => !!p.status && CUREB.has(p.item);
 PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } const cd = CRITD; CRITD = null; if (cd && num > 0 && num < den) { const r = critDie(cd, num, den); if (r !== null) return r; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
   return choose(2, [p, 1 - p], 'chance', v => `${chanceLabel(m, num, den, v)}`) === 0; };
 line.trustDice = {chance: (p, label) => choose(2, [p, 1 - p], 'chance', v => (v ? '' : label)) === 0, die: (n, label) => choose(n, null, 'die', label)};   // trust.js (a trust block's risk and HP point)
