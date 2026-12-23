@@ -1,0 +1,19 @@
+trainer: Ninja Boy Keigo
+party: Floatzel, Salazzle@Sitrus Berry, Muk-Alola,
+    Ursaluna@Sitrus Berry, Beedrill@Beedrillite, Houndoom@Charcoal
+start: Floatzel 178
+
+Floatzel vs Lickilicky if first turn -> Fake Out
+Floatzel vs Lickilicky -> Flip Turn to Salazzle
+Salazzle vs Lickilicky if foe not encore -> Encore
+Salazzle vs Lickilicky -> Flamethrower
+
+Salazzle vs Zoroark -> switch Muk-Alola
+Muk-Alola vs Zoroark -> switch Ursaluna
+Ursaluna vs Zoroark -> switch Beedrill
+Beedrill vs Zoroark -> U-turn mega to Houndoom
+
+Houndoom vs Cursola -> Foul Play
+Houndoom vs Glalie if Flamethrower 14+ left -> Flamethrower
+Houndoom vs Glalie if Flamethrower 13 left -> switch Salazzle
+Salazzle vs Glalie -> Flamethrower

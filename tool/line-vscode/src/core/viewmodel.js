@@ -4,6 +4,7 @@ const { locateCases, trainersFromLines, remapLine, normalizeLine, logicalLines }
 const { shadowedLines, shadowedMessage, saveSpendMessage, isSampledNote } = require('./report');
 const { locateProblems } = require('./problems');
 const { foldTags } = require('./chips');
+const { waysToRoutes, isSinglesWays } = require('./ways');
 const { applyTree, applyTreeExtras, mapBlockedWithMove, blockedCaseWarnings, steerShareOf } = require('./treemodel');
 const { benchOf } = require('./tree');
 const { STEER_BY_LINE } = require('./blocked');
@@ -79,35 +80,7 @@ const plannedOf = (row, totals) => {
  * The text report has no lines for a blocked spot, only its "!! <why>": a case matches here but cannot act (or, "steer by line N",
  * the plan leaves it open on purpose). `lineOfSnapshot` maps a line of the checked text to the document now (-1: gone).
  */
-/**
- * The ways of a double battle's open spot (report.js: `way N%:` blocks) as the routes the panel draws for "How you get here": one turn per
- * decision, both of our mons and both foes with their HP, the plan line that acted (a link to the document line now), and what happened.
- */
-const waysToRoutes = (ways, lineOfSnapshot) =>
-  (ways || [])
-    .filter(way => way.turns.length)
-    .map(way => ({
-      shareText: way.share.text,
-      summary: way.turns.map(turn => `${turn.turn}:${turn.caseLine}`).join(' '),
-      lines: [],
-      turns: way.turns.map(turn => {
-        const current = lineOfSnapshot(turn.caseLine);
-        return {
-          turn: turn.turn,
-          us: { mons: turn.us, name: turn.us.map(mon => mon.name).join(' + '), hp: '', extras: '' },
-          them: { mons: turn.them, name: turn.them.map(mon => mon.name).join(' + '), hp: '', extras: '' },
-          caseLine: turn.caseLine,
-          line: current >= 0 ? current : null,
-          forced: turn.sendIn,
-          helper: null,
-          via: null,
-          chanceText: '',
-          events: turn.events.map(event => ({ parts: [{ text: event, tone: / fainted$/.test(event) ? 'faint' : '' }] }))
-        };
-      })
-    }));
-
-const steerModel = (item, lineOfSnapshot = line => line - 1, lines = []) => {
+const steerModel = (item, lineOfSnapshot = line => line - 1, lines = [], trainer = '') => {
   // a planned steer: the row says "planned, line N" (a newer checker) or its reason is "steer by line N"
   const steerMatch = STEER_BY_LINE.exec(item.error || '');
   let plannedAt = null;
@@ -137,9 +110,10 @@ const steerModel = (item, lineOfSnapshot = line => line - 1, lines = []) => {
     planned: plannedAt === null ? null : { line: steerLine >= 0 ? steerLine : null, snapshotLine: plannedAt },
     deliberate: plannedAt !== null,
     steerLine: steerLine >= 0 ? steerLine : null,
-    // the text report lists the whole party; only the hurt bench mons are worth a line. Singles get routes from the branch tree; a double
-    // battle's report brings its own (prove --ways: the likeliest ways in from the sampled fights)
-    routes: waysToRoutes(item.ways, lineOfSnapshot),
+    // the text report lists the whole party; only the hurt bench mons are worth a line. A sampled report
+    // brings the likeliest ways in from its own fights (prove --ways); in singles the branch tree's routes replace them where it follows enough of the spot
+    routes: waysToRoutes(item.ways, lineOfSnapshot, trainer),
+    routesSampled: isSinglesWays(item.ways),
     bench: benchOf(item.party, item.sides ? item.sides.mon : ''),
     // a planned steer's row says which case to paste to cover the spot ("Togedemaru 5-57 vs Lunatone 2-87 -> ": the action is up to the player)
     paste: item.paste || '',
@@ -323,7 +297,9 @@ const applyText = (model, good, { lines, cursorLine }) => {
   );
   model.cases = report.cases.map((row, index) => caseModel(row, index, locations[index], cursorLine, shadowOf(shadows, row.line, snapshotLines, lines), { lineOfSnapshot, totals }));
   model.cursorCase = model.cases.findIndex(entry => entry.current);
-  model.steer = report.steer.map(item => steerModel(item, lineOfSnapshot, lines));
+  // (a gauntlet's rows do not say which trainer's fight they are of: its send-ins are "The trainer sends ...")
+  const trainer = model.trainer.includes(' > ') ? '' : model.trainer;
+  model.steer = report.steer.map(item => steerModel(item, lineOfSnapshot, lines, trainer));
   model.steerMore = report.steerMore;
   model.blockedCases = blockedCaseWarnings(model.cases, model.steer, lines);
   model.plannedSteers = plannedSteers(totals, model.steer, {
@@ -362,7 +338,7 @@ const applyText = (model, good, { lines, cursorLine }) => {
   model.causes = report.causes.map(entry => {
     const caseIndex = entry.line === null ? -1 : report.cases.findIndex(row => row.line === entry.line);
     const line = caseIndex >= 0 ? locations[caseIndex] : -1;
-    return { share: entry.share.text, text: entry.text, line: line >= 0 ? line : null };
+    return { share: entry.share.text, text: entry.text, line: line >= 0 ? line : null, routes: waysToRoutes(entry.ways, lineOfSnapshot, trainer) };
   });
 };
 

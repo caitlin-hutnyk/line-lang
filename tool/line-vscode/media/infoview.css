@@ -373,7 +373,7 @@ details.section > .body {
 }
 
 .death-list li,
-.cause-list li {
+.cause-list > li {
   display: grid;
   grid-template-columns: 110px 1fr 64px;
   gap: 8px;
@@ -381,7 +381,7 @@ details.section > .body {
   padding: 2px 0;
 }
 
-.cause-list li {
+.cause-list > li {
   grid-template-columns: 64px 1fr;
   align-items: baseline;
 }

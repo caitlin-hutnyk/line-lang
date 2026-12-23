@@ -313,7 +313,7 @@ test('real plan: a spot the tree cannot reach says so (every way here is rarer t
   const model = modelOf(stateOf({ planText: a4Plan, reportText: read('a4_roxanne_prove.txt'), tree, treeStatus: 'done' }), a4Plan);
   const lunatone = model.steer.find(item => item.situation.includes('Lunatone'));
   assert.deepEqual(lunatone.routes, []);
-  assert.equal(lunatone.routeNote, 'the branch tree does not reach this spot: every way here is rarer than 0.1% of fights');
+  assert.equal(lunatone.routeNote, `the branch tree does not reach this spot: each single way here is rarer than 0.1% of fights, but together they are ${lunatone.share}`);
   assert.ok(model.steer.filter(item => !item.situation.includes('Lunatone')).every(item => item.routes.length > 0));
 });
 

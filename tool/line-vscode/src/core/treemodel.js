@@ -338,6 +338,15 @@ const sameSpot = (item, goal, tree) => {
   return overlaps(hpRangeOf(us.hp, maxOf(goal.me)), goal.me.hp || null) && overlaps(hpRangeOf(them.hp, maxOf(goal.foe)), goal.foe.hp || null);
 };
 
+/** The tree's routes stand for a spot when it follows at least this part of its fights (they have the AI's odds and the roll ranges; a sampled fight has not). */
+const LITTLE = 0.1;
+
+/**
+ * Is what the tree follows of a spot too little to stand for it, when the sampled report brought routes of its own? (A mon with Moody: 42 stat
+ * changes a turn, each of them soon below the tree's bar, 7% of the fights together.)
+ */
+const treeSeesLittle = (item, seen) => Boolean(item.routesSampled && item.routes.length) && seen < LITTLE * item.shareValue;
+
 const percentOfFights = value => tree.formatPercent(value);
 
 /**
@@ -370,8 +379,8 @@ const applyTreeExtras = (model, source, context) => {
   }
   // a tree of an older text may simply not have a spot the plan reaches now (a case added since): that is not "too rare to follow"
   const unreached = source.sameText
-    ? 'the branch tree does not reach this spot: every way here is rarer than 0.1% of fights'
-    : 'the branch tree is of the plan before your last edit, which did not reach this spot: its routes come with the new tree';
+    ? item => `the branch tree does not reach this spot: each single way here is rarer than 0.1% of fights, but together they are ${item.share}`
+    : () => 'the branch tree is of the plan before your last edit, which did not reach this spot: its routes come with the new tree';
   for (const item of model.steer) {
     // the very goal: the report names it (the exact report prints the tree's goal ids) or says the situation in the same words
     let exact = null;
@@ -387,9 +396,10 @@ const applyTreeExtras = (model, source, context) => {
         || candidates.find(entry => statuses(spotTags(entry.tags, entry.meName, entry.foeName)) === statuses(wanted))
         || null;
     }
-    if (exact) {
+    if (exact && !treeSeesLittle(item, exact.p)) {
       const goal = goalToSteer(exact, lineOf, route.describeGoalRoutes(index, exact.goal, lineOf), context.lines);
       item.routes = goal.routes;
+      item.routesSampled = false;
       item.ai = goal.ai;
       item.aiByHp = goal.aiByHp;
       item.stub = goal.stub;
@@ -400,14 +410,17 @@ const applyTreeExtras = (model, source, context) => {
     const like = described.filter(entry => sameSpot(item, entry.goal, treeJson));
     if (like.length) {
       const seen = like.reduce((sum, entry) => sum + entry.p, 0);
-      item.routes = route.describeGoalsRoutes(index, like.map(entry => entry.goal), lineOf);
-      // the tree keeps apart what the sampled report merges, and follows only the fights above its bar: how much of this spot it sees
-      item.routeCoverage = { seen: percentOfFights(seen), counts: item.share };
+      if (!treeSeesLittle(item, seen)) {
+        item.routes = route.describeGoalsRoutes(index, like.map(entry => entry.goal), lineOf);
+        item.routesSampled = false;
+        // the tree keeps apart what the sampled report merges, and follows only the fights above its bar: how much of this spot it sees
+        item.routeCoverage = { seen: percentOfFights(seen), counts: item.share };
+      }
       const picks = picksOf(like);
       item.ai = picks.ai;
       item.aiByHp = picks.aiByHp;
     } else {
-      item.routeNote = unreached;
+      if (!item.routes.length) item.routeNote = unreached(item);
     }
   }
 

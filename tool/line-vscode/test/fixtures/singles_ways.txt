@@ -1,0 +1,456 @@
+  6  Floatzel vs Lickilicky if first turn -> Fake Out                100.0%
+  7  Floatzel vs Lickilicky -> Flip Turn to Salazzle                 100.0%
+  8  Salazzle vs Lickilicky if foe not encore -> Encore              100.0%   AI: powerwhip 100%
+  9  Salazzle vs Lickilicky -> Flamethrower                            x2.0   AI: powerwhip 50%
+ 11  Salazzle vs Zoroark -> switch Muk-Alola                         >99.9%   AI: nightdaze 100%
+ 12  Muk-Alola vs Zoroark -> switch Ursaluna                         100.0%   AI: flamethrower 94%, aurasphere 6%
+ 13  Ursaluna vs Zoroark -> switch Beedrill                          100.0%   AI: aurasphere 95%, nastyplot 5%
+ 14  Beedrill vs Zoroark -> U-turn mega to Houndoom                   99.9%
+ 16  Houndoom vs Cursola -> Foul Play                                100.0%
+ 17  Houndoom vs Glalie if Flamethrower 14+ left -> Flamethrower       x1.8  death 1%   AI: protect 65%, freezedry 8%
+ 18  Houndoom vs Glalie if Flamethrower 13 left -> switch Salazzle    28.9%  death 0.063%   AI: freezedry 67%, protect 25%, icywind 8%
+ 19  Salazzle vs Glalie -> Flamethrower                               88.0%  death 9.2%  can't act 0.027%: Salazzle cannot use Flamethrower here   AI: freezedry 73%, protect 10%, icywind 5%
+  -  unplanned steer (no case acts)                                   10.3%
+
+UNPLANNED STEERS (no case covers this, or the case that matches can't act; ERROR = 0.1% of fights or more: each needs a case):
+    9.2%  ERROR Salazzle fainted vs Glalie 2-213  (after a death)  [send, Glalie def +2, Glalie spa +1, Glalie spd -2, Glalie accuracy +2 or 194 other versions]   turn 16-30
+          party: Floatzel 178, Salazzle fainted, Muk-Alola 151-190, Ursaluna 141-200, Beedrill 170-193, Houndoom 147-206
+          way 29.2%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 30; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 222  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 61
+            T3  Floatzel 178 vs Lickilicky 161  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 25
+            T4  Salazzle 167 vs Lickilicky 161  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 23
+            T5  Salazzle 144 vs Lickilicky 161  [line 9] Flamethrower
+                Salazzle Flamethrower 91; Lickilicky Power Whip 24
+            T6  Salazzle 120 vs Lickilicky 70  [line 9] Flamethrower
+                Salazzle Flamethrower 70; Lickilicky faints; Glalie comes in
+            T7  Salazzle 120 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 66 (Muk-Alola accuracy -1) [Glalie Dark Gem]
+            T8  Muk-Alola 181 (accuracy -1) vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 79
+            T9  Ursaluna 193 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 15
+            T10  Beedrill 178 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 178 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spa +2; Glalie spd -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa +2, spd -1)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie atk -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (atk -1, spa +2, spd +1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 75; Salazzle Sitrus Berry +48; Glalie accuracy +2; Glalie atk -1
+            T16  Salazzle 93 vs Glalie full (atk -2, spa +2, spd +1, accuracy +2)  [line 19] Flamethrower
+                Salazzle Flamethrower 134; Glalie Freeze-Dry 79; Salazzle frozen; Glalie spd +2; Glalie evasion -1; Glalie Leftovers +13
+            T17  Salazzle 14 (frz) vs Glalie 92 (atk -2, spa +2, spd +3, accuracy +2, evasion -1)  [line 19] Flamethrower
+                Salazzle is frozen; Glalie Icy Wind 14; Salazzle faints; Glalie spe +2; Glalie def -1; Glalie Leftovers +13
+          way 15.2%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 28; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 224  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 60
+            T3  Floatzel 178 vs Lickilicky 164  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 21
+            T4  Salazzle 171 vs Lickilicky 164  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 21
+            T5  Salazzle 150 vs Lickilicky 164  [line 9] Flamethrower
+                Salazzle Flamethrower 93; Lickilicky Power Whip 24
+            T6  Salazzle 126 vs Lickilicky 71  [line 9] Flamethrower
+                Salazzle Flamethrower 71; Lickilicky faints; Glalie comes in
+            T7  Salazzle 126 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 57 [Glalie Dark Gem]
+            T8  Muk-Alola 190 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 79; Ursaluna burned; Ursaluna -17 (brn)
+            T9  Ursaluna 176 (brn) vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Nasty Plot (spa +2)
+            T10  Beedrill full vs Zoroark full (spa +2)  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill full vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie spa -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa -1, spd +2)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie def +2; Glalie spe -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (def +2, spa -1, spd +2, spe -1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 24; Glalie spe +2; Glalie accuracy -1
+            T16  Salazzle 102 vs Glalie full (def +2, spa -1, spd +2, spe +1, accuracy -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle Sitrus Berry +48; Salazzle Flamethrower 90; Glalie def +2; Glalie atk -1; Glalie Leftovers +13
+            T17  Salazzle 126 vs Glalie 136 (atk -1, def +4, spa -1, spd +2, spe +1, accuracy -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 27; Salazzle Flamethrower 92; Glalie accuracy +2; Glalie evasion -1; Glalie Leftovers +13
+            T18  Salazzle 99 vs Glalie 57 (atk -1, def +4, spa -1, spd +2, spe +1, accuracy +1, evasion -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle frozen; Salazzle is frozen; Glalie atk +2; Glalie evasion -1; Glalie Leftovers +13
+            T19  Salazzle 75 (frz) vs Glalie 70 (atk +1, def +4, spa -1, spd +2, spe +1, accuracy +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 25; Salazzle is frozen; Glalie spd +2; Glalie atk -1; Glalie Leftovers +13
+            T20  Salazzle 50 (frz) vs Glalie 83 (def +4, spa -1, spd +4, spe +1, accuracy +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 26; Salazzle is frozen; Glalie atk +2; Glalie accuracy -1; Glalie Leftovers +13
+            T21  Salazzle 24 (frz) vs Glalie 96 (atk +2, def +4, spa -1, spd +4, spe +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle faints; Glalie spd +2; Glalie accuracy -1; Glalie Leftovers +13
+      1%  ERROR Houndoom fainted vs Glalie full  (after a death)  [send, Glalie def +4, Glalie spd -1, Glalie spe +2, Glalie accuracy -2 or 14 other versions]   turn 16
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 30; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 222  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 66
+            T3  Floatzel 178 vs Lickilicky 156  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 24
+            T4  Salazzle 168 vs Lickilicky 156  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 24
+            T5  Salazzle 144 vs Lickilicky 156  [line 9] Flamethrower
+                Salazzle Flamethrower 93; Lickilicky Power Whip 22
+            T6  Salazzle 122 vs Lickilicky 63  [line 9] Flamethrower
+                Salazzle Flamethrower 63; Lickilicky faints; Glalie comes in
+            T7  Salazzle 122 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 57 [Glalie Dark Gem]
+            T8  Muk-Alola 190 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 109 crit
+            T9  Ursaluna 163 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 16
+            T10  Beedrill 177 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 177 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185 crit; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spe +2; Glalie accuracy -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spe +2, accuracy -1)  [line 17] Flamethrower
+                Glalie Freeze-Dry 34; Houndoom frozen; Houndoom is frozen; Glalie def +2; Glalie accuracy -1; Houndoom perish count 1
+            T15  Houndoom 172 (frz) vs Glalie full (def +2, spe +2, accuracy -2)  [line 17] Flamethrower
+                Glalie Freeze-Dry 39; Houndoom is frozen; Glalie spa +2; Glalie evasion -1; Houndoom perish count 0; Houndoom faints
+  0.027%  Salazzle 3-37 vs Glalie 36-170  [Glalie atk +4, Glalie def -1, Glalie spa -3, Glalie spd +6, Glalie spe -2, Glalie accuracy +5, Glalie evasion +5 or 9 other versions]   turn 29
+          line 19 matches but can't act: Salazzle cannot use Flamethrower here; no case after it fits this spot
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 29; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 223  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 63
+            T3  Floatzel 178 vs Lickilicky 160  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 24
+            T4  Salazzle 168 vs Lickilicky 160  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 22
+            T5  Salazzle 146 vs Lickilicky 160  [line 9] Flamethrower
+                Salazzle Flamethrower 90; Lickilicky burned; Lickilicky Power Whip 10; Lickilicky -15 (brn)
+            T6  Salazzle 136 vs Lickilicky 55 (brn)  [line 9] Flamethrower
+                Salazzle Flamethrower 55; Lickilicky faints; Glalie comes in
+            T7  Salazzle 136 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 66 (Muk-Alola accuracy -1) [Glalie Dark Gem]
+            T8  Muk-Alola 181 (accuracy -1) vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 76
+            T9  Ursaluna 196 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 15
+            T10  Beedrill 178 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 178 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie evasion +2; Glalie spe -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spe -1, evasion +2)  [line 17] Flamethrower
+                Glalie Protect fails; Houndoom Flamethrower misses; Glalie evasion +2; Glalie spa -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (spa -1, spe -1, evasion +4)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Protect fails; Glalie accuracy +2; Glalie def -1
+            T16  Salazzle 136 vs Glalie full (def -1, spa -1, spe -1, accuracy +2, evasion +4)  [line 19] Flamethrower
+                Salazzle Flamethrower 212; Glalie Freeze-Dry 27; Glalie evasion +2; Glalie spa -1; Glalie Leftovers +13
+            T17  Salazzle 109 vs Glalie 14 (def -1, spa -2, spe -1, accuracy +2, evasion +6)  [line 19] Flamethrower
+                Glalie Protect; Salazzle Flamethrower; Glalie protects itself; Glalie spd +2; Glalie spa -1; Glalie Leftovers +13
+            T18  Salazzle 109 vs Glalie 27 (def -1, spa -3, spd +2, spe -1, accuracy +2, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 14; Salazzle Sitrus Berry +48; Glalie atk +2; Glalie def -1; Glalie Leftovers +13
+            T19  Salazzle 143 vs Glalie 40 (atk +2, def -2, spa -3, spd +2, spe -1, accuracy +2, evasion +6)  [line 19] Flamethrower
+                Glalie Protect; Salazzle Flamethrower; Glalie protects itself; Glalie spd +2; Glalie accuracy -1; Glalie Leftovers +13
+            T20  Salazzle 143 vs Glalie 53 (atk +2, def -2, spa -3, spd +4, spe -1, accuracy +1, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 17; Glalie accuracy +2; Glalie spd -1; Glalie Leftovers +13
+            T21  Salazzle 126 vs Glalie 66 (atk +2, def -2, spa -3, spd +3, spe -1, accuracy +3, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 16; Salazzle frozen; Glalie def +2; Glalie atk -1; Glalie Leftovers +13
+            T22  Salazzle 110 (frz) vs Glalie 79 (atk +1, spa -3, spd +3, spe -1, accuracy +3, evasion +6)  [line 19] Flamethrower
+                Salazzle cured of frz; Salazzle Flamethrower misses; Glalie Freeze-Dry 16; Glalie accuracy +2; Glalie spd -1; Glalie Leftovers +13
+            T23  Salazzle 94 vs Glalie 92 (atk +1, spa -3, spd +2, spe -1, accuracy +5, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 16; Glalie accuracy +1; Glalie atk -1; Glalie Leftovers +13
+            T24  Salazzle 78 vs Glalie 105 (spa -3, spd +2, spe -1, accuracy +6, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 14; Glalie atk +2; Glalie spd -1; Glalie Leftovers +13
+            T25  Salazzle 64 vs Glalie 118 (atk +2, spa -3, spd +1, spe -1, accuracy +6, evasion +6)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 15; Glalie atk +2; Glalie evasion -1; Glalie Leftovers +13
+            T26  Salazzle 49 vs Glalie 131 (atk +4, spa -3, spd +1, spe -1, accuracy +6, evasion +5)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 15; Salazzle frozen; Glalie spd +2; Glalie def -1; Glalie Leftovers +13
+            T27  Salazzle 34 (frz) vs Glalie 144 (atk +4, def -1, spa -3, spd +3, spe -1, accuracy +6, evasion +5)  [line 19] Flamethrower
+                Salazzle cured of frz; Salazzle Flamethrower 78; Glalie Freeze-Dry 16; Glalie spd +2; Glalie accuracy -1; Glalie Leftovers +13
+            T28  Salazzle 18 vs Glalie 79 (atk +4, def -1, spa -3, spd +5, spe -1, accuracy +5, evasion +5)  [line 19] Flamethrower
+                Salazzle Flamethrower 54; Glalie Freeze-Dry 15; Glalie spd +1; Glalie spe -1; Glalie Leftovers +13
+
+unplanned death 10.2% (+-0.95%)   win 89.7%   planned steer 0%   unplanned steer 0.027%   unplanned after a death 10.2%
+  Salazzle       9.2%
+  Houndoom       1%
+     1.5%  Salazzle: Glalie Freeze-Dry, turn 17  [line 19]
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 30; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 222  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 63
+            T3  Floatzel 178 vs Lickilicky 159  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 21
+            T4  Salazzle 171 vs Lickilicky 159  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 23
+            T5  Salazzle 148 vs Lickilicky 159  [line 9] Flamethrower
+                Salazzle Flamethrower 90; Lickilicky Power Whip 21
+            T6  Salazzle 127 vs Lickilicky 69  [line 9] Flamethrower
+                Salazzle Flamethrower 69; Lickilicky faints; Glalie comes in
+            T7  Salazzle 127 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 67 [Glalie Dark Gem]
+            T8  Muk-Alola 180 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 80
+            T9  Ursaluna 192 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 16
+            T10  Beedrill 177 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 177 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie accuracy -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spd +2, accuracy -1)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie accuracy +2; Glalie atk -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (atk -1, spd +2, accuracy +1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Icy Wind 47 crit (Salazzle spe -1); Salazzle Sitrus Berry +48; Glalie spa +2; Glalie evasion -1
+            T16  Salazzle 128 (spe -1) vs Glalie full (atk -1, spa +2, spd +2, accuracy +1, evasion -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 78; Salazzle frozen; Salazzle is frozen; Glalie evasion +2; Glalie accuracy -1
+            T17  Salazzle 50 (frz, spe -1) vs Glalie full (atk -1, spa +2, spd +2, evasion +1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 50; Salazzle faints; Glalie atk +2; Glalie evasion -1
+     1.1%  Salazzle: Glalie Icy Wind, turn 17  [line 19]
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 30; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 222  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 61
+            T3  Floatzel 178 vs Lickilicky 161  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 25
+            T4  Salazzle 167 vs Lickilicky 161  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 23
+            T5  Salazzle 144 vs Lickilicky 161  [line 9] Flamethrower
+                Salazzle Flamethrower 91; Lickilicky Power Whip 24
+            T6  Salazzle 120 vs Lickilicky 70  [line 9] Flamethrower
+                Salazzle Flamethrower 70; Lickilicky faints; Glalie comes in
+            T7  Salazzle 120 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 66 (Muk-Alola accuracy -1) [Glalie Dark Gem]
+            T8  Muk-Alola 181 (accuracy -1) vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 79
+            T9  Ursaluna 193 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 15
+            T10  Beedrill 178 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 178 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spa +2; Glalie spd -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa +2, spd -1)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie atk -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (atk -1, spa +2, spd +1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 75; Salazzle Sitrus Berry +48; Glalie accuracy +2; Glalie atk -1
+            T16  Salazzle 93 vs Glalie full (atk -2, spa +2, spd +1, accuracy +2)  [line 19] Flamethrower
+                Salazzle Flamethrower 134; Glalie Freeze-Dry 79; Salazzle frozen; Glalie spd +2; Glalie evasion -1; Glalie Leftovers +13
+            T17  Salazzle 14 (frz) vs Glalie 92 (atk -2, spa +2, spd +3, accuracy +2, evasion -1)  [line 19] Flamethrower
+                Salazzle is frozen; Glalie Icy Wind 14; Salazzle faints; Glalie spe +2; Glalie def -1; Glalie Leftovers +13
+       1%  Salazzle: Glalie Freeze-Dry, turn 19  [line 19]
+          way 83.3%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 28; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 224  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 60
+            T3  Floatzel 178 vs Lickilicky 164  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 21
+            T4  Salazzle 171 vs Lickilicky 164  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 21
+            T5  Salazzle 150 vs Lickilicky 164  [line 9] Flamethrower
+                Salazzle Flamethrower 93; Lickilicky Power Whip 24
+            T6  Salazzle 126 vs Lickilicky 71  [line 9] Flamethrower
+                Salazzle Flamethrower 71; Lickilicky faints; Glalie comes in
+            T7  Salazzle 126 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 57 [Glalie Dark Gem]
+            T8  Muk-Alola 190 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 79; Ursaluna burned; Ursaluna -17 (brn)
+            T9  Ursaluna 176 (brn) vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Nasty Plot (spa +2)
+            T10  Beedrill full vs Zoroark full (spa +2)  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill full vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie spa -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa -1, spd +2)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie def +2; Glalie spe -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (def +2, spa -1, spd +2, spe -1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 25; Glalie spe +2; Glalie spd -1
+            T16  Salazzle 101 vs Glalie full (def +2, spa -1, spd +1, spe +1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle Sitrus Berry +48; Salazzle Flamethrower 140; Glalie evasion +2; Glalie spd -1; Glalie Leftovers +13
+            T17  Salazzle 125 vs Glalie 86 (def +2, spa -1, spe +1, evasion +2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 27; Salazzle Flamethrower misses; Glalie spa +2; Glalie def -1; Glalie Leftovers +13
+            T18  Salazzle 98 vs Glalie 99 (def +1, spa +1, spe +1, evasion +2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 58; Salazzle Flamethrower misses; Glalie accuracy +2; Glalie def -1; Glalie Leftovers +13
+            T19  Salazzle 40 vs Glalie 112 (spa +1, spe +1, accuracy +2, evasion +2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 40; Salazzle faints; Glalie evasion +2; Glalie spe -1; Glalie Leftovers +13
+          way 16.7%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 27; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 225  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 58
+            T3  Floatzel 178 vs Lickilicky 167  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 21
+            T4  Salazzle 171 vs Lickilicky 167  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 21
+            T5  Salazzle 150 vs Lickilicky 167  [line 9] Flamethrower
+                Salazzle Flamethrower 81; Lickilicky Power Whip 35 crit
+            T6  Salazzle 115 vs Lickilicky 86  [line 9] Flamethrower
+                Salazzle Flamethrower 85; Lickilicky Power Whip 24; Salazzle Sitrus Berry +48; Lickilicky Encore ends
+            T7  Salazzle 139 vs Lickilicky 1  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 25
+            T8  Salazzle 114 vs Lickilicky 1  [line 9] Flamethrower
+                Salazzle Flamethrower 1; Lickilicky faints; Glalie comes in
+            T9  Salazzle 114 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 62 (Muk-Alola accuracy -1) [Glalie Dark Gem]
+            T10  Muk-Alola 185 (accuracy -1) vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 80
+            T11  Ursaluna 192 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 17
+            T12  Beedrill 176 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T13  Beedrill 176 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T14  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T15  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie evasion +2; Glalie spd -1; Houndoom perish count 2
+            T16  Houndoom full vs Glalie full (spd -1, evasion +2)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie def -1; Houndoom perish count 1
+            T17  Houndoom full vs Glalie full (def -1, spd +1, evasion +2)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 39; Glalie spd +2; Glalie spe -1
+            T18  Salazzle 75 vs Glalie full (def -1, spd +3, spe -1, evasion +2)  [line 19] Flamethrower
+                Salazzle Flamethrower 84; Glalie Freeze-Dry 36; Glalie accuracy +2; Glalie spe -1; Glalie Leftovers +13
+            T19  Salazzle 39 vs Glalie 142 (def -1, spd +3, spe -2, accuracy +2, evasion +2)  [line 19] Flamethrower
+                Salazzle Flamethrower misses; Glalie Freeze-Dry 39; Salazzle faints; Glalie spe +2; Glalie spa -1; Glalie Leftovers +13
+       1%  Houndoom: perish count (Perish Body), turn 15  [line 17]
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 30; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 222  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 66
+            T3  Floatzel 178 vs Lickilicky 156  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 24
+            T4  Salazzle 168 vs Lickilicky 156  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 24
+            T5  Salazzle 144 vs Lickilicky 156  [line 9] Flamethrower
+                Salazzle Flamethrower 93; Lickilicky Power Whip 22
+            T6  Salazzle 122 vs Lickilicky 63  [line 9] Flamethrower
+                Salazzle Flamethrower 63; Lickilicky faints; Glalie comes in
+            T7  Salazzle 122 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 57 [Glalie Dark Gem]
+            T8  Muk-Alola 190 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 109 crit
+            T9  Ursaluna 163 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 16
+            T10  Beedrill 177 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 177 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185 crit; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spe +2; Glalie accuracy -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spe +2, accuracy -1)  [line 17] Flamethrower
+                Glalie Freeze-Dry 34; Houndoom frozen; Houndoom is frozen; Glalie def +2; Glalie accuracy -1; Houndoom perish count 1
+            T15  Houndoom 172 (frz) vs Glalie full (def +2, spe +2, accuracy -2)  [line 17] Flamethrower
+                Glalie Freeze-Dry 39; Houndoom is frozen; Glalie spa +2; Glalie evasion -1; Houndoom perish count 0; Houndoom faints
+    0.98%  Salazzle: Glalie Freeze-Dry, turn 18  [line 19]
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 48 crit; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 204  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 58
+            T3  Floatzel 178 vs Lickilicky 146  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip misses
+            T4  Salazzle full vs Lickilicky 146  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 24
+            T5  Salazzle 168 vs Lickilicky 146  [line 9] Flamethrower
+                Salazzle Flamethrower 84; Lickilicky burned; Lickilicky Power Whip 11; Lickilicky -15 (brn)
+            T6  Salazzle 157 vs Lickilicky 47 (brn)  [line 9] Flamethrower
+                Salazzle Flamethrower 47; Lickilicky faints; Glalie comes in
+            T7  Salazzle 157 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 60 (Muk-Alola accuracy -1) [Glalie Dark Gem]
+            T8  Muk-Alola 187 (accuracy -1) vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 72
+            T9  Ursaluna 200 vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Aura Sphere 16
+            T10  Beedrill 177 vs Zoroark full  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill 177 vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spa +2; Glalie accuracy -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa +2, accuracy -1)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spe +2; Glalie accuracy -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (spa +2, spe +2, accuracy -2)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry misses; Glalie spd +2; Glalie atk -1
+            T16  Salazzle 157 vs Glalie full (atk -1, spa +2, spd +2, spe +2, accuracy -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 69; Salazzle Sitrus Berry +48; Salazzle Flamethrower 104; Glalie accuracy +2; Glalie spa -1; Glalie Leftovers +13
+            T17  Salazzle 136 vs Glalie 122 (atk -1, spa +1, spd +2, spe +2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 57; Salazzle Flamethrower 98; Glalie spa +2; Glalie def -1; Glalie Leftovers +13
+            T18  Salazzle 79 vs Glalie 37 (atk -1, def -1, spa +3, spd +2, spe +2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 79; Salazzle faints; Glalie def +2; Glalie accuracy -1; Glalie Leftovers +13
+    0.69%  Salazzle: Glalie Freeze-Dry, turn 21  [line 19]
+          way 100.0%:
+            T1  Floatzel 178 vs Lickilicky full  [line 6] Fake Out
+                Floatzel Fake Out 28; Lickilicky flinches
+            T2  Floatzel 178 vs Lickilicky 224  [line 7] Flip Turn to Salazzle
+                Floatzel Flip Turn 60
+            T3  Floatzel 178 vs Lickilicky 164  [line 7] send-in: Flip Turn to Salazzle (the send after it)
+                Salazzle comes in; Lickilicky Power Whip 21
+            T4  Salazzle 171 vs Lickilicky 164  [line 8] Encore
+                Salazzle Encore; Lickilicky Encore starts; Lickilicky Power Whip 21
+            T5  Salazzle 150 vs Lickilicky 164  [line 9] Flamethrower
+                Salazzle Flamethrower 93; Lickilicky Power Whip 24
+            T6  Salazzle 126 vs Lickilicky 71  [line 9] Flamethrower
+                Salazzle Flamethrower 71; Lickilicky faints; Glalie comes in
+            T7  Salazzle 126 vs Zoroark full  [line 11] switch Muk-Alola
+                Muk-Alola comes in; Glalie Night Daze 57 [Glalie Dark Gem]
+            T8  Muk-Alola 190 vs Zoroark full  [line 12] switch Ursaluna
+                Ursaluna comes in; Glalie Flamethrower 79; Ursaluna burned; Ursaluna -17 (brn)
+            T9  Ursaluna 176 (brn) vs Zoroark full  [line 13] switch Beedrill
+                Beedrill comes in; Glalie Nasty Plot (spa +2)
+            T10  Beedrill full vs Zoroark full (spa +2)  [line 14] U-turn mega to Houndoom
+                Beedrill mega evolves; Beedrill U-turn 213; Zoroark Illusion ends; Zoroark faints
+            T11  Beedrill full vs Zoroark fainted  [line 14] send-in: U-turn mega to Houndoom (the send after it)
+                Houndoom comes in; Cursola comes in
+            T12  Houndoom full vs Cursola full  [line 16] Foul Play
+                Houndoom Foul Play 185; Cursola faints; Houndoom perish count 3 (Perish Body); Glalie comes in
+            T13  Houndoom full vs Glalie full  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie spd +2; Glalie spa -1; Houndoom perish count 2
+            T14  Houndoom full vs Glalie full (spa -1, spd +2)  [line 17] Flamethrower
+                Glalie Protect; Houndoom Flamethrower; Glalie protects itself; Glalie def +2; Glalie spe -1; Houndoom perish count 1
+            T15  Houndoom full vs Glalie full (def +2, spa -1, spd +2, spe -1)  [line 18] switch Salazzle
+                Salazzle comes in; Glalie Freeze-Dry 24; Glalie spe +2; Glalie accuracy -1
+            T16  Salazzle 102 vs Glalie full (def +2, spa -1, spd +2, spe +1, accuracy -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle Sitrus Berry +48; Salazzle Flamethrower 90; Glalie def +2; Glalie atk -1; Glalie Leftovers +13
+            T17  Salazzle 126 vs Glalie 136 (atk -1, def +4, spa -1, spd +2, spe +1, accuracy -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 27; Salazzle Flamethrower 92; Glalie accuracy +2; Glalie evasion -1; Glalie Leftovers +13
+            T18  Salazzle 99 vs Glalie 57 (atk -1, def +4, spa -1, spd +2, spe +1, accuracy +1, evasion -1)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle frozen; Salazzle is frozen; Glalie atk +2; Glalie evasion -1; Glalie Leftovers +13
+            T19  Salazzle 75 (frz) vs Glalie 70 (atk +1, def +4, spa -1, spd +2, spe +1, accuracy +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 25; Salazzle is frozen; Glalie spd +2; Glalie atk -1; Glalie Leftovers +13
+            T20  Salazzle 50 (frz) vs Glalie 83 (def +4, spa -1, spd +4, spe +1, accuracy +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 26; Salazzle is frozen; Glalie atk +2; Glalie accuracy -1; Glalie Leftovers +13
+            T21  Salazzle 24 (frz) vs Glalie 96 (atk +2, def +4, spa -1, spd +4, spe +1, evasion -2)  [line 19] Flamethrower
+                Glalie Freeze-Dry 24; Salazzle faints; Glalie spd +2; Glalie accuracy -1; Glalie Leftovers +13
+4059 turns played, 0 reused, 6.48 s

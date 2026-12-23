@@ -9,7 +9,6 @@ const path = require('node:path');
 const { findRoot, checkerCommand } = require('./core/root');
 const { parseReport, emptyReport, warningsFromTree } = require('./core/report');
 const { parseTreeOutput } = require('./core/tree');
-const { logicalLines } = require('./core/lines');
 const { SerialScheduler, SUPERSEDED } = require('./scheduler');
 
 /*
@@ -27,7 +26,6 @@ const { SerialScheduler, SUPERSEDED } = require('./scheduler');
  */
 
 /** A case of a double battle: two mons on a side ("A + B vs C + D -> ..."), outside a comment. */
-const DOUBLES_CASE = /^[^#\n]*\S \+ \S[^#\n]*\svs\s/im;
 
 const RunStatus = Object.freeze({ Running: 'running', Done: 'done', Failed: 'failed' });
 const RunReason = Object.freeze({ Open: 'open', Typing: 'typing', Save: 'save', Explicit: 'explicit' });
@@ -364,10 +362,9 @@ class LineService extends EventEmitter {
 
   async executeText(snapshot, root, file, args, onWaiting) {
     this.log(`run  ${path.relative(root, snapshot.fsPath) || snapshot.fsPath}  prove ${args.join(' ')}`.trimEnd());
-    // --ways: a double battle's sampled report says how the fight gets to each open spot (singles get that from the branch tree;
-    // checkers from before the flag ignore it)
-    const ways = DOUBLES_CASE.test(logicalLines(String(snapshot.text || '').split(/\r?\n/)).join('\n')) && !args.includes('--ways');   // a doubles case may run over several lines
-    const result = await runProve({ root, file, args: ways ? [...args, '--ways'] : args, onWaiting, planDir: planDirOf(snapshot) });
+    // --ways: a sampled report says how the fight gets to each open spot and each death (all a double battle has; in singles where the branch tree
+    // follows too little of a spot). An exact report has no ways and ignores it, as do checkers from before the flag
+    const result = await runProve({ root, file, args: args.includes('--ways') ? args : [...args, '--ways'], onWaiting, planDir: planDirOf(snapshot) });
     if (result.stderr.trim()) this.log(`stderr: ${result.stderr.trim()}`);
     return { report: parseReport(result.stdout), result };
   }
@@ -629,4 +626,4 @@ class LineService extends EventEmitter {
   }
 }
 
-module.exports = { LineService, RunStatus, RunReason, ResultMode, TreeStatus, runProve, snapshotFileFor, SNAPSHOT_DIR, DEFAULT_SETTINGS, DOUBLES_CASE };
+module.exports = { LineService, RunStatus, RunReason, ResultMode, TreeStatus, runProve, snapshotFileFor, SNAPSHOT_DIR, DEFAULT_SETTINGS };

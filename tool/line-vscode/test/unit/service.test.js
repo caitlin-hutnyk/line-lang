@@ -241,7 +241,7 @@ test('service: the text report is published first; the branch tree follows on th
 
   // an explicit check with arguments passes them to both requests
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Explicit, args: ['--final'] });
-  assert.equal(fake.calls()[2], `${snapshotFileFor(key)} --final`);
+  assert.equal(fake.calls()[2], `${snapshotFileFor(key)} --final --ways`);
   await waitFor(() => fake.runs() >= 4);
   assert.match(fake.calls()[3], /--tree --json --final/);
   service.dispose();
@@ -505,7 +505,7 @@ test('service: an exact report that leaves most of the fights out is followed by
   // the plain CLI first (its answer on a warm server: 84.1% too rare to follow), then the sampled engine; only the second is published
   assert.equal(fake.runs(), 2);
   assert.ok(!fake.calls()[0].includes('--sample'));
-  assert.match(fake.calls()[1], /--sample$/);
+  assert.match(fake.calls()[1], /--sample --ways$/);
   assert.equal(first.report.sampled, true);
   assert.equal(first.report.summary.win.text, '61.9%');
   assert.equal(first.report.summary.tooRare, null);
@@ -516,14 +516,14 @@ test('service: an exact report that leaves most of the fights out is followed by
   // the automatic checks that follow skip the exact attempt
   await service.run(snapshot(fake.planPath, 'b\n', 2), { reason: RunReason.Typing });
   assert.equal(fake.runs(), 3);
-  assert.match(fake.calls()[2], /--sample$/);
+  assert.match(fake.calls()[2], /--sample --ways$/);
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Save });
   assert.equal(fake.runs(), 4);
   // a check she asks for is the plain CLI again (a plan that got smaller is exact again)
   const explicit = await service.run(snapshot(fake.planPath, 'd\n', 4), { reason: RunReason.Explicit });
   assert.equal(fake.runs(), 6);
   assert.ok(!fake.calls()[4].includes('--sample'));
-  assert.match(fake.calls()[5], /--sample$/);
+  assert.match(fake.calls()[5], /--sample --ways$/);
   assert.equal(explicit.report.sampled, true);
   service.dispose();
 });
@@ -552,7 +552,7 @@ test('service: --sample or --prove in the settings is the user\'s own choice: th
   assert.equal(prove.report.sampled, false);
   const sample = await service.run(snapshot(fake.planPath, 'b\n', 2), { args: ['--sample'], reason: RunReason.Save });
   assert.equal(fake.runs(), 2);
-  assert.equal(fake.calls()[1], `${snapshotFileFor(keyOf(fake.planPath))} --sample`, 'not asked for twice');
+  assert.equal(fake.calls()[1], `${snapshotFileFor(keyOf(fake.planPath))} --sample --ways`, 'not asked for twice');
   assert.equal(sample.report.sampled, true);
   // and nothing was remembered for the plain checks after them
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Save });

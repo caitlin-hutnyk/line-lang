@@ -43,10 +43,12 @@ const STEER_AI_ROW = /^\s{10}AI: (.*)$/;
 // under a planned steer: the case to paste to cover that spot ("paste: Togedemaru 5-57 vs Lunatone 2-87 -> ": the player adds the action)
 const STEER_PASTE_ROW = /^\s{10}paste: (.*)$/;
 const STEER_MORE_ROW = /^\s{10}and (\d+) more/;
-// under a steer row of a double battle (prove --ways, sampled report): the likeliest ways into the spot, turn by turn
+// under a steer row, or a cause of death (prove --ways, sampled report): the likeliest ways into the spot, turn by turn
 //   "          way 70.5%:"
 //   "            T2  Grotle 73 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel"
 //   "                Togedemaru came in; Sneasel: Ice Punch > Hariyama; Hariyama ate Sitrus Berry"
+// (a single battle's rows have the mons' status and stat stages too, and its events are in the branch tree's words:
+//   "            T16  Salazzle 88 vs Glalie full (atk -1, spa +2)  [line 19] Flamethrower" / "                Glalie Freeze-Dry 73; Salazzle Flamethrower misses")
 const STEER_WAY_ROW = new RegExp(String.raw`^\s{10}way (${PERCENT}):\s*$`);
 const STEER_WAY_TURN_ROW = /^\s{12}T(\d+)  (.+?) vs (.+?)  \[line (\d+)\]( send-in:)? ?(.*)$/;
 const STEER_WAY_EVENTS_ROW = /^\s{16}(\S.*)$/;
@@ -328,22 +330,7 @@ const parseReport = text => {
         report.steer[report.steer.length - 1].paste = match[1];
         continue;
       }
-      if ((match = STEER_WAY_ROW.exec(row)) && report.steer.length) {
-        const item = report.steer[report.steer.length - 1];
-        (item.ways = item.ways || []).push({ share: percentOrZero(match[1]), turns: [] });
-        continue;
-      }
-      if ((match = STEER_WAY_TURN_ROW.exec(row)) && report.steer.length && report.steer[report.steer.length - 1].ways) {
-        const ways = report.steer[report.steer.length - 1].ways;
-        ways[ways.length - 1].turns.push({ turn: Number(match[1]), us: parseWaySide(match[2]), them: parseWaySide(match[3]), caseLine: Number(match[4]), sendIn: Boolean(match[5]), action: match[6].trim(), events: [] });
-        continue;
-      }
-      if ((match = STEER_WAY_EVENTS_ROW.exec(row)) && report.steer.length && report.steer[report.steer.length - 1].ways) {
-        const ways = report.steer[report.steer.length - 1].ways;
-        const turns = ways[ways.length - 1].turns;
-        if (turns.length) turns[turns.length - 1].events = match[1].split('; ').map(event => event.trim()).filter(Boolean);
-        continue;
-      }
+      if (report.steer.length && takeWayRow(report.steer[report.steer.length - 1], row)) continue;
       if ((match = STEER_AI_ROW.exec(row)) && report.steer.length) {
         report.steer[report.steer.length - 1].aiByMon = parseAiByMon(match[1]);
         continue;
@@ -358,6 +345,7 @@ const parseReport = text => {
       }
     }
     if (section === 'summary') {
+      if (report.causes.length && takeWayRow(report.causes[report.causes.length - 1], row)) continue;
       if ((match = FOOTER_ROW.exec(row))) {
         report.footer = { runs: Number(match[1]), reused: Number(match[2]), seconds: Number(match[4]) };
         continue;
@@ -444,9 +432,29 @@ const parseAiByMon = text =>
 /** "Grotle 73 + Hariyama full" -> [{name: 'Grotle', hp: '73'}, {name: 'Hariyama', hp: 'full'}] (the HP is the last word of each). */
 const parseWaySide = text =>
   text.split(' + ').map(part => {
-    const found = /^(.+?) (full|fainted|\d+)$/.exec(part.trim());
-    return found ? { name: found[1], hp: found[2] } : { name: part.trim(), hp: '' };
+    const found = /^(.+?) (full|fainted|\d+)(?: \(([^()]*)\))?$/.exec(part.trim());
+    return found ? { name: found[1], hp: found[2], ...(found[3] ? { state: found[3] } : {}) } : { name: part.trim(), hp: '' };
   });
+
+/** A row of the ways in (`way N%:`, a turn, what happened on it) under `item` (an open spot, a cause of death): true when it was one. */
+const takeWayRow = (item, row) => {
+  let match = STEER_WAY_ROW.exec(row);
+  if (match) {
+    (item.ways = item.ways || []).push({ share: percentOrZero(match[1]), turns: [] });
+    return true;
+  }
+  if (!item.ways) return false;
+  const { turns } = item.ways[item.ways.length - 1];
+  if ((match = STEER_WAY_TURN_ROW.exec(row))) {
+    turns.push({ turn: Number(match[1]), us: parseWaySide(match[2]), them: parseWaySide(match[3]), caseLine: Number(match[4]), sendIn: Boolean(match[5]), action: match[6].trim(), events: [] });
+    return true;
+  }
+  if ((match = STEER_WAY_EVENTS_ROW.exec(row))) {
+    if (turns.length) turns[turns.length - 1].events = match[1].split('; ').map(event => event.trim()).filter(Boolean);
+    return true;
+  }
+  return false;
+};
 
 const parsePartyHp = text =>
   text.split(', ').map(part => {

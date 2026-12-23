@@ -221,11 +221,12 @@
    * which route this is and how much of the situation the tree sees. Inside, the likeliest way in, turn by turn, and, collapsed, up to two
    * more ("also (5%)"). `scope` keys the open ones. A situation the tree does not reach says so instead.
    */
-  const routeBlock = (routes, scope, note = '', coverage = null) => {
+  const routeBlock = (routes, scope, note = '', coverage = null, { sampled = false, title: heading = 'How you get here' } = {}) => {
     if (!routes || !routes.length) return note ? `<div class="routes"><div class="route-note muted">${escapeHtml(note)}</div></div>` : '';
     const [main, ...others] = routes;
     const key = `${scope}|how`;
-    const which = others.length ? `Most likely route, ${main.shareText} of the ways in.` : 'The only route.';
+    // a route of the sampled report is one fight it played, the heaviest of those that went the same way
+    const which = sampled ? `One sampled fight${others.length || main.shareText !== '100.0%' ? `, the most common way (${main.shareText} of them)` : ''}.` : others.length ? `Most likely route, ${main.shareText} of the ways in.` : 'The only route.';
     const seen = coverage ? ` The tree follows ${coverage.seen} of fights here (the report counts ${coverage.counts}).` : '';
     const title = main.pathShareText ? ` title="${escapeHtml(`This exact sequence is ${main.pathShareText} of the ways in: the others differ in what the AI picks and how the rolls go.`)}"` : '';
     const also = others
@@ -234,7 +235,7 @@
         return `<details class="route-also" data-also="${escapeHtml(alsoKey)}"${openAlso.has(alsoKey) ? ' open' : ''}><summary>also (${escapeHtml(other.shareText)})</summary>${routeBody(other)}</details>`;
       })
       .join('');
-    return `<div class="routes"><details class="route-how" data-how="${escapeHtml(key)}"${openHow.has(key) ? ' open' : ''}><summary><span class="how-title">How you get here</span><span class="how-sub"${title}>${escapeHtml(`${which}${seen}`)}</span></summary><div class="route-body">${routeBody(main)}${also}</div></details></div>`;
+    return `<div class="routes"><details class="route-how" data-how="${escapeHtml(key)}"${openHow.has(key) ? ' open' : ''}><summary><span class="how-title">${escapeHtml(heading)}</span><span class="how-sub"${title}>${escapeHtml(`${which}${seen}`)}</span></summary><div class="route-body">${routeBody(main)}${also}</div></details></div>`;
   };
 
   /* ---------- the branch tree ---------- */
@@ -447,7 +448,7 @@
           <div class="what"><span class="situation">${nowrap(item.situation)}</span>${tags}${after}${versions}${error}<span class="turn">${escapeHtml(item.turn)}</span></div>
           ${paste}
           ${blockedCard(item.blocked)}
-          ${routeBlock(item.routes, `goal:${item.situation}`, item.routeNote || '', item.routeCoverage || null)}
+          ${routeBlock(item.routes, `goal:${item.situation}`, item.routeNote || '', item.routeCoverage || null, { sampled: Boolean(item.routesSampled) })}
           ${ai}${aiMons}${bench}
         </li>`;
   };
@@ -523,7 +524,7 @@
       .map((entry, position) => {
         const where = entry.line === null || entry.line === undefined ? '' : link(entry.line, `line ${entry.line + 1}`);
         const trace = entry.trace === null || entry.trace === undefined || !m.traces[entry.trace] ? '' : traceBlock(m.traces[entry.trace], position);
-        return `<li class="cause"><span class="pct">${escapeHtml(entry.share)}</span><div class="cause-body"><span class="cause-text">${escapeHtml(entry.text)}${where}</span>${trace}</div></li>`;
+        return `<li class="cause"><span class="pct">${escapeHtml(entry.share)}</span><div class="cause-body"><span class="cause-text">${escapeHtml(entry.text)}${where}</span>${trace}${trace ? '' : routeBlock(entry.routes, `cause:${entry.text}`, '', null, { sampled: true, title: 'How it happens' })}</div></li>`;
       })
       .join('');
     const more = m.causesMore ? `<li class="cause-more"><span></span><span class="muted">${m.causesMore.count} more causes, ${escapeHtml(m.causesMore.share)} together</span></li>` : '';

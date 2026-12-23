@@ -61,7 +61,7 @@ The report has three parts.
 | `--ai any` | A strict proof: the AI may click any legal move, not just what the AI model would pick. It answers PROVEN SAFE, or replays a counterexample. |
 | `--sample` / `--prove` | Forces sampled or exact mode. |
 | `--horizon N` | Turns to follow per fight. Overrides the file's `turns:` header (default 40). |
-| `--ways` | Doubles: prints the two likeliest ways into each open spot, turn by turn. |
+| `--ways` | Sampled fights (doubles, and very branchy singles): prints the two likeliest ways into each open spot and to each death, turn by turn. |
 | `--quick` | Prints a rough pass first, then the exact report. |
 | `-v` | Prints every step, grouped by matchup. |
 

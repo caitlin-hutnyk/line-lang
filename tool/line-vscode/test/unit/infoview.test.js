@@ -872,7 +872,38 @@ test('infoview: on her real plan every open situation has a closed "How you get 
   const none = draw(reportModel({ planText, reportName: 'a4_roxanne_prove.txt', tree: reduced, treeStatus: 'done' })).html;
   const lunatone = none.split('<li class="steer-item').slice(1).find(row => plain(row).includes('Hitmonlee fainted vs Lunatone'));
   assert.ok(!/<details class="route-how"/.test(lunatone));
-  assert.match(plain(lunatone), /the branch tree does not reach this spot: every way here is rarer than 0\.1% of fights/);
+  assert.match(plain(lunatone), /the branch tree does not reach this spot: each single way here is rarer than 0\.1% of fights, but together they are [\d.]+%/);
+});
+
+test('infoview: sampled routes: a spot the tree follows too little of shows a sampled fight, and so does each death cause of a sampled report', () => {
+  const planText = fs.readFileSync(path.join(fixtures, 'singles_ways.line'), 'utf8');
+  const html = draw(reportModel({ planText, reportName: 'singles_ways.txt', treeStatus: 'none' })).html;
+  const spot = plain(html.split('<li class="steer-item')[1]);
+  assert.match(spot, /How you get hereOne sampled fight, the most common way \([\d.]+% of them\)\./);
+  assert.match(spot, /Houndoom: Foul Play, \d+/);
+  const causes = html.slice(html.indexOf('Most likely causes'));
+  assert.match(plain(causes).replace(/\u00a0/g, ' '), /Salazzle: Glalie Freeze-Dry, turn \d+line 19How it happensOne sampled fight/);
+  assert.match(plain(causes), /Salazzle faints\./);
+});
+
+test('infoview: the tree\'s routes stay where it follows enough of a spot, a sampled one replaces them where it does not', () => {
+  const { parseReport } = require('../../src/core/report');
+  const planText = fs.readFileSync(path.join(fixtures, 'a4_roxanne.line'), 'utf8');
+  const { tree } = parseTreeOutput(fs.readFileSync(path.join(fixtures, 'a4_roxanne_tree.json'), 'utf8'));
+  const modelWith = share => {
+    const report = parseReport(fs.readFileSync(path.join(fixtures, 'a4_roxanne_prove.txt'), 'utf8'));
+    const item = report.steer[0];
+    if (share) item.share = { text: `${100 * share}%`, value: share, bound: '' };
+    item.ways = [{ share: { text: '60.0%', value: 0.6 }, turns: [{ turn: 1, us: [{ name: 'Hitmonlee', hp: 'full' }], them: [{ name: 'Bisharp', hp: 'full' }], caseLine: 27, sendIn: false, action: 'Double Kick', events: ['Hitmonlee Double Kick 50'] }] }];
+    const good = { version: 1, text: planText, report, tree, finishedAt: 1, seconds: 1, args: [] };
+    return buildViewModel({ fileName: 'a4.line', lines: splitLines(planText), documentVersion: 1, state: { status: 'done', version: 1, text: planText, mode: 'text', report, tree, treeStatus: 'done', good }, cursorLine: 0 }).steer[0];
+  };
+  const enough = modelWith(null);
+  assert.equal(enough.routesSampled, false);
+  assert.ok(enough.routes[0].turns.length > 1, 'the tree\'s route');
+  const little = modelWith(0.9);
+  assert.equal(little.routesSampled, true);
+  assert.deepEqual(little.routes.map(route => route.shareText), ['60.0%']);
 });
 
 test('infoview: an open spot of a double battle shows each AI mon\'s picks (from the report; doubles have no tree)', () => {

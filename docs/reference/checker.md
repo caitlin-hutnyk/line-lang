@@ -70,10 +70,11 @@ runs each instead of being dropped (no lost probability), AI crits are drawn 3x 
 - Each open spot (planned and unplanned steers) says what the AI picks there: `AI: Emolga: Discharge 100%; Marowak: Flamethrower > Grotle 41%, ...`,
   the doubles AI's exact odds per AI mon over the spot's 3 likeliest battles (`sim2.aiMoveOdds`: slot 1, then slot 2 for each of slot 1's picks, since
   slot 2 reads its partner's move this turn). A send-in spot has none (the AI has no move to choose). `RNB_NO_STEER_AI=1` turns it off.
-- `--ways`: under each open spot, its likeliest two ways in, turn by turn (there is no `--tree` for doubles). Each sampled fight carries the steps it took;
+- `--ways`: under each open spot and each listed cause of death, its likeliest two ways in, turn by turn (there is no `--tree` for doubles, and in singles it can drop most of
+  a spot: Moody). Singles tell a turn in the tree's words (`beats.js`), with the mons' status and stat stages: `T16  Salazzle 88 vs Glalie full (atk -1, spa +2)  [line 19] Flamethrower`. Each sampled fight carries the steps it took;
   ways are told apart by their plan lines and who fainted or came in, and each prints its heaviest fight:
   `way 70.5%:` / `T2  Grotle 73 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel` /
-  `Togedemaru came in; Sneasel: Ice Punch > Hariyama; Hariyama ate Sitrus Berry; ...`. The editor asks for it on doubles plans and shows it as "How you get here".
+  `Togedemaru came in; Sneasel: Ice Punch > Hariyama; Hariyama ate Sitrus Berry; ...`. The editor always asks for it (an exact report ignores it) and shows it as "How you get here" / "How it happens".
 
 ## Tests
 `tools/node/bin/node tool/checker/test.js [--audit]` (also the Line syntax, then blocks, next's then memory, the tree schema and the Brawly fixture's tree). Audit flags on `tools/node/bin/node tool/checker/prove.js <plan>`: `--mc N` (unmodified sim), `--fuzz N`, `--verify-bounds -v`, `--no-cache --jobs 4`.
