@@ -338,25 +338,27 @@ const actionContext = (prefix, arrowIndex, data = {}) => {
   const verb = /^(switch|send)\s+(.*)$/i.exec(trimmed);
   if (verb) return { kind: Kind.SwitchTarget, partial: verb[2], start: prefix.length - verb[2].length, actionIndex, ourMon };
   // `<move> m`, `<move> > <foe> m`: the word mega, for a mon that has a mega stone
-  const megaWord = /^(.+?)(?:\s*>\s*(.+?))?\s+(m|me|meg)$/i.exec(trimmed);
+  const megaWord = /^([^>]+?)(?:\s*>\s*(.+?))?\s+(m|me|meg)$/i.exec(trimmed);
   if (megaWord && isKnown(megaWord[1], movesOf([ourMon], data)) && (!megaWord[2] || isKnown(megaWord[2], [...(data.foes || []), 'ally']))) {
     const stones = megaStonesOf(speciesForHandle(ourMon, data));
     if (stones.length) return { kind: Kind.MegaWord, partial: megaWord[3], start: prefix.length - megaWord[3].length, actionIndex, ourMon, stones };
   }
+  // `mega` can stand before the target or after it ("U-turn mega > Meowstic to Roserade", "U-turn > Meowstic mega to Roserade")
+  const plain = text => text.replace(/\s+mega$/i, '');
   // `<switching move> > <foe> to <mon>` (doubles)
   const targeted = /^(.*?)\s*>\s*(.*)$/.exec(trimmed);
-  if (targeted && isPivotMove(targeted[1])) {
+  if (targeted && isPivotMove(plain(targeted[1]))) {
     const toMon = /^(.+?)\s+to\s+(.*)$/i.exec(targeted[2]);
     if (toMon) return { kind: Kind.PivotTarget, partial: toMon[2], start: prefix.length - toMon[2].length, actionIndex, ourMon };
     const word = /^(.+?)\s+(\S*)$/.exec(targeted[2]);
-    if (word && 'to'.startsWith(word[2].toLowerCase()) && isKnown(word[1], data.foes || [])) return { kind: Kind.PivotWord, partial: word[2], start: prefix.length - word[2].length, actionIndex, ourMon };
+    if (word && 'to'.startsWith(word[2].toLowerCase()) && isKnown(plain(word[1]), data.foes || [])) return { kind: Kind.PivotWord, partial: word[2], start: prefix.length - word[2].length, actionIndex, ourMon };
   }
   if (targeted) return { kind: Kind.MoveTarget, partial: targeted[2], start: prefix.length - targeted[2].length, actionIndex, ourMon };
   // a switching move takes `to <mon>` ("U-turn to Linoone-Galar": the mon that comes in at the prompt the move causes)
   const toMon = /^(.+?)\s+to\s+(.*)$/i.exec(trimmed);
-  if (toMon && isPivotMove(toMon[1])) return { kind: Kind.PivotTarget, partial: toMon[2], start: prefix.length - toMon[2].length, actionIndex, ourMon };
+  if (toMon && isPivotMove(plain(toMon[1]))) return { kind: Kind.PivotTarget, partial: toMon[2], start: prefix.length - toMon[2].length, actionIndex, ourMon };
   const afterPivot = /^(.+?)\s+(\S*)$/.exec(trimmed);
-  if (afterPivot && isPivotMove(afterPivot[1]) && 'to'.startsWith(afterPivot[2].toLowerCase())) {
+  if (afterPivot && isPivotMove(plain(afterPivot[1])) && 'to'.startsWith(afterPivot[2].toLowerCase())) {
     return { kind: Kind.PivotWord, partial: afterPivot[2], start: prefix.length - afterPivot[2].length, actionIndex, ourMon };
   }
   return { kind: Kind.Action, partial: trimmed, start: currentStart, actionIndex, ourMon, ourCount: ours.length };

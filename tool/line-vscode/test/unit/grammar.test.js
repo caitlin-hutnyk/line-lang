@@ -383,3 +383,17 @@ test('one of several foes of a species: the level is part of the name', async ()
   assert.equal(scopeOf(list, 'Luvdisc Lv80'), 'entity.name.type.mon.line');
   assert.equal(scopeOf(list, 'Moonblast'), 'support.function.move.line');
 });
+
+test('mega is the word on either side of a target and before a pivot\'s to; a move that starts with Mega is not cut up', async () => {
+  const grammar = await loadGrammar();
+  for (const action of ['U-turn mega > Meowstic to Roserade', 'U-turn > Meowstic mega to Roserade', 'Fake Out | U-turn mega > Meowstic']) {
+    const list = tokens(grammar, `Beedrill + Togedemaru vs Perrserker + Meowstic -> ${action}`);
+    assert.equal(scopeOf(list, 'U-turn'), 'support.function.move.line', action);
+    assert.equal(scopeOf(list, 'mega'), 'storage.modifier.mega.line', action);
+    if (/ to /.test(action)) assert.equal(scopeOf(list, 'Roserade'), 'entity.name.type.mon.line', action);
+  }
+  const plain = tokens(grammar, 'A vs B -> U-turn mega to Roserade');
+  assert.equal(scopeOf(plain, 'mega'), 'storage.modifier.mega.line');
+  assert.equal(scopeOf(plain, 'to'), 'keyword.control.to.line');
+  assert.equal(scopeOf(tokens(grammar, 'A vs B -> Mega Punch > Gyarados'), 'Mega Punch'), 'support.function.move.line');
+});

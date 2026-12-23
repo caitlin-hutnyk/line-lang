@@ -158,7 +158,7 @@ const megaActions = (lines, onlyLines = null) => {
     const ours = vs ? sideNames(match.slice(0, vs.index)) : inheritedOurNames(lines, index);
     let column = arrow + 2;
     code.slice(column).split('|').forEach((action, slot) => {
-      const mega = /^\s*(?!(?:switch|send|trust)\s)(.+?)(?:\s*>.*?)?\smega(?=\s*$)/i.exec(action);
+      const mega = /^\s*(?!(?:switch|send|trust)\s)([^>]+?)(?:\s*>.*?)?\smega(?=\s*(?:$|>|to\s))/i.exec(action);   // before or after the target, and before the mon a pivot brings in
       if (mega && ours[slot]) found.push({ name: ours[slot], move: mega[1].trim(), ...place(column + mega[0].length) });
       column += action.length + 1;
     });

@@ -480,7 +480,7 @@
           }
         },
         {
-          "match": "(?i:(>)\\s*([^|#]+?)(?=\\s*(?:\\||$)))",
+          "match": "(?i:(>)\\s*([^|#]+?)(?=\\s*(?:\\||$|\\bmega\\s*(?:\\||#|$))))",
           "captures": {
             "1": {
               "name": "keyword.operator.target.line"
@@ -491,7 +491,7 @@
           }
         },
         {
-          "match": "(?i:\\bmega\\b(?=\\s*(?:\\||#|$)))",
+          "match": "(?i:\\bmega\\b(?=\\s*(?:\\||#|>|$)))",
           "name": "storage.modifier.mega.line"
         },
         {
@@ -518,35 +518,44 @@
           "name": "entity.name.function.helper.line"
         },
         {
-          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)\\s*(>)\\s*([^|>#]+?)\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
+          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)(?:\\s+(mega))?\\s*(>)\\s*([^|>#]+?)(?:\\s+(mega))?\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
           "captures": {
             "1": {
               "name": "support.function.move.line"
             },
             "2": {
-              "name": "keyword.operator.target.line"
+              "name": "storage.modifier.mega.line"
             },
             "3": {
-              "name": "entity.name.type.mon.line"
+              "name": "keyword.operator.target.line"
             },
             "4": {
-              "name": "keyword.control.to.line"
+              "name": "entity.name.type.mon.line"
             },
             "5": {
+              "name": "storage.modifier.mega.line"
+            },
+            "6": {
+              "name": "keyword.control.to.line"
+            },
+            "7": {
               "name": "entity.name.type.mon.line"
             }
           }
         },
         {
-          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
+          "match": "(?i:([A-Za-z][A-Za-z0-9.':!-]*(?:\\s+[A-Za-z][A-Za-z0-9.':!-]*)*?)(?:\\s+(mega))?\\s+(to)\\s+([^|>#]+?)(?=\\s*(?:\\||$)))",
           "captures": {
             "1": {
               "name": "support.function.move.line"
             },
             "2": {
-              "name": "keyword.control.to.line"
+              "name": "storage.modifier.mega.line"
             },
             "3": {
+              "name": "keyword.control.to.line"
+            },
+            "4": {
               "name": "entity.name.type.mon.line"
             }
           }

@@ -189,3 +189,21 @@ test('mega: typing it in the editor changes the party line (src/auto-party.js)',
   assert.deepEqual(edits, [[2, 0, 2, lines[2].length, 'party: Ampharos@Ampharosite']]);
   assert.deepEqual(said, ['Line: gave Ampharos Ampharosite in place of Sitrus Berry']);
 });
+
+test('mega: before or after the target, and before the mon a pivot brings in', () => {
+  for (const action of ['Discharge mega > B', 'Discharge > B mega', 'Discharge mega > B to C', 'Discharge > B mega to C', 'Discharge mega to C']) {
+    assert.match(partyAfter('Ampharos, Togedemaru', `Ampharos + Togedemaru vs A + B -> ${action} | Fake Out`).edits[0].text, /Ampharos@Ampharosite/, action);
+  }
+  assert.deepEqual(partyAfter('Ampharos, Togedemaru', 'Ampharos + Togedemaru vs A + B -> Discharge > B | Fake Out').edits, []);
+});
+
+test('completion after a move with mega: its target, `to`, and who comes in', () => {
+  const { completionContext } = require('../../src/core/completion');
+  const data = { boxMons: [{ species: 'Beedrill', handle: 'Beedrill', nickname: '', item: '', level: 1, moves: ['U-turn'] }], partyNames: ['Beedrill', 'Roserade'], foes: ['Perrserker', 'Meowstic'] };
+  const kind = action => { const text = `Beedrill vs Meowstic -> ${action}`; const found = completionContext(text, text.length, data); return `${found.kind}:${found.partial}`; };
+  // ("U-turn > Me" offered the word mega instead of Meowstic: the > was read as part of the move)
+  assert.equal(kind('U-turn > Me'), 'move-target:Me');
+  assert.equal(kind('U-turn > Meowstic me'), 'mega-word:me');
+  for (const [mega, without] of [['U-turn mega > Me', 'U-turn > Me'], ['U-turn mega > Meowstic t', 'U-turn > Meowstic t'], ['U-turn > Meowstic mega t', 'U-turn > Meowstic t'],
+    ['U-turn mega > Meowstic to Ro', 'U-turn > Meowstic to Ro'], ['U-turn > Meowstic mega to Ro', 'U-turn > Meowstic to Ro'], ['U-turn mega to Ro', 'U-turn to Ro'], ['U-turn mega t', 'U-turn t']]) assert.equal(kind(mega), kind(without), mega);
+});
