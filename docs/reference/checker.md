@@ -143,6 +143,10 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
 - **PP:** `Fake Out left` / `no Fake Out left` is true when our active mon can / can't still use the move (out of PP, or disabled), e.g.
   `Togedemaru vs Hitmontop if first turn, Fake Out left -> Fake Out`. With a count it's the PP left, in the HP number style: `Fake Out 2+ left`
   (save the last one for later), `Fake Out 1 left`, `Fake Out 1-2 left`. A steer that comes from a move out of PP suggests the `no <move> left` case.
+- **The foe's PP:** `foe Bolt Beak left`, `no foe Bolt Beak left`, `foe Bolt Beak 1-2 left`; a foe the case names can stand for `foe` (`Dracozolt Bolt
+  Beak 0 left`; in doubles `foe` is the first one written). It is the PP itself: a move that a Choice item or Disable blocks still has its PP. A move
+  the foe doesn't know is a PLAN ERROR that lists the ones it does. In a plan with such a condition every foe move keeps its exact PP in the
+  structure key (elsewhere a move with 3 PP or more counts as "plenty"): which move runs out first decides a stall. Not in a trust block's `ends:`.
 - **Locked-in turns** (two-turn moves, Outrage / Rollout, recharging): the game has no menu there, so `pieces()` returns the automatic action
   (`autoAct` in prove.js) before any case is tried: never a steer, never blocked. The step keeps the case that started the move (a death there
   counts under it), is not counted in its "xN", and the tree calls it `Bounce (automatic)`. Struggle still needs a case. Same in sampled fights.

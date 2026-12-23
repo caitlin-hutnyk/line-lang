@@ -10,6 +10,7 @@
  *   nextSummary(index, caseLine)       "what comes next" after a case: where its branches lead, as shares
  *   branchesForCase(index, line, open) the nodes where a case acts, their outcome branches, expandable
  *   fightTree(index, open)             the same view from the start of the fight
+ * A stall (cases that hand over to each other round after round) is one row with its rounds and the outcomes that leave it (loops.js).
  */
 
 const { toId, isPivotMove } = require('./lines');
@@ -18,12 +19,16 @@ const { describeTrace } = require('./trace');
 const { readBlocked, blockedLabel } = require('./blocked');
 const { readPlanned } = require('./planned');
 const { describeTurn } = require('./turn');
+const { loopFrom, mergeLoops, roundRows, exitGroups, loopLabel } = require('./loops');
 
 const SUPPORTED_SCHEMA = /^line-tree\/1(?:\.|$)/;
 const MAX_NODES_PER_CASE = 12;
 /** A node that loses at least this much of all fights (0.1%, the coverage bar) gets a warning: its odds cannot be trusted. */
 const LOST_WARN = 0.001;
-const MAX_DEPTH = 8;
+// (only what the user opens is expanded, so this is no more than a stop; 8 kept a long fight from being opened to its end)
+const MAX_DEPTH = 60;
+/** The rows of a way out of a loop (each a situation of its own) listed when it is opened. */
+const MAX_EXIT_ROWS = 12;
 
 /**
  * What the describe functions need to know about the editor: which nodes the user expanded (by node key), and how a
@@ -202,8 +207,16 @@ const describeNode = (index, node, contextLike = new Set()) => {
     lostWarn: Math.abs(Number(node.lost) || 0) >= LOST_WARN,
     // a goal opens to show how the fight gets there (its routes), the others to show their outcomes
     expandable: (Array.isArray(node.out) && node.out.length > 0) || Boolean(node.goal),
-    routes: node.goal ? route.describeNodeRoutes(index, node, context.lineOf) : []
+    routes: node.goal ? route.describeNodeRoutes(index, node, context.lineOf) : [],
+    // a loop starts here: its name and its rounds, for the row that is not open
+    loops: loopSummary(index, node)
   };
+};
+
+/** "Primarina ⇄ Torterra", 10: the loop that starts at a node, or null. */
+const loopSummary = (index, node) => {
+  const loop = loopFrom(index, node);
+  return loop ? { label: loopLabel(index, loop), rounds: loop.rounds } : null;
 };
 
 /**
@@ -331,7 +344,7 @@ const describeEdge = (index, edge, contextLike, depth) => {
   if (target) {
     next = describeNode(index, target, context);
     next.expanded = context.open.has(next.key) && depth < MAX_DEPTH;
-    next.edges = next.expanded ? edgesOf(index, target, context, depth + 1) : [];
+    Object.assign(next, next.expanded ? insideOf(index, target, context, depth + 1) : { edges: [], loop: null });
   }
   return {
     id: edge.id,
@@ -344,6 +357,7 @@ const describeEdge = (index, edge, contextLike, depth) => {
     hits: (edge.hits || []).map(hit => describeHit(tree, hit)),
     // what decided this outcome besides plain hits: the AI's pick, crits, misses, secondary effects, the trainer's send-in
     events: Array.isArray(edge.events) ? edge.events.map(String) : [],
+    others: 0,
     decider: describeDecider(index, edge.decidedBy, context, target),
     pathCount: Array.isArray(edge.paths) ? edge.paths.length : 0,
     deaths: (edge.deaths || []).map(death => ({ mon: death.name || monName(tree, death.mon), by: death.by || '', crit: Boolean(death.crit), sack: Boolean(death.sack) })),
@@ -352,16 +366,112 @@ const describeEdge = (index, edge, contextLike, depth) => {
   };
 };
 
-const edgesOf = (index, node, context, depth) =>
-  (node.out || [])
-    .map(id => index.edges.get(id))
-    .filter(Boolean)
-    .map(edge => describeEdge(index, edge, context, depth));
+const spanText = ([low, high]) => (low === high ? `${low}` : `${low}-${high}`);
+
+/** "after 10 rounds, turn 28" / "after 3-9 rounds, turns 14-26" / "in the first round, turn 9" */
+const exitWhen = (loop, group) => {
+  const rounds = group.steps.map(steps => Math.floor(steps / loop.period));
+  const turns = Number.isFinite(group.turns[0]) ? `, turn${group.turns[0] === group.turns[1] ? '' : 's'} ${spanText(group.turns)}` : '';
+  if (rounds[1] === 0) return `in the first round${turns}`;
+  return `after ${spanText(rounds)} round${rounds[1] === 1 ? '' : 's'}${turns}`;
+};
+
+/**
+ * The loop that starts at a node, folded: how often it runs, a row per round (when `key:rounds` is open) and the ways out of it. A way out
+ * that leads to several situations opens (`key:out:...`) into them; one that leads to a single one is that outcome's row.
+ */
+const describeLoop = (index, loop, context, depth) => {
+  const { tree } = index;
+  const start = loop.start;
+  const key = start.key || start.id;
+  const last = start.turn + loop.rounds * loop.period - 1;
+  const roundsKey = `${key}:rounds`;
+  const open = context.open.has(roundsKey);
+  const ours = [...new Set(loop.layers.slice(0, loop.period).flatMap(layer => [...layer.keys()].map(id => index.nodes.get(id).me.mon)))];
+  const hpOf = (node, mon) => {
+    const entry = (node.mons || []).find(other => other.mon === mon);
+    return entry ? { name: entry.name, hp: hpText(entry.hp, maxHpOf(tree, mon)) } : null;
+  };
+  return {
+    label: loopLabel(index, loop),
+    rounds: loop.rounds,
+    turns: spanText([start.turn, last]),
+    key: roundsKey,
+    open,
+    rows: open
+      ? roundRows(index, loop).map(row => ({
+          round: row.round,
+          turns: spanText(row.turns),
+          pText: formatPercent(row.p),
+          hp: [...ours, start.foe.mon].map(mon => hpOf(row.node, mon)).filter(Boolean),
+          picks: row.picks.map(pick => ({ move: pick.move, percent: Math.round(100 * pick.p) })).filter(pick => pick.percent > 0),
+          ranOut: row.ranOut
+        }))
+      : [],
+    exits: exitGroups(index, loop).map(group => {
+      const groupKey = `${key}:out:${group.key}`;
+      const single = group.targets.length === 1;
+      const expanded = single || context.open.has(groupKey);
+      const first = group.targets[0];
+      return {
+        key: groupKey,
+        single,
+        expanded,
+        p: group.p,
+        pText: formatPercent(group.p),
+        when: exitWhen(loop, group),
+        ranOut: group.ranOut,
+        end: first.edge.end,
+        count: group.targets.length,
+        next: first.target ? describeNode(index, first.target, context) : null,
+        decider: describeDecider(index, first.edge.decidedBy, context, first.target),
+        edges: expanded ? group.targets.slice(0, MAX_EXIT_ROWS).map(entry => describeEdge(index, { ...entry.edge, p: entry.p, share: loop.p > 0 ? entry.p / loop.p : 0 }, context, depth)) : [],
+        more: expanded ? Math.max(0, group.targets.length - MAX_EXIT_ROWS) : 0
+      };
+    })
+  };
+};
+
+/**
+ * The outcomes of a node, those that start the same loop (they differ in the AI's pick on the way in, say) as one row: the likeliest one's
+ * words, `others` for how many more it stands for, and the loop from all of them.
+ */
+const outcomesOf = (index, node, context, depth) => {
+  const rows = [];
+  const byLoop = new Map();
+  for (const edge of (node.out || []).map(id => index.edges.get(id)).filter(Boolean)) {
+    const target = edge.end === 'turn' && edge.to ? index.nodes.get(edge.to) : null;
+    const loop = target ? loopFrom(index, target) : null;
+    const key = loop && `${target.step}|${loop.keys.join('/')}`;
+    if (loop && byLoop.has(key)) byLoop.get(key).push({ edge, loop });
+    else {
+      const group = [{ edge, loop }];
+      if (loop) byLoop.set(key, group);
+      rows.push(group);
+    }
+  }
+  return rows.map(group => {
+    if (group.length < 2) return describeEdge(index, group[0].edge, context, depth);
+    const total = pick => group.reduce((sum, entry) => sum + pick(entry.edge), 0);
+    const loop = mergeLoops(index, [...new Map(group.map(entry => [entry.loop.start.id, entry.loop])).values()]);
+    const first = [...group].sort((left, right) => right.edge.p - left.edge.p)[0].edge;
+    const row = describeEdge(index, { ...first, to: loop.start.id, p: total(edge => edge.p), share: total(edge => (edge.share === undefined ? edge.p : edge.share)) }, context, depth);
+    Object.assign(row.next, { p: loop.p, pText: formatPercent(loop.p), starts: loop.starts });
+    if (row.next.expanded) row.next.loop = describeLoop(index, loop, context, depth + 1);
+    return { ...row, others: group.length - 1 };
+  });
+};
+
+/** What an open node shows: its outcomes, or, where a loop starts, the loop with the ways out of it. */
+const insideOf = (index, node, context, depth) => {
+  const loop = loopFrom(index, node);
+  return loop ? { edges: [], loop: describeLoop(index, loop, context, depth) } : { edges: outcomesOf(index, node, context, depth), loop: null };
+};
 
 /** A node together with its outgoing edges (one level; deeper levels follow the expanded keys). */
 const describeNodeWithEdges = (index, node, contextLike, depth = 0) => {
   const context = asContext(contextLike);
-  return { ...describeNode(index, node, context), expanded: true, edges: edgesOf(index, node, context, depth) };
+  return { ...describeNode(index, node, context), expanded: true, ...insideOf(index, node, context, depth) };
 };
 
 const goalSituation = (index, goal) => {
@@ -473,12 +583,36 @@ const branchesForCase = (index, caseLine, contextLike) => {
   const context = asContext(contextLike);
   const entry = index.casesByLine.get(caseLine);
   if (!entry) return [];
-  return (entry.nodes || [])
+  // the later rounds of a loop are not places of their own: they are inside the place where it starts
+  const inside = new Map();
+  const places = (entry.nodes || [])
     .map(id => index.nodes.get(id))
     .filter(Boolean)
+    .sort((left, right) => left.step - right.step)
+    .filter(node => {
+      if ((inside.get(node.id) || 0) >= 0.999 * node.p) return false;
+      const loop = loopFrom(index, node);
+      if (loop) for (const layer of loop.layers.slice(1)) for (const [id, p] of layer) inside.set(id, (inside.get(id) || 0) + p);
+      return true;
+    });
+  // the same loop started on the same step from situations that differ on the bench only is one place
+  const loops = new Map();
+  const single = [];
+  for (const node of places) {
+    const loop = loopFrom(index, node);
+    const key = loop && `${node.step}|${loop.keys.join('/')}`;
+    if (!loop) single.push(node);
+    else loops.set(key, [...(loops.get(key) || []), loop]);
+  }
+  const merged = [...loops.values()].map(group => mergeLoops(index, group));
+  return [...single.map(node => ({ p: node.p, node, loop: null })), ...merged.map(loop => ({ p: loop.p, node: loop.start, loop }))]
     .sort((left, right) => right.p - left.p)
     .slice(0, MAX_NODES_PER_CASE)
-    .map(node => describeNodeWithEdges(index, node, context));
+    .map(({ p, node, loop }) =>
+      loop
+        ? { ...describeNode(index, node, context), p, pText: formatPercent(p), starts: loop.starts, expanded: true, edges: [], loop: describeLoop(index, loop, context, 0) }
+        : describeNodeWithEdges(index, node, context)
+    );
 };
 
 /** The fight from its first decision. */

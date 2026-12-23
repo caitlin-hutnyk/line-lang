@@ -9,6 +9,7 @@
  */
 
 const { describeTurn } = require('./turn');
+const { foldTurns } = require('./loops');
 
 const isDoublesWay = way => way.turns.some(turn => turn.us.length > 1 || turn.them.length > 1);
 
@@ -54,7 +55,7 @@ const waysToRoutes = (ways, lineOfSnapshot, trainer = '') =>
     .filter(way => way.turns.length)
     .map(way => {
       const cast = isDoublesWay(way) ? null : { ...namesOf(way.turns), trainer };
-      return {
+      const route = {
         shareText: way.share.text,
         summary: way.turns.map(turn => `${turn.turn}:${turn.caseLine}`).join(' '),
         lines: [],
@@ -67,6 +68,7 @@ const waysToRoutes = (ways, lineOfSnapshot, trainer = '') =>
             them: told.them,
             caseLine: turn.caseLine,
             line: current >= 0 ? current : null,
+            action: turn.action,
             forced: turn.sendIn,
             helper: null,
             via: null,
@@ -75,6 +77,7 @@ const waysToRoutes = (ways, lineOfSnapshot, trainer = '') =>
           };
         })
       };
+      return { ...route, folds: foldTurns(route.turns) };
     });
 
 module.exports = { waysToRoutes, isSinglesWays };

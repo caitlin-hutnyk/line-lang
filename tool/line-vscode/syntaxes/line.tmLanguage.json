@@ -443,7 +443,7 @@
           "name": "constant.numeric.hp.line"
         },
         {
-          "match": "(?i:\\b((?!(?:and|vs|if|then|no|not)\\b)[A-Za-z][A-Za-z0-9.':-]*(?:\\s+(?!(?:and|vs|if|then|no|not)\\b)[A-Za-z][A-Za-z0-9.':-]*)*?)(?:\\s+(\\d+(?:-\\d+|\\+)?))?\\s+(left|spare|ready)\\b)",
+          "match": "(?i:\\b((?!(?:and|vs|if|then|no|not|foe)\\b)[A-Za-z][A-Za-z0-9.':-]*(?:\\s+(?!(?:and|vs|if|then|no|not|foe)\\b)[A-Za-z][A-Za-z0-9.':-]*)*?)(?:\\s+(\\d+(?:-\\d+|\\+)?))?\\s+(left|spare|ready)\\b)",
           "captures": {
             "1": {
               "name": "support.function.move.line"

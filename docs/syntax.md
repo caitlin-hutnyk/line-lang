@@ -202,7 +202,21 @@ Fake Out left / no Fake Out left   # the mon in can still use it
 Fake Out 2+ left                   # PP left, like an HP range
 Fake Out spare                     # PP left beyond what save: keeps back
 Protect ready                      # Protect-like move certain to work now (no streak)
+foe Bolt Beak left                 # the foe's PP: it can still use the move
+no foe Bolt Beak left              # ... it has run out
+Dracozolt Bolt Beak 1-2 left       # name the foe (in doubles: which one), counts as above
 ```
+
+**PP stalls.** A stall is two cases that hand over to each other, with the way out above them:
+
+```
+Primarina vs Dracozolt if no foe Bolt Beak left -> Draining Kiss
+Primarina vs Dracozolt -> switch Torterra
+Torterra vs Dracozolt -> switch Primarina
+```
+
+The editor shows the whole stall as one row (`Primarina ⇄ Torterra ×10`) with its rounds and the ways out of it. A fight is followed for 40
+turns: a longer stall needs a `turns: 90` line in the header.
 
 Examples:
 
@@ -381,7 +395,7 @@ Turn:  first turn, A first turn, flinched, X flinched, me crit, foe crit, A ate 
 Mons:  A fainted|alive, A 60+, A brn|par|psn|tox|slp|frz|healthy, A confused|encore|substitute|destiny bond|no item
 Stats: me|foe|A atk|def|spa|spd|spe +1  (exact; !0 = anything else)
 Field: sun rain sand hail, <kind> terrain, trick room, our|foe tailwind|reflect|light screen|aurora veil|safeguard, web, rocks, spikes [2|3], toxic spikes [2]
-PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready
+PP:    Move left, no Move left, Move 2+ left, Move spare, Protect ready, foe Move left, no foe Move left, foe Move 1-2 left
 Negate: not / no.  Join: , or and.  No "or": write two cases.
 
 X vs Y:                      matchup block (indented "[if] cond -> action")

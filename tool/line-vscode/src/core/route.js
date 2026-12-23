@@ -22,6 +22,8 @@
  * checked snapshot, and `lineOf` maps them to the document as it is now.
  */
 
+const { foldList, foldTurns } = require('./loops');
+
 const MAX_ROUTES_PER_NODE = 40;
 const MAX_ROUTES_SHOWN = 3;
 /** A route below this share of its situation is not worth a line, unless it is the only one. */
@@ -239,9 +241,22 @@ const segmentPieces = (segment, isFirst, lineOf) => {
     pieces.push(...added);
     started = true;
   };
-  for (const item of segment.items) {
-    const words = noteWords(item.notes).map(word => `, ${word}`).join('');
-    add(linePiece(item.line, lineOf), { text: ` ${item.action}${item.count > 1 ? ` x${item.count}` : ''}${words}` });
+  const wordsOf = notes => noteWords(notes).map(word => `, ${word}`).join('');
+  const stepPieces = item => [linePiece(item.line, lineOf), { text: ` ${item.action}${item.count > 1 ? ` x${item.count}` : ''}` }];
+  // a stall: "(line 18 switch Torterra -> line 19 switch Primarina) x10", its crits and berries together after it
+  const { items } = segment;
+  const folds = foldList(items, (left, right) => !left.after.length && !right.after.length && left.line === right.line && left.action === right.action && left.count === right.count);
+  for (let position = 0; position < items.length; ) {
+    const fold = folds.find(entry => entry.from === position);
+    if (fold) {
+      const cycle = items.slice(position, position + fold.period).flatMap((item, k) => [...(k ? [{ text: ' -> ' }] : []), ...stepPieces(item)]);
+      add({ text: '(' }, ...cycle, { text: `) x${fold.rounds}${wordsOf(items.slice(position, fold.to).map(item => item.notes).reduce(mergeNotes))}` });
+      position = fold.to;
+      continue;
+    }
+    const item = items[position++];
+    const [where, what] = stepPieces(item);
+    add(where, { text: `${what.text}${wordsOf(item.notes)}` });
     if (item.after.length) add({ text: item.after.join(', ') });
   }
   return pieces;
@@ -314,6 +329,7 @@ const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeS
     lines,
     summary: lines.map(pieces => pieces.map(piece => piece.text).join('')).join('\n'),
     turns,
+    folds: foldTurns(turns),
     // how likely that one path is, of everything that reaches the situation
     pathShare: repShare,
     pathShareText: percentText(repShare)

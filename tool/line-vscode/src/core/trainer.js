@@ -15,8 +15,12 @@ const parseTrainer = text => {
   if (!header) return null;
   const mons = [];
   for (const match of String(text).matchAll(/^#(\d+) (.+?) Lv(\d+)(?: @([^\[\n]*?))?\s*(?:\[|$)/gm)) {
-    mons.push({ index: Number(match[1]), species: match[2].trim(), level: Number(match[3]), item: (match[4] || '').trim() });
+    mons.push({ index: Number(match[1]), species: match[2].trim(), level: Number(match[3]), item: (match[4] || '').trim(), moves: [] });
   }
+  // "    moves (doc order): Draco Meteor [5pp], Dragon Rush [10pp]  -- first move PP-maxed: 8pp": one such line per mon, in order
+  [...String(text).matchAll(/^\s+moves \(doc order\):\s*(.*?)(?:\s+--.*)?$/gm)].forEach((match, position) => {
+    if (mons[position]) mons[position].moves = match[1].split(',').map(move => move.replace(/\[.*$/, '').trim()).filter(Boolean);
+  });
   return { name: header[1], kind: header[2], mons };
 };
 
@@ -39,6 +43,16 @@ const foeNamesOf = mons => {
   return [...new Set([...named, ...several.map(plain)])];
 };
 
+/** Name (every one foeNamesOf gives) -> that mon's moves; a plain name of several mons has the moves of all of them. */
+const foeMovesOf = mons => {
+  const names = foeNamesOf(mons);
+  const moves = {};
+  mons.forEach((mon, position) => {
+    for (const name of new Set([names[position], mon.species.replace(/-Mega(?:-[XY])?$/i, '')])) if (names.includes(name)) moves[name] = [...new Set([...(moves[name] || []), ...(mon.moves || [])])];
+  });
+  return moves;
+};
+
 /** @returns {{id: number, name: string, note: string, mons: string[]}[]} */
 const parseFind = text => {
   const found = [];
@@ -55,4 +69,4 @@ const parseFind = text => {
   return found;
 };
 
-module.exports = { foeNamesOf, parseTrainer, parseFind };
+module.exports = { foeNamesOf, foeMovesOf, parseTrainer, parseFind };

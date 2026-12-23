@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { parseBox } = require('./core/box');
-const { parseTrainer, parseFind, foeNamesOf } = require('./core/trainer');
+const { parseTrainer, parseFind, foeNamesOf, foeMovesOf } = require('./core/trainer');
 const { rnbCommand } = require('./core/root');
 
 /*
@@ -69,8 +69,14 @@ class EditorData {
     if (cached && Date.now() - cached.at < TRAINER_TTL_MS) return cached.foes;
     const parsed = parseTrainer(await runRnb(root, ['trainer', trainerName]));
     const foes = parsed ? foeNamesOf(parsed.mons) : [];
-    if (foes.length) this.foeCache.set(key, { at: Date.now(), foes });
+    if (foes.length) this.foeCache.set(key, { at: Date.now(), foes, moves: foeMovesOf(parsed.mons) });
     return foes;
+  }
+
+  /** Each foe's moves by name, once `foes` has looked the trainer up ({} before that). */
+  foeMoves(root, trainerName) {
+    const cached = this.foeCache.get(`${root}|${trainerName}`);
+    return (cached && cached.moves) || {};
   }
 
   /** `./rnb find <text>` for trainer-name completion. */

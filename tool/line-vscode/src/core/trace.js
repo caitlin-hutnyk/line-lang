@@ -1,5 +1,7 @@
 'use strict';
 
+const { foldList, cycleLabel } = require('./loops');
+
 /*
  * How a death happens. For each of the top death causes the checker's tree JSON holds a trace (`traces[]`, schema line-tree/1):
  * the likeliest path to that death through the tree, replayed on the simulator with concrete dice. It comes with
@@ -163,13 +165,21 @@ const keyLine = (tree, trace) => {
   return { events, ledger, note, text: [events, ledger, note].filter(Boolean).join(' · ') };
 };
 
+/** The rounds of a stall in the replay: folds of its steps, each named by the actions of its cycle ("Primarina ⇄ Torterra"). */
+const withFolds = described => {
+  // "Primarina 205 vs Dracozolt 227, switch Torterra: Torterra comes in; ..."
+  const actionOf = step => (/^[^:;]*?, ([^:;,]+):/.exec(step.text || '') || [])[1] || `line ${step.line === null ? step.caseLine : step.line + 1}`;
+  const folds = foldList(described.steps, (left, right) => left.caseLine !== null && left.caseLine === right.caseLine && actionOf(left) === actionOf(right));
+  return { ...described, folds: folds.map(fold => ({ ...fold, label: cycleLabel(described.steps.slice(fold.from, fold.from + fold.period).map(step => ({ name: (/^(.+?) \S+ vs /.exec(step.text || '') || [])[1] || '', action: actionOf(step) }))) })) };
+};
+
 /**
  * One trace for the infoview.
  * @param {object} tree  the tree JSON (names)
  * @param {object} trace  one of tree.traces
  * @param {(snapshotLine: number) => number} lineOf  line of the checked snapshot -> 0-based line of the document now (-1: gone)
  */
-const describeTrace = (tree, trace, lineOf, formatPercent) => ({
+const describeTrace = (tree, trace, lineOf, formatPercent) => withFolds({
   cause: trace.cause,
   p: trace.p,
   pText: formatPercent(trace.p),

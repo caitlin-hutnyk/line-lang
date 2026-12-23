@@ -277,6 +277,15 @@ const lastConditionPiece = (text, from) => {
   return { start: start + lead, partial: raw.slice(lead) };
 };
 
+/** The moves a condition on the foe's PP can be about: of the foe named, or for `foe` of the foes the case names after `vs` (all of them when it names none). */
+const foeMovesFor = (subject, prefix, data) => {
+  const table = Object.entries(data.foeMoves || {});
+  if (toId(subject) !== 'foe') return table.filter(([name]) => toId(name) === toId(subject)).flatMap(([, moves]) => moves);
+  const vs = /\svs\s(.*?)(?:\sif\s|$)/i.exec(prefix);
+  const named = vs ? table.filter(([name]) => vs[1].split(/\s\+\s/).some(part => part.trim().toLowerCase().startsWith(name.toLowerCase()))) : [];
+  return uniqueBy((named.length ? named : table).flatMap(([, moves]) => moves), toId);
+};
+
 const conditionContext = (prefix, from, data, options = {}) => {
   const raw = lastConditionPiece(prefix, from);
   // "not flinched", "no web": what comes after the negation is the condition being typed
@@ -287,7 +296,15 @@ const conditionContext = (prefix, from, data, options = {}) => {
   if (ate && isKnown(ate[1], subjects)) return { kind: Kind.Item, partial: ate[2], start: prefix.length - ate[2].length };
   let named = /^(.+?)\s+(\S*)$/.exec(piece.partial);
   if (named && isKnown(named[1], subjects)) {
-    return { kind: Kind.ConditionSuffix, subject: named[1], ours: isKnown(named[1], ourNames(data)), partial: named[2], start: prefix.length - named[2].length, leading: Boolean(options.leading) && !negation && raw.start === from };
+    return { kind: Kind.ConditionSuffix, subject: named[1], ours: isKnown(named[1], ourNames(data)), partial: named[2], start: prefix.length - named[2].length, leading: Boolean(options.leading) && !negation && raw.start === from, foeMoves: foeMovesFor(named[1], prefix, data) };
+  }
+  // the foe's PP: "foe Bolt Beak left", "Dracozolt Bolt Beak 1-2 left"
+  const foe = ['foe', ...(data.foes || [])].filter(name => piece.partial.toLowerCase().startsWith(`${name.toLowerCase()} `)).sort((left, right) => right.length - left.length)[0];
+  if (foe) {
+    const after = /^(.+?)\s+(?:(\d+(?:-\d+|\+)?)\s+)?(\S*)$/.exec(piece.partial.slice(foe.length).trimStart());
+    if (after && isKnown(after[1], foeMovesFor(foe, prefix, data))) {
+      return { kind: Kind.ConditionSuffix, subject: after[1], partial: after[3], start: prefix.length - after[3].length, move: true, foeMove: true, counted: Boolean(after[2]), negated: Boolean(negation) };
+    }
   }
   // PP: "<move> left", "<move> 2+ left" (a count in the style of an HP: 1, 1-2, 2+) and "no <move> left" are about a move of the mon that
   // is in, so the moves are those of the case's own mons; the negated form takes no count
@@ -431,6 +448,10 @@ const conditionSuffixItems = (subject, leading, ours) => {
  */
 const ppSuffixItems = context => {
   const left = item('left', ItemKind.Condition, { detail: 'PP: the mon that is in can still use this move' });
+  if (context.foeMove) {
+    const has = item('left', ItemKind.Condition, { detail: 'PP: the foe still has PP for this move (with no: it has run out)' });
+    return context.counted || context.negated ? [has] : [has, item('1-2 left', ItemKind.Condition, { detail: 'PP of the foe: from 1 to 2 left' }), item('0 left', ItemKind.Condition, { detail: 'PP of the foe: run out' })];
+  }
   const spare = item('spare', ItemKind.Condition, { detail: 'PP beyond what save: keeps back for foes still to come' });
   const ready = isProtectMove(context.subject) ? [item('ready', ItemKind.Condition, { detail: READY_DETAIL })] : [];
   if (context.counted) return [left, spare];
@@ -570,7 +591,10 @@ const completionItems = (context, data = {}) => {
       return uniqueBy(foes, name => toId(name)).map(name => item(name, ItemKind.Mon, { detail: 'foe: one PP is kept back for each listed foe still alive' }));
     case Kind.ConditionSuffix:
       if (context.move) return ppSuffixItems(context);
-      return conditionSuffixItems(context.subject, context.leading, context.ours);
+      return [
+        ...conditionSuffixItems(context.subject, context.leading, context.ours),
+        ...(context.foeMoves || []).map(move => item(`${move} left`, ItemKind.Condition, { detail: "PP of the foe's move (no foe ... left: it has run out)" }))
+      ];
     case Kind.Action: {
       const mon = boxMonFor(context.ourMon, data);
       const moves = mon ? mon.moves.map(move => item(move, ItemKind.Move, { detail: moveDetail(mon, move) })) : [];

@@ -266,6 +266,10 @@ const relabelCuts = node => {
     }
     if (edge.next) relabelCuts(edge.next);
   }
+  for (const exit of (node.loop && node.loop.exits) || []) {
+    if (exit.end === 'cut') exit.notFollowed = true;
+    relabelCuts(exit);
+  }
   return node;
 };
 

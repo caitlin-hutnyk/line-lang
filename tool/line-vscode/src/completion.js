@@ -49,7 +49,8 @@ class LineCompletion {
     const boxMons = root ? applyEditsToBox(this.data.boxMons(root, boxPathFromLines(lines), path.dirname(document.uri.fsPath)), lines) : [];
     // the foes of the fight the cursor is in (a gauntlet has a trainer: line per fight)
     const foes = root ? await this.data.foes(root, trainerAt(lines, position.line)) : [];
-    const data = { boxMons, foes, partyNames: partyNamesFromLines(lines), inheritedOur: inheritedOurNames(lines, position.line), helpers: helpersFromLines(lines), saves: savesFromLines(lines) };
+    const foeMoves = root ? this.data.foeMoves(root, trainerAt(lines, position.line)) : {};
+    const data = { boxMons, foes, foeMoves, partyNames: partyNamesFromLines(lines), inheritedOur: inheritedOurNames(lines, position.line), helpers: helpersFromLines(lines), saves: savesFromLines(lines) };
     data.outsideParty = boxMonsOutsideParty(lines, boxMons);
 
     const context = completionContext(lineText, position.character + shift, data);

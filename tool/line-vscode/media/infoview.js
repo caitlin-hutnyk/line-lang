@@ -214,7 +214,21 @@
   };
 
   /** A route as a list of turns; a route that has no turns (a reader without them) keeps its summary lines. */
-  const routeBody = route => (route.turns && route.turns.length ? `<ul class="way">${route.turns.map((turn, position) => turnBlock(turn, route.turns[position - 1])).join('')}</ul>` : `<div class="route">${routeLines(route)}</div>`);
+  const routeBody = (route, scope = '') => {
+    if (!route.turns || !route.turns.length) return `<div class="route">${routeLines(route)}</div>`;
+    const blocks = route.turns.map((turn, position) => turnBlock(turn, route.turns[position - 1]));
+    // the turns of a stall are one row that opens ("Primarina ⇄ Torterra ×10")
+    const rows = [];
+    for (let position = 0; position < blocks.length; ) {
+      const fold = (route.folds || []).find(entry => entry.from === position);
+      if (fold) {
+        const key = `${scope}|loop|${fold.from}|${route.summary}`;
+        rows.push(`<li class="way-loop"><details data-also="${escapeHtml(key)}"${openAlso.has(key) ? ' open' : ''}><summary><b>${nowrap(fold.label)} ×${fold.rounds}</b> <span class="muted">turns ${fold.turns[0]}-${fold.turns[1]}</span></summary><ul class="way">${blocks.slice(fold.from, fold.to).join('')}</ul></details></li>`);
+        position = fold.to;
+      } else rows.push(blocks[position++]);
+    }
+    return `<ul class="way">${rows.join('')}</ul>`;
+  };
 
   /**
    * "How you get here": a dropdown that opens on a click (and stays open across refreshes of the panel); under its title one muted line says
@@ -232,10 +246,10 @@
     const also = others
       .map(other => {
         const alsoKey = `${scope}|${other.summary}`;
-        return `<details class="route-also" data-also="${escapeHtml(alsoKey)}"${openAlso.has(alsoKey) ? ' open' : ''}><summary>also (${escapeHtml(other.shareText)})</summary>${routeBody(other)}</details>`;
+        return `<details class="route-also" data-also="${escapeHtml(alsoKey)}"${openAlso.has(alsoKey) ? ' open' : ''}><summary>also (${escapeHtml(other.shareText)})</summary>${routeBody(other, scope)}</details>`;
       })
       .join('');
-    return `<div class="routes"><details class="route-how" data-how="${escapeHtml(key)}"${openHow.has(key) ? ' open' : ''}><summary><span class="how-title">${escapeHtml(heading)}</span><span class="how-sub"${title}>${escapeHtml(`${which}${seen}`)}</span></summary><div class="route-body">${routeBody(main)}${also}</div></details></div>`;
+    return `<div class="routes"><details class="route-how" data-how="${escapeHtml(key)}"${openHow.has(key) ? ' open' : ''}><summary><span class="how-title">${escapeHtml(heading)}</span><span class="how-sub"${title}>${escapeHtml(`${which}${seen}`)}</span></summary><div class="route-body">${routeBody(main, scope)}${also}</div></details></div>`;
   };
 
   /* ---------- the branch tree ---------- */
@@ -282,7 +296,8 @@
     if (next.goal) return `<span class="dest-line"><span class="dest goal" title="No case matches this yet">unplanned steer: ${nowrap(next.goalText || '')}</span>${decider}</span>`;
     // a checker without "decidedBy" (v1 trees): link the case that acts at the next step instead
     const where = edge.decider || next.line === null ? '' : ` ${link(next.line, `line ${next.line + 1}`)}`;
-    return `<span class="dest-line"><span class="dest case">step ${next.step}: ${escapeHtml(next.action)}${where}</span>${decider}</span>`;
+    const loops = next.loops ? ` <span class="tag" title="The same cases act in turn, round after round: open it for the rounds and the ways out">loop: ${nowrap(next.loops.label)} ×${next.loops.rounds}</span>` : '';
+    return `<span class="dest-line"><span class="dest case">step ${next.step}: ${escapeHtml(next.action)}${where}</span>${loops}${decider}</span>`;
   };
 
   /** What decided this outcome besides plain hits (the AI's pick, crits, flinches, the trainer's send-in). */
@@ -311,7 +326,7 @@
       <div class="edge-row">
         ${toggle}
         <span class="pct">${escapeHtml(edge.pText)}</span>
-        <span class="edge-text"${title ? ` title="${escapeHtml(title)}"` : ''}>${nowrap(edge.text)}</span>
+        <span class="edge-text"${title ? ` title="${escapeHtml(title)}"` : ''}>${nowrap(edge.text)}${edge.others ? ` <span class="muted">or ${edge.others} other outcome${edge.others === 1 ? '' : 's'} into the same loop</span>` : ''}</span>
         ${eventTags(edge)}
         ${deathTags(edge)}
         ${destination(edge)}
@@ -330,15 +345,53 @@
     const ai = node.ai.length ? `<span class="ai-line">AI: ${node.ai.map(pick => `${escapeHtml(pick.move)} ${pick.percent}%`).join(', ')}</span>` : '';
     const lost = node.lostWarn ? `<span class="tag warn" title="The checker's odds bookkeeping lost track of this much probability at this step">odds lost ${escapeHtml(node.lostText)}</span>` : '';
     const happened = (node.events || []).map(event => `<span class="tag event" title="A last-turn event that some case here asks about, and that held">${escapeHtml(event)}</span>`).join('');
+    const starts = node.starts > 1 ? `<span class="tag" title="The loop starts on this step from ${node.starts} situations; the HP is the likeliest one's">${node.starts} situations</span>` : '';
     return `<div class="node-head">
       <span class="step">step ${node.step} · turn ${node.turn}</span>
-      <span class="pct">${escapeHtml(node.pText)}</span>${lost}${happened}
+      <span class="pct">${escapeHtml(node.pText)}</span>${lost}${happened}${starts}
       <span class="matchup mono">${nowrap(node.me)} vs ${nowrap(node.foe)}</span>
       ${what}${first}${ai}
     </div>`;
   };
 
-  const nodeHtml = node => `<li class="node">${nodeHead(node)}${node.goal ? routeBlock(node.routes, `node:${node.key}`) : ''}<ul class="tree edges">${node.edges.map(edgeHtml).join('')}</ul></li>`;
+  /** "Dracozolt is out of Draco Meteor, Bolt Beak" */
+  const ranOutText = list => {
+    const names = [...new Set((list || []).map(entry => entry.name))];
+    return names.map(name => `${name} is out of ${list.filter(entry => entry.name === name).map(entry => entry.move).join(', ')}`).join('; ');
+  };
+
+  /** One way out of a loop. It leads to one situation (that outcome's row, with when it happens above it), or opens into the several it covers. */
+  const loopExitHtml = exit => {
+    const dry = exit.ranOut.length ? ` <span class="tag">${escapeHtml(ranOutText(exit.ranOut))}</span>` : '';
+    const when = `<span class="loop-when">${escapeHtml(exit.when)}</span>${dry}`;
+    if (exit.single) return `<li class="loop-exit"><div class="loop-exit-head">${when}</div><ul class="tree edges">${exit.edges.map(edgeHtml).join('')}</ul></li>`;
+    const more = exit.more ? `<li class="hint">and ${exit.more} rarer one${exit.more === 1 ? '' : 's'}</li>` : '';
+    const nested = exit.expanded ? `<ul class="tree nested">${exit.edges.map(edgeHtml).join('')}${more}</ul>` : '';
+    const goal = exit.next && exit.next.goal;
+    const where = destination({ next: exit.next, end: exit.end, text: '', decider: exit.decider, notFollowed: exit.notFollowed });
+    return `<li class="loop-exit edge">
+      <div class="edge-row">
+        ${twisty(exit.key, exit.expanded)}
+        <span class="pct">${escapeHtml(exit.pText)}</span>
+        <span class="edge-text">${when} <span class="muted">${exit.count} ${goal ? 'versions of this spot' : 'situations'}</span></span>
+        ${exit.notFollowed ? '<span class="dest quiet">not followed by the tree</span>' : where}
+      </div>
+      ${nested}
+    </li>`;
+  };
+
+  const roundRow = row =>
+    `<tr><td>${row.round}</td><td class="nowrap">${escapeHtml(row.turns)}</td><td class="pct">${escapeHtml(row.pText)}</td><td>${row.hp.map(mon => `${nowrap(mon.name)} ${escapeHtml(mon.hp)}`).join(', ')}</td><td>${row.picks.map(pick => `${nowrap(pick.move)} ${pick.percent}%`).join(', ')}${row.ranOut.length ? ` <span class="tag">${escapeHtml(ranOutText(row.ranOut))}</span>` : ''}</td></tr>`;
+
+  /** A loop, folded: the cycle and how often it runs, a table of its rounds behind an arrow, and the ways out of it. */
+  const loopHtml = loop => {
+    const rounds = loop.open
+      ? `<table class="loop-rounds"><thead><tr><th>Round</th><th>Turns</th><th>Fights</th><th>HP as it starts (likeliest)</th><th>The foe uses</th></tr></thead><tbody>${loop.rows.map(roundRow).join('')}</tbody></table>`
+      : '';
+    return `<div class="loop"><div class="loop-head">${twisty(loop.key, loop.open)}<span class="loop-name">${nowrap(loop.label)} ×${loop.rounds}</span><span class="muted">turns ${escapeHtml(loop.turns)}</span></div>${rounds}<div class="loop-out">How it ends</div><ul class="tree edges">${loop.exits.map(loopExitHtml).join('')}</ul></div>`;
+  };
+
+  const nodeHtml = node => `<li class="node">${nodeHead(node)}${node.goal ? routeBlock(node.routes, `node:${node.key}`) : ''}${node.loop ? loopHtml(node.loop) : `<ul class="tree edges">${node.edges.map(edgeHtml).join('')}</ul>`}</li>`;
 
   const nextChip = part => {
     let label = part.label;
@@ -503,9 +556,15 @@
   const traceBlock = (trace, position) => {
     const startsOpen = position < 2;
     const open = replayChoice.has(trace.cause) ? replayChoice.get(trace.cause) : startsOpen;
-    const lines = trace.steps
-      .map(step => `<div class="replay-step">${step.line === null ? '' : `${link(step.line, `line ${step.line + 1}`)} `}<span class="muted">step ${step.step}</span> ${nowrap(step.text)}</div>`)
-      .join('');
+    const rows = trace.steps
+      .map(step => `<div class="replay-step">${step.line === null ? '' : `${link(step.line, `line ${step.line + 1}`)} `}<span class="muted">step ${step.step}</span> ${nowrap(step.text)}</div>`);
+    // the rounds of a stall are one row that opens, as in "How you get here"
+    for (const fold of [...(trace.folds || [])].reverse()) {
+      const key = `replay|${trace.cause}|loop|${fold.from}`;
+      const inside = rows.slice(fold.from, fold.to).join('');
+      rows.splice(fold.from, fold.to - fold.from, `<details class="replay-loop" data-also="${escapeHtml(key)}"${openAlso.has(key) ? ' open' : ''}><summary><b>${nowrap(fold.label)} ×${fold.rounds}</b> <span class="muted">steps ${trace.steps[fold.from].step}-${trace.steps[fold.to - 1].step}</span></summary>${inside}</details>`);
+    }
+    const lines = rows.join('');
     const count = trace.steps.length;
     return `${keyLineHtml(trace.key)}<details class="replay" data-replay="${escapeHtml(trace.cause)}" data-default-open="${startsOpen}"${open ? ' open' : ''}><summary>replay (${count} step${count === 1 ? '' : 's'})</summary>${lines}</details>`;
   };

@@ -32,6 +32,7 @@
 // <mon|me|foe> confused | encore (locked into a move by Encore now) | substitute | destiny bond (its Destiny Bond is up: it faints taking our attacker) | no item (item gone or used up).
 // [<our mon>] <Protect-like move> ready: that move is certain to work if clicked now (PP left, not disabled, no Protect streak): "Spiky Shield ready",
 // "not Protect ready" (it worked last turn, so it can fail now). Doubles: the mon of the case that knows it, or named: "Carracosta Protect ready".
+// foe <move> left | no foe <move> left | <their mon> <move> 1-2 left: the foe's PP (a PP stall's way out).
 // Events of the step that led to this decision (the last turn only): flinched (our mon), <mon> flinched, me crit / foe crit (that side landed a crit),
 // <mon> ate [<item>] (ate or used up its item: Kubfu ate Iapapa), <mon> came in (sent or switched in). Negate with not (not flinched).
 // An if line keeps the parent's matchup, except that a mon in a "came in" event takes its side's slot and the parent's foe named fainted frees the foe slot.
@@ -103,6 +104,8 @@ function conds(str, c, noSuggest) {
   const isMon = n => !/^(no|not|our|my|their|foe's|the)\b/i.test(n) && !/\b(not|no)$/i.test(n) && (c.our || []).concat(c.foes || [], c.mons, c.conds).some(q => q.n && q.n !== '*' && q.n !== 'none' && id(q.n) === id(n));
   // "Togedemaru Spiky Shield left": the move with the mon of the case that has it named before it ("me" = the first one)
   const onMon = t => { const on = (c.our || []).map(q => q.n).filter(n => n !== '*' && n !== 'none' && t.toLowerCase().startsWith(n.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0]; return Object.assign({move: on ? t.slice(on.length).trim() : t}, on ? {on} : {}); };
+  // "foe Bolt Beak left", "Dracozolt Bolt Beak 2+ left": PP of a move of the foe named before it (foe, or a foe the case names); null when none is (2026-12-23, PP stalls)
+  const onFoe = t => { const n = ['foe', ...(c.foes || []).map(q => q.n).filter(q => q !== '*' && q !== 'none')].filter(q => t.toLowerCase().startsWith(q.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0], mv = n && t.slice(n.length).trim(); return mv ? {pp: id(mv), move: mv, n: n.toLowerCase() === 'foe' ? 'foe' : n, foe: true} : null; };
   for (const x of (str || '').split(/,|\s+and\s+/i).map(y => y.trim()).filter(Boolean)) { let y; const xl = x.toLowerCase();   // conditions: 'a, b' or 'a and b' (no mon, move or item name has ' and ')
     const ng = /^(not|no) (.+)$/i.exec(x), neg = ng && evParse(ng[2]), ev = neg || evParse(x);   // "not flinched" is a negation, not a mon called "not"
     if (ev) { if (neg) ev.not = true; c.conds.push(ev); c.events = true; continue; }
@@ -114,7 +117,7 @@ function conds(str, c, noSuggest) {
     else if ((y = /^(no |not )?(.+?)( not| no)? (confused|encore|substitute|destiny bond|no item)$/i.exec(x))) c.conds.push(Object.assign({mk: y[4].toLowerCase(), n: meFoe(y[2])}, y[1] || y[3] ? {not: true} : {}));
     else if ((y = /^(.+?) (atk|def|spa|spd|spe|accuracy|evasion) (!?)([+-]?\d)$/i.exec(x)) && (/^(me|foe)$/i.test(y[1]) || isMon(y[1]))) c.conds.push(Object.assign({b: y[2].toLowerCase(), who: meFoe(y[1]), not: !!y[3], v: +y[4]}, /^(me|foe)$/i.test(y[1]) ? {} : {n: y[1]}));   // a named mon's stages: the one in (on the bench they are 0)
     else if ((y = /^(not |no )?(.+?) first turn$/i.exec(x)) && isMon(y[2])) c.conds.push(Object.assign({ft: true, n: y[2]}, y[1] ? {not: true} : {}));   // doubles: which of our two mons just came in
-    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign((q => Object.assign({pp: id(q.move)}, q))(onMon(y[2])), y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
+    else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? left$/i.exec(x))) c.conds.push(Object.assign(onFoe(y[2]) || (q => Object.assign({pp: id(q.move)}, q))(onMon(y[2])), y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP: our active mon can (not) still use the move; with a count (2+, 1, 1-2) its PP is in that range
     else if ((y = /^(no |not )?(.+?)(?: (\d+\+?|\d+-\d+))? spare$/i.exec(x))) c.conds.push(Object.assign((q => Object.assign({spare: id(q.move)}, q))(onMon(y[2])), y[3] ? {r: range(y[3])} : {}, y[1] ? {not: true} : {}));   // PP beyond what save: keeps back for foes still to come
     else if ((y = /^(no |not )?(.+?) ready$/i.exec(x))) {   // a Protect-like move that is certain to work now; a mon of the case can be named before it
       const on = c.our.map(q => q.n).filter(n => n !== '*' && n !== 'none' && y[2].toLowerCase().startsWith(n.toLowerCase() + ' ')).sort((a, b) => b.length - a.length)[0], mv = (on ? y[2].slice(on.length) : y[2].replace(/^me /i, '')).trim();
@@ -138,6 +141,7 @@ function endsOf(text, party) {
     if (x.b) { const n = x.n || x.who; if (!ours(n) || x.not) return {err: 'stages: our mon, an exact stage (me def -1)'}; of(n).boosts[x.b] = x.v; }
     else if (x.s !== undefined) { if (x.not || !ours(x.n)) return {err: 'status: our mon, as it is at the end (Torterra brn, me healthy)'}; of(x.n).status = x.s; }
     else if (x.mk) { if (x.mk !== 'no item' || x.not || !ours(x.n)) return {err: `${x.n} ${x.mk}: only "<our mon> no item" (an item used up)`}; of(x.n).noItem = true; }
+    else if (x.foe) return {err: `${text}: a trust block ends with that foe fainted, so its PP is not something to set`};
     else if (x.pp) { const q = of(x.on || ''); if (x.r) q.pp[x.pp] = x.r[0]; else if (x.not) q.pp[x.pp] = 0; else return {err: `${x.move} left: say how many (${x.move} 0 left, ${x.move} 2 left)`}; }
     else if (x.fx) { if (!x.not) return {err: `${x.fx}: trust blocks can only end a field effect (no ${x.fx})`}; out.clear.push(x.fx); }
     else return {err: `${text}: not something a trust block can set (HP, status, stages, no item, PP left, no <field effect>)`}; }
@@ -295,7 +299,7 @@ function parse(text) {
     if (!T) plan.errors.push(`line ${c.line}: no trust ${a.name} (unknown trust block)`); else if (c.our.length > 1 && c.acts[0] !== c.acts[1]) plan.errors.push(`line ${c.line}: -> trust ${a.name} takes the whole turn: write it alone, not with |`); else { const er = T.ends ? endsFor(T.ends, c) : ''; if (er) plan.errors.push(`line ${T.endsLine}: ends: ${er}${c.our.length > 1 ? ` (called from line ${c.line})` : ''}`); a.name = T.name; a.trust = T; T.used = true; } });
   for (const T of Object.values(plan.trusts || {})) if (!T.used) plan.errors.push(`line ${T.line}: trust ${T.name} is never called (-> trust ${T.name})`);
   const byLine = new Map(plan.cases.map(c => [c.line, c])); for (const c of plan.cases) if (c.then != null) { const p = byLine.get(c.then); if (p) p.kids = true; plan.thens = true; }
-  if (plan.cases.some(c => c.events)) plan.events = true; if (plan.cases.some(c => c.conds.some(x => x.rd))) plan.ready = true;
+  if (plan.cases.some(c => c.events)) plan.events = true; if (plan.cases.some(c => c.conds.some(x => x.rd))) plan.ready = true; if (plan.cases.some(c => c.conds.some(x => x.foe))) plan.foePP = true;
   // save: <mon> <move> for <foe>, <foe>: that mon's PP for the move is kept back, one per listed foe still alive (a foe listed twice keeps two)
   plan.saves = []; for (const r of plan.saveRaw || []) { const nm = (plan.party || []).map(p => String(p).split('@')[0].trim()).filter(Boolean).sort((a, b) => b.length - a.length).find(n => r.text.toLowerCase().startsWith(n.toLowerCase() + ' '));
     if (!nm) { plan.errors.push(r.at + 'save: starts with a party mon, then its move (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); continue; } const mv = r.text.slice(nm.length).trim(); plan.saves.push({mon: nm, move: mv, pp: id(mv), foes: r.foes, line: r.line}); }
@@ -363,7 +367,7 @@ const caseNote = (c, pc) => { const P = v => (pc ? ' ' + pc(v) : ''), out = [];
 // a case that uses a saved move (save: header) against a foe it isn't saved for, with no PP condition on it, can spend the saved one
 function saveSpends(plan) { const out = [];
   for (const sv of plan.saves || []) for (const c of plan.cases) { if (!c.acts.some(a => a.kind === 'move' && id(a.move) === sv.pp) || c.our.length !== 1) continue; const me = c.our[0].n, foe = c.foes[0] && c.foes[0].n;
-    if (me !== '*' && id(me) !== id(sv.mon)) continue; if (foe && foe !== '*' && sv.foes.some(f => id(f) === id(foe))) continue; if (c.conds.some(x => x.pp === sv.pp || x.spare === sv.pp)) continue;
+    if (me !== '*' && id(me) !== id(sv.mon)) continue; if (foe && foe !== '*' && sv.foes.some(f => id(f) === id(foe))) continue; if (c.conds.some(x => !x.foe && (x.pp === sv.pp || x.spare === sv.pp))) continue;
     out.push({line: c.line, kind: 'save-spend', text: `line ${c.line}: this can spend the ${sv.move} saved for ${sv.foes.join(' and ')} (save: on line ${sv.line}); add "${sv.move} spare" or a PP count`}); }
   return out; }
 // the cases to try, in order, on a branch whose then-parents / helpers (lines, oldest first) are `scope`: the latest one's cases first, then the top level

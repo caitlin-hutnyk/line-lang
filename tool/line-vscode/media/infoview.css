@@ -534,6 +534,66 @@ tr.case-row.unused td.case {
   color: var(--vscode-descriptionForeground);
 }
 
+/* a loop (a stall): the cycle and its rounds, then the ways out of it */
+.loop {
+  margin: 4px 0 2px;
+}
+
+.loop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.loop-name {
+  font-weight: 600;
+}
+
+.loop-out {
+  margin: 6px 0 0 2px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.loop-exit-head {
+  padding: 4px 0 0 26px;
+}
+
+.loop-when {
+  color: var(--vscode-descriptionForeground);
+}
+
+.loop-rounds {
+  margin: 4px 0 6px 24px;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.loop-rounds th,
+.loop-rounds td {
+  padding: 1px 10px 1px 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.loop-rounds th {
+  color: var(--vscode-descriptionForeground);
+  font-weight: normal;
+}
+
+ul.way > li.way-loop {
+  margin: 0 0 9px;
+}
+
+ul.way > li.way-loop > details > summary {
+  cursor: pointer;
+}
+
+ul.way > li.way-loop > details > ul.way {
+  margin: 6px 0 0 10px;
+}
+
 .edge {
   margin: 0;
 }
@@ -674,6 +734,14 @@ tr.case-row.unused td.case {
 
 details.replay {
   margin: 1px 0 4px;
+}
+
+details.replay-loop > summary {
+  cursor: pointer;
+}
+
+details.replay-loop {
+  margin: 2px 0;
 }
 
 details.replay > summary {

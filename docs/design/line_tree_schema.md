@@ -113,6 +113,7 @@ On a plan error, or a double battle, the line is `{"schema": "line-tree/1", "err
 }
 ```
 - `me.spe` / `foe.spe`: effective Speed (boosts, paralysis, Tailwind). `item`: `null` once it is gone. `status`: `""`, `brn`, `par`, `psn`, `tox`, `slp`, `frz`; `boosts`: non-zero stages only.
+- `me.dry` / `foe.dry`: the names of that mon's moves that are out of PP (`[]` when none; added 2026-12-23, absent from older checkers).
 - `first.who`: who acts first this step when the AI uses an ordinary-priority move: `"me"`, `"foe"`, `"tie"` (equal Speed, 50/50), or `null` on a send-in step.
   A switch of ours counts as `"me"`. `first.why` gives the Speeds and Trick Room, and names the priority moves that change the order.
 - `ai`: the AI's picks at this node as shares of the node (its odds can move with HP inside the node; these are the averages). `[]` when it picks nothing.
