@@ -36,7 +36,7 @@ const WTH = {sunnyday: 'sun', desolateland: 'sun', raindance: 'rain', primordial
 function fxOf(b) { const out = [WTH[b.field.weather], b.field.terrain && b.field.terrain.replace('terrain', ' terrain'), b.field.pseudoWeather.trickroom && 'trick room']; for (const [s, n] of [[b.p1, 'our'], [b.p2, 'foe']]) for (const k of Object.keys(SC)) if (s.sideConditions[k]) out.push(n + ' ' + SC[k]);
   mons(b).forEach((p, i) => { if (p.volatiles.confusion) out.push(i + ':confused'); if (p.volatiles.encore) out.push(i + ':encore'); if (p.volatiles.substitute) out.push(i + ':substitute'); if (p.volatiles.destinybond) out.push(i + ':destiny bond'); if (!p.item) out.push(i + ':no item'); }); return out.filter(Boolean); }
 // PP of every foe's moves, by mon index ("no foe Bolt Beak left"); only looked up when the plan asks. A move a Choice item or Disable blocks still has its PP
-const fppOf = b => (PLAN && PLAN.foePP ? Object.fromEntries(b.p2.pokemon.map(p => [mons(b).indexOf(p), Object.fromEntries(p.moveSlots.map(m => [m.id, m.pp]))])) : null);
+const fppOf = b => (Object.fromEntries(b.p2.pokemon.map(p => [mons(b).indexOf(p), Object.fromEntries(p.moveSlots.map(m => [m.id, m.pp]))])));
 // per active slot of ours: its Protect-like moves that are certain to work now (PP left, not disabled, no streak: the stall volatile, which a failed
 // Protect or a turn of anything else clears); rdOf: does "<move> ready" hold for the case's mon (pm: the slot of each mon the case names)
 const rdyOf = b => b.p1.active.map(p => (p && p.hp > 0 && !p.volatiles.stall ? p.moveSlots.filter(m => m.pp > 0 && !m.disabled && b.dex.moves.get(m.id).stallingMove).map(m => m.id) : []));
@@ -408,6 +408,9 @@ const LASTMOVE_READERS = new Set(['encore', 'disable', 'torment', 'instruct', 'c
 const keyMode = b => (PLAN && PLAN.__km) || (() => { const all = [...b.p1.pokemon, ...b.p2.pokemon], ids = new Set(all.flatMap(p => [...p.moveSlots, ...(p.baseMoveSlots || [])].map(m => m.id))), abil = new Set(all.flatMap(p => [toID(p.ability), toID(p.baseAbility || '')])), line = !!(PLAN && PLAN.cases);
   const km = {lastMove: !line || DBL || abil.has('dancer') || abil.has('imposter') || [...ids].some(i => LASTMOVE_READERS.has(i)), ppNear: line && ![...ids].some(i => PP_DRAINERS.has(i))}; if (PLAN) Object.defineProperty(PLAN, '__km', {value: km, configurable: true}); return km; })();
 const SKC = new WeakMap();   // a facade mon (engine) -> its part of skey at a version of its fields, for a plan and mode
+// which PP the state key keeps apart is part of a stored step: its outs are grouped by that key, so a step stored for a plan without a PP
+// condition is no answer once the plan has one (the warm editor checker, cristin.line, 2026-12-23)
+const ppSig = () => (PLAN && PLAN.foePP ? 'foe' : '') + '/' + [...ppKeep()].sort().join();
 function skey(b) {
   const km = keyMode(b), ppOf = (m, foe) => ((foe && PLAN && PLAN.foePP ? m.pp >= HORIZON : km.ppNear ? m.pp > 2 : m.pp >= HORIZON / 2 - 2) && (foe || !ppKeep().has(m.id)) ? 'ok' : m.pp);
   const mon = p => { if (p.__ver === undefined) return mon0(p); const e = SKC.get(p); if (e !== undefined && e.v === p.__ver && e.P === PLAN && e.M === MODE) return e.s; const s = mon0(p); SKC.set(p, {v: p.__ver, P: PLAN, M: MODE, s}); return s; };
@@ -1067,7 +1070,7 @@ const steps = []; const LEVELS = [], LEVEL0 = []; while (cases.length && turn < 
     c.act = akey; c.outs = []; const onFail = f => { f.cs = c; f.node = turn; fails.push(f); if (FIRST_FAIL && MODE === 'any' && !fails.some(x => x.confirmed)) { const cf = confirm(f); if (cf) f.confirmed = cf; } };
     const floor = MODE === 'model' && EPS > 0 ? EPS / Math.pow(10, Math.ceil(Math.log10(c.p) - 1e-9)) * (c.cl && c.cl.once ? 10 : 1) : 0; c.cutBy = {};
     c.go = () => {
-    const ck = c.ck = sha(c.inner || 0, floor, snapId(c.snap), JSON.stringify(c.box), akey, MODE, AIKEY, HORIZON, USE_BOUNDS, ...(c.inner && c.hint ? [JSON.stringify(c.hint)] : [])), hit = USE_CACHE && storeGet(ck);
+    const ck = c.ck = sha(c.inner || 0, floor, snapId(c.snap), JSON.stringify(c.box), akey, MODE, AIKEY, ppSig(), HORIZON, USE_BOUNDS, ...(c.inner && c.hint ? [JSON.stringify(c.hint)] : [])), hit = USE_CACHE && storeGet(ck);
     if (hit) { HITS++; c.cutBy = hit.cutBy; c.cutOuts = c.inner ? OR.entryCuts(hit) : null; c.outs = c.sortedOuts = OR.entryOuts(hit); let conf = fails.some(x => x.confirmed); for (const f of hit.fails) { if (conf) break; const g = Object.assign({}, f); onFail(g); if (g.confirmed) conf = true; } c.explored = null; return; }   /* (one scan of the request's fails, not one per stored fail: only the pushed copy can become confirmed) */
     let res0 = null; c.explored = new Promise(ok => { res0 = ok; });   // resolved when the case's last path is in (pipelining)
     MISSES++; let left = 1; const fl = [], pure = [], pureCuts = [], cuts = []; c.cutOuts = c.inner ? [] : null;
