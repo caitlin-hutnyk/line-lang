@@ -193,6 +193,7 @@ const describeTurn = (tree, node, edge) => {
     else if (rest === 'is fully paralyzed') say(`${who} is fully paralyzed.`);
     else if (rest === 'is frozen') say(`${who} is frozen.`);
     else if (rest === 'must recharge') say(`${who} must recharge.`);
+    else if (rest === 'loafs around (Truant)') say(`${who} loafs around (Truant).`);
     else if ((match = /^can't move \((.+)\)$/.exec(rest))) say(`${who} can't move (${match[1]}).`);
     else if (rest === 'wakes up') say(`${who} wakes up.`);
     else if ((match = /^cured of (\S+)$/.exec(rest))) say(`${who} is cured of ${CURE_WORDS[match[1]] || match[1]}.`);

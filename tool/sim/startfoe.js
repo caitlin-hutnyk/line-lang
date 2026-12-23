@@ -40,7 +40,8 @@ const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 function apply(battle, entries, active, isT1) {   // isT1(pk): two-trainer doubles, true for AI slot 1's trainer
   const side = battle.p2, log = [];
   const baseName = n => String(n).replace(/-(Mega(-[XY])?|Primal|Gmax|Ultra|Eternamax)$/i, '');   // BUG-501: a battle form's name maps to the party species
-  const find0 = n => side.pokemon.find(x => norm(x.species.name) === norm(n) || norm(x.set.species) === norm(n) || norm(x.name) === norm(n));
+  // the species name first: Showdown names Weezing-Galar "Weezing" too, and with both in one party "Weezing" means the plain one
+  const find0 = n => side.pokemon.find(x => norm(x.species.name) === norm(n)) || side.pokemon.find(x => norm(x.set.species) === norm(n)) || side.pokemon.find(x => norm(x.name) === norm(n));
   const find = n => find0(n) || find0(baseName(n));
   // 1) put the named mons on the field (no switch-in events)
   const want = String(active || '').split(',').map(s => s.trim()).filter(Boolean);

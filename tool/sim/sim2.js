@@ -187,8 +187,10 @@ function aiMoveOdds(fresh, line) {
     try { aiMoveChoices(battle, mem, L); } finally { AI.scoreMovesDoubles = orig; }
     calls.forEach(c => { const p = battle.p2.active[c.slot]; if (p) c.mon = p.species.name; });
     return calls; };
+  // a foe that loafs this turn (Truant): the AI still picks a move, but the turn is spent; say that instead of the pick
+  const {battle: b0} = fresh(), loafs = slot => { const p = b0.p2.active[slot]; return !!p && !!p.volatiles['truant'] && p.hasAbility('truant'); };
   const first = once(null); if (!first || !first.length) return null;
-  const out = new Map(), add = (c, key, w) => { let e = out.get(c.slot); if (!e) out.set(c.slot, e = {slot: c.slot, mon: c.mon, picks: new Map()}); e.picks.set(key, (e.picks.get(key) || 0) + w); };
+  const out = new Map(), add = (c, key, w) => { let e = out.get(c.slot); if (!e) out.set(c.slot, e = {slot: c.slot, mon: c.mon, picks: new Map()}); const k = loafs(c.slot) ? 'loafs (Truant)' : key; e.picks.set(k, (e.picks.get(k) || 0) + w); };
   const c0 = first[0];
   if (c0.slot !== 0 || first.length < 2) { for (const c of first) for (const [k, v] of Object.entries(c.r.probs)) if (v > 0) add(c, k, v); return [...out.values()]; }
   for (const [k, v] of Object.entries(c0.r.probs)) {

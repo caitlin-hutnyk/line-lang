@@ -328,6 +328,21 @@ function apply() {
         if (this.getAllActive().some(p => p !== source && p.hasAbility('Neutralizing Gas'))) return;
         this.add('-end', source, 'ability: Neutralizing Gas'); source.abilityState.ending = true; return; }
       return f.call(this, source, ...a); }}); }
+  // ROM-DIFF (2026-12-22, Tammy & Cale's Slaking with two Neutralizing Gas partners, played on the ROM): the loafing counter flips at every END OF
+  // TURN on which Truant is active (exp130 battle_util.c ABILITYEFFECT_ENDTURN: truantCounter ^= 1), not when the holder moves; the canceller only
+  // reads it. So it also flips on turns the holder was asleep, and on a turn whose gas mon fainted before the end (the next gas mon comes in after
+  // the flip): KO the first gas mon on T1, the second BEFORE Slaking moves on T2, and it loafs on T2. Gas hides the counter without resetting it.
+  // Not on the turn the holder came in (hard switch, pivot: ROM, it acts first, then loafs), like Moody below. RNB_TRUANT_SHOWDOWN=1 = old.
+  if (!process.env.RNB_TRUANT_SHOWDOWN && data.Abilities.truant) { const t = Object.assign({}, data.Abilities.truant); delete t.onStart;
+    t.onBeforeMove = function (pokemon) { if (pokemon.volatiles['truant']) { this.add('cant', pokemon, 'ability: Truant'); return false; } };
+    t.onResidualOrder = 28; t.onResidualSubOrder = 2;
+    t.onResidual = function (pokemon) { if (!pokemon.activeTurns) return; if (!pokemon.removeVolatile('truant')) pokemon.addVolatile('truant'); };
+    data.Abilities.truant = t;
+    // the canceller checks Truant before the recharge turn (ROM: Giga Impact, loafs, acts, loafs): a loafing holder skips the recharge message, and
+    // the recharge turn no longer clears the counter
+    const mr = data.Conditions.mustrecharge, f = mr.onBeforeMove;
+    data.Conditions.mustrecharge = Object.assign({}, mr, {onBeforeMove(pokemon, ...a) { const v = pokemon.volatiles['truant']; if (v && pokemon.hasAbility('truant')) return;
+      const r = f.call(this, pokemon, ...a); if (v) pokemon.volatiles['truant'] = v; return r; }}); }
   // R4 S189 (fresh10 dbl_100030: Meteor Mash into Disguise Mimikyu -> no Jaboca in the ROM; it fired on the next real hit): the target's
   // "when hit" items (Jaboca/Rowap, Rocky Helmet, Air Balloon, Weakness Policy, Absorb Bulb, Cell Battery, Snowball, Luminous Moss, Kee/Maranga...)
   // need TARGET_TURN_DAMAGED, which the Disguise branch of Cmd_datahpupdate never sets

@@ -58,7 +58,7 @@ module.exports = ({nm, isFoe, mons, perishBy, gaps}) => {
           const same = hits.every(h => dm(h) === dm(hits[0])); s += ' ' + (same && hits.length > 1 ? dm(hits[0]) + ' x' + hits.length : hits.map(dm).join(', ')); if (exact) s += ` (${nm(hits[0].target)} ${hits[hits.length - 1].hp})`; }
         if (bs.length) s += ` (${bs.join(', ')})`; if (notes.length) s += ` [${notes.join(', ')}]`;
         out.push(s); i = j; continue; }
-      if (b.k === 'cant') out.push(`${nm(b.who)} ${b.why === 'flinch' ? 'flinches' : b.why === 'slp' ? 'is asleep' : b.why === 'par' ? 'is fully paralyzed' : b.why === 'frz' ? 'is frozen' : b.why === 'recharge' ? 'must recharge' : "can't move (" + b.why + ')'}`);
+      if (b.k === 'cant') out.push(`${nm(b.who)} ${b.why === 'flinch' ? 'flinches' : b.why === 'slp' ? 'is asleep' : b.why === 'par' ? 'is fully paralyzed' : b.why === 'frz' ? 'is frozen' : b.why === 'recharge' ? 'must recharge' : b.why === 'ability: Truant' ? 'loafs around (Truant)' : "can't move (" + b.why + ')'}`);
       else if (b.k === 'hit') out.push(`${nm(b.target)} takes ${b.dmg}`);
       else if (b.k === 'chip') out.push(`${nm(b.target)} ${b.dmg > 0 ? '-' + b.dmg : '+' + -b.dmg} ${b.from ? '(' + b.from + ')' : ''}${exact ? ' -> ' + b.hp : ''}`.trim());
       else if (b.k === 'heal') out.push(`${nm(b.target)} ${b.from || 'heals'} +${b.amt}${exact ? ' -> ' + b.hp : ''}`);

@@ -192,6 +192,25 @@ const tmpLine = (tag, text) => { const f = path.join(require('os').tmpdir(), `rn
   // --ways: how the fight gets there, turn by turn (each turn: both sides with HP, the plan line and its action, then what happened)
   const way = (/UNPLANNED STEERS[^]*?\n {10}way ([\d.]+)%:\n((?: {12}T\d+ .*\n(?: {16}.*\n)?)+)/.exec(t) || []), turns = (way[2] || '').split('\n').filter(l => /^ {12}T\d+ /.test(l));
   ok('doubles steer: --ways tells how the fight gets there', turns.length >= 1 && /^ {12}T1  Medicham full \+ Golisopod full vs Perrserker full \+ Meowstic full  \[line 6\] Fake Out > Perrserker \| First Impression > Meowstic$/.test(turns[0]) && /Meowstic fainted|Perrserker/.test(way[2]), turns.join(' / ')); }
+// Truant (user's Tammy & Cale, 2026-12-22; every turn order below played on the ROM): the loafing counter flips at each END of a turn on which Truant is
+// active, so also on the turn the first Neutralizing Gas mon faints. The second one KO'd before Slaking moves: Slaking loafs on turn 2, acts on turn 3.
+// "Weezing=1" is the plain Weezing, not the Weezing-Galar in the same party. An open spot where it loafs says so in place of the AI's pick.
+{ const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-truantbox-${process.pid}.txt`);
+  fs.writeFileSync(box, 'Slowbro\nAbility: Oblivious\nLevel: 73\nCareful Nature\n- Slack Off\n- Psychic\n\nSceptile\nAbility: Overgrow\nLevel: 66\nBashful Nature\n- Detect\n- Quick Attack\n\nTogedemaru\nAbility: Iron Barbs\nLevel: 67\nRelaxed Nature\n- Spiky Shield\n');
+  const line = (tag, live, body) => tmpLine(tag, `trainer: Cool Trainer Tammy & Cale\nbox: ${box}\nparty: Slowbro@Life Orb, Sceptile, Togedemaru\n${live ? 'live: --start-foe "' + live + '"\n' : ''}\nSlowbro + Sceptile vs Slaking + Weezing-Galar -> Psychic > Weezing-Galar | Detect\n${body}`);
+  const said = (file, f, ...a) => cp.spawnSync(process.execPath, [file, f, '--sample', '--n', '100', '--ways', ...a], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
+  const quick = 'Slowbro + Sceptile vs Slaking + Weezing -> Slack Off | Quick Attack > Weezing\n', f1 = line('truant', 'Weezing=1', quick), t1 = said(P, f1), steps = (/ {12}T2 .*Weezing 1 .*\n +(Sceptile: Quick Attack > Weezing; Weezing fainted; .*)\n(?: {12}T3 .*\n +(.*))?/.exec(t1) || []);
+  ok('truant: loafs on the turn after the gas mon fell', /Slaking loafs around \(Truant\)/.test(steps[1] || '') && !/loafs/.test(steps[2] || 'loafs') && /Slaking: /.test(steps[2]), steps.slice(1).join(' / '));
+  const f2 = line('truantspot', '', 'Slowbro + Sceptile vs Slaking + Weezing -> Psychic > Weezing | switch Togedemaru\nSlowbro + Togedemaru vs Slaking -> switch Sceptile | Spiky Shield\n'), t2 = said(P, f2), at = t2.split('\n').findIndex(l => /ERROR Sceptile .* \+ Togedemaru .* vs Slaking .*turn 4/.test(l)), ai = t2.split('\n').slice(at, at + 4).find(l => /^ {10}AI: /.test(l)) || '';
+  ok('truant: an open spot says the foe loafs', at >= 0 && /Slaking: loafs \(Truant\) 100%/.test(ai), ai.trim());
+  // the warm checker (the editor's): a changed live: line is a new fight (the sampler kept the old start, 2026-12-22)
+  const C = path.join(__dirname, 'prove_client.js'), hp = t => +((/T2 .*Weezing (\d+) /.exec(t) || [])[1] || 0), h1 = hp(said(C, f1)); fs.writeFileSync(f1, fs.readFileSync(f1, 'utf8').replace('Weezing=1', 'Weezing=5')); const h2 = hp(said(C, f1));
+  ok('sampler: a changed live: line restarts the fight', h1 === 1 && h2 === 5, `${h1}, ${h2}`);
+  // our own Slaking in singles: Giga Impact, loafs (not a second turn lost to recharging), acts, loafs
+  fs.appendFileSync(box, '\nSlaking\nAbility: Truant\nLevel: 73\nAdamant Nature\n- Giga Impact\n- Slack Off\n- Protect\n- Rest\n');
+  const f3 = tmpLine('truantgiga', `trainer: Beauty Jessica\nbox: ${box}\nparty: Slaking, Slowbro\nturns: 4\n\nSlaking vs Froslass if first turn -> Giga Impact\nSlaking vs any -> Slack Off\n`), t3 = said(P, f3, '-v'), did = [...t3.matchAll(/ {12}T(\d) .*\n +(.*)/g)].map(m => [+m[1], /Slaking loafs around/.test(m[2]) ? 'loafs' : /Slaking (Giga Impact|Slack Off)/.test(m[2]) ? 'acts' : '?']);
+  ok('truant: Giga Impact, loafs, acts', did.some(([t]) => t === 3) && did.every(([t, d]) => d === '?' || d === (t % 2 ? 'acts' : 'loafs')) && !/recharge/.test(t3), JSON.stringify(did.slice(0, 6)));
+  for (const f of [f1, f2, f3, box]) fs.unlinkSync(f); }
 // the open spot's AI odds count every battle that reached it, not its 3 likeliest (user's Rhett & Marcos, 2026-12-02: the panel said "Crobat:
 // Tailwind 100%"; the case written for it then saw Dual Wingbeat > Floatzel in ~4% of fights, the ones where turn 1 crit Floatzel)
 { const t = cp.spawnSync(process.execPath, [P, pl('rhett_marcos.line'), '--sample'], {encoding: 'utf8', maxBuffer: 1e8}).stdout, ai = (/UNPLANNED STEERS[^]*?\n {10}AI: (.*)/.exec(t) || [])[1] || '';

@@ -28,7 +28,7 @@ module.exports = x => {
       if (p[1] === 'move') out.push(`${nm(p[2])}: ${p[3]}${p[4] && /^p\d[a-z]?: /.test(p[4]) && !/\[spread\]/.test(l) && nm(p[4]) !== nm(p[2]) ? ' > ' + nm(p[4]) : ''}`);
       else if (p[1] === '-crit') out.push(`crit on ${nm(p[2])}`);
       else if (p[1] === '-miss') out.push(`${nm(p[2])} missed`);
-      else if (p[1] === 'cant') out.push(`${nm(p[2])} ${({flinch: 'flinched', par: 'is fully paralyzed', slp: 'is asleep', frz: 'is frozen', recharge: 'must recharge'})[p[3]] || "can't move"}`);
+      else if (p[1] === 'cant') out.push(`${nm(p[2])} ${({flinch: 'flinched', par: 'is fully paralyzed', slp: 'is asleep', frz: 'is frozen', recharge: 'must recharge', 'ability: Truant': 'loafs around (Truant)'})[p[3]] || "can't move"}`);
       else if (p[1] === 'faint') out.push(`${nm(p[2])} fainted`);
       else if (p[1] === 'switch' || p[1] === 'drag') out.push(`${nm(p[2])} came in`);
       else if (p[1] === '-enditem' && /Berry/.test(p[3] || '') && /\[eat\]/.test(l)) out.push(`${nm(p[2])} ate ${p[3]}`); }
@@ -97,7 +97,7 @@ module.exports = x => {
       const U = new Map(); for (const p of next) { const k = p.snap.id + (p.hurt ? 1 : 0) + (p.scope.length ? '|' + p.scope.join() : '') + (p.evt && p.evt.length ? '|' + p.evt.join() : ''), e = U.get(k); if (e) { if (p.w > e.w0) { e.path = p.path; e.w0 = p.w; } e.w += p.w; } else { p.w0 = p.w; U.set(k, p); } } pop = [...U.values()]; }
     T.open = pop.reduce((a, p) => a + p.w, 0); return T; }
   // gz (a gauntlet's later fight): the memo stays (a step's key is its whole battle, so fights never share one), the stats of the cases too
-  async function begin(N, gz) { if (!POOL) POOL = pool(x.JOBS); const {PLAN} = x, base = [PLAN.party, PLAN.start, PLAN.box, PLAN.cases ? '' : PLAN.rules], core = JSON.stringify([gz ? gz.all : PLAN.trainer, ...base]), phase = JSON.stringify([PLAN.trainer, ...base]);
+  async function begin(N, gz) { if (!POOL) POOL = pool(x.JOBS); const {PLAN} = x, base = [PLAN.party, PLAN.start, PLAN.live, PLAN.box, PLAN.cases ? '' : PLAN.rules], core = JSON.stringify([gz ? gz.all : PLAN.trainer, ...base]), phase = JSON.stringify([PLAN.trainer, ...base]);
     if (core !== CORE) { CORE = core; MEMO.clear(); memoN = 0; PHASE = ''; }
     if (phase !== PHASE) { PHASE = phase; POOL.plan(Object.assign({}, PLAN)); START = start(); START.snap = {id: sha(START.snap.replace(/\|t:\|\d+/g, '|t:|')), s: START.snap}; }
     if (memoN > 30000) { MEMO.clear(); memoN = 0; } if (gz && !gz.first) return; for (const c of (gz ? gz.cases : PLAN.cases) || []) { c.p = 0; c.used = 0; c.death = 0; c.st = null; } runs = reused = 0; }

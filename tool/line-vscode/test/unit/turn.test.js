@@ -144,6 +144,7 @@ test('turn: moves with no damage, a mon whose name has a space, and wording it d
   assert.deepEqual(say('Mr. Mime Psychic 20-24', { foe: side('Mr. Mime') }), ['Mr. Mime: Psychic, 20-24']);
   // wording that no pattern knows is kept, as a sentence
   assert.deepEqual(say('something odd happens; Hitmonlee is dazzled'), ['Something odd happens.', 'Hitmonlee is dazzled.']);
+  assert.deepEqual(say('Hitmonlee must recharge; Solrock loafs around (Truant)'), ['Hitmonlee must recharge.', 'Solrock loafs around (Truant).']);
   assert.deepEqual(say('Hitmonlee must recharge; Solrock can\'t move (taunt)'), ['Hitmonlee must recharge.', "Solrock can't move (taunt)."]);
   assert.deepEqual(say('miss'), ['It misses.']);
   assert.deepEqual(say(''), []);
