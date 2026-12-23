@@ -213,6 +213,9 @@ test('turn: battle events in the game\'s words', () => {
   assert.deepEqual(say('Solrock Rock Slide 20-24; our Tailwind ends; their Reflect ends; rain ends; Trick Room ends'), [
     'Solrock: Rock Slide, 20-24', 'Your Tailwind ends.', 'Roxanne\'s Reflect ends.', 'The rain stops.', 'Trick Room ends.'
   ]);
+  assert.deepEqual(say('Hitmonlee perish count 3 (Perish Body); Hitmonlee perish count 0; Hitmonlee faints'), [
+    "Hitmonlee's perish count falls to 3 (Perish Body).", "Hitmonlee's perish count falls to 0.", '<faint>Hitmonlee faints.</faint>'
+  ]);
   assert.deepEqual(say('Hitmonlee is confused; Hitmonlee -12 (confusion); Hitmonlee snaps out of confusion; Hitmonlee confused (fatigue)'), [
     'Hitmonlee is confused.', 'Hitmonlee hurts itself in confusion, 12 HP.', 'Hitmonlee snaps out of confusion.', 'Hitmonlee becomes confused (fatigue).'
   ]);

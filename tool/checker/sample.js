@@ -4,7 +4,7 @@
 // A turn already played (same battle, same action, same dice) is never played again: editing a case only replays the fights it changes.
 // Loaded by prove.js (which owns the .line semantics); x = its context.
 'use strict';
-const crypto = require('crypto'), WT = require('worker_threads'), {ownCase, nextScope, stepEvents, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote, trustText, trustRows} = require('./line');
+const crypto = require('crypto'), WT = require('worker_threads'), {ownCase, nextScope, stepEvents, faintCauses, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote, trustText, trustRows} = require('./line');
 const toID = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const sha = (...a) => crypto.createHash('sha1').update(a.join('\u0000')).digest('base64').slice(0, 20);
 module.exports = x => {
@@ -43,12 +43,10 @@ module.exports = x => {
     const b = B = SN.restore(Object.assign({}, ps, {log: ps.log.slice()})), mem = x.DBL ? SN.mem2(b) : {warnings: new Set(), notes: []}; x.setBAT(b); if (x.DBL) SN.hook2(b, line);
     b.prng = new PRNG(S.battleSeed([s, 7, 13, 101])); const rr = Math.random; Math.random = S.mulberry32(S.aiSeed([s, 11], line.trainer)); line.policy = policy; ACT = act; W = 1; BOOST = true; let end = 'turn', L = b.log.length;
     try { const r = (x.DBL ? SN.drive2 : SN.drive)(b, line, mem); end = r.win ? 'WIN' : 'LOSS'; } catch (e) { if (/plan has no rule/.test(e.message)) return {norule: e.message, w: 1}; if (!(e instanceof Stop)) throw e; } finally { Math.random = rr; BOOST = false; }
-    const m = meta(b), log = b.log.slice(L), o = {end, w: W, d: end === 'turn' ? m.d : null, hp: m.hp, evt: stepEvents(log, mons(b)), why: why(log, b), ai: log.filter(l => /^\|move\|p2/.test(l)).map(l => { const p = l.split('|'); return LID(p[3]); }), ev: turnEvents(log)};
+    const m = meta(b), log = b.log.slice(L), o = {end, w: W, d: end === 'turn' ? m.d : null, hp: m.hp, evt: stepEvents(log, mons(b)), why: faintCauses(log, mons(b)), ai: log.filter(l => /^\|move\|p2/.test(l)).map(l => { const p = l.split('|'); return LID(p[3]); }), ev: turnEvents(log)};
     // a gauntlet's fight won: our side as the next fight starts it (HP, status, sleep turns left, held item, PP; stages and volatiles end with the battle)
     if (end === 'WIN') o.carry = b.p1.team.map(t => b.p1.pokemon.find(p => p.set === t)).map(p => ({hp: p.hp, st: p.hp > 0 && p.status && p.status !== 'fnt' ? p.status : '', slp: p.status === 'slp' && p.statusState && p.statusState.time ? Math.min(3, p.statusState.time) : 0, item: !p.item && p.set.item && p.lastItem === toID(p.set.item) ? '' : p.set.item || '', pp: (p.baseMoveSlots || p.moveSlots).map(m => m.pp)}));
     if (end === 'turn') { if (x.STRIP) { const cut = Math.max(0, b.log.length - 60); b.log.splice(0, cut); b.lastMoveLine = Math.max(-1, b.lastMoveLine - cut); } o.snap = SN.snapshot(b); } return o; }
-  // who did what to whom this turn: 'X Move -> Y (crit)' for every faint on our side
-  function why(log, b) { const out = []; let mv = null, crit = false; for (const l of log) { const p = l.split('|'); if (p[1] === 'move') { mv = `${p[2].slice(5)} ${p[3]}`; mvBy = p[2].slice(0, 2); crit = false; } else if (p[1] === '-message' && /^trust \S+: .* dies inside/.test(p[2] || '')) { mv = p[2].replace(/:.*/, ': trusted death'); crit = false; } else if (p[1] === '-crit') crit = p[2]; else if (p[1] === 'faint' && /^p1/.test(p[2])) out.push(`${p[2].slice(5)}: ${mv || 'chip damage'}${crit === p[2] ? ' (crit)' : ''}`); } return out; } let mvBy = '';
   if (x.WORKER) { WT.parentPort.on('message', m => { if (m.plan) { x.setPlan(m.plan, 'model'); PARSED.clear(); return; } try { WT.parentPort.postMessage({id: m.id, out: m.list.map(j => j.seeds.map(s => step(j.snap, j.act, s)))}); } catch (e) { WT.parentPort.postMessage({id: m.id, err: e.stack}); } }); return {}; }
 
   // ---------- main side ----------

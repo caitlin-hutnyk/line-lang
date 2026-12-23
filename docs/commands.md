@@ -37,7 +37,7 @@ The report has three parts.
     93.5%  g1  ERROR Masquerain 1-46 vs Lopunny full   turn 2-4
            party: Masquerain 1-46, Ponyta full, Timburr full, Qwilfish full, Grotle full, Luxio full
    ```
-3. **The totals.** These are the unplanned death chance, win chance, steer shares and coverage errors, with each death's likeliest causes listed under them:
+3. **The totals.** These are the unplanned death chance, win chance, steer shares and coverage errors, with each death's likeliest causes listed under them. A cause is the last move used, or what really did it: a perish count (`perish count (Perish Body)`) and, in sampled fights, poison, recoil, Destiny Bond and the like:
    ```
    unplanned death 8.7% (+-1.5%)   win 94.9%   planned steer 0%   unplanned steer 0%   loss 5%
      Meganium       5.7%

@@ -53,6 +53,8 @@ module.exports = async function tree(x, print, opt) {
     if (/^AI coin|^die |^roll /.test(l)) return null; return l; }).filter(Boolean);
 
   // ---------- one replayed step -> what happened, in order ----------
+  // what the fight's perish counts come from (a replay has the mons' names only: read off the fight's first position, once)
+  let PERISH = ''; const perishBy = () => { if (!PERISH) { try { PERISH = LIN.perishCause(x.mons(x.SN.restore(nodes[0].c.snap))); } catch (e) { PERISH = 'perish count'; } } return PERISH; };
   function readLog(r, hp0) {
     const lines = []; for (let i = 0; i < r.log.length; i++) { const l = r.log[i]; if (l.startsWith('|split|')) { if (r.log[i + 1] !== undefined) lines.push(r.log[i + 1]); i += 2; continue; } lines.push(l); }
     const all = x.mons(r.bat), who = s => { const m = /^(p[12])[a-z]?: (.*)$/.exec(s || ''); if (!m) return -1; return all.findIndex(p => p.side.id === m[1] && p.name === m[2]); };
@@ -75,6 +77,7 @@ module.exports = async function tree(x, print, opt) {
       else if (t === '-curestatus') beats.push({k: 'cure', who: who(p[2]), s: p[3]});
       else if (t === '-boost' || t === '-unboost') beats.push({k: 'boost', who: who(p[2]), stat: p[3], n: (t === '-boost' ? 1 : -1) * +p[4]});
       else if (t === '-enditem') beats.push({k: 'item', who: who(p[2]), item: p[3], eaten: p.includes('[eat]'), lost: from && /Knock Off|Thief|Covet|Incinerate|Bug Bite|Pluck/.test(from) ? fromOf(from) : ''});
+      else if (t === '-start' && /^perish\d$/.test(p[3]) && !p.includes('[silent]')) beats.push({k: 'perish', who: who(p[2]), n: +p[3].slice(6), by: perishBy()});
       else if (t === '-start' && p[3] !== 'typechange' && !p.includes('[silent]')) beats.push({k: 'start', who: who(p[2]), what: plain(p[3]), fatigue: p.includes('[fatigue]')});
       else if (t === '-end' && who(p[2]) >= 0 && !p.includes('[silent]')) beats.push({k: 'end', who: who(p[2]), what: plain(p[3])});
       else if (t === '-activate' && who(p[2]) >= 0 && /^(confusion|move: (Protect|Endure)|ability: (Disguise|Ice Face)|item: (Focus Band|Quick Claw))$/.test(p[3] || '')) beats.push({k: 'act', who: who(p[2]), what: plain(p[3])});
@@ -114,6 +117,7 @@ module.exports = async function tree(x, print, opt) {
       else if (b.k === 'status') out.push(`${nm(b.who)} ${{par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen'}[b.s] || b.s}`);
       else if (b.k === 'cure') out.push(`${nm(b.who)} ${b.s === 'slp' ? 'wakes up' : 'cured of ' + b.s}`);
       else if (b.k === 'boost') out.push(`${nm(b.who)} ${b.stat} ${b.n > 0 ? '+' : ''}${b.n}`);
+      else if (b.k === 'perish') out.push(`${nm(b.who)} ${b.n === 3 ? b.by.replace('perish count', 'perish count 3') : 'perish count ' + b.n}`);
       else if (b.k === 'start') out.push(`${nm(b.who)} ${b.what === 'confusion' ? 'confused' + (b.fatigue ? ' (fatigue)' : '') : b.what + ' starts'}`);
       else if (b.k === 'end') out.push(`${nm(b.who)} ${b.what === 'confusion' ? 'snaps out of confusion' : b.what + ' ends'}`);
       else if (b.k === 'act') out.push(`${nm(b.who)} ${{confusion: 'is confused', Protect: 'protects itself', Endure: 'endures the hit', Sturdy: 'hangs on (Sturdy)', 'Focus Band': 'hangs on (Focus Band)', 'Quick Claw': 'moves first (Quick Claw)', Disguise: 'Disguise busted', 'Ice Face': 'Ice Face breaks'}[b.what] || b.what}`);
@@ -162,7 +166,7 @@ module.exports = async function tree(x, print, opt) {
   for (const e of edges) { const dead = e.dead;
     const R = e.reads[0]; e.text = R ? sayBeats(R.beats, false) : e.rare ? 'branches too rare to follow' : e.events.join('; '); e.first = R ? R.first : null;
     e.hits = R ? R.beats.filter(b => b.k === 'hit').map(b => ({by: b.by, target: b.target, move: b.move, dmg: b.lo === undefined ? [b.dmg, b.dmg] : [b.lo, b.hi], crit: !!b.crit, ko: b.hp === 0})) : [];
-    e.deaths = [...dead.keys()].map(d => { const i = idxOf(d); let by = null, crit = false; for (const rd of e.reads) { const f = rd.beats.findIndex(b => b.k === 'faint' && b.who === i); if (f < 0) continue; for (let k = f - 1; k >= 0; k--) { const b = rd.beats[k]; if (b.k === 'hit' && b.target === i) { by = `${nm(b.by)} ${b.move}`; crit = !!b.crit; break; } if (b.k === 'chip' && b.target === i) { by = b.from || 'chip damage'; break; } } if (by) break; }
+    e.deaths = [...dead.keys()].map(d => { const i = idxOf(d); let by = null, crit = false; for (const rd of e.reads) { const f = rd.beats.findIndex(b => b.k === 'faint' && b.who === i); if (f < 0) continue; for (let k = f - 1; k >= 0; k--) { const b = rd.beats[k]; if (b.k === 'perish' && b.n === 0 && b.who === i) { by = b.by; break; } if (b.k === 'hit' && b.target === i) { by = `${nm(b.by)} ${b.move}`; crit = !!b.crit; break; } if (b.k === 'chip' && b.target === i) { by = b.from || 'chip damage'; break; } } if (by) break; }
       return {mon: i, name: d, by: by || 'unknown', crit, sack: x.isSack(d), p: dead.get(d)}; });
     const o0 = e.outs.length ? e.outs.reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null;
     if (o0 && o0.me) { const mi = idxOf(o0.me.split(' + ')[0]), fi = fidxOf(o0.foe.split(' + ')[0]); let hm = null, hf = null; for (const [o] of e.outs) { if (mi < NAMES.length) hm = hull(hm, [OA.BXL(o, mi), OA.BXH(o, mi)]); if (fi >= 0) hf = hull(hf, [OA.BXL(o, fi), OA.BXH(o, fi)]); }

@@ -394,6 +394,22 @@ function evTests(plan, scope) { if (!plan.events) return []; const M = plan.__ev
 // what happened on one step, from its battle log lines (all = the battle's mons, ours first, in party order): f<i> flinched, c<i> landed a crit,
 // a<i>:<item> ate / used up its item, i<i> came in, k<i> fainted
 const STEP_TYPES = new Set(['move', 'cant', '-crit', '-enditem', 'switch', 'drag', 'faint']);   // the line types stepEvents reads (the others it skips unsplit)
+// what a perish count is called as a cause of death (user, 2026-12-22: Keigo's Cursola): "perish count (Perish Body)" when only one of the two that
+// start one is in the fight, plain "perish count" when both are; all = every mon of the battle
+const perishCause = all => { const sets = all.map(p => p.set || {}), by = [sets.some(s => id(s.ability || '') === 'perishbody') && 'Perish Body', sets.some(s => (s.moves || []).some(m => id(m) === 'perishsong')) && 'Perish Song'].filter(Boolean); return 'perish count' + (by.length === 1 ? ` (${by[0]})` : ''); };
+// who fainted on our side and what did it, from a turn's log: "Houndoom: Glalie Freeze-Dry (crit)". The last move used, unless the faint came from
+// something else: damage with its own source (poison, Recoil, Leech Seed, Rocky Helmet, hail), a perish count that ran out, or a Destiny Bond
+const CHIP = {psn: 'poison', tox: 'poison', brn: 'burn'}, chipCause = from => { const n = from.replace(/^\[from\]\s*(item: |ability: |move: )?/, ''); return CHIP[n] || n; };
+function faintCauses(log, all) { const out = [], end = new Map(); let mv = null, crit = false, bond = false;
+  for (const l of log) { const p = l.split('|'), t = p[1];
+    if (t === 'move') { mv = `${p[2].slice(5)} ${p[3]}`; crit = false; bond = false; }
+    else if (t === '-message' && /^trust \S+: .* dies inside/.test(p[2] || '')) { mv = p[2].replace(/:.*/, ': trusted death'); crit = false; }
+    else if (t === '-crit') crit = p[2];
+    else if (t === '-damage') { const from = /^0(\D|$)/.test(p[3] || '') && p.find(q => q.startsWith('[from]')); if (from) end.set(p[2], chipCause(from)); else end.delete(p[2]); }
+    else if (t === '-start' && p[3] === 'perish0') end.set(p[2], perishCause(all));
+    else if (t === '-activate' && p[3] === 'move: Destiny Bond') bond = `${p[2].slice(5)} Destiny Bond`;
+    else if (t === 'faint' && /^p1/.test(p[2])) out.push(`${p[2].slice(5)}: ${end.get(p[2]) || bond || (mv || 'chip damage') + (crit === p[2] ? ' (crit)' : '')}`); }
+  return out; }
 function stepEvents(lines, all) { const who = s => { const m = /^(p[12])[a-z]?: (.*)$/.exec(s || ''); return m ? all.findIndex(p => p.side.id === m[1] && p.name === m[2]) : -1; }, out = new Set(); let by = -1;
   for (const l of lines) { const a = l.indexOf('|'); if (a < 0) continue; const b = l.indexOf('|', a + 1); if (!STEP_TYPES.has(b < 0 ? l.slice(a + 1) : l.slice(a + 1, b))) continue;
     const p = l.split('|'), t = p[1]; if (t === 'move') { by = who(p[2]); continue; } const i = who(p[2]);
@@ -471,4 +487,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

@@ -197,6 +197,7 @@ const describeTurn = (tree, node, edge) => {
     else if (rest === 'wakes up') say(`${who} wakes up.`);
     else if ((match = /^cured of (\S+)$/.exec(rest))) say(`${who} is cured of ${CURE_WORDS[match[1]] || match[1]}.`);
     else if ((match = /^confused( \(fatigue\))?$/.exec(rest))) say(`${who} becomes confused${match[1] ? ' (fatigue)' : ''}.`);
+    else if ((match = /^perish count (\d)( \(.+\))?$/.exec(rest))) say(`${who}'s perish count falls to ${match[1]}${match[2] || ''}.`);
     else if (HAPPENS.includes(rest)) say(`${who} ${rest}.`);
     else if (rest === 'Disguise busted') say(`${who}'s Disguise is busted.`);
     else if (rest === 'Ice Face breaks') say(`${who}'s Ice Face breaks.`);
