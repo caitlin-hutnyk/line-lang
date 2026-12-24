@@ -234,8 +234,14 @@ const tmpLine = (tag, text) => { const f = path.join(require('os').tmpdir(), `rn
   const e1 = L.parse('trainer: A\nparty: X\ntrainer: B\nparty: Y\n').errors.join(' | '), e2 = L.parse('trainer: A\nparty: X\ntrainer: B\ntrainer: a\n').errors.join(' | ');
   ok('gauntlet: one party above the second trainer:, each trainer once', /^line 4: party: goes above the second trainer: line/.test(e1) && /^line 4: trainer a is already a fight of this gauntlet \(line 1\)/.test(e2), e1 + ' || ' + e2);
   const t = cp.spawnSync(process.execPath, [P, pl('winstrates_gauntlet.line'), '--sample', '-v'], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
-  const row = (/^ *[\d.>]+%  ERROR Togedemaru full vs Abomasnow full  \(after a death\)   turn 1\n {10}party: (.*)$/m.exec(t) || [])[1] || '', dead = +((/^  Masquerain +([\d.]+)%/m.exec(t) || [])[1] || 0);
+  const row = (/^ *[\d.>]+%  ERROR Togedemaru full vs Abomasnow full  \(after a death\)   turn 1\n(?: {10}AI: .*\n)? {10}party: (.*)$/m.exec(t) || [])[1] || '', dead = +((/^  Masquerain +([\d.]+)%/m.exec(t) || [])[1] || 0);
   ok('gauntlet: the next fight starts as the last one ended (a fainted lead stays down, the first mon that can fight leads, HP carried; a death counts once)', /^Masquerain fainted, Togedemaru full, Arcanine-Hisui \d+-\d+,/.test(row) && !/Arcanine-Hisui full/.test(row) && /^gauntlet: Winstrate Victor [>\d.]+% > Winstrate Victoria 0%/m.test(t) && dead > 50 && dead <= 100, row + ' | ' + (t.split('\n').find(l => /^gauntlet:|^  Masquerain/.test(l)) || t.slice(0, 600)));
+  // an open spot of a gauntlet (singles, no branch tree) says what the AI picks there (Caitlin, 2026-12-24, pyreb2b.line: nothing was said)
+  const ai = [...t.matchAll(/^ *[\d.>]+%  ERROR (?!.*send).* vs (\S+) .*\n {10}AI: (\S+): (.*)$/gm)], sum = q => q[3].split(', ').reduce((a, z) => a + +(/ (\d+)%$/.exec(z) || [0, 0])[1], 0);
+  ok('gauntlet: open spots say what the AI picks', ai.length > 0 && ai.every(q => q[1] === q[2] && sum(q) >= 95 && sum(q) <= 103), ai.map(q => q[2] + ': ' + q[3]).join(' / '));
+  // every move useless (Bewear's Normal and Fighting moves vs a Ghost): it switches out half the time
+  const f = tmpLine('sgai', `trainer: Black Belt Kiyo\nbox: ${path.join(__dirname, 'plans', 'lv81_box.txt')}\nparty: Basculegion, Pidgeot\n\nBasculegion fainted vs any -> send Pidgeot\n`), b = cp.spawnSync(process.execPath, [P, f, '--sample', '--n', '50'], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
+  ok('singles steer: the AI switching out is one of its picks', /AI: Bewear: switches to Mienshao 50%, /.test(b), b.slice(0, 600));
   const tj = cp.spawnSync(process.execPath, [P, pl('winstrates_gauntlet.line'), '--tree', '--json'], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop();
   ok('gauntlet: the branch tree says it is for one trainer (the extension shows the sampled report)', /"error":"GAUNTLET"/.test(tj), tj); }
 const treeOf = (f, ...a) => JSON.parse(cp.spawnSync(process.execPath, [P, f, '--tree', '--json', '--eps', '1e-3', '--jobs', '4', ...a], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop());

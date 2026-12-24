@@ -589,6 +589,8 @@ class LineService extends EventEmitter {
       treeNote: plan.note,
       treeSeconds: null,
       treeStartedAt: null,
+      // a plan that gets no tree (it is now a gauntlet or a double battle): the last tree is of another plan and no new one will replace it
+      lastTree: clean && plan.status === TreeStatus.None ? null : previous.lastTree,
       args,
       seconds,
       finishedAt,

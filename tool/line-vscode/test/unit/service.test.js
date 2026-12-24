@@ -247,6 +247,29 @@ test('service: the text report is published first; the branch tree follows on th
   service.dispose();
 });
 
+test('service: a plan that becomes a gauntlet drops the last branch tree (it was of another plan, and no new one will come)', async () => {
+  const { parseReport } = require('../../src/core/report');
+  const fake = makeFakeRoot();
+  process.env.FAKE_PROVE_DELAY = '0';
+  process.env.FAKE_TREE = 'tree';
+  const service = quickTree();
+  const key = keyOf(fake.planPath);
+  await service.run(snapshot(fake.planPath, 'one\n', 1), { reason: RunReason.Save });
+  await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
+  const { report, root } = service.state(key);
+  const result = { ms: 1 };
+  const finish = (version, text, verdict) => {
+    const outcome = { report: { ...report, ...parseReport(text).gauntlet && { gauntlet: parseReport(text).gauntlet } }, result };
+    const plan = verdict.clean ? service.planTree(root, outcome, RunReason.Typing) : { status: TreeStatus.None, note: '' };
+    return service.finish(snapshot(fake.planPath, `${version}\n`, version), root, [], outcome, verdict, plan);
+  };
+  const gauntlet = 'gauntlet: Grunt #1 0% > Grunt #2 0%   (the share of all fights that won each one)\n';
+  assert.ok(finish(2, '', { error: '', clean: true }).lastTree, 'one trainer: the last tree stays until the next one');
+  assert.ok(finish(3, gauntlet, { error: '', clean: false }).lastTree, 'a line half typed: the last tree stays');
+  assert.equal(finish(4, gauntlet, { error: '', clean: true }).lastTree, null);
+  service.dispose();
+});
+
 test('service: a check while typing is the fast check only; the tree is built when the file is saved, and the last tree stays meanwhile', async () => {
   const fake = makeFakeRoot();
   process.env.FAKE_PROVE_DELAY = '0';

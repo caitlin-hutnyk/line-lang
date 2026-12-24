@@ -68,8 +68,9 @@ runs each instead of being dropped (no lost probability), AI crits are drawn 3x 
 - `--try` tries every joint option of both slots (about 130 at a lead, a few seconds).
 - Doubles cases: `A HP + B HP vs X HP + Y HP -> Move > Target | Move2`; see `line.js`, example `plans/dez.line`.
 - Each open spot (planned and unplanned steers) says what the AI picks there: `AI: Emolga: Discharge 100%; Marowak: Flamethrower > Grotle 41%, ...`,
-  the doubles AI's exact odds per AI mon over the spot's 3 likeliest battles (`sim2.aiMoveOdds`: slot 1, then slot 2 for each of slot 1's picks, since
-  slot 2 reads its partner's move this turn). A send-in spot has none (the AI has no move to choose). `RNB_NO_STEER_AI=1` turns it off.
+  the AI's exact odds per AI mon over every sampled battle that reached the spot, weighted. Doubles: `sim2.aiMoveOdds` (slot 1, then slot 2 for each of
+  slot 1's picks, since slot 2 reads its partner's move this turn). Sampled singles, so gauntlets too: `sim.js` `aiMoveOdds`, which also counts the AI
+  switching out (`AI: Bewear: switches to Mienshao 50%, Body Slam 13%, ...`). A send-in spot has none (the AI has no move to choose). `RNB_NO_STEER_AI=1` turns it off.
 - `--ways`: under each open spot and each listed cause of death, its likeliest two ways in, turn by turn (there is no `--tree` for doubles, and in singles it can drop most of
   a spot: Moody). Singles tell a turn in the tree's words (`beats.js`), with the mons' status and stat stages: `T16  Salazzle 88 vs Glalie full (atk -1, spa +2)  [line 19] Flamethrower`. Each sampled fight carries the steps it took;
   ways are told apart by their plan lines and who fainted or came in, and each prints its heaviest fight:

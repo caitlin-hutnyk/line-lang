@@ -300,6 +300,31 @@ function aiMoveChoice(battle, mem) {
   if (idx < 0) { idx = req.moves.findIndex(m => !m.disabled); mem.warnings.add(`AI wanted ${name} (unavailable); used ${req.moves[idx].move}`); }
   return `move ${idx + 1}` + (req.canMegaEvo ? ' mega' : '');   // the AI always megas on its first turn out (mechanics.md)
 }
+// The singles AI's exact odds for one move request (sim2.aiMoveOdds is the doubles one): fresh() -> {battle, mem}, a copy of the battle.
+// Runs aiMoveChoice with the exact scoring (state.exact) and the two hard-switch checks' exact target odds, their 50% coins held at "stays".
+// Returns [{slot: 0, mon, picks: Map(move or 'switches to X' -> probability)}], or null when the AI has no move to choose (waiting, a send-in).
+function aiMoveOdds(fresh) {
+  const {battle, mem} = fresh(), r2 = battle.p2.activeRequest; if (!r2 || r2.wait || r2.forceSwitch) return null;
+  const me = battle.p2.active[0], req = r2.active[0], keep = {scoreMoves: AI.scoreMoves, scoreMovesLazy: AI.scoreMovesLazy, hardSwitchPossible: AI.hardSwitchPossible, hardSwitchPossibleLazy: AI.hardSwitchPossibleLazy, perishSwitch: AI.perishSwitch}, rr = Math.random;
+  const bench = battle.p2.pokemon.filter(p => p.hp > 0 && !p.isActive).sort((a, b) => battle.p2.team.indexOf(a.set) - battle.p2.team.indexOf(b.set));   // aiMoveChoice's order
+  const picks = new Map(), add = (k, w) => { if (w > 0) picks.set(k, (picks.get(k) || 0) + w); }; let probs = null, stay = 1, args = null;
+  const out = (g, share) => { if (!g.possible || !g.dist) return; const w = stay * 0.5 * share; g.dist.forEach((p, i) => add('switches to ' + (bench[i] ? bench[i].species.name : '?'), w * p)); stay -= w * (1 - (g.distNone || 0)); };
+  AI.scoreMovesLazy = undefined; AI.hardSwitchPossibleLazy = undefined;
+  AI.scoreMoves = function (a, p, st) { args = [a, p, st]; const r = keep.scoreMoves.call(AI, a, p, Object.assign({}, st, {exact: true})); probs = probs || r.probs; return r; };
+  if (keep.perishSwitch) AI.perishSwitch = function (a, b, p, f, st) { const g = keep.perishSwitch.call(AI, a, b, p, f, Object.assign({}, st, {exact: true})); out(g, 1); return g; };
+  if (keep.hardSwitchPossible) AI.hardSwitchPossible = function (sc, a, b, p, f, o) { const o2 = Object.assign({}, o, {exact: true}), g = keep.hardSwitchPossible.call(AI, sc, a, b, p, f, o2); if (g.possible) { out(g, 1); return g; }
+    // sc = the top score of each move over the AI's dice: when only some rolls leave every move bad, the share of rolls that do
+    const bad = r => r.detail.every(d => d.scoreRange[0] <= -5); if (!args || !bad({detail: keep.scoreMoves.call(AI, args[0], args[1], Object.assign({}, args[2], {exact: true})).detail})) return g;
+    const low = keep.hardSwitchPossible.call(AI, Object.fromEntries(Object.keys(sc).map(k => [k, -100])), a, b, p, f, o2); if (!low.possible) return g;
+    let n = 0; Math.random = mulberry32(0x5eed1e5); for (let i = 0; i < 200; i++) if (bad(keep.scoreMoves.call(AI, args[0], args[1], args[2]))) n++; Math.random = () => 0.999999; out(low, n / 200); return g; };
+  Math.random = () => 0.999999;
+  try { aiMoveChoice(battle, mem); } finally { Object.assign(AI, keep); if (!keep.scoreMovesLazy) delete AI.scoreMovesLazy; if (!keep.hardSwitchPossibleLazy) delete AI.hardSwitchPossibleLazy; Math.random = rr; }
+  if (!probs) return null;
+  // what it ends up doing: a scored move it cannot use becomes the first one it can (recharging, a locked move), and a loafing Truant mon does nothing
+  const loafs = !!me.volatiles['truant'] && me.hasAbility('truant'), first = req.moves.find(m => !m.disabled);
+  for (const [k, v] of Object.entries(probs)) add(loafs ? 'loafs (Truant)' : req.moves.some(m => sameMove(m, k) && !m.disabled) ? k : first ? first.move : k, v * stay);
+  return [{slot: 0, mon: me.species.name, picks}];
+}
 // ROM switch-AI state (2026-10-18, w1b): retaliate timer = 2 when a mon of the side faints, -1 at each end of turn; the AI's Retaliate
 // boost needs timer == 1. So a refill AFTER the turn (post-KO) sees a faint from THIS turn; a mid-turn send-in (U-turn / EE / Eject)
 // sees one from LAST turn only (a faint this turn resets it to 2).
@@ -574,6 +599,6 @@ function planPolicy(plan) {
   };
 }
 
-module.exports = {abilityLive, ctxTouch, aiSeed, battleSeed, retaliateTimer1, lastMoveWasBoom, run, runOne, deathPhases, DEFAULT_CORE, runChain, trainerSets, playerSets, trace, planPolicy,
+module.exports = {aiMoveOdds, abilityLive, ctxTouch, aiSeed, battleSeed, retaliateTimer1, lastMoveWasBoom, run, runOne, deathPhases, DEFAULT_CORE, runChain, trainerSets, playerSets, trace, planPolicy,
   aiMoveChoice, struggling, aiSwitchChoice, makeCtx, toChoice, mulberry32, romAiPlayerState, romAiSelfState, pickerContext, curTypesOverride, applyCurTypes, romProtectUses,
   toCalc, calcName, sameMove, fieldOf};   // (engine/js/aifast.js, ainative.js)   // internals used by steer.js
