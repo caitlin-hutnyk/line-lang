@@ -597,6 +597,13 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
 { const L = require('./line'), act = a => { const p = L.parse(`trainer: Young Couple Dez And Luke\nparty: Beedrill, Togedemaru, Roserade\nBeedrill + Togedemaru vs Perrserker + Meowstic -> ${a} | Fake Out > Perrserker\n`), x = p.cases[0].acts[0]; return p.errors.join() || [x.move, x.target || '-', x.mega ? 'mega' : '-', x.pivotTo || '-'].join('/'); };
   const got = ['U-turn mega > Meowstic to Roserade', 'U-turn > Meowstic mega to Roserade', 'U-turn mega to Roserade', 'X-Scissor mega > ally', 'X-Scissor > ally mega', 'Mega Punch > Meowstic', 'Mega Punch mega > Meowstic'].map(act);
   ok('mega: before or after the target, with a pivot too; Mega Punch is a move', got.join() === 'U-turn/Meowstic/mega/Roserade,U-turn/Meowstic/mega/Roserade,U-turn/-/mega/Roserade,X-Scissor/ally/mega/-,X-Scissor/ally/mega/-,Mega Punch/Meowstic/-/-,Mega Punch/Meowstic/mega/-', got.join()); }
+// a White Herb that goes off outside a move (a Speed drop taken in by Baton Pass, an Intimidate) is told (leah.line, 2026-12-23: Delphox's was not); a berry
+// is still told by its heal alone, a herb set off in a move by the move's note
+{ const nms = ['Conkeldurr', 'Umbreon', 'Delphox'], bat = [['p1', 0], ['p2', 1], ['p2', 2]].map(([id, i]) => ({side: {id}, name: nms[i]}));
+  const B = require('./beats')({nm: i => nms[i], isFoe: i => i > 0, mons: () => bat, perishBy: () => 'perish count'}), say = log => B.sayBeats(B.readLog({log, bat}, [200, 200, 215]).beats, false);
+  const a = say(['|move|p2a: Umbreon|Baton Pass|p2a: Umbreon', '|switch|p2a: Delphox|Delphox, L73|215/215', '|-enditem|p2a: Delphox|White Herb', '|move|p1a: Conkeldurr|Hammer Arm|p2a: Delphox', '|-damage|p2a: Delphox|172/215']);
+  const b = say(['|-enditem|p1a: Conkeldurr|Sitrus Berry|[eat]', '|move|p2a: Delphox|Shell Smash|p2a: Delphox', '|-unboost|p2a: Delphox|def|1', '|-enditem|p2a: Delphox|White Herb']);
+  ok('White Herb outside a move is told', a === 'Umbreon Baton Pass; Delphox comes in; Delphox White Herb clears its stat drops; Conkeldurr Hammer Arm 43' && b === 'Delphox Shell Smash (def -1) [Delphox White Herb]', a + ' || ' + b); }
 // a double battle with one mon in party: so far says so (dez-luke.line, 2026-12-23: "Cannot read properties of null (reading 'forceSwitchFlag')"),
 // and the same warm server checks the file once the second mon is there; a gauntlet names the fight's line
 { const fs = require('fs'), C = path.join(__dirname, 'prove_client.js'), box = path.join(require('os').tmpdir(), `rnbtest-onemon-${process.pid}.txt`); fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 73\nJolly Nature\n- Moonblast\n\nTorterra\nAbility: Shell Armor\nLevel: 73\nJolly Nature\n- Earthquake\n');

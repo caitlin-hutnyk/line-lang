@@ -223,6 +223,8 @@ test('turn: battle events in the game\'s words', () => {
   assert.deepEqual(say('Hitmonlee Knock Off 30-36 [Solrock Starf Berry lost]; Solrock Encore starts; Solrock Encore ends; Solrock Substitute starts; Solrock Substitute ends'), [
     'Hitmonlee: Knock Off, 30-36', 'Solrock loses its Starf Berry.', 'Solrock must repeat its move (Encore).', 'Solrock\'s Encore ends.', 'Solrock puts up a substitute.', 'Solrock\'s substitute fades.'
   ]);
+  // leah.line, 2026-12-23: a White Herb that went off after a Baton Pass was not told at all
+  assert.deepEqual(say('Solrock White Herb clears its stat drops'), ['Solrock\'s White Herb clears its stat drops.']);
   assert.deepEqual(say('sandstorm starts (Sand Stream); their Stealth Rock cleared (Rapid Spin); Solrock protects itself; Solrock hangs on (Sturdy); Solrock mega evolves; all stat changes are gone'), [
     'A sandstorm kicks up (Sand Stream).', 'Roxanne\'s Stealth Rock is cleared (Rapid Spin).', 'Solrock protects itself.', 'Solrock hangs on (Sturdy).', 'Solrock mega evolves.', 'All stat changes are gone.'
   ]);

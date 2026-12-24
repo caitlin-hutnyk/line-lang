@@ -77,9 +77,10 @@ module.exports = ({nm, isFoe, mons, perishBy, gaps}) => {
       else if (b.k === 'mega') out.push(`${nm(b.who)} mega evolves`);
       else if (b.k === 'haze') out.push('all stat changes are gone');
       else if (b.k === 'item' && b.lost) out.push(`${nm(b.who)} ${b.item} lost`);
+      else if (b.k === 'item' && b.item === 'White Herb') out.push(`${nm(b.who)} White Herb clears its stat drops`);   // (after a Baton Pass or an Intimidate: nothing else says it)
       else if (b.k === 'fail') out.push(`${b.who >= 0 ? nm(b.who) + ': ' : ''}it failed`);
       else if (b.k === 'miss') out.push('miss');
-      // 'item' beats: the heal or the switch they cause says it already
+      // other 'item' beats: the heal or the switch they cause says it already
       i++; }
     return out.join('; '); }
   return {readLog, sayBeats}; };

@@ -202,6 +202,7 @@ const describeTurn = (tree, node, edge) => {
     else if (HAPPENS.includes(rest)) say(`${who} ${rest}.`);
     else if (rest === 'Disguise busted') say(`${who}'s Disguise is busted.`);
     else if (rest === 'Ice Face breaks') say(`${who}'s Ice Face breaks.`);
+    else if (rest === 'White Herb clears its stat drops') say(`${who}'s ${rest}.`);
     else if ((match = /^(.+) lost$/.exec(rest))) say(`${who} loses its ${match[1]}.`);
     else if ((match = /^(.+) starts$/.exec(rest))) say(STARTS[match[1]] ? `${who} ${STARTS[match[1]]}.` : `${who}: ${match[1]} starts.`);
     else if ((match = /^(.+) ends$/.exec(rest))) say(ENDS[match[1]] ? `${who}${ENDS[match[1]]}.` : `${who}'s ${match[1]} ends.`);
