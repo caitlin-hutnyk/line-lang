@@ -1450,6 +1450,11 @@ function apply() {
       }
     }});
   }
+  // The Line checker (global.__rnbLateBand, prove.js) rolls the Focus Band only for a hit that would kill: Showdown draws the 10% on every damage and
+  // then ignores it, the same odds, but a branch that changes nothing. Seeded sims keep Showdown's order of rolls. Engine: effects.cpp focusBandDamage.
+  if (data.Items.focusband) { const fb0 = data.Items.focusband; data.Items.focusband = Object.assign({}, fb0, {onDamage(damage, target, source, effect) {
+    if (global.__rnbLateBand && !(damage >= target.hp && effect && effect.effectType === 'Move')) return;
+    return fb0.onDamage.call(this, damage, target, source, effect); }}); }
   // Forced-branch play-tests (2026-10-09, g1): env RNB_FORCE_FOCUSBAND=N makes the AI side's Focus Band hold on its first N lethal move hits
   // of the battle (then normal 10%). Unset = unchanged behaviour. RNB_FORCE_FOCUSBAND_SPECIES=A,B limits it to those species (2026-10-12, space_g1).
   if (process.env.RNB_FORCE_FOCUSBAND) {

@@ -200,7 +200,9 @@ int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress
   critRatio = std::max(0, std::min(4, critRatio));
   static const int critMult[5] = {0, 24, 8, 2, 1};
   bool crit = DEX.moves[move.id].willCrit == 1;
-  if (DEX.moves[move.id].willCrit < 0) { if (critRatio) { const int den = critMult[critRatio] == 24 ? 16 : critMult[critRatio], cd = den > 1 ? critDie(b, source, target, move, den) : -1; crit = cd >= 0 ? cd == 1 : b.randomChance(1, critMult[critRatio]); } }
+  // the checker: a crit against Shell / Battle / Magma Armor (the raw ability) is no crit, so there is no die for it (prove.js NOCRIT)
+  const AbilityId rawAb = b.M(target).ability; const bool noCrit = b.hooks && b.hooks->forcing < 0 && (rawAb == A_SHELLARMOR || rawAb == A_BATTLEARMOR || rawAb == A_MAGMAARMOR);
+  if (DEX.moves[move.id].willCrit < 0 && !noCrit) { if (critRatio) { const int den = critMult[critRatio] == 24 ? 16 : critMult[critRatio], cd = den > 1 ? critDie(b, source, target, move, den) : -1; crit = cd >= 0 ? cd == 1 : b.randomChance(1, critMult[critRatio]); } }
   if (crit) { Relay c = runEvent(b, E_CriticalHit, target, -1, effMove(move.id), Relay::undef()); crit = c.truthy(); }
   move.crit[target] = crit;
   { Relay r = runEvent(b, E_BasePower, source, target, effMove(move.id), Relay::num(basePower), true); basePower = r.k == Relay::NUM ? (int)r.n : (r.truthy() ? basePower : 0); }

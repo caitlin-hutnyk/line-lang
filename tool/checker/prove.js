@@ -261,7 +261,7 @@ function choose(n, w, kind, label, mv) {
   REC.push({at, mv, n, w, kind, t, v, label: label ? label(v) : ''}); POS++; return v;
 }
 const dieName = m => (m ? m.name : BAT && BAT.effect && BAT.effect.name) || (BAT && BAT.event && BAT.event.id) || 'chance';
-const chanceLabel = (m, num, den, v) => (den === 100 ? (v ? dieName(m) + ' misses' : '') : m && num === 1 && (den === 16 || den === 24 || den === 8 || (den === 2 && m.critRatio > 2)) ? (v ? '' : dieName(m) + ' crit') : v ? '' : dieName(m) + ' ' + num + '/' + den);
+const chanceLabel = (m, num, den, v) => (BAT && BAT.effect && BAT.effect.id === 'focusband' ? (v ? '' : 'Focus Band holds') : den === 100 ? (v ? dieName(m) + ' misses' : '') : m && num === 1 && (den === 16 || den === 24 || den === 8 || (den === 2 && m.critRatio > 2)) ? (v ? '' : dieName(m) + ' crit') : v ? '' : dieName(m) + ' ' + num + '/' + den);
 let LASTB = 0; const rz = Battle.prototype.randomizer; Battle.prototype.randomizer = function (b) { LASTB = b; ROLLING = true; try { return rz.call(this, b); } finally { ROLLING = false; } };
 PRNG.prototype.random = function (from, to) {
   if (from === undefined) throw new Error('real-valued random()');
@@ -290,8 +290,11 @@ const sample0 = PRNG.prototype.sample; PRNG.prototype.sample = function (items) 
 // the crits of a deferred multi-hit (deferHit): every hit has the same odds and the same damage, so only their number counts. It is drawn as
 // "the first n hits crit": hit h crits with P(N >= h | N >= h - 1), and after the first hit without one there is no die left (k + 1 outcomes, not 2^k)
 let CRITD = null, DEFER_OK = null;
+// a crit against Shell / Battle / Magma Armor is no crit (the raw ability: rnbmod R7 S301), so there is no die for it. Engine: moves.cpp getDamage
+const NOCRIT = new Set(process.env.RNB_ARMOR_NGAS_SHOWDOWN ? [] : ['shellarmor', 'battlearmor', 'magmaarmor']); let ARMOR = false; global.__rnbLateBand = true;   // (rnbmod's Focus Band)
 { const P = require(ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/battle-actions').BattleActions.prototype, g0 = P.getDamage;
-  P.getDamage = function (pk, tg, mv, ...a) { if (FORCEV !== null || !mv || !mv.multihit || !(mv.hit >= 1)) return g0.call(this, pk, tg, mv, ...a); CRITD = {b: this.battle, pk, tg, mv}; try { return g0.call(this, pk, tg, mv, ...a); } finally { CRITD = null; } }; }
+  P.getDamage = function (pk, tg, mv, ...a) { if (FORCEV === null && mv && mv.willCrit === undefined && tg && NOCRIT.has(tg.ability)) { ARMOR = true; try { return g0.call(this, pk, tg, mv, ...a); } finally { ARMOR = false; } }
+    if (FORCEV !== null || !mv || !mv.multihit || !(mv.hit >= 1)) return g0.call(this, pk, tg, mv, ...a); CRITD = {b: this.battle, pk, tg, mv}; try { return g0.call(this, pk, tg, mv, ...a); } finally { CRITD = null; } }; }
 function critTail(k, num, den) { const t = [], C = [1]; for (let j = 1; j <= k; j++) C[j] = C[j - 1] * (k - j + 1) / j; let s = 0; for (let j = k; j >= 0; j--) { s += C[j] * num ** j * (den - num) ** (k - j); t[j] = s; } return t; }   // t[j] / den^k = P(at least j of k crit)
 function critDie(c, num, den) {   // -> true / false, or null: an ordinary die
   const {b, pk, tg, mv} = c; if (mv.hit === 1) { const mh = mv.multihit, k = typeof mh === 'number' ? mh : mh[0] === 2 && mh[1] === 5 && !pk.hasItem('loadeddice') ? MHK : 0;
@@ -303,7 +306,7 @@ const FULLHP = new Set(['multiscale', 'shadowshield', 'terashell']);   // the fi
 // (and a status its holder's berry has not cured yet: a Flare Blitz burn waits for the next move's hits (rnbmod __rnbHoldBerry), so Rawst Salamence's
 // first Dual Wingbeat hit is halved and the second is not. Each hit then draws its own crit; the rolls are still one die, from each hit's own table)
 const CUREB = new Set(['lumberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry']), curesMid = p => !!p.status && CUREB.has(p.item);
-PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } const cd = CRITD; CRITD = null; if (cd && num > 0 && num < den) { const r = critDie(cd, num, den); if (r !== null) return r; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
+PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } if (ARMOR && num === 1) { ARMOR = false; return false; } const cd = CRITD; CRITD = null; if (cd && num > 0 && num < den) { const r = critDie(cd, num, den); if (r !== null) return r; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
   return choose(2, [p, 1 - p], 'chance', v => `${chanceLabel(m, num, den, v)}`) === 0; };
 line.trustDice = {chance: (p, label) => choose(2, [p, 1 - p], 'chance', v => (v ? '' : label)) === 0, die: (n, label) => choose(n, null, 'die', label)};   // trust.js (a trust block's risk and HP point)
 function diceRandom() { if (global.__rnbPick) return 0.5;   /* sim.js / sim2.js pick() calls Math.random itself: it is always the caller */ return choose(2, [0.5, 0.5], 'coin', v => 'AI coin ' + v) ? 0.75 : 0.25; }

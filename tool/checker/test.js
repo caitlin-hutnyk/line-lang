@@ -25,6 +25,15 @@ edw({start: {}}, 'NOT SAFE', 0.335, 0.365, 'RISK');                             
 edw({party: ['Obstagoon@Black Glasses', 'Donphan']}, 'NOT SAFE', 0.0775, 0.0885, 'RISK');   // MC 993/12000
 const mag = (o, dead, lo, hi) => { const m = prove('magma_g5', '--full', ...(o.start && o.start.Primarina ? ['--eps', '1e-5'] : []), ...set(o)), p = m.deaths[dead] || 0; ok('magma_g5 ' + JSON.stringify(o), p >= lo && p <= hi && Math.abs(m.unaccounted) < 0.01, `${m.verdict} ${dead} ${(100 * p).toPrecision(3)}% (want ${100 * lo}-${100 * hi}%), ${m.seconds.toFixed(1)} s`); };
 mag({}, 'Primarina', 0, 1e-5); mag({start: {Torterra: 257}}, 'Primarina', 0.196, 0.219); mag({start: {Torterra: 175, Primarina: 110}}, 'Primarina', 0.295, 0.35); mag({start: {Torterra: 175, Primarina: 110}}, 'Dragonite', 0.037, 0.07)   /* MC 32.2, 5.35; seed noise +-1 pt */;
+// dice that cannot change anything are not rolled (pyre-g3.line, 2026-12-24): a Focus Band only for a hit that would kill ("Focus Band holds", not
+// "Knock Off 1/10" on 12% of the survivals), no crit against Shell Armor; the same with and without the engine
+{ const fs = require('fs'), f = path.join(require('os').tmpdir(), `band-${process.pid}.line`), box = f + '.txt';
+  fs.writeFileSync(box, 'Crustle\nAbility: Shell Armor\nLevel: 76\nImpish Nature\nIVs: 9 HP / 6 Atk / 13 Def / 1 SpA / 24 SpD / 9 Spe\n- Rock Tomb\n- Rock Slide\n- Knock Off\n- Leech Life\n');
+  fs.writeFileSync(f, `trainer: Team Aqua Grunt Mt Pyre #3\nbox: ${box}\nparty: Crustle@Sitrus Berry\n\nCrustle vs Gengar -> Knock Off\n`);
+  const go = e => (cp.spawnSync(process.execPath, [P, f, '--tree', '--jobs', '1'], {encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, {RNB_ENGINE: e})}).stdout || '').replace(/^\(engine.*\n/gm, '').replace(/; checker .*$/gm, ''), a = go('0'), b = go('1'); fs.unlinkSync(f); fs.unlinkSync(box);
+  const top = (/^ .*-> n2 .*$/m.exec(a) || [''])[0], death = +(/unplanned death ([\d.]+)%/.exec(a) || [])[1];
+  ok('Focus Band is rolled only for a killing hit, no crit die against Shell Armor', /Focus Band holds 3\.\d%/.test(top) && !/1\/10/.test(a) && !/(Shadow Ball|Explosion|Dazzling Gleam|Sludge Wave) crit/.test(a) && /Knock Off crit/.test(a) && death > 25 && death < 27, `${top.trim()} | death ${death}`);
+  ok('Focus Band and Shell Armor: the engine says the same', a.length > 500 && a === b); }
 // a multi-hit move whose only added effect is a flinch chance (King's Rock Pin Missile) is drawn as one total, one crit count and one flinch die: the
 // same odds as hit by hit, in far fewer runs (Weather Inst #1's tree did not finish, 2026-12-17)
 { const fs = require('fs'), os = require('os'), f = path.join(os.tmpdir(), 'multihit-' + process.pid + '.line'), box = f + '.txt';

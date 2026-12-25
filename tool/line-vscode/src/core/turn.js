@@ -245,7 +245,7 @@ const describeTurn = (tree, node, edge) => {
         const held = item ? note.slice(item.length).trim() : note;
         // an item knocked off or stolen ("Starf Berry lost"); one that went off (Eject Button, Focus Sash); a berry that was not eaten is said by
         // the faint that follows
-        if (/ lost$/.test(held)) say(`${item || who} loses its ${held.replace(/ lost$/, '')}.`);
+        if (/ lost$/.test(held)) say(`${move} removes ${item || who}'s ${held.replace(/ lost$/, '')}.`);   // ("loses its Focus Band" read as if the band had gone off)
         else if (!/Berry$/.test(held)) say(`${item ? `${item}'s ` : ''}${held} goes off.`);
       }
     } else say(`${segment}${/[.!?]$/.test(segment) ? '' : '.'}`);

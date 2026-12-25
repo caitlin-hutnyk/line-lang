@@ -221,7 +221,7 @@ test('turn: battle events in the game\'s words', () => {
     'Hitmonlee is confused.', 'Hitmonlee hurts itself in confusion, 12 HP.', 'Hitmonlee snaps out of confusion.', 'Hitmonlee becomes confused (fatigue).'
   ]);
   assert.deepEqual(say('Hitmonlee Knock Off 30-36 [Solrock Starf Berry lost]; Solrock Encore starts; Solrock Encore ends; Solrock Substitute starts; Solrock Substitute ends'), [
-    'Hitmonlee: Knock Off, 30-36', 'Solrock loses its Starf Berry.', 'Solrock must repeat its move (Encore).', 'Solrock\'s Encore ends.', 'Solrock puts up a substitute.', 'Solrock\'s substitute fades.'
+    'Hitmonlee: Knock Off, 30-36', 'Knock Off removes Solrock\'s Starf Berry.', 'Solrock must repeat its move (Encore).', 'Solrock\'s Encore ends.', 'Solrock puts up a substitute.', 'Solrock\'s substitute fades.'
   ]);
   // leah.line, 2026-12-23: a White Herb that went off after a Baton Pass was not told at all
   assert.deepEqual(say('Solrock White Herb clears its stat drops'), ['Solrock\'s White Herb clears its stat drops.']);
