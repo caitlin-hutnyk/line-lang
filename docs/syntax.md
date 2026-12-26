@@ -347,6 +347,28 @@ left, and the checker warns about it.
 - **After a faint.** In an indented `if` line, `Hawlucha fainted` frees its slot for whoever replaced it, and `Gliscor came in` puts Gliscor there.
 - **Trust blocks** name every mon: `ends: Hawlucha fainted, Floatzel 60-90, Togedemaru 30+, Floatzel atk +1`. One foe or both can faint.
 
+### Tag battles
+
+In the two tag battles an NPC has your second slot: Chelle at Mt. Pyre (`trainer: Aqua Leader Archie Mt Pyre`), Steven at the Space Center
+(`trainer: Magma Leader Maxie Space Center`, which has Tabitha's mons too). You bring at most three mons, and the partner picks their own moves
+and send-ins, so write **one action**, for your mon:
+
+```
+party: Muk-Alola, Skuntank, Torterra
+
+Muk-Alola + Delcatty vs Urshifu-Rapid-Strike + Hydreigon -> Explosion    # with this partner mon out
+Skuntank vs Rotom-Frost + Dragalge -> Explosion                          # whatever the partner has out
+Torterra + Rhyperior 1-100 vs Sharpedo + any -> Wood Hammer > Sharpedo
+any fainted + any vs any + any if Skuntank alive -> send Skuntank
+```
+
+- The partner's mons can be used in conditions (`if Rhyperior fainted`, `if Dialga 100+`). If you brought the same species, the partner's is
+  `Chelle-Rhyperior`.
+- The death chance counts your mons only. The fight is a loss once all of yours are down, even if the partner still has mons.
+- At an open spot the report gives the partner's odds after the foes'.
+- The partner is taken to pick moves the way enemy trainers do. That, and the order Chelle sends her mons in (her party order), are
+  assumptions, not measured in the game.
+
 Not in doubles yet: gauntlets, and the branch tree (the editor shows the likeliest ways into each open spot instead).
 
 Doubles (and very branchy singles) are checked by sampling many

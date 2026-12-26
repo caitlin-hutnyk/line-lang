@@ -3,6 +3,7 @@
 const path = require('node:path');
 const vscode = require('vscode');
 const { completionContext, completionItems, Kind, ItemKind } = require('./core/completion');
+const { tagOf } = require('./core/trainer');
 const { partyNamesFromLines, trainersFromLines, trainerAt, boxPathFromLines, inheritedOurNames, helpersFromLines, savesFromLines, statementPrefix, applyEditsToBox } = require('./core/lines');
 const { splitLines } = require('./core/viewmodel');
 const { maskBlocks } = require('./core/lines');
@@ -51,6 +52,7 @@ class LineCompletion {
     const foes = root ? await this.data.foes(root, trainerAt(lines, position.line)) : [];
     const foeMoves = root ? this.data.foeMoves(root, trainerAt(lines, position.line)) : {};
     const data = { boxMons, foes, foeMoves, partyNames: partyNamesFromLines(lines), inheritedOur: inheritedOurNames(lines, position.line), helpers: helpersFromLines(lines), saves: savesFromLines(lines) };
+    data.tag = tagOf(trainerAt(lines, position.line));
     data.outsideParty = boxMonsOutsideParty(lines, boxMons);
 
     const context = completionContext(lineText, position.character + shift, data);

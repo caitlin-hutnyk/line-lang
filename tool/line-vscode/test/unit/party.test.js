@@ -207,3 +207,18 @@ test('completion after a move with mega: its target, `to`, and who comes in', ()
   for (const [mega, without] of [['U-turn mega > Me', 'U-turn > Me'], ['U-turn mega > Meowstic t', 'U-turn > Meowstic t'], ['U-turn > Meowstic mega t', 'U-turn > Meowstic t'],
     ['U-turn mega > Meowstic to Ro', 'U-turn > Meowstic to Ro'], ['U-turn > Meowstic mega to Ro', 'U-turn > Meowstic to Ro'], ['U-turn mega to Ro', 'U-turn to Ro'], ['U-turn mega t', 'U-turn t']]) assert.equal(kind(mega), kind(without), mega);
 });
+
+test('tag battles: the partner\'s mons are not added to the party, three at most, and completion offers them', () => {
+  const { tagOf } = require('../../src/core/trainer');
+  const checker = require('../../../checker/line');
+  for (const name of ['Aqua Leader Archie Mt Pyre', 'Magma Leader Maxie Space Center', 'Magma Admin Tabitha Space Center', 'Leader Brawly']) {
+    const mine = tagOf(name), theirs = checker.tagOf(name);
+    assert.deepEqual(mine && { partner: mine.partner, mons: mine.mons }, theirs);
+  }
+  const tagBox = [...box, { species: 'Rhyperior', handle: 'Rhyperior', moves: ['Earthquake'] }];
+  const lines = ['trainer: Aqua Leader Archie Mt Pyre', 'party: Togedemaru', '', 'Togedemaru + Rhyperior vs any + any -> switch Ampharos', 'Grotle vs any + any -> switch Hariyama'];
+  assert.deepEqual(partyAdditions(lines, tagBox).added, ['Ampharos', 'Groot']);
+  const data = { boxMons: tagBox, partyNames: ['Togedemaru', 'Rhyperior'], foes: ['Urshifu-Rapid-Strike'], tag: tagOf('Aqua Leader Archie Mt Pyre') };
+  const labels = completionItems(completionContext('Togedemaru + ', 13, data), data).map(entry => entry.label);
+  for (const name of ['Delcatty', 'Chelle-Rhyperior', 'Venusaur']) assert.ok(labels.includes(name), `${name} in ${labels}`);
+});

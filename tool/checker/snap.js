@@ -12,6 +12,7 @@ const S = require(ROOT + '/sim/sim'), TRUST = require('./trust');
 function snapshot(b) {
   const saved = [];
   const all = b.p1.pokemon.concat(b.p2.pokemon);
+  if (b.rnbMem) { saved.push([b, 'rnbMem', b.rnbMem]); delete b.rnbMem; }   // a tag battle's scratch notes (sim2.js tagHooks makes them anew)
   for (const p of all) for (const k of Object.keys(p)) if (p[k] instanceof Set) { saved.push([p, k, p[k]]); p[k] = {__set: [...p[k]]}; }
   for (const k of Object.keys(b)) if (k.startsWith('__') && b[k] instanceof Map) { saved.push([b, k, b[k]]); b[k] = {__map: [...b[k]]}; }
   try { return JSON.stringify(State.serializeBattle(b)); }
@@ -127,7 +128,7 @@ function drive(battle, line, mem) {
 }
 // doubles: sim2's loop and per-battle hooks; mem.lastPartner / megaSeen travel on the battle object
 const S2 = require(ROOT + '/sim/sim2'), R2 = require(ROOT + '/sim/rnbmod2');
-function hook2(b, line) { R2.patchBattle(b, new Set()); S2.rnbRules(b); S2.ownerHooks(b, line); S2.refillHooks(b, line); return b; }
+function hook2(b, line) { R2.patchBattle(b, new Set()); S2.rnbRules(b); S2.ownerHooks(b, line); S2.refillHooks(b, line); S2.tagHooks(b, line); return b; }
 function mem2(b) { const mem = {warnings: new Set(), notes: [], decisions: [], bugs: new Set(), lastPartner: (b.__pvLP || [null, null]).map(x => x && x.slice())}, all = b.p1.pokemon.concat(b.p2.pokemon); mem.megaSeen = new Set((b.__pvMS || []).map(([s, n]) => b[s].pokemon.find(p => p.set === b[s].team[n]))); return mem; }
 function keep2(b, mem) { b.__pvLP = mem.lastPartner; b.__pvMS = [...(mem.megaSeen || [])].filter(Boolean).map(p => [p.side.id, p.side.team.indexOf(p.set)]); }
 function drive2(b, line, mem) {
@@ -136,7 +137,8 @@ function drive2(b, line, mem) {
     for (let i = 0; i < 2; i++) { const p = b.p2.active[i]; if (ok(p)) mem.lastPartner[i] = p.getTypes().slice(); }
     const r1 = b.p1.activeRequest, r2 = b.p2.activeRequest, pending = [null, null]; let c1 = null, c2 = null;
     keep2(b, mem);
-    const pol = r1 && !r1.wait ? line.policy(S2.makeCtx(b, mem)) || [] : null;
+    if (line._tag && !S2.oursLeft(b)) return {win: false, ended: true};   // a tag battle with our own mons all down is lost, whatever the partner still has
+    const pol = r1 && !r1.wait ? !S2.asksUs(b, line) ? [] : line.policy(S2.makeCtx(b, mem)) || [] : null;
     if (pol && pol.trust) { TRUST.apply(b, pol.trust, line.trustDice || {chance: p => b.randomChance(Math.round(p * 1e6), 1e6), die: n => b.random(n)}); continue; }   // -> trust <name> (trust.js)
     if (pol) c1 = S2.toChoice(b, pol, pending);
     if (r2 && !r2.wait) c2 = r2.forceSwitch ? S2.aiSwitchChoices(b, mem, line, pending) : S2.aiMoveChoices(b, mem, line);
@@ -144,6 +146,6 @@ function drive2(b, line, mem) {
     if (c2 !== null && !b.choose('p2', c2)) throw new Error(`invalid AI choice "${c2}" turn ${b.turn}`);
     if (c1 !== null && !b.choose('p1', c1)) throw new Error(`invalid player choice "${c1}" turn ${b.turn}`);
   }
-  return {win: b.winner === 'Player', ended: b.ended};
+  return {win: b.winner === 'Player' && (!line._tag || S2.oursLeft(b)), ended: b.ended};
 }
 module.exports = {S2, hook2, mem2, keep2, drive2, snapshot, restore, drive, restoreFast, template, copy, copyShaped, TPL, setTplMax: n => { TPLMAX = n; }};

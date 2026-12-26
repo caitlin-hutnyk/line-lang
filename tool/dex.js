@@ -19,12 +19,19 @@ const COMMANDS = {
     console.log(`== ${name} ==${doc ? `  [${doc.location}]` : ''} ${kind.tags.map(t => '[' + t + ']').join(' ')}  -> ${kind.kind.toUpperCase()}`);
     if (kind.kind === 'two-trainer double') console.log(`Two-trainer double: leads are #0 and #${doc && doc.split ? doc.split : '?'}; each side sends in only its own mons.`);
     if (kind.kind === 'true double') console.log('Double battle: one shared party, leads are #0 and #1.');
-    party.forEach((entry, i) => {
+    // a tag battle: the foe's second trainer is listed with the first (one numbering, as the checker has them); the NPC partner's mons follow
+    const S2 = kind.kind === 'tag' ? require('./sim/sim2') : null, second = S2 && S2.TAG_ENEMY2[name], ally = S2 && S2.TAG_PARTNER[name];
+    if (ally) console.log(`Tag battle: you bring at most 3; ${ally} has your second slot and picks their own moves.${second ? ` ${second} is the foe's second trainer (from #${party.length}); each trainer sends in only their own mons.` : ''}`);
+    else if (S2) console.log(`Tag battle: look up ${S2.TAG_LEAD[name] || 'the other trainer'} for the whole fight.`);
+    const list = (name, party, doc, from, mark) => party.forEach((entry, i) => {
       const mon = M.trainerMon(name, i), docMon = doc && doc.mons[i], moves = docMon ? docMon.moves : entry.set.moves;
-      console.log(`#${i} ${entry.species} Lv${entry.set.level} @${entry.set.item || '-'} [${entry.set.nature}|${entry.set.ability}]`);
+      console.log(`${mark}${from + i} ${entry.species} Lv${entry.set.level} @${entry.set.item || '-'} [${entry.set.nature}|${entry.set.ability}]`);
       console.log(`    ${statLine(mon)}`);
       console.log(`    moves: ${moves.map(m => { const info = D.moveInfo(m); return `${m}${info ? ` [${info.pp}pp]` : ''}`; }).join(', ')}`);
     });
+    list(name, party, doc, 0, '#');
+    if (second) list(second, D.TRAINERS[second], D.docEntryFor(second), party.length, '#');
+    if (ally) { console.log(`-- your partner, ${ally}:`); list(ally, D.TRAINERS[ally], D.docEntryFor(ally), 0, 'partner '); }   // not '#': the editor reads those as foes
     if (doc && doc.tags.includes('Boss')) console.log('Boss fight.' + (/gym/i.test(doc.location || '') ? ' Gym leader: your party is healed before the fight.' : ''));
   },
 

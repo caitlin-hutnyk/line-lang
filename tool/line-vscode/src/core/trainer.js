@@ -69,4 +69,11 @@ const parseFind = text => {
   return found;
 };
 
-module.exports = { foeNamesOf, foeMovesOf, parseTrainer, parseFind };
+/** Tag battles: an NPC partner has our second slot. The partner and their mons, as tool/checker/line.js TAGS has them (party.test.js checks that they agree). */
+const TAGS = [
+  { at: /archie.*pyre/, partner: 'Chelle', mons: ['Delcatty', 'Rhyperior', 'Venusaur'] },
+  { at: /(maxie|tabitha).*space/, partner: 'Steven', mons: ['Dialga', 'Metagross', 'Steelix'] }
+];
+const tagOf = trainerName => TAGS.find(tag => tag.at.test(String(trainerName || '').toLowerCase().replace(/[^a-z0-9]/g, ''))) || null;
+
+module.exports = { tagOf, foeNamesOf, foeMovesOf, parseTrainer, parseFind };

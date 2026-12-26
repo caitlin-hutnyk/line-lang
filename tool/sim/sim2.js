@@ -190,7 +190,8 @@ function aiMoveOdds(fresh, line) {
   // a foe that loafs this turn (Truant): the AI still picks a move, but the turn is spent; say that instead of the pick
   const {battle: b0} = fresh(), loafs = slot => { const p = b0.p2.active[slot]; return !!p && !!p.volatiles['truant'] && p.hasAbility('truant'); };
   const first = once(null); if (!first || !first.length) return null;
-  const out = new Map(), add = (c, key, w) => { let e = out.get(c.slot); if (!e) out.set(c.slot, e = {slot: c.slot, mon: c.mon, picks: new Map()}); const k = loafs(c.slot) ? 'loafs (Truant)' : key; e.picks.set(k, (e.picks.get(k) || 0) + w); };
+  const out = new Map(); { const o = partnerOdds(fresh); if (o) out.set(o.slot, o); }   // a tag battle: the partner's picks too
+  const add = (c, key, w) => { let e = out.get(c.slot); if (!e) out.set(c.slot, e = {slot: c.slot, mon: c.mon, picks: new Map()}); const k = loafs(c.slot) ? 'loafs (Truant)' : key; e.picks.set(k, (e.picks.get(k) || 0) + w); };
   const c0 = first[0];
   if (c0.slot !== 0 || first.length < 2) { for (const c of first) for (const [k, v] of Object.entries(c.r.probs)) if (v > 0) add(c, k, v); return [...out.values()]; }
   for (const [k, v] of Object.entries(c0.r.probs)) {
@@ -198,6 +199,19 @@ function aiMoveOdds(fresh, line) {
     const pick = c0.r.pickMap && c0.r.pickMap.get(k); const again = pick ? once(pick) : null; const c1 = again && again.find(c => c.slot === 1);
     if (!c1) continue; for (const [k1, v1] of Object.entries(c1.r.probs)) if (v1 > 0) add(c1, k1, v * v1); }
   return [...out.values()];
+}
+
+// a tag battle: the NPC partner's exact odds this turn, in aiMoveOdds' form (null: no partner in, or it is a send-in)
+function partnerOdds(fresh) {
+  const {battle} = fresh(), r1 = battle.p1.activeRequest, me = battle.p1.active[1];
+  if (!battle.rnbTag || !alive(me) || !r1 || !r1.active || !r1.active[1]) return null;
+  // a foe with an always-crit move (Archie's Urshifu: Surging Strikes) re-rolls its threat at every check of every move: far too many outcomes to
+  // enumerate, so the odds there are 400 seeded trials
+  const crits = battle.p2.active.some(p => alive(p) && p.moveSlots.some(m => battle.dex.moves.get(m.id).willCrit)), orig = AI.scoreMovesDoubles, rnd = Math.random; let r = null;
+  AI.scoreMovesDoubles = function (ai, partner, targets, st) { return (r = orig.call(this, ai, partner, targets, Object.assign({}, st, crits ? {trials: 400} : {exact: true}))); };
+  if (crits) Math.random = S.mulberry32(7);
+  try { partnerMoveChoice(battle, battle.rnbMem, null); } finally { AI.scoreMovesDoubles = orig; Math.random = rnd; }
+  return r && r.probs ? {slot: 2, mon: me.species.name, picks: new Map(Object.entries(r.probs).filter(e => e[1] > 0))} : null;
 }
 
 // ---------- AI post-KO / pivot switch-ins ----------
@@ -273,6 +287,7 @@ const TAG_ENEMY2 = {'Magma Leader Maxie Space Center': 'Magma Admin Tabitha Spac
 // AI, scored vs the OPPOSITE battler (battler 2 -> battler 3 = AI slot 2; empty -> AI slot 1). SmallAnt's Space Center tag: Steven sent Steelix
 // (not party-order Metagross) after Dialga fell with only Heatran left under Trick Room, which the score model reproduces (Steelix HHP OHKO +4).
 const TAG_PARTNER_SEND = {'Magma Leader Maxie Space Center': 'score'};
+const TAG_LEAD = Object.fromEntries(Object.entries(TAG_ENEMY2).map(([a, b]) => [b, a]));   // the second enemy trainer's name -> the fight's
 const isNpc = p => !!(p && p.set && p.set.npcPartner);
 function swapField(f) { return Object.assign({}, f, {player: f.ai, ai: f.player}); }
 function partnerMoveChoice(battle, mem, line) {
@@ -285,12 +300,16 @@ function partnerMoveChoice(battle, mem, line) {
   const dbl = {battlers: {me: 2, partner: 0, targets: [1, 3]}};   // NPC partner = your right slot (ROM battler 2)
   if (allyAlive) { dbl.partnerMove = ally.lastMove ? ally.lastMove.name : undefined; dbl.partnerMoveIsThisTurn = false; }
   const targets = [0, 1].map(j => (alive(p2.active[j]) ? toCalc(p2.active[j], 'player') : null));
-  const perTarget = [0, 1].map(j => { const t = p2.active[j]; return t ? {playerVolatiles: Object.keys(t.volatiles), playerLastMove: t.lastMove ? t.lastMove.name : undefined, playerRevealed: t.moveSlots.filter(sl => sl.used).map(sl => sl.move)} : {}; });
+  const perTarget = [0, 1].map(j => { const t = p2.active[j]; return t ? Object.assign({playerVolatiles: Object.keys(t.volatiles), playerLastMove: t.lastMove ? t.lastMove.name : undefined, playerRevealed: t.moveSlots.filter(sl => sl.used).map(sl => sl.move)}, S.romAiPlayerState(t)) : {}; });
   const aiC = toCalc(me, 'ai');
+  // only usable moves are scored (PP left, not disabled), as for the enemy's AI (aiMoveChoices)
+  { const mr = req.active[1].moves, usable = aiC.moves.filter(m => mr.some(r => sameMove(r, m.name) && !r.disabled)); if (usable.length && usable.length < aiC.moves.length) aiC.moves = usable; }
   const fT = swapField(fieldOf(battle));
   const st = {f: fT, trials: 1, aiFirstTurn: me.activeTurns <= 1, aiLastMove: me.lastMove ? me.lastMove.name : undefined,
     aiAteBerry: !!me.ateBerry, aiAlive: p1.pokemon.filter(p => alive(p) && isNpc(p)).length, playerAlive: p2.pokemon.filter(alive).length,
-    aiVolatiles: Object.keys(me.volatiles), aiProtectCount: me.volatiles.stall ? me.volatiles.stall.counter || 1 : 0, perTarget, dbl};
+    aiVolatiles: Object.keys(me.volatiles), aiProtectCount: S.romProtectUses(me), perTarget, dbl,
+    aiUsedMoves: me.moveSlots.filter(sl => sl.used).map(sl => sl.move)};   // Last Resort: Chelle's Delcatty can use it once Fake Out is spent
+  Object.assign(st, S.romAiSelfState(me));
   const res = AI.scoreMovesDoubles(aiC, allyAlive ? toCalc(ally, 'ai') : null, targets, st);
   const pk = res.pick;
   const mreq = req.active[1].moves;
@@ -404,8 +423,8 @@ function toChoice(battle, acts, pendingOut) {
         switched.add(k); pendingOut[i] = side.pokemon[k]; parts.push(`switch ${k + 1}`); continue;
       }
       if (!req.forceSwitch && req.active && req.active[i] && req.active[i].trapped) throw new Error(`policy: can't switch slot ${i + 1} to ${a.switch} (turn ${battle.turn}): ${side.active[i].set.handle || side.active[i].species.name} is ${require('./lockwhy')(side.active[i])} (only a Ghost type, a Shed Shell holder, a pivot move U-turn/Volt Switch/Flip Turn/Parting Shot/Teleport/Baton Pass, Emergency Exit or a faint gets out) -- pick a move`);
-      const k = side.pokemon.findIndex(p => toID(p.set.handle) === toID(a.switch) || toID(p.species.name) === toID(a.switch));
-      if (k < 0 || !alive(side.pokemon[k]) || side.pokemon[k].isActive || switched.has(k) || (tag && isNpc(side.pokemon[k]))) throw new Error(`policy: can't switch to ${a.switch} (turn ${battle.turn})`);
+      const k = side.pokemon.findIndex(p => !(tag && isNpc(p)) && (toID(p.set.handle) === toID(a.switch) || toID(p.species.name) === toID(a.switch)));
+      if (k < 0 || !alive(side.pokemon[k]) || side.pokemon[k].isActive || switched.has(k)) throw new Error(`policy: can't switch to ${a.switch} (turn ${battle.turn})`);
       switched.add(k); pendingOut[i] = side.pokemon[k]; parts.push(`switch ${k + 1}`); continue;
     }
     if (!a || a === 'pass') throw new Error(`policy: no action for slot ${i + 1} (turn ${battle.turn})${a === 'pass' ? ': pass is only for an empty/fainted slot; an active mon must use a move or switch (the game has no skip)' : ''}`);
@@ -493,6 +512,33 @@ function ownerHooks(battle, line) {
     };
   }
 }
+// tag battle: the partner's slot (p1b) refills only from the partner's bench, ours (p1a) only from ours
+function tagHooks(battle, line, mem) {
+  if (!line._tag) return;
+  battle.rnbTag = true; battle.rnbMem = mem || {warnings: new Set(), notes: [], decisions: []}; battle.rnbPartnerSend = line.partnerSend || TAG_PARTNER_SEND[line.trainer] || 'order';
+  const p1 = battle.p1, benchOf = npc => p1.pokemon.filter(p => alive(p) && !p.fainted && !p.isActive && isNpc(p) === npc), slots = f => p1.active.map((p, i) => (p && f(p) ? i : -1)).filter(i => i >= 0);
+  const origCS1 = battle.canSwitch.bind(battle);
+  battle.canSwitch = side => {
+    if (side !== p1) return origCS1(side);
+    const need = slots(p => p.switchFlag || p.fainted);
+    // nobody has to leave yet (can this U-turn / Emergency Exit switch?): only that mon's own trainer's bench counts
+    if (!need.length) { const by = battle.__eeTarget && battle.__eeTarget.side === p1 ? battle.__eeTarget : battle.activePokemon; return by && by.side === p1 ? benchOf(isNpc(by)).length : origCS1(side); }
+    return need.filter(i => benchOf(i === 1).length).length;
+  };
+  // the choice check counts forced switches from the whole bench: with both slots down and only one trainer's mons left it refused "switch N, pass"
+  const origClear = p1.clearChoice.bind(p1);
+  p1.clearChoice = function () {
+    origClear(); if (battle.requestState !== 'switch') return;
+    const need = slots(p => p.switchFlag), fs = need.filter(i => benchOf(i === 1).length).length;
+    p1.choice.forcedSwitchesLeft = fs; p1.choice.forcedPassesLeft = need.length - fs;
+  };
+}
+// does this request ask us for something? In a tag battle not when only the partner has to act, or when we have nobody left to send
+function asksUs(battle, line) {
+  const r = battle.p1.activeRequest; if (!r || r.wait) return false; if (!line._tag) return true;
+  return r.forceSwitch ? !!r.forceSwitch[0] && battle.p1.pokemon.some(p => alive(p) && !p.isActive && !isNpc(p)) : !!(r.active && r.active[0] && alive(battle.p1.active[0]));
+}
+const oursLeft = battle => battle.p1.pokemon.some(p => alive(p) && !isNpc(p));
 function refillHooks(battle, line) {
   // Two-trainer double: a fainted AI slot can only be refilled from ITS OWN trainer's bench. Showdown counts the whole side, so when
   // one trainer is out of mons while the other still has a benched mon it demands a switch that the game (and our AI) can't make
@@ -539,17 +585,7 @@ function runOne(line, seed) {
     global.__rnbBattle = battle;   // BUG-802: forcesummary.js asks whether the battle is over / which turn it is at
     battle.setPlayer('p1', {name: 'Player', team: line._p1});
     battle.setPlayer('p2', {name: 'AI', team: line._p2});
-    if (line._tag) {
-      battle.rnbTag = true; battle.rnbMem = mem; battle.rnbPartnerSend = line.partnerSend || TAG_PARTNER_SEND[line.trainer] || 'order';
-      const origCS1 = battle.canSwitch.bind(battle);
-      battle.canSwitch = side => {
-        if (side !== battle.p1) return origCS1(side);
-        const need = side.active.map((p, i) => (p && (p.switchFlag || p.fainted) ? i : -1)).filter(i => i >= 0);
-        if (!need.length) return origCS1(side);
-        const bench = side.pokemon.filter(p => !p.fainted && p.hp > 0 && !p.isActive);
-        return need.filter(i => bench.some(p => isNpc(p) === (i === 1))).length;
-      };
-    }
+    tagHooks(battle, line, mem);
     // 2026-10-12 space_tag: R&B limits mega evolution PER TRAINER, not per side. Showdown's runMegaEvo clears canMegaEvo for the whole side,
     // so in the Space Center tag Tabitha's Mega Tyranitar (T1) stopped Maxie's Garchomp from ever mega-evolving (and our mega would block
     // Steven's Steelix). For tag battles and two-trainer doubles, restore the flag for side-mates that belong to another trainer.
@@ -579,7 +615,7 @@ function runOne(line, seed) {
       let c1 = null, c2 = null;
       if (r1 && !r1.wait) {
         // tag battle: only ask the player when YOUR slot needs an action (partner-only requests are answered by the partner AI)
-        const ours = !line._tag || (r1.forceSwitch ? r1.forceSwitch[0] : !!(r1.active && r1.active[0] && alive(battle.p1.active[0])));
+        const ours = asksUs(battle, line);
         c1 = toChoice(battle, ours ? (line.policy(makeCtx(battle, mem)) || []) : [], pending);
       }
       if (r2 && !r2.wait) c2 = r2.forceSwitch ? aiSwitchChoices(battle, mem, line, pending) : aiMoveChoices(battle, mem, line);
@@ -700,4 +736,4 @@ function run(line, n = 100, opts = {}) {
   return {stats, unsupported: unsup};
 }
 
-module.exports = {run, runOne, prepare, trace, deathPhases, toCalc, fieldOf, aiMoveChoices, aiMoveOdds, aiSwitchChoices, makeCtx, toChoice, rnbRules, ownerHooks, refillHooks, alive};
+module.exports = {run, runOne, prepare, trace, deathPhases, toCalc, fieldOf, aiMoveChoices, aiMoveOdds, aiSwitchChoices, makeCtx, toChoice, rnbRules, ownerHooks, refillHooks, tagHooks, asksUs, oursLeft, TAG_PARTNER, TAG_ENEMY2, TAG_LEAD, alive};

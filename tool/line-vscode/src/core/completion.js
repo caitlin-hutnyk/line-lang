@@ -541,6 +541,7 @@ const completionItems = (context, data = {}) => {
           name => toId(name)
         ).map(name => monItem(name, 'party')),
         ...boxExtras(data, mon => mon.species, ours.map(name => speciesForHandle(name, data))).map(entry => ({ ...monItem(entry.label, entry.detail), addsToParty: entry.addsToParty })),
+        ...((data.tag && data.tag.mons) || []).map(name => monItem(ours.some(own => toId(speciesForHandle(own, data)) === toId(name)) ? `${data.tag.partner}-${name}` : name, `${data.tag.partner}'s`)),
         monItem('any', 'any mon in that slot')
       ];
     case Kind.FoeMon:

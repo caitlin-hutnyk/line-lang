@@ -155,7 +155,7 @@ function endsOf(text, party) {
   return out; }
 // what an ends: line has to say for the case that calls it: singles, one foe and one mon of ours; doubles, every mon by name
 function endsFor(E, c) {
-  if (c.our.length < 2) return E.faints.length > 1 ? 'one foe faints in a trust block' : new Set(E.mons.filter(m => m.n && m.n !== 'me').map(m => id(m.n))).size > 1 ? 'only the mon that is in can be set' : '';
+  if (c.our.length < 2 && c.foes.length < 2) return E.faints.length > 1 ? 'one foe faints in a trust block' : new Set(E.mons.filter(m => m.n && m.n !== 'me').map(m => id(m.n))).size > 1 ? 'only the mon that is in can be set' : '';
   if (E.faints.includes('foe') || E.mons.some(m => m.n === 'me')) return 'name the mons (with two on a side, me and foe say too little)';
   const off = E.mons.find(m => m.n && !c.our.some(q => q.n === '*' || id(q.n) === id(m.n))), offF = E.faints.find(n => !c.foes.some(q => q.n === '*' || within(q.n, n) || within(n, q.n))); return off ? `${off.n} is not in there` : offF ? `${offF} is not in there` : ''; }
 // Statements over several lines (user, 2026-12-02: long doubles cases scrolled sideways; no semicolons). A line indented deeper than the first
@@ -202,6 +202,25 @@ function joinLines(text) {   // physical lines -> the same number of lines, each
     at = k; ind = indentOf(raw); stmt = code; out[k] = ' '.repeat(ind) + code; });
   return out; }
 const one = t => { if (!/^(switch|send|trust)\s/i.test(t)) t = t.replace(/^([^>]+?)\s+mega(\s*>\s*[^>]+?)(?:\s+mega)?(?=\s+to\s|$)/i, '$1$2 mega');   /* "U-turn mega > Meowstic to Roserade" is "U-turn > Meowstic mega to Roserade" */ const tr = /^trust\s+(\S+)$/i.exec(t); if (tr) return {kind: 'trust', name: tr[1]}; const a = /^(switch|send)\s+(.+)$/i.exec(t), pv = /^(.+?)\s+to\s+(.+)$/i.exec(t), b = /^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(t); return t.toLowerCase() === 'steer' ? {kind: 'steer'} : t === '-' ? {kind: '-'} : a ? {kind: a[1].toLowerCase(), to: a[2]} : pv ? (q => ({kind: 'move', move: q[1], ...(q[2] ? {target: q[2]} : {}), ...(q[3] ? {mega: true} : {}), pivotTo: pv[2]}))(/^(.+?)(?:\s*>\s*(.+?))?( mega)?$/i.exec(pv[1])) : {kind: 'move', move: b[1], target: b[2], mega: !!b[3]}; };   // "U-turn to Linoone-Galar": the move, then that send-in when it pivots
+// Tag battles: an NPC partner has our second slot and picks its own moves and send-ins. {partner, mons}: whose and which (sim2.js TAG_PARTNER has
+// the parties; test.js checks that the two agree). A line writes one action, for our mon; the partner's mon can be named beside it, or left out.
+const TAGS = [{at: /archie.*pyre/, partner: 'Chelle', mons: ['Delcatty', 'Rhyperior', 'Venusaur']}, {at: /(maxie|tabitha).*space/, partner: 'Steven', mons: ['Dialga', 'Metagross', 'Steelix']}];
+const tagOf = trainer => { const t = TAGS.find(q => q.at.test(id(trainer || ''))); return t ? {partner: t.partner, mons: t.mons.slice()} : null; };
+const partyIds = plan => (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
+const tagMon = (plan, n) => { const k = id(n), own = partyIds(plan); return plan.tag.mons.some(m => id(plan.tag.partner + m) === k || (id(m) === k && !own.includes(k))); };
+// a tag case's actions: one for our mon, '-' for the partner's slot when it is named; c.npc = that slot. Returns an error, or ''
+function tagActs(plan, c) {
+  const T = plan.tag, own = partyIds(plan), has = c.our.map(q => tagMon(plan, q.n));
+  if (c.our.length > 2) return 'two mons on a side at most';
+  if (!has.includes(false)) return `name your own mon too: ${T.partner} has ${c.our.map(q => q.n).join(' and ')}`;
+  if (c.our.length === 2) { const o = c.our.findIndex(q => own.includes(id(q.n))), p = has.indexOf(true); c.npc = p >= 0 ? p : o < 0 ? 1 : 1 - o;
+    if (own.includes(id(c.our[c.npc].n))) return `${c.our[0].n} and ${c.our[1].n} can't both be in: the other slot is ${T.partner}'s`; }
+  if (c.acts.length === 2) { const k = c.npc === undefined ? c.acts.findIndex(a => a.kind === '-') : c.npc; if (k < 0 || c.acts[k].kind !== '-') return `one action, for your mon: ${T.partner} picks their own moves and send-ins`; c.acts.splice(k, 1); }
+  if (c.acts.length !== 1) return `one action, for your mon: ${T.partner} picks their own moves and send-ins`;
+  const a = c.act = c.acts[0]; if (c.npc === undefined) return '';
+  const q = c.our[1 - c.npc]; if (a.kind === 'send' && !(q.r[0] === 0 && q.r[1] === 0) && !c.mons.some(x => x.r[0] === 0 && x.r[1] === 0 && id(x.n) === id(q.n))) return `say that your mon fainted ("${q.n === '*' ? 'any' : q.n} fainted + ${c.our[c.npc].n === '*' ? 'any' : c.our[c.npc].n} vs ... -> send ${a.to}")`;
+  tagFill(c); return ''; }
+const tagFill = c => { const a = c.act; c.acts = a.kind === 'steer' || a.kind === 'trust' || a.kind === 'def' ? c.our.map(() => a) : c.our.map((_, i) => (i === c.npc ? {kind: '-'} : a)); c.act = c.acts[0]; };
 // one case from its parts; mu = {our, foes, cs (condition text), inherit (from a parent case)} of the matchup it is written in
 function mk(plan, k, s, mu, cs, act, full) {
   const at = `line ${k + 1}: `, c = {line: k + 1, fight: plan.fights && plan.fights.length ? plan.fights.length - 1 : 0, text: s, src: s, our: mu.our.map(q => Object.assign({}, q, {r: q.r.slice()})), foes: mu.foes.map(q => Object.assign({}, q, {r: q.r.slice()})), conds: [], mons: [], then: null, depth: 0};
@@ -209,16 +228,18 @@ function mk(plan, k, s, mu, cs, act, full) {
   for (const x of [mu.cs, cs]) { const e = conds(x, c); if (e) return plan.errors.push(at + e), null; }
   if (full) { const own = c.mons.find(x => x.r[0] === 0 && x.r[1] === 0 && c.our.some(q => id(q.n) === id(x.n))); if (own) return plan.errors.push(at + 'write a send-in as "' + own.n + ' fainted vs ' + sideText(c.foes) + ' -> ' + act.trim() + '", not with "if ' + own.n + ' fainted"'), null; }
   c.acts = act.split('|').map(t => one(t.trim())); c.act = c.acts[0];
+  if (plan.tag) { const e = tagActs(plan, c); if (e) return plan.errors.push(at + e), null; }
   if (c.our.length > 1 && c.acts.length === 1) { const a = c.act, down = c.our.map(q => (q.r[0] === 0 && q.r[1] === 0) || c.mons.some(x => x.r[0] === 0 && x.r[1] === 0 && id(x.n) === id(q.n)));
     if (a.kind === 'steer' || a.kind === 'trust') c.acts = c.our.map(() => a); else if (a.kind === 'move' && !a.target && !a.mega && !a.pivotTo && /^[A-Za-z_][\w-]*$/.test(a.move)) c.whole = true;   // a phase (resolved once every def is read)
     else if (a.kind === 'send') { if (!down.includes(true)) return plan.errors.push(at + `say which mon fainted ("${c.our[0].n} fainted + ${c.our[1].n} vs ... -> send ${a.to}")`), null; const k = down.indexOf(true); c.acts = c.our.map((_, i) => (i === k ? a : {kind: '-'})); c.act = c.acts[0]; } }
   if (c.our.length > 1 && !c.whole && c.acts.length !== c.our.length) return plan.errors.push(at + `${c.our.length} mons but ${c.acts.length} action(s); write one per mon, separated by |`), null;
   // an if line: a mon that came in takes its side's slot; the foe it was facing named fainted frees the foe slot
   // doubles: a foe named fainted frees its slot for whoever replaced it; a foe that came in has the freed slot, or else either one ("any + Wyrdeer")
-  if (c.inherit && c.our.length === 2 && c.foes.length === 2) { const any = () => ({n: '*', r: ANYHP.slice(), hp: ''}), isFoe = n => c.foes.some(q => id(q.n) === id(n)), party = (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
+  if (c.inherit && (c.our.length === 2 || plan.tag) && c.foes.length === 2) { const any = () => ({n: '*', r: ANYHP.slice(), hp: ''}), isFoe = n => c.foes.some(q => id(q.n) === id(n)), party = partyIds(plan).concat(plan.tag ? plan.tag.mons.flatMap(m => [id(m), id(plan.tag.partner + m)]) : []);
     for (const x of c.mons) if (x.r[0] === 0 && x.r[1] === 0 && !party.includes(id(x.n)) && isFoe(x.n)) c.foes[c.foes.findIndex(q => id(q.n) === id(x.n))] = any();
     for (const x of c.conds) if (x.ev === 'i' && !x.not && x.n && !/^(me|foe)$/.test(x.n) && !party.includes(id(x.n)) && !isFoe(x.n)) { const k = c.foes.findIndex(q => q.n === '*'), it = {n: x.n, r: ANYHP.slice(), hp: ''}; if (k >= 0) c.foes[k] = it; else c.foes = [any(), it]; } }
-  if (c.inherit && c.our.length === 1) { const party = (plan.party || []).map(p => id(String(p).replace(/\{.*/, '').replace(/@.*/, '')));
+  if (c.inherit && plan.tag && c.our.length === 1) for (const x of c.conds) if (x.ev === 'i' && !x.not && partyIds(plan).includes(id(x.n))) c.our[0] = {n: x.n, r: ANYHP.slice(), hp: ''};
+  if (c.inherit && c.our.length === 1 && !(plan.tag && c.foes.length === 2)) { const party = partyIds(plan).concat(plan.tag ? plan.tag.mons.map(id) : []);
     for (const x of c.mons) if (x.r[0] === 0 && x.r[1] === 0 && !party.includes(id(x.n)) && id(c.foes[0].n) === id(x.n)) c.foes[0] = {n: '*', r: ANYHP.slice(), hp: ''};
     for (const x of c.conds) { if (!x.ev || x.not || !x.n || x.n === 'me' || x.n === 'foe') continue;
       if (x.ev === 'i') { if (party.includes(id(x.n))) c.our[0] = {n: x.n, r: ANYHP.slice(), hp: ''}; else c.foes[0] = {n: x.n, r: ANYHP.slice(), hp: ''}; }
@@ -226,7 +247,7 @@ function mk(plan, k, s, mu, cs, act, full) {
   c.me = c.our[0].n; c.mh = c.our[0].r; c.foe = c.foes[0].n; c.fh = c.foes[0].r; if (c.cs !== undefined) c.text = `${sideText(c.our)} vs ${sideText(c.foes)}${c.cs ? ' if ' + c.cs : ''} -> ${c.actText}`;
   return c; }
 // the matchup an if / then line without "vs" continues: the parent's mons (no HP, no conditions), with a switch or send-in already made
-const after = c => ({inherit: true, our: c.our.map((q, k) => { const a = c.acts[k]; return a && (a.kind === 'switch' || a.kind === 'send') ? {n: a.to, r: ANYHP.slice(), hp: ''} : {n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''}; }), foes: c.foes.map(q => ({n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''})), cs: ''});
+const after = c => ({inherit: true, our: c.our.map((q, k) => { const a = c.acts[k]; return a && (a.kind === 'switch' || a.kind === 'send') ? {n: a.to, r: ANYHP.slice(), hp: ''} : {n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''}; }).filter((_, k) => k !== c.npc), foes: c.foes.map(q => ({n: q.n, r: q.n === 'none' ? [0, 0] : ANYHP.slice(), hp: ''})), cs: ''});
 const EXPECT = 'expected: <mon> [HP] [+ <mon> [HP]] vs <foe> [HP] [+ <foe> [HP]] [if ...] -> <action> [| <action>]';
 function parse(text) {
   const plan = {cases: [], rules: [], errors: [], defs: {}}; const stack = [];   // stack: {t: 'case'|'block'|'then'|'def', ind, c, mu, parent}
@@ -260,7 +281,7 @@ function parse(text) {
       if (!m[1].trim()) return err('edit: wants changes to party mons, indented under it, one per line (Torterra lvl: 40, Torterra Earthquake > Bulldoze)'); (plan.editRaw = plan.editRaw || []).push({text: m[1], line: k + 1, at}); return; }
     if ((m = /^(trainer|box|party|start|sacks|live):\s*(.*)$/i.exec(s))) { const L = m[2].split(/,(?![^{]*\})/).map(x => x.trim()).filter(Boolean); m[1] = m[1].toLowerCase();
       if (m[1] !== 'trainer' && plan.fights && plan.fights.length > 1) return err(`${m[1]}: goes above the second trainer: line (a gauntlet is one party all the way: no healing or swaps between its fights)`);
-      if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) plan.trainer = m[2]; else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
+      if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) { plan.trainer = m[2]; const T = tagOf(m[2]); if (T) plan.tag = T; } else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
       else if (m[1] === 'box' || m[1] === 'live') plan[m[1]] = m[2]; else if (m[1] === 'start') { plan.start = {}; plan.startLine = k + 1; for (const x of L) { const y = /^(.*\S)\s+(\S+)$/.exec(x); if (!y) plan.errors.push(at + `start: ${x}`); else { const v = startStatus(y[1], y[2]); if (v.err) plan.errors.push(at + v.err); else plan.start[y[1]] = /^\d+$/.test(v.v) ? +v.v : v.v; } } } else plan[m[1]] = L; return; }
     // what this line sits in: the nearest block, then block or def above it (case lines only matter to an if / then)
     let body = s, parent = null, mu = null, inBlock = false, kw = null;
@@ -290,6 +311,7 @@ function parse(text) {
     plan.cases.push(c); stack.push({t: 'case', ind, c}); });
   // -> name calls a helper
   for (const c of plan.cases) { c.acts.forEach((a, j) => { if (a.kind !== 'move') return; const d = plan.defs[String(a.move).toLowerCase()];
+      if (d && c.npc !== undefined && c.acts.length > 1) { c.act = {kind: 'def', name: d.name, line: d.line}; tagFill(c); return; }
       if (d) { if (c.our.length > 1 && !c.whole) plan.errors.push(`line ${c.line}: -> ${a.move} takes the whole turn: write it alone, not with |`); c.acts[j] = {kind: 'def', name: d.name, line: d.line}; }
       else if (/_/.test(a.move)) plan.errors.push(`line ${c.line}: no def ${a.move} (unknown helper)`); });
     if (c.whole) { delete c.whole; if (c.acts[0].kind === 'def') c.acts = c.our.map(() => c.acts[0]); else if (!/_/.test(c.acts[0].move)) plan.errors.push(`line ${c.line}: ${c.our.length} mons but 1 action(s); write one per mon, separated by |`); } c.act = c.acts[0]; }
@@ -498,4 +520,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {tagOf, maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

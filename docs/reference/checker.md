@@ -66,6 +66,8 @@ runs each instead of being dropped (no lost probability), AI crits are drawn 3x 
 - Chosen automatically: double battles, and singles whose enumeration passes 30 s (120 s with `--final`). `--sample` / `--prove` force either. `--n 400` fights (draft), `--final` 4000.
 - Draft: about +-0.5 points on a 2% risk. A risk under ~0.5% can be missed at 400: "none seen (under about X)" means exactly that. Price it with `--final` (+-0.15).
 - `--try` tries every joint option of both slots (about 130 at a lead, a few seconds).
+- Tag battles (Archie at Mt. Pyre, Maxie and Tabitha at the Space Center): `sim2.js` `TAG_PARTNER` / `tagHooks`. The NPC partner is slot 2 of our side; one action per
+  case, sampled only (`--prove` and `--ai any` say so), always on JS. [Syntax](../syntax.md#tag-battles).
 - Doubles cases: `A HP + B HP vs X HP + Y HP -> Move > Target | Move2`; see `line.js`, example `plans/dez.line`.
 - Each open spot (planned and unplanned steers) says what the AI picks there: `AI: Emolga: Discharge 100%; Marowak: Flamethrower > Grotle 41%, ...`,
   the AI's exact odds per AI mon over every sampled battle that reached the spot, weighted. Doubles: `sim2.aiMoveOdds` (slot 1, then slot 2 for each of

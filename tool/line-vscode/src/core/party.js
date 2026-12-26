@@ -9,10 +9,15 @@
  * Mega stones: `<move> mega` also gives that mon its stone on the party line, because without it the mega does nothing (megaStoneEdits).
  */
 
-const { toId, stripComment, statements, sideNames, inheritedOurNames, applyEditsToBox } = require('./lines');
+const { toId, stripComment, statements, sideNames, inheritedOurNames, applyEditsToBox, trainersFromLines } = require('./lines');
+const { tagOf } = require('./trainer');
 const { baseSpecies, megaStonesOf } = require('./mega');
 
 const PARTY_MAX = 6;
+const TAG_PARTY_MAX = 3;
+/** The plan's tag battle (core/trainer.js tagOf), or null: we bring at most three, and the partner's mons are not ours. */
+const tagIn = lines => tagOf((trainersFromLines(lines)[0] || {}).name);
+const partyMax = lines => (tagIn(lines) ? TAG_PARTY_MAX : PARTY_MAX);
 const OUR_HEADERS = /^\s*(start|sacks|save)\s*:(.*)$/i;
 const PARTY_HEADER = /^(\s*party\s*:)(.*)$/i;
 
@@ -73,9 +78,9 @@ const appendToParty = (lines, names) => {
   const party = readParty(lines);
   if (!party) return null;
   const have = party.names.map(toId);
-  const added = [];
+  const added = [], max = partyMax(lines);
   for (const name of names) {
-    if (have.length + added.length >= PARTY_MAX) break;
+    if (have.length + added.length >= max) break;
     if (!have.includes(toId(name)) && !added.some(other => toId(other) === toId(name))) added.push(name);
   }
   if (!added.length) return null;
@@ -88,9 +93,11 @@ const appendToParty = (lines, names) => {
 /** Box mons that are not on the party line (by nickname or species), while it has room; [] without a party line or with a full one. */
 const boxMonsOutsideParty = (lines, boxMons) => {
   const party = readParty(lines);
-  if (!party || party.names.length >= PARTY_MAX) return [];
-  const have = party.names.map(toId);
-  return (boxMons || []).filter(mon => !have.includes(toId(mon.handle)) && !have.includes(toId(mon.species)));
+  if (!party || party.names.length >= partyMax(lines)) return [];
+  const have = party.names.map(toId), tag = tagIn(lines);
+  // a tag partner's species written in a case is the partner's mon (to bring your own, put it on the party line yourself)
+  const partners = tag ? tag.mons.map(toId) : [];
+  return (boxMons || []).filter(mon => !have.includes(toId(mon.handle)) && !have.includes(toId(mon.species)) && !partners.includes(toId(mon.species)));
 };
 
 /** Where the columns of a statement (lines first..last as one) are in the document: its pieces, and place(column) -> {line, character}. */
