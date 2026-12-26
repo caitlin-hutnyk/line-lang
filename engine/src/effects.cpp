@@ -101,6 +101,9 @@ static Relay trapTrapPokemon(Battle& b, HCtx& c) {
   if (src >= 0 && b.M(src).isActive) { if (runStatusImmunity(b, c.target, "trapped", false)) { Mon& p = T(b, c); if (!(p.trapped && false)) p.trapped = 1; } }
   return U();
 }
+// the hell room's permanent Magma Storm (rnbmod.js hellroommagmastorm): a side condition on our side, 1/8 at each turn end and trapped
+static Relay hellRoomResidual(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.isActive && !p.fainted && p.hp > 0) battleDamage(b, p.baseMaxhp / 8.0, c.target, -1, effCond(C_HELLROOMMAGMASTORM), false, true, false, true); return U(); }
+static Relay hellRoomTrap(Battle& b, HCtx& c) { if (runStatusImmunity(b, c.target, "trapped", false)) T(b, c).trapped = 1; return U(); }
 // Bide (moves.js bide.condition)
 static Relay bideStart(Battle& b, HCtx& c) { c.st->totalDamage = 0; hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)(VMOVE | M_BIDE))), 0, -1); return U(); }
 static bool effIsMoveLike(EffRef e) { return e.k == EK_MOVE || (e.k == EK_PSEUDO && e.id == PS_CONFUSED); }
@@ -1103,6 +1106,7 @@ void registerHandlers() {
   V(C_CONFUSION, E_Start, confusionStart); V(C_CONFUSION, E_End, logEnd<C_CONFUSION>); V(C_CONFUSION, E_BeforeMove, confusionBeforeMove);
   V(C_FLINCH, E_BeforeMove, flinchBeforeMove);
   V(C_PARTIALLYTRAPPED, E_Start, trapStart); V(C_PARTIALLYTRAPPED, E_Residual, trapResidual); V(C_PARTIALLYTRAPPED, E_End, trapEnd); V(C_PARTIALLYTRAPPED, E_TrapPokemon, trapTrapPokemon);
+  V(C_HELLROOMMAGMASTORM, E_Residual, hellRoomResidual); V(C_HELLROOMMAGMASTORM, E_TrapPokemon, hellRoomTrap);
   Vid bide = (Vid)(VMOVE | M_BIDE);
   regConst(EK_COND, bide, E_LockMove, PRE_ON, Relay::obj(M_BIDE)); V(bide, E_Start, bideStart); V(bide, E_Damage, bideDamage); V(bide, E_BeforeMove, bideBeforeMove);
   V(bide, E_MoveAborted, bideMoveAborted); V(bide, E_End, noop);

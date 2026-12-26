@@ -583,7 +583,7 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
   Relay out; spreadDamage1(b, Relay::num(dmg), target, source, eff, instafaint, &out);
   // rnbmod R4 S192: a battler's HP berry is checked right after each of its own end-of-turn damage ticks
   if (out.truthy() && b.rnbDeferFaint && target >= 0 && b.M(target).hp > 0) {
-    bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == (Vid)(VMOVE | M_CURSE)));
+    bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE)));
     if (tick) { Mon& m = b.M(target); if (m.item && DEX.items[m.item].isBerry && handlersOf({EK_ITEM, m.item})) {
         bool hasUpd = false; for (auto& h : *handlersOf({EK_ITEM, m.item})) hasUpd |= h.ev == E_Update && h.pre == PRE_ON;
         if (hasUpd) singleEvent(b, E_Update, {EK_ITEM, m.item}, &m.itemState, target, -1, EffRef(), Relay::undef()); } }

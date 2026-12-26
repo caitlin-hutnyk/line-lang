@@ -404,7 +404,7 @@ void eachEvent(Battle& b, Ev ev) {
 static int romEot(EffRef e) {
   if (e.k == EK_STATUS || e.k == EK_COND) {
     if (e.k == EK_STATUS || !(e.id & VMOVE)) {
-      switch (e.id) { case C_PSN: return 6; case C_TOX: return 8; case C_BRN: return 10; case C_PARTIALLYTRAPPED: return 16;
+      switch (e.id) { case C_PSN: return 6; case C_TOX: return 8; case C_BRN: return 10; case C_PARTIALLYTRAPPED: case C_HELLROOMMAGMASTORM: return 16;
         case C_RNBIC5: return 5; case C_RNBIC7: return 7; case C_RNBIC9: return 9; case C_RNBIC11: return 11; case C_RNBIC13: return 13; case C_RNBIC15: return 15;
         case C_RNBIC17: return 17; default: return -1; }
     }

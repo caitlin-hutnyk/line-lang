@@ -1545,6 +1545,10 @@ function apply() {
     pokemon.__rnbSludge2 = 8 - n;
     for (let i = 0; i < n && pokemon.hp > 0; i++) { const d = this.damage(pokemon.baseMaxhp / 8); if (!d) break; }
   }});
+  // the hell room's permanent Magma Storm (magmaStorm below puts it on our side)
+  data.Conditions.hellroommagmastorm = {name: 'Hell Room Magma Storm', fullname: 'hell-room Magma Storm', effectType: 'Condition', noCopy: true,   // (its id is the name's: hellroommagmastorm)
+    onResidualOrder: 13, onResidual(pokemon) { if (pokemon.isActive && !pokemon.fainted && pokemon.hp > 0) this.damage(pokemon.baseMaxhp / 8, pokemon, null, this.effect); },
+    onTrapPokemon(pokemon) { pokemon.tryTrap(); }};
   if (!process.env.RNB_SLUDGE_SHOWDOWN && !process.env.RNB_SLUDGE8) data.Conditions.rnbsludge2 = {name: 'rnbsludge2', id: 'rnbsludge2', effectType: 'Condition',
     onResidualOrder: 28, onResidual(pokemon) {
       if (pokemon.getItem().id !== 'blacksludge' || pokemon.hasType('Poison') || pokemon.ignoringItem()) return;
@@ -1776,7 +1780,7 @@ function apply() {
       // R4 S192 (dev15 rnd_150386, fix/scen/r4eot.json: poison/burn/toxic tick drops the holder below 1/2 -> Sitrus eaten BEFORE the wrap tick;
       // Showdown checks after the whole residual): a battler's HP berry is checked right after each of its own end-of-turn damage ticks
       { const tg = target || (this.event && this.event.target);
-      if (!process.env.RNB_EOT_BERRY_SHOWDOWN && r && this.__rnbDeferFaint && tg && tg.side && tg.hp > 0 && !tg.__rnbHoldEOT && ['psn', 'tox', 'brn', 'partiallytrapped', 'leechseed', 'curse', 'nightmare', 'saltcure'].includes(eid)) {
+      if (!process.env.RNB_EOT_BERRY_SHOWDOWN && r && this.__rnbDeferFaint && tg && tg.side && tg.hp > 0 && !tg.__rnbHoldEOT && ['psn', 'tox', 'brn', 'partiallytrapped', 'hellroommagmastorm', 'leechseed', 'curse', 'nightmare', 'saltcure'].includes(eid)) {
         const it = tg.getItem(); if (it && it.isBerry && it.onUpdate) this.singleEvent('Update', it, tg.itemState, tg); } }
       return r;
     };
@@ -2202,7 +2206,7 @@ function installActionHooks(battle) {
   if (!process.env.RNB_EOT_FAINT_SHOWDOWN) { const fe0 = battle.fieldEvent, fm0 = battle.faintMessages;
     // ... except the scripts that run `checkteamslost` (1.3 BattleScript_DoStatusTurnDmg: poison / toxic / burn, wrap, Nightmare, Curse, and the
     // sandstorm/hail loop): a team wiped by those ends the battle at once (rs rnd_295: Graveler's burn KO, no Leftovers for Lapras afterwards).
-    const CTL = ['psn', 'tox', 'brn', 'partiallytrapped', 'nightmare', 'curse', 'sandstorm', 'hail'];
+    const CTL = ['psn', 'tox', 'brn', 'partiallytrapped', 'hellroommagmastorm', 'nightmare', 'curse', 'sandstorm', 'hail'];
     battle.faintMessages = function (...a) {
       if (this.__rnbDeferFaint) {
         const q = this.faintQueue || [];
@@ -3361,15 +3365,7 @@ function magmaStormOn(tname) {
 function magmaStorm(battle, tname) {
   if (!magmaStormOn(tname) || battle.rnbMagmaStorm) return;
   battle.rnbMagmaStorm = true;
-  const c0 = battle.dex.conditions.get('hellroommagmastorm');
-  const fx = Object.assign(Object.create(Object.getPrototypeOf(c0)), c0, {name: 'Magma Storm (hell room)', fullname: 'hell-room Magma Storm'});
-  battle.onEvent('Residual', battle.format, {order: 13, subOrder: 0}, function (pokemon) {
-    if (!pokemon || pokemon.side !== this.p1 || !pokemon.isActive || pokemon.fainted || pokemon.hp <= 0) return;
-    this.damage(pokemon.baseMaxhp / 8, pokemon, null, fx);
-  });
-  battle.onEvent('TrapPokemon', battle.format, function (pokemon) {
-    if (pokemon && pokemon.side === this.p1) pokemon.tryTrap();
-  });
+  battle.p1.sideConditions.hellroommagmastorm = battle.initEffectState({id: 'hellroommagmastorm', target: battle.p1, duration: 0});   // plain state, like the summit Tailwind: it travels with the checker's snapshots
   if (process.env.RNB_MAGMASTORM_TOXBUG === '1') battle.onEvent('Residual', battle.format, {order: 13, subOrder: 1}, function (pokemon) {
     if (pokemon && pokemon.side === this.p2 && pokemon.isActive && pokemon.status === 'tox' && pokemon.statusState && pokemon.statusState.stage < 15) pokemon.statusState.stage++;
   });

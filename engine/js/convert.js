@@ -43,7 +43,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   return o;
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
-const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind']);
+const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm']);
 const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.weatherState.duration : null);
 function extras(s, o) {
   if (s.layers) o.layers = s.layers;

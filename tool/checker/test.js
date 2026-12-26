@@ -34,6 +34,15 @@ mag({}, 'Primarina', 0, 1e-5); mag({start: {Torterra: 257}}, 'Primarina', 0.196,
   const top = (/^ .*-> n2 .*$/m.exec(a) || [''])[0], death = +(/unplanned death ([\d.]+)%/.exec(a) || [])[1];
   ok('Focus Band is rolled only for a killing hit, no crit die against Shell Armor', /Focus Band holds 3\.\d%/.test(top) && !/1\/10/.test(a) && !/(Shadow Ball|Explosion|Dazzling Gleam|Sludge Wave) crit/.test(a) && /Knock Off crit/.test(a) && death > 25 && death < 27, `${top.trim()} | death ${death}`);
   ok('Focus Band and Shell Armor: the engine says the same', a.length > 500 && a === b); }
+// the hell room (Magma Hideout, 2026-12-25): its permanent Magma Storm is plain battle state, so the checker's snapshots carry it: our active loses 1/8 at each
+// turn end and can't switch without a Shed Shell; the same with and without the engine
+{ const fs = require('fs'), f = path.join(require('os').tmpdir(), `storm-${process.pid}.line`), box = f + '.txt';
+  fs.writeFileSync(box, ['Krookodile', 'Aggron'].map(n => `${n}\nLevel: 79\nSerious Nature\nIVs: 27 HP / 24 Atk / 4 Def / 12 SpA / 26 SpD / 4 Spe\n- Protect\n`).join('\n'));
+  const go = (e, item) => { fs.writeFileSync(f, `trainer: Team Magma Grunt Magma Hideout #13\nbox: ${box}\nparty: Krookodile${item}, Aggron\nturns: 3\n\nKrookodile vs any if first turn -> Protect\nKrookodile vs any -> switch Aggron\n`);
+    const r = cp.spawnSync(process.execPath, [P, f, '--jobs', '1'], {encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, {RNB_ENGINE: e})}); return ((r.stdout || '') + (r.stderr || '')).replace(/^\((engine|waiting).*\n/gm, '').replace(/^\d+ runs.*$/gm, ''); };
+  const a = go('0', ''), b = go('1', ''), c = go('1', '@Shed Shell'); fs.unlinkSync(f); fs.unlinkSync(box);
+  ok('hell room: the storm takes 1/8 at the turn end and traps, except with a Shed Shell', /Krookodile 228 vs Kangaskhan full +turn 2/.test(a) && /can't act 100\.0%: trapped/.test(a) && /switch Aggron +100\.0%/.test(c) && !/trapped/.test(c));
+  ok('hell room: the engine says the same', a.length > 200 && a === b); }
 // a multi-hit move whose only added effect is a flinch chance (King's Rock Pin Missile) is drawn as one total, one crit count and one flinch die: the
 // same odds as hit by hit, in far fewer runs (Weather Inst #1's tree did not finish, 2026-12-17)
 { const fs = require('fs'), os = require('os'), f = path.join(os.tmpdir(), 'multihit-' + process.pid + '.line'), box = f + '.txt';

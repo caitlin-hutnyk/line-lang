@@ -105,7 +105,7 @@ bool checkWin(Battle& b, int faintSide) {
   for (int s = 0; s < 2; s++) if (!foePokemonLeft(b, s)) { win(b, s); return true; }
   return false;
 }
-static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && (e.id == C_PARTIALLYTRAPPED || e.id == C_SANDSTORM || e.id == C_HAIL || e.id == (Vid)(VMOVE | M_CURSE))); }
+static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && (e.id == C_PARTIALLYTRAPPED || e.id == C_HELLROOMMAGMASTORM || e.id == C_SANDSTORM || e.id == C_HAIL || e.id == (Vid)(VMOVE | M_CURSE))); }
 static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
 bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
   if (b.rnbDeferFaint) {   // rnbmod EOT faint deferral: only a team wiped by poison / burn / trap damage ends the battle at once
