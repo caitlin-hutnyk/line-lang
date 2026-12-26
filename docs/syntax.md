@@ -283,7 +283,26 @@ Masquerain vs Kubfu -> Gust
   then Grotle vs Kubfu -> Razor Leaf     # then = if; with a matchup it can change the mons
 ```
 
-`then:` opens a block of several. If lines don't nest: a multi-turn branch goes to a phase.
+`then:` opens a block of several. If lines don't nest: a multi-turn branch goes to a phase, or to steps.
+
+### Steps: one action per turn
+
+Stack two or more `then ->` lines to play them one per turn:
+
+```
+Slowbro 227+ vs Granbull 3 -> Future Sight
+  if me 1-90 -> switch Ursaluna          # the next turn, if a crit left us low
+  then -> Slack Off                      # the next turn otherwise
+  then -> Seismic Toss                   # the turn after that
+```
+
+- An `if` line belongs to the turn of the `then ->` below it. One written after the last `then ->` is for the turn after the last step.
+- A step keeps the matchup of the step before it, and follows a `switch`: after `then -> switch Conkeldurr`, the next step is Conkeldurr's.
+- The steps end as soon as anything else decides: an `if` line fires, or another mon is in on either side. The normal cases take over.
+- A step that can't act (no PP left) ends the steps too. Its row in the report says how often: `can't act 1.9%: ...`.
+- A step can hand over to a phase (`then -> name`) only as the last one.
+
+A single `then ->` is an ordinary if line with no condition: it stays in reach on that branch, turn after turn, until another case takes over.
 
 ## Phases (def)
 

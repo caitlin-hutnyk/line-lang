@@ -213,14 +213,18 @@ const sideNames = side =>
 /**
  * Block lines (`first turn -> Fake Out` under a `Togedemaru vs Combusken:` header, or a `then` line) have no `vs` of
  * their own: they inherit the matchup of the nearest less-indented line that has one.
+ * A step (`then -> ...` with another `then ->` above it at the same indent) follows a switch the step above it made.
  * @returns {string[]} our mon names on that line (HP words dropped), [] when there is none
  */
 const inheritedOurNames = (physical, at) => {
   const { text: lines, start } = statements(physical), index = start[at] === undefined ? at : start[at];
   const own = indentOf(lines[index] || physical[index] || '');
+  const step = /^\s*then\s*->/i.test(lines[index] || physical[index] || '');
   for (let line = index - 1; line >= 0; line--) {
     const code = stripComment(lines[line]);
     if (!code.trim()) continue;
+    const stepSwitch = step && indentOf(code) === own && /^\s*then\s*->\s*(?:switch|send)\s+([^|>]+?)\s*$/i.exec(code);
+    if (stepSwitch) return [stepSwitch[1]];
     if (indentOf(code) >= own) continue;
     const vs = /\svs\s/i.exec(code);
     if (!vs) continue;

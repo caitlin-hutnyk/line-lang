@@ -512,6 +512,7 @@ const completionItems = (context, data = {}) => {
         const keywords = [
           item('if', ItemKind.Keyword, { insertText: 'if ', retrigger: true, detail: 'only on branches that came out of the case above: if <conditions> -> <action>' }),
           item('then', ItemKind.Keyword, { insertText: 'then ', retrigger: true, detail: 'like if; then Mon vs Foe -> action is a full case' }),
+          item('then ->', ItemKind.Keyword, { insertText: 'then -> ', retrigger: true, detail: 'the next turn; stack several to play one per turn' }),
           item('then:', ItemKind.Keyword, { insertText: 'then:', detail: 'a block of cases under the case above' })
         ];
         return [...keywords, ...cases, anyMon, ...conditionItems(ours, foes, data)];

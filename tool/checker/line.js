@@ -13,6 +13,9 @@
 //     if flinched -> Gust                              out of that case, tried before the top-level cases; with no "vs" it keeps the step's matchup)
 //     if Lopunny came in -> lopunny_phase             (-> name: a multi-turn branch goes to a def, a phase; its cases decide from here on)
 //     then Grotle vs Kubfu -> Razor Leaf              (then = if; then: opens a block of several)
+//   Slowbro vs Granbull 3 -> Future Sight             (steps: two or more bare "then ->" lines run one per turn: Slack Off next turn, Seismic
+//     then -> Slack Off                                Toss the turn after. An if line belongs to the turn of the then below it. Any other case
+//     then -> Seismic Toss                             acting (an if, another mon in on either side) ends the steps; a step that can't act too)
 //   def lopunny_phase:                                (a phase: flat cases like a main line, at the left margin wherever a case can go;
 //     Masquerain vs Lopunny -> switch Togedemaru        it can hand on to the next phase with -> name)
 //     Togedemaru vs Lopunny if first turn -> Fake Out
@@ -284,12 +287,17 @@ function parse(text) {
       if (m[1] === 'trainer') { const fs = plan.fights = plan.fights || []; if (!fs.length) { plan.trainer = m[2]; const T = tagOf(m[2]); if (T) plan.tag = T; } else if (fs.some(f => f.trainer.toLowerCase() === m[2].toLowerCase())) err(`trainer ${m[2]} is already a fight of this gauntlet (line ${fs.find(f => f.trainer.toLowerCase() === m[2].toLowerCase()).line})`); fs.push({trainer: m[2], line: k + 1}); }   // several trainer: headers = a back-to-back gauntlet, the cases below each one are its fight (user, 2026-12-03: the Winstrates)
       else if (m[1] === 'box' || m[1] === 'live') plan[m[1]] = m[2]; else if (m[1] === 'start') { plan.start = {}; plan.startLine = k + 1; for (const x of L) { const y = /^(.*\S)\s+(\S+)$/.exec(x); if (!y) plan.errors.push(at + `start: ${x}`); else { const v = startStatus(y[1], y[2]); if (v.err) plan.errors.push(at + v.err); else plan.start[y[1]] = /^\d+$/.test(v.v) ? +v.v : v.v; } } } else plan[m[1]] = L; return; }
     // what this line sits in: the nearest block, then block or def above it (case lines only matter to an if / then)
-    let body = s, parent = null, mu = null, inBlock = false, kw = null;
+    let body = s, parent = null, mu = null, inBlock = false, kw = null, bare = false, chain = !!(box && box.chain);
     if (box && box.t === 'def') parent = {line: box.line, depth: 0, helper: box.name, def: true}; else if (box) { parent = box.parent || null; mu = box.mu; inBlock = box.t === 'block'; }
     if ((m = /^(then|if)\b\s*(:)?\s*(.*)$/i.exec(s)) && ((m[1] = m[1].toLowerCase()) === 'then' || (top && top.t === 'case') || !box || box.t === 'def')) {   // an if / then line under a case
       if (!top || top.t !== 'case') return err(`${m[1]} goes under the case it continues, indented deeper than that case`);
-      parent = top.c; mu = after(top.c); inBlock = false; kw = m[1];
-      if (m[2] !== undefined) { if (m[1] === 'if') return err('if takes conditions and an action: if <conditions> -> <action> (then: opens a block)'); if (m[3]) return err('then: starts a block; write its cases on the lines below, indented'); stack.push({t: 'then', ind, parent, mu}); return; }
+      parent = top.c; mu = after(top.c); inBlock = false; kw = m[1]; bare = m[1] === 'then' && m[2] === undefined && /^->/.test(m[3]);
+      // steps: from the second bare "then ->" on, each hangs from the one before it, and so do the if lines written between them
+      if (top.c.last && (bare || top.c.steps)) { const last = top.c.last;
+        if (!top.c.steps) { top.c.steps = top.c.step = last.seq = true; plan.cases.forEach((q, i) => { if (q.then !== top.c.line || q === last || q.line < last.line) return;
+          const n = q.redo ? mk(plan, q.line - 1, q.redo[0], after(last), q.redo[1], q.redo[2], false) : q; if (n) plan.cases[i] = Object.assign(n, {then: last.line, depth: last.depth + 1, kw: q.kw}, q.helper ? {helper: q.helper} : {}); }); }
+        last.step = true; parent = last; mu = after(last); chain = true; }
+      if (m[2] !== undefined) { if (m[1] === 'if') return err('if takes conditions and an action: if <conditions> -> <action> (then: opens a block)'); if (m[3]) return err('then: starts a block; write its cases on the lines below, indented'); stack.push({t: 'then', ind, parent, mu, chain}); return; }
       body = m[3]; if (!body) return err(`${m[1]} needs a case: ${m[1]} <conditions> -> <action>`);
     }
     let c = null;
@@ -297,17 +305,18 @@ function parse(text) {
       if (inBlock) return err('matchup blocks do not nest (a then block can hold one)'); if (kw) return err(`${kw} <case> takes one case; use then: for a block`);
       const our = side(m[1]), foes = side(m[2]); if ([...our, ...foes].includes(null)) return err(EXPECT);
       const probe = {conds: [], mons: [], our, foes}, e = conds(m[3], probe); if (e) return err(e);
-      stack.push({t: 'block', ind, mu: {our, foes, cs: m[3] || ''}, parent}); return; }
+      stack.push({t: 'block', ind, mu: {our, foes, cs: m[3] || ''}, parent, chain}); return; }
     if ((m = /^(.+?)\s+vs\s+(.+?)(?:\s+if\s+(.+?))?\s*->\s*(.+)$/i.exec(body))) {   // a full case
       if (inBlock) return err(`inside a matchup block write "[conditions] -> action" (a full case can go in a then block)`);
       const our = side(m[1]), foes = side(m[2]); if ([...our, ...foes].includes(null)) return err(EXPECT); c = mk(plan, k, body, {our, foes, cs: ''}, m[3], m[4], true); }
     else if ((m = /^(?:if\b\s*)?(.*?)\s*->\s*(.+)$/i.exec(body))) {   // "[if] [conditions] -> action": the matchup comes from the block or the parent case
-      if (!mu) return err(box && box.t === 'def' ? 'a def has no matchup: write full cases (A vs B -> action) or matchup blocks' : 'a line with no "vs" needs a matchup: put it under "A vs B:" or under a case with if'); c = mk(plan, k, body, mu, m[1], m[2], false); }
+      if (!mu) return err(box && box.t === 'def' ? 'a def has no matchup: write full cases (A vs B -> action) or matchup blocks' : 'a line with no "vs" needs a matchup: put it under "A vs B:" or under a case with if'); c = mk(plan, k, body, mu, m[1], m[2], false); if (c && kw) Object.defineProperty(c, 'redo', {value: [body, m[1], m[2]]}); }
     else return err(EXPECT);
     if (!c) return; if (kw) c.kw = kw; if (parent) { c.then = parent.line; c.depth = parent.depth + 1; if (parent.def) c.helper = parent.helper; }
     // if lines don't nest: an if / then under an ordinary case is fine (a main-line case, a matchup-block line, a def's case), but not under
     // another if / then line (or a then: block's case); that branch goes to a def (a phase) instead
-    if (parent && !parent.def && parent.then != null && !parent.helper) return err(`${kw || 'then'} lines can't nest; hand this branch to a def (phase) with -> name`);
+    if (parent && !chain && !parent.def && parent.then != null && !parent.helper) return err(`${kw || 'then'} lines can't nest; hand this branch to a def (phase) with -> name`);
+    if (bare) { if (chain) c.seq = true; Object.defineProperty(top.c, 'last', {value: c, writable: true, configurable: true}); }
     plan.cases.push(c); stack.push({t: 'case', ind, c}); });
   // -> name calls a helper
   for (const c of plan.cases) { c.acts.forEach((a, j) => { if (a.kind !== 'move') return; const d = plan.defs[String(a.move).toLowerCase()];
@@ -319,6 +328,7 @@ function parse(text) {
     if (q.n !== '*' && id(q.n) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: ${q.n} can't pivot to itself`);
     else if (named && b && b.kind !== 'switch' && !b.pivotTo) plan.errors.push(`line ${c.line}: ${a.move} to ${a.pivotTo}: ${a.pivotTo} is already in`);
     else if (b && k === 0 && [b.to, b.pivotTo].some(t => t && id(t) === id(a.pivotTo)) || b && k === 1 && b.to && id(b.to) === id(a.pivotTo)) plan.errors.push(`line ${c.line}: both actions bring in ${a.pivotTo}`); } }
+  for (const c of plan.cases) if (c.seq) { const p = plan.cases.find(q => q.line === c.then); if (p && (p.act.kind === 'def' || p.act.kind === 'steer')) plan.errors.push(`line ${c.line}: nothing can follow line ${p.line}: -> ${p.act.kind === 'def' ? p.act.name + ' hands over to that phase' : 'steer ends the steps'}`); }
   for (const d of Object.values(plan.defs)) if (!plan.cases.some(c => c.then === d.line)) plan.errors.push(`line ${d.line}: def ${d.name} has no cases`);
   // trust blocks: every one complete, every -> trust <name> known, singles only
   for (const T of Object.values(plan.trusts || {})) { const miss = T.miss || []; delete T.inPlan; delete T.miss; const at = `line ${T.line}: trust ${T.name}: `;   // miss: keys already flagged as near-misses ("end:")
@@ -393,6 +403,8 @@ const caseNote = (c, pc) => { const P = v => (pc ? ' ' + pc(v) : ''), out = [];
   if (c.bp) { const w = Object.entries(c.bwhy || {}).sort((a, b) => b[1] - a[1]); out.push(`can't act${P(c.bp)}: ${w.slice(0, 2).map(([k, v]) => k + (w.length > 1 ? P(v) : '')).join(', ')}${w.length > 2 ? ` (+${w.length - 2} more)` : ''}`); }
   if (c.cp) { const [l, v] = Object.entries(c.cby || {}).sort((a, b) => b[1] - a[1])[0]; out.push(`fits${P(v)} where line ${l} matches first`); }
   return out.length ? '  ' + out.join('; ') : ''; };
+// steps that couldn't act and handed the turn to the cases after them (prove.js pieces: skips), into their rows' can't-act tally
+const skipTally = (L, p) => { for (const {c, why} of L || []) { c.bp = (c.bp || 0) + p; (c.bwhy = c.bwhy || {})[why] = (c.bwhy[why] || 0) + p; } };
 // a case that uses a saved move (save: header) against a foe it isn't saved for, with no PP condition on it, can spend the saved one
 function saveSpends(plan) { const out = [];
   for (const sv of plan.saves || []) for (const c of plan.cases) { if (!c.acts.some(a => a.kind === 'move' && id(a.move) === sv.pp) || c.our.length !== 1) continue; const me = c.our[0].n, foe = c.foes[0] && c.foes[0].n;
@@ -411,13 +423,14 @@ const ownCase = (plan, c) => (c && c.pivot && plan.cases.find(q => q.line === c.
 function ordered(plan, scope) {
   const piv = (scope || []).filter(l => l < 0); if (!plan.thens && !piv.length) return plan.cases; const top = plan.__top || Object.defineProperty(plan, '__top', {value: plan.cases.filter(c => c.then == null), configurable: true}).__top;
   if (!scope || !scope.length) return top; const memo = plan.__ord || Object.defineProperty(plan, '__ord', {value: new Map(), configurable: true}).__ord, k = scope.join();
-  if (!memo.has(k)) { const out = piv.map(l => pivotCase(plan, -l)).filter(Boolean); for (let i = scope.length - 1; i >= 0; i--) if (scope[i] > 0) for (const c of plan.cases) if (c.then === scope[i]) out.push(c); memo.set(k, out.concat(top)); } return memo.get(k); }
+  if (!memo.has(k)) { const out = piv.map(l => pivotCase(plan, -l)).filter(Boolean); for (let i = scope.length - 1; i >= 0; i--) if (scope[i] > 0) for (const c of plan.cases) if (c.then === Math.floor(scope[i])) out.push(c); memo.set(k, out.concat(top)); } return memo.get(k); }
 // a helper's own cases (the def's top level, in file order)
 const helperCases = (plan, line) => { const M = plan.__hc || Object.defineProperty(plan, '__hc', {value: new Map(), configurable: true}).__hc; if (!M.has(line)) M.set(line, plan.cases.filter(c => c.then === line)); return M.get(line); };
 // the scope after case c acted (via = the cases that called helpers on the way to it, outermost first): each becomes the latest then-parent if
 // it has if / then cases, each called helper comes into scope, then c itself
-const activate = (s, line) => [...s.filter(l => l !== line), line];
-function nextScope(scope, c, via) { let s = (scope || []).filter(l => l > 0); for (const v of via || []) { if (v.kids) s = activate(s, v.line); if (v.act && v.act.kind === 'def') s = activate(s, v.act.line); } s = c && c.kids ? activate(s, c.line) : s; if (!c) return s;
+// steps (then -> a, then -> b): the line a step hangs from goes in as line + 0.25 and counts for the next decision only, so any other case ends them
+const activate = (s, line) => [...s.filter(l => l !== line), line], scopeOf = c => (c.step ? c.line + 0.25 : c.line);
+function nextScope(scope, c, via) { let s = (scope || []).filter(l => l > 0 && Number.isInteger(l)); for (const v of via || []) { if (v.kids) s = activate(s, scopeOf(v)); if (v.act && v.act.kind === 'def') s = activate(s, v.act.line); } s = c && c.kids ? activate(s, scopeOf(c)) : s; if (!c) return s;
   if (c.pivot || (c.our.length > 1 && c.acts.some(a => a.kind === 'send'))) return [...s, ...(scope || []).filter(l => l < 0 && l !== c.pend)];   // a send-in prompt: the other slot's pivot can still come this turn
   return [...s, ...c.acts.map((a, k) => (a.pivotTo ? -(c.line + k / 2) : 0)).filter(Boolean)]; }
 // every event condition that can decide on a branch with this scope (the ordered cases and the helpers they call), for keeping such branches apart
@@ -520,4 +533,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {tagOf, maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {skipTally, tagOf, maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
