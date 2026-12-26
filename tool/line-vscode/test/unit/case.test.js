@@ -61,7 +61,7 @@ const KEYWORDS = [
   'first turn', 'not first turn', 'trick room', 'electric terrain', 'grassy terrain', 'misty terrain', 'psychic terrain', 'light screen', 'aurora veil', 'came in',
   'trainer', 'box', 'party', 'start', 'sacks', 'save', 'turns', 'live', 'def', 'vs', 'if', 'then', 'for', 'and', 'no', 'not', 'to', 'switch', 'send', 'steer', 'mega',
   'full', 'any', 'fainted', 'none', 'me', 'foe', 'our', 'crit', 'ate', 'flinched', 'left', 'ready', 'spare', 'web', 'rocks', 'sun', 'rain', 'sand', 'hail', 'tailwind', 'reflect',
-  'safeguard', 'brn', 'par', 'psn', 'tox', 'slp', 'frz', 'healthy', 'alive', 'confused', 'encore', 'substitute', 'item', 'atk', 'spa', 'spd', 'spe'
+  'safeguard', 'brn', 'par', 'psn', 'tox', 'slp', 'frz', 'healthy', 'alive', 'confused', 'encore', 'substitute', 'loafing', 'item', 'atk', 'spa', 'spd', 'spe'
 ];
 const shout = text => text.replace(new RegExp(String.raw`\b(${KEYWORDS.join('|').replace(/ /g, String.raw`\s`)})\b`, 'g'), word => word.toUpperCase());
 /** Words in the written case of a title: "Fake Out" stays, `first turn` becomes `First Turn`. */
@@ -88,6 +88,7 @@ const LINES = [
   'Togedemaru vs Combusken -> Mega Punch mega',
   'Togedemaru vs Hitmontop if Sand Attack left and Trick Room spare -> Spark',
   'Togedemaru vs Hitmontop if foe not encore, me encore -> Encore',
+  'Togedemaru vs Slaking if not foe loafing -> Spiky Shield',
   '  if flinched and me crit -> Gust',
   '  then Togedemaru vs Hitmontop if no Fake Out left -> Spark',
   '  first turn and Fake Out left -> Fake Out',

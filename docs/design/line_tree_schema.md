@@ -99,7 +99,7 @@ On a plan error, or a double battle, the line is `{"schema": "line-tree/1", "err
   "me":  {"mon": 0, "name": "Masquerain", "hp": [66, 66], "max": 66, "status": "", "boosts": {}, "spe": 42, "item": "Oran Berry", "ability": "Intimidate"},
   "foe": {"mon": 6, "name": "Kubfu", "hp": [60, 60], "max": 60, "status": "", "boosts": {}, "spe": 44, "item": "Iapapa Berry", "ability": "Inner Focus"},
   "mons": [{"mon": 0, "name": "Masquerain", "hp": [66, 66], "status": ""}, "..."],   // every mon, index = mon; hp [0,0] = fainted
-  "field": ["our reflect"],          // weather, terrain, "trick room", "<our|foe> <screen>", "web" (a Sticky Web on our side), "foe web" (ours on their side), "rocks" (on ours), "<mon> confused|encore|substitute|no item"
+  "field": ["our reflect"],          // weather, terrain, "trick room", "<our|foe> <screen>", "web" (a Sticky Web on our side), "foe web" (ours on their side), "rocks" (on ours), "<mon> confused|encore|substitute|loafing|no item"
   "first": {"who": "foe", "why": "Kubfu 44 > Masquerain 42; Sucker Punch +1"},
   "ai": [{"move": "Zen Headbutt", "p": 0.49}, {"move": "Mega Punch", "p": 0.46}, {"move": "Sucker Punch", "p": 0.05}],
   "dmg": [{"by": 6, "target": 0, "move": "Zen Headbutt", "dmg": [17, 21]}, {"by": 0, "target": 6, "move": "Gust", "dmg": [32, 38]}],

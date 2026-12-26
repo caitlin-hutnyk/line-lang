@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), {parse, id, ordered, nextScope
 // the live game comes through the RunAndBun mGBA bridge (autonomous/bridge, not part of line-lang): found from the current folder, then the checkout
 const BRIDGE = () => { const d = [process.cwd(), ROOT].map(r => path.join(r, 'autonomous', 'bridge')).find(d => fs.existsSync(path.join(d, 'capture.js')));
   if (!d) { console.error('next: reading the live game needs the mGBA bridge (autonomous/bridge/ in the RunAndBun repo); run this from a checkout that has it'); process.exit(2); } return d; };
-const bare = s => id(String(s).replace(/\{.*/, '').replace(/@.*/, '')), FIRST = 0x19, ENC = 0x11;   // gDisableStructs: isFirstTurn, encoreTimer (low nibble)
+const bare = s => id(String(s).replace(/\{.*/, '').replace(/@.*/, '')), FIRST = 0x19, ENC = 0x11, LOAF = 0x1a, TRUANT = 54, NGAS = 256;   // gDisableStructs: isFirstTurn, encoreTimer (low nibble), truantCounter (bit 0); ability ids
 // sp may be a tagged name ("Luvdisc Lv80", one of several Luvdisc): a plan's plain Luvdisc is any of them, a tagged one only itself
 const like = (n, sp) => { if (plainName(n) !== String(n)) return nameKey(n) === nameKey(sp); sp = plainName(sp); const a = bare(n), b = bare(sp); return a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a))); };
 // snap = capture.js decodeSnap(); -> {forced, mes: [mon|null], foes, need, ours, theirs, fld}
@@ -14,7 +14,8 @@ function board(s, forceSend) {
     const list = pt.map(p => ({n: p.toolSpecies || p.species, nick: p.nick, hp: p.hp, mx: p.maxHP, st: p.status || '', item: p.itemId, pid: p.pid, slot: p.slot, boosts: null}));
     if (en) foeNames(pt.map(p => ({species: p.toolSpecies || p.species, level: p.level}))).forEach((n, i) => { if (n !== list[i].n) list[i].n = list[i].tag = n; });
     return {list, act: act.map(b => { const m = B.find(q => q.b === b); if (!m) return null; const e = list.find(p => p.pid === m.pid); if (!e) return null; if (m.hp > 0 || e.hp <= 0) { e.hp = m.hp; e.st = m.status || ''; e.item = m.itemId; }
-      e.boosts = m.stages || {}; e.s2 = m.status2; e.b = b; e.n = e.tag || (m.hp > 0 ? (m.toolSpecies || m.species) : e.n); e.moves = m.moves; e.pp = m.pp; const dis = Buffer.from(s.raw.dis, 'hex'); e.first = dis[0x28 * b + FIRST] !== 0; e.prot = dis[0x28 * b + 8]; e.enc = dis[0x28 * b + ENC] & 15; return e; })}; };
+      e.boosts = m.stages || {}; e.s2 = m.status2; e.b = b; e.n = e.tag || (m.hp > 0 ? (m.toolSpecies || m.species) : e.n); e.moves = m.moves; e.pp = m.pp; const dis = Buffer.from(s.raw.dis, 'hex'); e.first = dis[0x28 * b + FIRST] !== 0; e.prot = dis[0x28 * b + 8]; e.enc = dis[0x28 * b + ENC] & 15;
+      e.loaf = m.abilityId === TRUANT && !!(dis[0x28 * b + LOAF] & 1) && !B.some(q => q.hp > 0 && q.abilityId === NGAS); return e; })}; };   // loafs this turn (Neutralizing Gas hides the counter without resetting it)
   const us = side(0, s.party, false), th = side(1, s.enemyParty, true), benchAlive = us.list.filter(p => p.hp > 0 && !us.act.includes(p)).length;
   const menu = us.act.map((e, i) => s.ctrl[dbl ? i * 2 : 0] === '0x8071bd9'), fainted = us.act.map(e => !!e && e.hp <= 0);
   const forced = forceSend || menu.some(Boolean) || (fainted.some(Boolean) && benchAlive > 0 && (!dbl || !us.act.some((e, i) => e && e.hp > 0 && s.ctrl[i * 2] === 'action')));
@@ -35,7 +36,7 @@ function conds(D, c, me, foe, said) {
     else if (x.fx) { if (fieldOn(D.f, x.fx) === !!x.not) return false; }
     else if (x.rd) { const k = c.our.findIndex((q, i) => (x.on ? like(q.n, x.on) : true) && [me, ...D.mes].some(e => e && like(e.n, q.n === '*' ? e.n : q.n) && (e.moves || []).some(m => id(m) === x.rd))), e = [me, ...D.mes].find(m => m && k >= 0 && (c.our[k].n === '*' || like(c.our[k].n, m.n)) && (m.moves || []).some(z => id(z) === x.rd));
       if (readyNow(e, x, said) === !!x.not) return false; }
-    else if (x.mk) { const e = find(D, x.n, me, foe); const on = e && (x.mk === 'confused' ? (e.s2 & 7) > 0 : x.mk === 'encore' ? !!e.enc : x.mk === 'substitute' ? (e.s2 & (1 << 24)) !== 0 : x.mk === 'destiny bond' ? (e.s2 & (1 << 25)) !== 0 : !e.item); if (!!on === !!x.not) return false; }
+    else if (x.mk) { const e = find(D, x.n, me, foe); const on = e && (x.mk === 'confused' ? (e.s2 & 7) > 0 : x.mk === 'encore' ? !!e.enc : x.mk === 'substitute' ? (e.s2 & (1 << 24)) !== 0 : x.mk === 'destiny bond' ? (e.s2 & (1 << 25)) !== 0 : x.mk === 'loafing' ? !!e.loaf : !e.item); if (!!on === !!x.not) return false; }
     else if (x.hz) { if (((D.f.sides[0][x.hz] || 0) >= x.lv) === !!x.not) return false; }
     else if (x.f) { const k = x.f.replace(/^no(t)? /, ''), v = k === 'web' ? !!D.f.sides[0].web : k === 'foe web' ? !!D.f.sides[1].web : k === 'rocks' ? !!D.f.sides[0].sr : !!(me && me.first); if (v === /^no/.test(x.f)) return false; }
     else if (x.ft) { const e = D.mes.find(m => m && like(x.n, m.n)); if (!!(e && e.first) === !!x.not) return false; }

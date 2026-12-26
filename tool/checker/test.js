@@ -314,6 +314,22 @@ const treeOf = (f, ...a) => JSON.parse(cp.spawnSync(process.execPath, [P, f, '--
   const X = require('./next.js'), mon = (n, pid, enc) => ({n, hp: 90, mx: 100, st: '', item: 1, pid, boosts: {}, first: false, enc}), o = mon('Torterra', 1, 0), plan = L.parse('party: Torterra\n\nTorterra vs Magnezone if foe not encore -> Encore\nTorterra vs Magnezone if foe encore -> Synthesis\n'),
     at = enc => { const e = mon('Magnezone', 11, enc), r = X.pick(plan, {dbl: false, forced: false, need: [true], ours: [o], theirs: [e], mes: [o], foes: [e], foeAct: [e], f: {sides: [{}, {}]}}, [], []); return r ? r.c.line : null; };
   ok('next: encore from the live Encore timer', at(0) === 3 && at(2) === 4, `timer 0: line ${at(0)}, 2: line ${at(2)}`); }
+// loafing (user, 2026-12-26, Magma Hideout #3's Slaking): Truant makes it loaf on the turn being chosen, however our mon got in
+// ("Protect ready" alone put Carracosta's Protect on the loaf after a switch). Our own Slaking here: it acts on turns 1 and 3 and loafs on turn 2
+{ const L = require('./line'), cs = t => { const p = L.parse('party: Torterra\n\nTorterra vs Slaking if ' + t + ' -> Synthesis\n'); return p.errors.length ? 'ERR ' + p.errors.join() : JSON.stringify(p.cases[0].conds); };
+  const got = ['foe loafing', 'not foe loafing', 'Slaking not loafing', 'me loafing', 'foe loafs'].map(cs);
+  ok('if: <mon|foe> loafing parses; loafs says did you mean', got[0] === '[{"mk":"loafing","n":"foe"}]' && got[1] === '[{"mk":"loafing","n":"foe","not":true}]' && got[2] === '[{"mk":"loafing","n":"Slaking","not":true}]' && got[3] === '[{"mk":"loafing","n":"me"}]' && /did you mean "foe loafing"\?/.test(got[4]), got.join(' | '));
+  const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-loafbox-${process.pid}.txt`); fs.writeFileSync(box, 'Slaking\nAbility: Truant\nLevel: 73\nAdamant Nature\n- Giga Impact\n- Slack Off\n- Protect\n- Rest\n\nSlowbro\nAbility: Oblivious\nLevel: 73\nCareful Nature\n- Slack Off\n- Psychic\n');
+  const f = tmpLine('loafing', `trainer: Beauty Jessica\nbox: ${box}\nparty: Slaking, Slowbro\nturns: 3\n\nSlaking vs any if me loafing -> Rest\nSlaking vs any -> Slack Off\n`);
+  for (const E of ['0', '1']) { const o = cp.spawnSync(process.execPath, [P, f, '--tree', '--json'], {encoding: 'utf8', maxBuffer: 1e9, env: Object.assign({}, process.env, {RNB_ENGINE: E})}).stdout, J = JSON.parse(o.slice(o.indexOf('\n{') + 1) || '{}'), on = n => [...new Set((J.nodes || []).filter(q => q.case === n).map(q => q.turn))].sort().join();
+    ok(`loafing: every other turn (engine ${E})`, on(6) === '2' && on(7) === '1,3', `loafing on turns ${on(6)}, acts on ${on(7)} (want 2 and 1,3)`); }
+  fs.unlinkSync(f); fs.unlinkSync(box);
+  // at the table: gDisableStructs.truantCounter, unless Neutralizing Gas is out
+  const X = require('./next.js'), S0 = {species: 'Torterra', hp: 90, maxHP: 100, status: '', itemId: 1, pid: 1, slot: 0, level: 73}, F0 = Object.assign({}, S0, {species: 'Slaking', pid: 11}), G0 = Object.assign({}, S0, {species: 'Weezing', pid: 12, slot: 1}),
+    bt = (p, b, ab) => Object.assign({}, p, {b, abilityId: ab, stages: {}, status2: 0, moves: [], pp: []}), snap = (bit, gas) => { const dis = Buffer.alloc(0xa0); dis[0x28 + 0x1a] = bit;
+      return {doubles: gas, battlers: [bt(S0, 0, 65), bt(F0, 1, 54), ...(gas ? [bt(G0, 3, 256)] : [])], party: [S0], enemyParty: [F0, G0], raw: {dis: dis.toString('hex')}, ctrl: [], field: {sides: [{}, {}]}}; },
+    seen = (bit, gas) => !!X.board(snap(bit, gas)).foes[0].loaf;
+  ok('next: loafing from the live Truant counter, not under Neutralizing Gas', seen(1) && !seen(0) && !seen(2) && !seen(1, true), [seen(1), seen(0), seen(2), seen(1, true)].join()); }
 // the turn-by-turn says what the game says on screen (user, 2026-12-20: Tailwind ran out a turn before the line needed it, and nothing said so):
 // Tailwind set on turn 1 lasts 4 turns with that one (ROM rule tailwind-4-turns), so "our Tailwind ends" is on the turn-4 outcomes and no earlier
 { const f = tmpLine('tailwind', 'trainer: Leader Wattson\nbox: examples/youtube/smallant-wattson/box.txt\nparty: Torterra, Hitmonlee\nedit: Torterra Tailwind > Mega Drain\n\nTorterra vs Magnezone if first turn -> Tailwind\nTorterra vs any -> Synthesis\n'),
