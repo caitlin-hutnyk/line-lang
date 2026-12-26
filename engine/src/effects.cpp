@@ -247,6 +247,22 @@ static Relay obliviousTryBoost(Battle& b, HCtx& c) {   // effect.name === 'Intim
   Boosts* bo = (Boosts*)c.relay.p;
   if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE && bo && bo->get(ATK)) { bo->del(ATK); lxFail(b, c.target, LF2_UNBOOST_ATK, A_OBLIVIOUS); }
   return U(); }
+// Own Tempo (abilities.js): no confusion (one it already has when it gets the ability is cured with rnbmod's Speed Boost bookkeeping, and a status
+// move that confuses says so: neither is ported, so that run goes to JS), Intimidate's Attack drop blocked
+static Relay ownTempoUpdate(Battle& b, HCtx& c) { if (hasVol(b, c.target, C_CONFUSION)) { b.errors++; b.unsupported = "Own Tempo curing confusion"; } return U(); }
+static Relay ownTempoTryAddVolatile(Battle& b, HCtx& c) { (void)b; if ((Vid)(int)c.relay.n == C_CONFUSION) return Relay::nul(); return U(); }
+static Relay ownTempoHit(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].volatileStatus == C_CONFUSION) { b.errors++; b.unsupported = "a confusing move into Own Tempo"; } return U(); }
+static Relay ownTempoTryBoost(Battle& b, HCtx& c) {
+  Boosts* bo = (Boosts*)c.relay.p;
+  if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE && bo && bo->get(ATK)) { bo->del(ATK); lxFail(b, c.target, LF2_UNBOOST_ATK, A_OWNTEMPO); }
+  return U(); }
+// Truant (rnbmod 2026-12-22, the ROM's truantCounter): the loafing volatile flips at every end of turn but the one the holder came in on; it only
+// stops the move, it is not used up by it
+static Relay truantBeforeMove(Battle& b, HCtx& c) { if (!hasVol(b, c.target, C_TRUANT)) return U();
+  b.logCant++; b.trace1("cant " + monName(b, c.target) + " Truant"); lxCant(b, c.target, LC_TRUANT); return Relay::f(); }
+static Relay truantResidual(Battle& b, HCtx& c) { if (!T(b, c).activeTurns) return U(); if (!removeVolatile(b, c.target, C_TRUANT)) addVolatile(b, c.target, C_TRUANT); return U(); }
+// Illusion: only the name others see. The checker names the real mon (prove.js drops onBeforeSwitchIn), so nothing is ever disguised here
+static Relay illusionNone(Battle& b, HCtx& c) { (void)b; (void)c; return U(); }
 static Relay brineBasePower(Battle& b, HCtx& c) { const Mon& t = b.M(c.source); if (t.hp * 2 <= t.maxhp) b.chainModify(2); return U(); }   // moves.js brine
 // Rollout (moves.js): onModifyMove starts rolling (not asleep, a target); the condition locks the move, counts hits, ends on Struggle
 static Relay rolloutModifyMove(Battle& b, HCtx& c) {
@@ -308,7 +324,7 @@ static Relay quickClawFractionalPriority(Battle& b, HCtx& c) {
   if (c.relay.k == Relay::NUM && c.relay.n <= 0 && b.randomChance(1, 5)) { b.trace1("-activate " + monName(b, c.target) + " item: Quick Claw"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_QUICKCLAW); return Relay::num(0.1); } return U(); }   // (Mycelium Might: refused)
 // Custap Berry (rnbmod R2 S67, replacing items.js): at the turn start (not mid-turn) a holder at <= 1/4 HP (Gluttony 1/2), with no opposing
 // Unnerve, gets +0.1 whenever it is compared with another battler (an AI mon on the field: always, as the ROM AI's scoring compares) and EATS
-// the berry iff it chose a move other than Focus Punch / Struggle and is not asleep (Truant: refused). The mid-turn re-sort (flow.cpp
+// the berry iff it chose a move other than Focus Punch / Struggle and is not asleep or loafing (Truant). The mid-turn re-sort (flow.cpp
 // getActionSpeedA) and the end-of-turn order (events.cpp, S234) re-check it without eating.
 bool custapUnnerved(Battle& b, int r, bool needHp) { int fs[2]; const int n = b.foes(r, fs, true);
   for (int i = 0; i < n; i++) { const Mon& f = b.M(fs[i]); if (f.fainted || (needHp && !f.hp)) continue; if (f.ability == A_UNNERVE || f.ability == A_ASONEGLASTRIER || f.ability == A_ASONESPECTRIER) return true; } return false; }
@@ -320,7 +336,7 @@ static Relay custapFractionalPriority(Battle& b, HCtx& c) {
   bool compared = false; for (int i = 0; i < b.nAct; i++) { const int q = b.activeRef(1, i); if (q >= 0 && !b.M(q).fainted && b.M(q).hp) compared = true; }
   if (!compared) { b.errors++; b.unsupported = "Custap Berry with no AI mon on the field (the choice comparison)"; return U(); }
   const MoveId mid = c.srcEff.k == EK_MOVE ? (MoveId)c.srcEff.id : M_NONE;
-  if (mid && mid != M_FOCUSPUNCH && mid != M_STRUGGLE && p.status != C_SLP) { if (eatItem(b, r, true)) b.trace1("-activate " + monName(b, r) + " item: Custap Berry [consumed]"); }
+  if (mid && mid != M_FOCUSPUNCH && mid != M_STRUGGLE && p.status != C_SLP && !hasVol(b, r, C_TRUANT)) { if (eatItem(b, r, true)) b.trace1("-activate " + monName(b, r) + " item: Custap Berry [consumed]"); }
   return Relay::num(0.1); }
 // ---- batch 12 (abilities.js / items.js / moves.js, no R&B change): Super Luck, Telepathy, Toxic Boost, Iron Fist, Tinted Lens, Pixilate,
 // Regenerator, Queenly Majesty, Light Ball, Toxic / Flame Orb, Belly Drum, Endeavor (moves.cpp damageCallback), Flail / Reversal (basePowerCallback)
@@ -1137,6 +1153,9 @@ void registerHandlers() {
   regConst(EK_ABILITY, A_SHELLARMOR, E_CriticalHit, PRE_ON, Relay::f());
   A(A_SHEERFORCE, E_ModifyMove, sheerForceModifyMove); A(A_SHEERFORCE, E_BasePower, sheerForceBasePower);
   A(A_INNERFOCUS, E_TryAddVolatile, innerFocusTryAddVolatile); A(A_INNERFOCUS, E_TryBoost, innerFocusTryBoost);
+  A(A_OWNTEMPO, E_Update, ownTempoUpdate); A(A_OWNTEMPO, E_TryAddVolatile, ownTempoTryAddVolatile); A(A_OWNTEMPO, E_Hit, ownTempoHit); A(A_OWNTEMPO, E_TryBoost, ownTempoTryBoost);
+  A(A_TRUANT, E_BeforeMove, truantBeforeMove); A(A_TRUANT, E_Residual, truantResidual);
+  A(A_ILLUSION, E_BeforeSwitchIn, illusionNone); A(A_ILLUSION, E_DamagingHit, illusionNone); A(A_ILLUSION, E_End, illusionNone); A(A_ILLUSION, E_Faint, illusionNone);
   A(A_LIMBER, E_Update, limberUpdate); A(A_LIMBER, E_SetStatus, limberSetStatus);
   A(A_SPEEDBOOST, E_Residual, speedBoostResidual);
   A(A_TECHNICIAN, E_BasePower, technicianBasePower); A(A_STRONGJAW, E_BasePower, strongJawBasePower);

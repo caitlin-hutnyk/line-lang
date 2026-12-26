@@ -635,3 +635,16 @@ Still missing in recent plans: Ripen / Liechi / Petaya (pinch-berry rules S197, 
 Metal Burst (S239), Trick Room, Destiny Bond (three rnbmod rules), Lash Out (needs __rnbLoweredTurn), Adrenaline Orb, Power Herb / Meteor
 Beam, Final Gambit (selfdestruct ifHit), Acupressure, Own Tempo, Hunger Switch / Aura Wheel, Poltergeist, Pollen Puff, Fissure, Grassy
 Surge / Glide, Switcheroo, Last Resort.
+
+## Magma Hideout #3 (user's mho3.line: first check 54 s, branch tree 284 s; 2026-12-26)
+- Ported Own Tempo, Truant (out of the core-coded list; `cant` reason LC_TRUANT; INERT_VOLS in aipack.js: ai.js never reads the volatile) and Illusion.
+  A confusing move into Own Tempo, or Own Tempo gained while confused, is refused (that run goes to JS). Illusion only changes the name in the log: the
+  checker (prove.js) drops its onBeforeSwitchIn, so nobody is disguised on either path (causes used to name the mon Zoroark posed as). Play-tests keep it.
+- The ports were the smaller part. 84% of the runs were one send-in: Rock Blast into a Sitrus Floatzel, five separate rolls, because deferOK took the
+  berry for a reaction between the hits. Aerodactyl's Unnerve keeps it from being eaten: deferOK (prove.js, moves.cpp) now skips the target's HP berry
+  (HALF / QUART) under the attacker's Unnerve. The odds are the exact convolution (test.js); hit by hit was up to 0.7 points off at one HP.
+- After: first check 10 s (exact, it used to give up and sample), tree 2 s, an edit 1.5-3 s + 1 s for the tree.
+- Checks: diff.js on this fight and random singles / doubles with the three abilities, about 17,900 steps, 0 mismatches but the Own Tempo refusals;
+  aidiff.js all --stamp on 22,125 records of this fight and brawly2. diff.js now sets what prove.js changes in the simulator (no Illusion; with --log also
+  the late Focus Band and no crit die against Shell Armor and the like), which it had not since those landed.
+- Left: Eruption / Water Spout after a hit that does not kill (their power reads the user's HP, so every HP pair is run on its own): about 270k runs a step.

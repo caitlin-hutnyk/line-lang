@@ -11,7 +11,7 @@ const CORE = new Set(('neutralizinggas loadeddice klutz utilityumbrella ultranec
   'blunderpolicy adrenalineorb arenatrap asoneglastrier asonespectrier bigroot clearbody competitive cottondown covertcloak disguise ' +
   'ejectpack emergencyexit fullmetalbody iceface liquidooze magicguard magician magnetpull metronome mirrorarmor ' +
   'overcoat pressure rattled redcard ripen runaway safetygoggles shadowtag shellbell shielddust smokeball soulheart ' +
-  'symbiosis persistent throatspray truant whitesmoke wimpout').split(' '));
+  'symbiosis persistent throatspray whitesmoke wimpout').split(' '));
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {
   const all = theirs.concat(ours), out = [];

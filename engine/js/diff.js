@@ -25,6 +25,9 @@ const IDS = LOG ? Object.fromEntries(['moves', 'items', 'abilities', 'conditions
 const {Battle} = F;
 const SN = flag('--restore') ? require(F.ROOT + '/checker/snap') : null;
 const {PRNG} = require(F.ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/prng');
+// what prove.js changes in the simulator: Illusion disguises nobody and (hooked as in a check: --log) a Focus Band is rolled only for a hit that kills
+if (LOG) global.__rnbLateBand = true;
+for (const m of ['gen8', 'gen8customgame']) { const X = require(F.ROOT + '/node_modules/@pkmn/sim').Dex; const d = m === 'gen8' ? X.mod(m) : X.forFormat(m), a = d.data.Abilities.illusion; d.data.Abilities.illusion = Object.assign({}, a, {onBeforeSwitchIn: undefined}); try { delete d.abilities.get('illusion').onBeforeSwitchIn; } catch (e) {} }
 
 // ---------------- dice hook (prove.js semantics), active only while REC is set
 const WHERE = flag('--where');   // --where: the JS call stack of every die
@@ -57,8 +60,12 @@ PRNG.prototype.random = function (from, to) {
   Battle.prototype.getRandomTarget = function (pokemon, move) { const m = this.dex.moves.get(move); if (this.gameType === 'doubles' && NT.has(m.target)) { const f = pokemon.adjacentFoes(); if (f.length) return f[0]; } return g0.call(this, pokemon, move); }; }
 // a sample with repeated items: one die per distinct item (prove.js PRNG.prototype.sample; moves.cpp hit count, a = -2)
 const sm0 = PRNG.prototype.sample; PRNG.prototype.sample = function (items) { if (!REC || !items.length || items.some(x => x === null || typeof x === 'object')) return sm0.call(this, items); const vals = [...new Set(items)]; if (vals.length === items.length) return sm0.call(this, items); return vals[choose(vals.length, null, 'die')]; };
+// (with --log the engine is hooked as in a check: no crit die against Shell Armor and the like, prove.js NOCRIT)
+let ARMOR = false; if (LOG) { const A = require(F.ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/battle-actions').BattleActions.prototype, g0 = A.getDamage;
+  A.getDamage = function (pk, tg, mv, ...a) { if (REC && mv && mv.willCrit === undefined && tg && ['shellarmor', 'battlearmor', 'magmaarmor'].includes(tg.ability)) { ARMOR = true; try { return g0.call(this, pk, tg, mv, ...a); } finally { ARMOR = false; } } return g0.call(this, pk, tg, mv, ...a); }; }
 PRNG.prototype.randomChance = function (num, den) {
   if (!REC) return rc0.call(this, num, den);
+  if (ARMOR && num === 1) { ARMOR = false; return false; }
   if (num <= 0) return false; if (num >= den) return true;
   return choose(2, num / den, 'chance') === 0;
 };
@@ -110,7 +117,7 @@ function perturb(b, r) {
     if (!p.status && r() < 0.08) { const st = pick(['slp', 'par', 'psn', 'frz', 'slp'], r); p.status = st; p.statusState = b.initEffectState({id: st, target: p}); p.statusState.source = p;
       if (st === 'slp') { p.statusState.startTime = p.statusState.time = 1 + Math.floor(r() * 3); } }
     if (p.isActive && r() < 0.15) { const k = pick(['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'], r); p.boosts[k] = Math.max(-6, Math.min(6, p.boosts[k] + pick([-2, -1, 1, 2], r))); }
-    if (p.isActive && !p.volatiles.confusion && r() < 0.05) { p.volatiles.confusion = b.initEffectState({id: 'confusion', name: 'confusion', target: p}); p.volatiles.confusion.source = p; p.volatiles.confusion.time = 2 + Math.floor(r() * 4); }
+    if (p.isActive && !p.volatiles.confusion && r() < 0.05 && !p.hasAbility('owntempo')) { p.volatiles.confusion = b.initEffectState({id: 'confusion', name: 'confusion', target: p}); p.volatiles.confusion.source = p; p.volatiles.confusion.time = 2 + Math.floor(r() * 4); }
     if (p.item && r() < 0.05) { p.lastItem = p.item; p.item = ''; p.itemState = b.initEffectState({id: '', target: p}); }
     if (r() < 0.05) for (const ms of p.moveSlots) if (r() < 0.3) ms.pp = Math.max(1, Math.floor(r() * ms.maxpp));
   }

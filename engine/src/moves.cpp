@@ -64,9 +64,12 @@ static bool deferSec(const ActiveMove& m) { if (!hasSec(m)) return true; const i
 static bool deferOK(Battle& b, int pk, int tg, ActiveMove& move) {
   const FrdTables& t = b.hooks->frd; const MoveData& d = DEX.moves[move.id];
   if (tg < 0 || tg == pk || !deferSec(move)) return false;
-  auto fl = [&](const Mon& p) { uint8_t f = t.ability[p.ability] | t.item[p.item]; if (p.status) f |= t.cond[p.status];
+  // the target's HP berry does not count while the attacker's Unnerve keeps it from being eaten (prove.js HALF / QUART)
+  const int bi = b.M(tg).item; const bool nob = (bi == I_SITRUSBERRY || bi == I_ORANBERRY || bi == I_IAPAPABERRY || bi == I_FIGYBERRY || bi == I_WIKIBERRY || bi == I_MAGOBERRY || bi == I_AGUAVBERRY) &&
+    pk / 6 != tg / 6 && hasAbility(b, pk, A_UNNERVE) && b.M(pk).abilityState.unnerved;
+  auto fl = [&](const Mon& p, bool noItem = false) { uint8_t f = t.ability[p.ability] | (noItem ? 0 : t.item[p.item]); if (p.status) f |= t.cond[p.status];
     for (int k = 0; k < p.nvol; k++) { Vid v = p.vol[k].id; f |= (v & VMOVE) ? t.moveCond[v & ~VMOVE] : t.cond[v]; } return f; };
-  if (fl(b.M(tg)) & FF_DFT) return false; if (fl(b.M(pk)) & FF_DFS) return false;
+  if (fl(b.M(tg), nob) & FF_DFT) return false; if (fl(b.M(pk)) & FF_DFS) return false;
   for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) { const Mon& p = b.side[s].team[i]; if (p.isActive && p.hp && (fl(p) & FF_DFA)) return false; }
   const Mon& m = b.M(tg); for (int k = 0; k < m.nmoves; k++) if (t.move[m.moves[k].id] & FF_DFC) return false;
   return true;

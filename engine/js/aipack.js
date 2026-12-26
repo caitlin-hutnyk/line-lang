@@ -149,7 +149,7 @@ const ST_KEYS = new Set(['f', 'trials', 'exact', 'exactPass', 'aiFirstTurn', 'ai
 const UNDEF_KEYS = ['aiPerishCount', 'playerLockedMove', 'playerEncoredMove', 'playerDisabledMove', 'aiChoiceLocked', 'exactPass'];
 const mvIx = (n, what) => { if (n === undefined || n === null) return 0; const i = idx().mvId.get(toID(n)); if (i === undefined) no('unknown ' + what + ' ' + n); return i; };
 // volatiles the JS AI (ai.js, aiexact.js) never reads: its answer is the same with and without them (aifuzz.js adds them at random)
-const INERT_VOLS = new Set(['twoturnmove', 'stall', 'unburden', 'choicelock', 'flinch', 'mustrecharge', 'roost', 'furycutter']);
+const INERT_VOLS = new Set(['twoturnmove', 'stall', 'unburden', 'choicelock', 'flinch', 'mustrecharge', 'roost', 'furycutter', 'truant']);
 const AI_VOLS = {substitute: 1}, PL_VOLS = {substitute: 1, bounce: 2, fly: 2};   // the ones the port reads (pack.cpp stateFromPack)
 function packState(st, out, o = 0) {
   for (const k of Object.keys(st)) if (!ST_KEYS.has(k)) no('state key ' + k);

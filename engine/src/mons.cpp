@@ -354,8 +354,7 @@ bool romAiDecision(Battle& b, const uint8_t* romEff) {
     for (int fp = 0; fp < b.nAct; fp++) { const int f = b.activeRef(0, fp); if (f < 0 || b.M(f).fainted || b.M(f).hp <= 0) continue;
       const Mon& d = b.M(f);
       bool defrost = false; for (int k = 0; k < d.nmoves; k++) if (DEX.moves[d.moves[k].id].flags & F_DEFROST) defrost = true;
-      // (Truant's loafing volatile is the ability's own condition: Truant is refused, capcore.js CORE)
-      bool incap = d.status == C_SLP || (d.status == C_FRZ && !defrost) || hasVol(b, f, C_MUSTRECHARGE);
+      bool incap = d.status == C_SLP || (d.status == C_FRZ && !defrost) || hasVol(b, f, C_MUSTRECHARGE) || (hasAbility(b, f, A_TRUANT) && hasVol(b, f, C_TRUANT));
       for (int k = 0; k < me.nmoves; k++) {
         const MoveSlot& ms = me.moves[k]; if (ms.pp <= 0 || ms.disabled) continue;
         uint8_t e = romEff[ms.id];

@@ -21,6 +21,9 @@ let QUICK = !WORKER && !SERVE && process.argv.includes('--quick') ? true : null,
 const OPTS = a => { const g = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }; return {ai: g('ai', 'model'), eps: +g('eps', 1e-6), stop: a.includes('--full') ? 2 : +g('stop', 0.05), json: a.includes('--json'), v: a.includes('-v'), tree: a.includes('--tree'), file: /\.line$/.test(a[2] || '') ? a[2] : null}; };
 const setOpts = o => { MODE = o.ai; EPS = +arg('fuzz', 0) ? 0 : o.eps; STOPAT = o.stop; JSONOUT = o.json; V = o.v; TREE = o.tree ? o : null; }; let TREE = null; setOpts(OPTS(process.argv));
 const toID = D.toID, now = () => Number(process.hrtime.bigint()) / 1e6;
+// Illusion only changes the name the battle log gives a mon (a Zoroark's "Slaking Pursuit"): the checker always says who it really is, so it is never
+// disguised here (the engine too: effects.cpp illusionNone)
+{ const X = require('../node_modules/@pkmn/sim').Dex.mod('gen8'), a = X.data.Abilities.illusion; if (a) X.data.Abilities.illusion = Object.assign({}, a, {onBeforeSwitchIn: undefined}); const g = X.abilities.get('illusion'); if (g.onBeforeSwitchIn) throw new Error('Illusion: the ability was read before the checker changed it'); }
 
 // ---------- plan -> policy ----------
 // rules, first match wins: {when: JS expression over foe/me/forced/hp()/full()/dead()/status()/foehp, do: "move X [mega]" | "switch Y"}; old form {vs, mon, move}.
@@ -532,11 +535,13 @@ let EV = null, FORCEV = null; const ev = x => { if (EV) EV.push(x); };
   const {BattleActions} = require(ROOT + '/node_modules/@pkmn/sim/build/cjs/sim/battle-actions'), md0 = BattleActions.prototype.modifyDamage;
   // A multi-hit move's damage rolls as one die (deferHit): hits 1..k-1 deal their lowest roll, the last hit the rest, drawn as one weighted die
   // over the distinct totals of the k rolls (the exact odds: counts of 16^k). Final HP and KO are the same as with k separate rolls when nothing
-  // reacts between the hits (deferOK: no Sitrus, contact punisher, Sturdy, substitute, secondary effect, Counter...). The checker then splits
+  // reacts between the hits (deferOK: no Sitrus it could eat, contact punisher, Sturdy, substitute, secondary effect, Counter...). The checker then splits
   // one total at a KO line (2 pieces) instead of a staircase over k rolls (Brooke's Icicle Spear: 82k runs a step, 2026-12-06). Engine: moves.cpp.
   const effs = (b, p) => [p.getAbility(), p.getItem(), p.getStatus(), ...Object.keys(p.volatiles).map(id => b.dex.conditions.getByID(id))].filter(e => e && e.id);
   const deferOK = (b, pk, tg, mv) => { if (NODEFER || !tg || tg === pk || !deferMove(b.dex.moves.get(mv.id)) || !deferSec(mv)) return false;
-    for (const e of effs(b, tg)) if (deferFlags(e) & 1) return false; for (const e of effs(b, pk)) if (deferFlags(e) & 2) return false;
+    // (the target's HP berry is no reaction while the attacker's Unnerve keeps it from being eaten: Aerodactyl's Rock Blast into a Sitrus holder)
+    const nob = (HALF.has(tg.item) || QUART.has(tg.item)) && pk.side !== tg.side && pk.hasAbility('unnerve') && pk.abilityState.unnerved;
+    for (const e of effs(b, tg)) if (deferFlags(e) & 1 && !(nob && e.effectType === 'Item')) return false; for (const e of effs(b, pk)) if (deferFlags(e) & 2) return false;
     for (const p of mons(b)) if (p.isActive && p.hp) for (const e of effs(b, p)) if (deferFlags(e) & 4) return false;
     return !tg.moveSlots.some(m => DEFER_COUNTERS.includes(m.id)); };
   DEFER_OK = deferOK;
