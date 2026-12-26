@@ -795,6 +795,7 @@ static Relay berserkAMS(Battle& b, HCtx& c) {   // rnbmod S105: HP at the move's
   return U(); }
 static Relay focusBandDamage(Battle& b, HCtx& c) {   // 10% (rolled on every damage) to hold on at 1 HP against a move
   if (b.hooks && !(c.relay.k == Relay::NUM && c.relay.n >= T(b, c).hp && effIsMoveLike(c.srcEff))) return U();   // the checker: only for a hit that would kill (rnbmod __rnbLateBand)
+  if (b.hooks) hkStop(b, SW_DICE);   // the die depends on the HP and the roll: no bounds for this path (prove.js randomChance)
   if (b.randomChance(1, 10) && c.relay.k == Relay::NUM && c.relay.n >= T(b, c).hp && effIsMoveLike(c.srcEff)) {   // (confusion: effectType Move)
     b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_FOCUSBAND); return Relay::num(T(b, c).hp - 1); }
   return U(); }

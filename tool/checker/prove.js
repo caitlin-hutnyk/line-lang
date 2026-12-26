@@ -316,6 +316,9 @@ const FULLHP = new Set(['multiscale', 'shadowshield', 'terashell']);   // the fi
 // first Dual Wingbeat hit is halved and the second is not. Each hit then draws its own crit; the rolls are still one die, from each hit's own table)
 const CUREB = new Set(['lumberry', 'cheriberry', 'chestoberry', 'pechaberry', 'rawstberry', 'aspearberry']), curesMid = p => !!p.status && CUREB.has(p.item);
 PRNG.prototype.randomChance = function (num, den) { if (FORCEV !== null) { ev({stop: 'dice'}); return false; } if (ARMOR && num === 1) { ARMOR = false; return false; } const cd = CRITD; CRITD = null; if (cd && num > 0 && num < den) { const r = critDie(cd, num, den); if (r !== null) return r; } if (num <= 0) return false; if (num >= den) return true; const p = num / den, m = BAT && BAT.activeMove;
+  // the band's die is there only when the hit kills (__rnbLateBand), so it can be missing at another HP or roll of the same path: no bounds for this
+  // path, its corners are run (Overheat's top roll 202 kills Aggron at 200-202, not at 203: "203, Stone Edge hits" was lost, mho2 2026-12-25)
+  if (BAT && BAT.effect && BAT.effect.id === 'focusband') ev({stop: 'dice'});
   return choose(2, [p, 1 - p], 'chance', v => `${chanceLabel(m, num, den, v)}`) === 0; };
 line.trustDice = {chance: (p, label) => choose(2, [p, 1 - p], 'chance', v => (v ? '' : label)) === 0, die: (n, label) => choose(n, null, 'die', label)};   // trust.js (a trust block's risk and HP point)
 function diceRandom() { if (global.__rnbPick) return 0.5;   /* sim.js / sim2.js pick() calls Math.random itself: it is always the caller */ return choose(2, [0.5, 0.5], 'coin', v => 'AI coin ' + v) ? 0.75 : 0.25; }

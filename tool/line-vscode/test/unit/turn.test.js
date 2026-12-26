@@ -226,6 +226,9 @@ test('turn: battle events in the game\'s words', () => {
   // leah.line, 2026-12-23: a White Herb that went off after a Baton Pass was not told at all
   assert.deepEqual(say('Solrock White Herb clears its stat drops'), ['Solrock\'s White Herb clears its stat drops.']);
   assert.deepEqual(say('sandstorm starts (Sand Stream); their Stealth Rock cleared (Rapid Spin); Solrock protects itself; Solrock hangs on (Sturdy); Solrock mega evolves; all stat changes are gone'), [
-    'A sandstorm kicks up (Sand Stream).', 'Roxanne\'s Stealth Rock is cleared (Rapid Spin).', 'Solrock protects itself.', 'Solrock hangs on (Sturdy).', 'Solrock mega evolves.', 'All stat changes are gone.'
+    'A sandstorm kicks up (Sand Stream).', 'Roxanne\'s Stealth Rock is cleared (Rapid Spin).', 'Solrock protects itself.', 'Solrock hangs on with 1 HP (Sturdy).', 'Solrock mega evolves.', 'All stat changes are gone.'
   ]);
+  // the hit it hung on from has only a sample's number (its HP - 1): not told (mho2.line, 2026-12-25)
+  assert.deepEqual(say('Solrock hangs on (Focus Band); Solrock takes 0'), ['Solrock hangs on with 1 HP (Focus Band).']);
+  assert.deepEqual(say('Solrock takes 12'), ['Solrock takes 12 damage.']);
 });

@@ -34,6 +34,14 @@ mag({}, 'Primarina', 0, 1e-5); mag({start: {Torterra: 257}}, 'Primarina', 0.196,
   const top = (/^ .*-> n2 .*$/m.exec(a) || [''])[0], death = +(/unplanned death ([\d.]+)%/.exec(a) || [])[1];
   ok('Focus Band is rolled only for a killing hit, no crit die against Shell Armor', /Focus Band holds 3\.\d%/.test(top) && !/1\/10/.test(a) && !/(Shadow Ball|Explosion|Dazzling Gleam|Sludge Wave) crit/.test(a) && /Knock Off crit/.test(a) && death > 25 && death < 27, `${top.trim()} | death ${death}`);
   ok('Focus Band and Shell Armor: the engine says the same', a.length > 500 && a === b); }
+// the band's die is there only at the HPs where the hit kills: Overheat's top roll (202) kills Aggron at 200-202, not at 203, and the fights "203, then
+// Stone Edge hits" were lost (1.7% of the plan; mho2.line, 2026-12-25)
+{ const fs = require('fs'), f = path.join(require('os').tmpdir(), `bandhp-${process.pid}.line`), box = f + '.txt';
+  fs.writeFileSync(box, 'Turtonator\nAbility: Shell Armor\nLevel: 79\nMild Nature\nIVs: 10 HP / 30 Atk / 28 Def / 18 SpA / 3 SpD / 31 Spe\n- Overheat\n- Draco Meteor\n- Rapid Spin\n- Explosion\n\nDragapult\nAbility: Infiltrator\nLevel: 79\nModest Nature\nIVs: 16 HP / 24 Atk / 10 Def / 1 SpA / 27 SpD / 15 Spe\n- Phantom Force\n- Draco Meteor\n- Will-O-Wisp\n- Sucker Punch\n');
+  fs.writeFileSync(f, `trainer: Team Magma Grunt Magma Hideout #2\nbox: ${box}\nparty: Turtonator, Dragapult\n\nTurtonator vs Aggron full -> Rapid Spin\nTurtonator vs Aggron -> Overheat\n`);
+  const go = e => JSON.parse((cp.spawnSync(process.execPath, [P, f, '--tree', '--json', '--jobs', '1'], {encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, {RNB_ENGINE: e})}).stdout || '').split('\n').find(l => l[0] === '{') || '{"nodes":[]}'), A = go('0'), B = go('1'); fs.unlinkSync(f); fs.unlinkSync(box);
+  const gone = J => J.nodes.filter(n => n.case !== null).reduce((x, n) => x + Math.abs(n.lost), 0);   // share of all fights (a node seen in 2 of a million loses a part of itself to --eps)
+  ok('Focus Band: a hit that kills at part of the HP range loses no fights', A.nodes.length > 5 && B.nodes.length > 5 && gone(A) < 1e-5 && gone(B) < 1e-5, `lost ${(100 * gone(A)).toFixed(5)}%, engine ${(100 * gone(B)).toFixed(5)}%`); }
 // the hell room (Magma Hideout, 2026-12-25): its permanent Magma Storm is plain battle state, so the checker's snapshots carry it: our active loses 1/8 at each
 // turn end and can't switch without a Shed Shell; the same with and without the engine
 { const fs = require('fs'), f = path.join(require('os').tmpdir(), `storm-${process.pid}.line`), box = f + '.txt';

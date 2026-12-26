@@ -35,7 +35,7 @@ const WEATHER_END = { rain: 'The rain stops', sun: 'The sunlight fades', sandsto
 /** A volatile effect starting or ending on a mon ("Decidueye Encore starts"): the game's words where they are short, else "<mon>: <effect> starts". */
 const STARTS = { Substitute: 'puts up a substitute', Encore: 'must repeat its move (Encore)', Taunt: 'is taunted', Yawn: 'grows drowsy', 'Leech Seed': 'is seeded', Torment: 'is tormented', Attract: 'falls in love' };
 const ENDS = { Substitute: "'s substitute fades" };
-const HAPPENS = ['is confused', 'snaps out of confusion', 'protects itself', 'endures the hit', 'hangs on (Sturdy)', 'hangs on (Focus Band)', 'moves first (Quick Claw)', 'mega evolves'];
+const HAPPENS = ['is confused', 'snaps out of confusion', 'protects itself', 'endures the hit', 'moves first (Quick Claw)', 'mega evolves'];
 
 const signed = number => (number > 0 ? `+${number}` : String(number));
 
@@ -160,6 +160,7 @@ const describeTurn = (tree, node, edge) => {
     return list && list.length ? ` (${list.shift()})` : '';
   };
 
+  let hung = null; // who hung on in the segment just before
   for (const segment of String(edge.text || '').split(';').map(part => part.trim()).filter(Boolean)) {
     const lead = longestFirst.find(name => segment.startsWith(`${name} `));
     if (!lead) {
@@ -180,6 +181,8 @@ const describeTurn = (tree, node, edge) => {
     }
     const who = lead;
     const rest = segment.slice(lead.length).trim();
+    const hungBefore = hung;
+    hung = null;
     let match;
     if (rest === 'comes in') {
       const previous = events[events.length - 1];
@@ -199,7 +202,10 @@ const describeTurn = (tree, node, edge) => {
     else if ((match = /^cured of (\S+)$/.exec(rest))) say(`${who} is cured of ${CURE_WORDS[match[1]] || match[1]}.`);
     else if ((match = /^confused( \(fatigue\))?$/.exec(rest))) say(`${who} becomes confused${match[1] ? ' (fatigue)' : ''}.`);
     else if ((match = /^perish count (\d)( \(.+\))?$/.exec(rest))) say(`${who}'s perish count falls to ${match[1]}${match[2] || ''}.`);
-    else if (HAPPENS.includes(rest)) say(`${who} ${rest}.`);
+    else if ((match = /^hangs on \((.+)\)$/.exec(rest))) {
+      say(`${who} hangs on with 1 HP (${match[1]}).`);
+      hung = who;
+    } else if (HAPPENS.includes(rest)) say(`${who} ${rest}.`);
     else if (rest === 'Disguise busted') say(`${who}'s Disguise is busted.`);
     else if (rest === 'Ice Face breaks') say(`${who}'s Ice Face breaks.`);
     else if (rest === 'White Herb clears its stat drops') say(`${who}'s ${rest}.`);
@@ -210,7 +216,10 @@ const describeTurn = (tree, node, edge) => {
       const kind = Object.keys(STATUS_WORDS).find(key => STATUS_WORDS[key] === rest);
       const cause = because(kind === 'tox' ? 'psn' : kind);
       say(rest === 'asleep' ? `${who} falls asleep${cause}.` : `${who} is ${rest}${cause}.`);
-    } else if ((match = /^takes (\d+)$/.exec(rest))) say(`${who} takes ${match[1]} damage.`);
+    } else if ((match = /^takes (\d+)$/.exec(rest))) {
+      // the hit it hung on from: one sample's number (its HP - 1), "takes 0 damage" from 1 HP
+      if (hungBefore !== who) say(`${who} takes ${match[1]} damage.`);
+    }
     else if ((match = /^-(\d+) \(confusion\)$/.exec(rest))) say(`${who} hurts itself in confusion, ${match[1]} HP.`);
     else if ((match = /^([-+])(\d+)(?: \((.+)\))?$/.exec(rest))) {
       const from = match[3] ? ` (${CHIP_CAUSES[match[3]] || match[3]})` : '';
