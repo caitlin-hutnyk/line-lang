@@ -4,7 +4,7 @@ Checks a written battle line against every AI choice and every die (doubles and 
 
     tool/checker/prove <plan.json>                 AI model: odds of every death, and what causes them
     tool/checker/prove <plan.json> --ai any        strict: the AI may click any legal move; PROVEN SAFE or a replayed counterexample
-    options: --set key=json (override a plan field)  --full (keep going past 5% death risk)  --eps 1e-6 (drop rarer branches)  --json  -v
+    options: --set key=json (override a plan field)  --full (keep going past 5% death risk)  --eps 1e-6 (drop rarer branches)  --eps-fallback 1e-3 (the cut to use when --eps runs out of time, before sampling; the editor asks for 1e-4 with this)  --json  -v
 
 The first call starts a warm server (exits after 30 idle minutes); results of unchanged situations are reused. It runs one worker thread per
 core share (cores / lock slots, 2..8: 6 on a 12-core Mac with 2 slots; `RNB_PROVE_JOBS=n` overrides) and restarts itself only past ~0.6 GB + 0.3 GB

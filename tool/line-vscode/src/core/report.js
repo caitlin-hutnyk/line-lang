@@ -65,6 +65,8 @@ const STILL_GOING_ROW = /still going after \d+ turns/;
 // a gauntlet (several trainer: headers): the share of all fights that won each fight, in order ("gauntlet: Victor 98.0% > Victoria 91.2%   (...)")
 const GAUNTLET_ROW = /^gauntlet: (.+?)\s{3}\(/;
 const GAUNTLET_FIGHT = new RegExp(String.raw`(.+?) (${PERCENT})(?: > |$)`, 'g');
+// `--eps-fallback`: the finer cut ran out of time, so the report has the coarser one
+const COARSE_ROW = /^\(coarser cut: /;
 const SAMPLED_ROW = /^\(too many branches to enumerate: sampled fights instead/;
 
 /**
@@ -267,6 +269,7 @@ const parseReport = text => {
     crashed: null,
     notes: [],
     sampled: false,
+    coarse: false,
     // a gauntlet's fights in order: [{trainer, won: {text, value}}]; null for one trainer
     gauntlet: null
   };
@@ -373,6 +376,7 @@ const parseReport = text => {
   report.stillGoing = report.notes.some(note => STILL_GOING_ROW.test(note));
   // the first line says so when the checker gave up enumerating; `prove --sample` skips that attempt and prints no such line, but the sampled
   // engine is the one that gives its death number an error ("15.0% (+-1.6%)"; the exact one says "(in what the cases cover)")
+  report.coarse = report.notes.some(note => COARSE_ROW.test(note));
   report.sampled = report.notes.some(note => SAMPLED_ROW.test(note)) || Boolean(report.summary && report.summary.deathError);
   return report;
 };

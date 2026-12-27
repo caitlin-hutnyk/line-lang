@@ -50,11 +50,21 @@ const TreeStatus = Object.freeze({
 const SNAPSHOT_DIR = path.join(os.tmpdir(), `line-vscode-${typeof process.getuid === 'function' ? process.getuid() : 'user'}`);
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 /**
- * An exact report that leaves out this share of the fights ("too rare to follow": every branch under 0.1% of fights) is not a count of the
+ * An exact report that leaves out this share of the fights ("too rare to follow": every branch under the cut) is not a count of the
  * fights: of a plan with 20-turn fights it can leave out 84%. The checker answers with such a report when its exact attempt fits its time
  * budget (a warm server does within seconds) and with sampled fights only when it does not, so the next check asks for the sampled ones.
  */
 const MOSTLY_CUT = 0.1;
+/**
+ * The editor follows branches down to 0.01% of fights (the CLI's own cut for a .line file is 0.1%): small and middling plans cost little more
+ * and leave far less out. When that runs out of time the checker falls back to the CLI's cut by itself (and to sampled fights only after that).
+ * Flags that name a cut or an engine of their own win over it. The branch tree has no time limit, so it only goes this deep when the report did:
+ * the tree of a plan that fell back or was sampled stays at the CLI's cut (it took up to 15 times longer).
+ */
+const FINE_CUT = ['--eps', '1e-4', '--eps-fallback', '1e-3'];
+const OWN_CUT = ['--eps', '--final', '--sample', '--prove'];
+const withFineCut = args => (args.some(argument => OWN_CUT.includes(argument)) ? args : [...args, ...FINE_CUT]);
+const treeCut = (args, report) => (report && !report.sampled && !report.coarse ? withFineCut(args) : args);
 /** The tree request has a key of its own, so it never replaces the text request of its document in the scheduler. */
 const TREE_KEY_SUFFIX = '#tree';
 const DEFAULT_SETTINGS = {
@@ -224,6 +234,8 @@ class LineService extends EventEmitter {
     this.treeSupport = new Map();
     /** document key -> true when its last plain check was sampled or left most of the fights out: the next checks go to the sampled engine at once */
     this.sampling = new Map();
+    /** document key -> true when its last plain check fell back to the coarser cut: the next checks go to that cut at once */
+    this.coarse = new Map();
     this.disposed = false;
   }
 
@@ -246,6 +258,7 @@ class LineService extends EventEmitter {
     this.timers.delete(key);
     this.dropTree(key, { stopRunning: true });
     this.sampling.delete(key);
+    this.coarse.delete(key);
     this.states.delete(key);
     this.emit('change', key);
   }
@@ -333,8 +346,10 @@ class LineService extends EventEmitter {
     const mayChoose = !args.includes('--sample') && !args.includes('--prove');
     const skipExact = mayChoose && reason !== RunReason.Explicit && this.sampling.get(key) === true;
     let usedArgs = skipExact ? [...args, '--sample'] : args;
-    let outcome = await this.executeText(snapshot, root, file, usedArgs, onWaiting);
+    const skipFine = reason !== RunReason.Explicit && this.coarse.get(key) === true;
+    let outcome = await this.executeText(snapshot, root, file, skipFine ? usedArgs : withFineCut(usedArgs), onWaiting);
     if (!this.states.has(key)) return undefined;
+    if (mayChoose && !skipExact && !skipFine && this.judge(outcome).clean) this.coarse.set(key, outcome.report.coarse);
     if (mayChoose && !skipExact && this.judge(outcome).clean) {
       const leavesOut = this.leavesOutTooMuch(outcome.report);
       this.sampling.set(key, Boolean(leavesOut) || outcome.report.sampled);
@@ -350,7 +365,7 @@ class LineService extends EventEmitter {
     const verdict = this.judge(outcome);
     const plan = verdict.clean ? this.planTree(root, outcome, reason) : { status: TreeStatus.None, note: '' };
     const state = this.finish(snapshot, root, usedArgs, outcome, verdict, plan);
-    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, args);
+    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, skipFine ? args : treeCut(args, outcome.report));
     return state;
   }
 
@@ -410,7 +425,7 @@ class LineService extends EventEmitter {
     const snapshot = { key, fsPath: state.fsPath, version: state.version, text: state.text };
     this.patchState(key, { treeStatus: TreeStatus.Waiting, treeNote: '' });
     this.makeWayForRequest();
-    this.requestTree(snapshot, state.root, state.args || [], { explicit: true });
+    this.requestTree(snapshot, state.root, this.coarse.get(key) ? state.args || [] : treeCut(state.args || [], state.report), { explicit: true });
     return true;
   }
 

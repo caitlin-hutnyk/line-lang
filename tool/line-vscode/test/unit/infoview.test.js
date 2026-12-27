@@ -821,7 +821,7 @@ test('infoview host: the build-tree button asks the service for the tree of the 
 
 test('infoview: an exact report that leaves most of the fights out says so, and a small cut does not', () => {
   const cut = plain(draw(reportModel({ reportName: 'roxanne_cut_prove.txt' })).html);
-  assert.match(cut, /This report leaves out 84\.1% of the fights \(every branch under 0\.1% of fights\): the numbers above are for the rest only/);
+  assert.match(cut, /This report leaves out 84\.1% of the fights \(every branch too rare to follow\): the numbers above are for the rest only/);
   assert.match(cut, /Too rare to follow84\.1%/);
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_pair.line'), 'utf8');
   assert.ok(!/leaves out/.test(plain(draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt' })).html)), '5.6% is the checker\'s own cut');

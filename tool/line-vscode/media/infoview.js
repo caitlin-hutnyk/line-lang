@@ -117,10 +117,10 @@
     const sampled = m.sampled
       ? '<div class="muted">Sampled fights: the plan has too many branches to enumerate, so these numbers are estimates (Final samples more, slower).</div>'
       : '';
-    // an exact report that leaves a big share of the fights out (every branch under 0.1% of fights) is not a count of them
+    // an exact report that leaves a big share of the fights out (every branch under the cut) is not a count of them
     const leavesOut =
       !m.sampled && s.tooRareValue >= 0.1
-        ? `<div class="problems warning" role="alert">This report leaves out ${escapeHtml(s.tooRare)} of the fights (every branch under 0.1% of fights): the numbers above are for the rest only. <code>--sample</code> counts every fight.</div>`
+        ? `<div class="problems warning" role="alert">This report leaves out ${escapeHtml(s.tooRare)} of the fights (every branch too rare to follow): the numbers above are for the rest only. <code>--sample</code> counts every fight.</div>`
         : '';
     const unaccounted =
       s.unaccountedValue > 0.01
