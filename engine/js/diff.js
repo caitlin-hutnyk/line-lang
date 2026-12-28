@@ -82,7 +82,7 @@ function legalChoices(b, s) {
   a.moves.forEach((m, i) => { if (!m.disabled && m.id !== 'struggle' && !(USED && s === 0 && !USED.has(m.id))) { mv.push('move ' + (i + 1)); if (a.canMegaEvo) mv.push('move ' + (i + 1) + ' mega'); } });
   if (a.moves.length === 1 && a.moves[0].id === 'struggle') return ['STRUGGLE'];
   if (USED && s === 0 && !mv.length && (a.trapped || !sw.length)) return ['NOPLAN'];
-  return {moves: mv, switches: a.trapped ? [] : sw};
+  return {moves: mv, switches: a.trapped || side.active[0].trapped ? [] : sw};
 }
 // doubles: one random choice string per side, each slot on its own (a random legal target; switches never to the same mon twice), or a stop word
 function choice2(b, s, r) {
@@ -98,7 +98,7 @@ function choice2(b, s, r) {
     const p = side.active[pos], a = req.active[pos]; if (!p || p.fainted) { out.push('pass'); continue; }
     if (a.moves.length === 1 && a.moves[0].id === 'struggle') return 'STRUGGLE';
     const mv = []; a.moves.forEach((m, i) => { if (!m.disabled && !(USED && s === 0 && !USED.has(m.id))) mv.push([i, m]); });
-    const can = !a.trapped && bench(pos).length;
+    const can = !a.trapped && !p.trapped && bench(pos).length;
     if (can && (!mv.length || r() < 0.15)) { out.push(go(pos)); continue; }
     if (!mv.length) return 'NOPLAN';
     const [i, m] = pick(mv, r); let loc = '';

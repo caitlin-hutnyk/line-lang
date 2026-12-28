@@ -105,6 +105,7 @@ int monDamage(Battle& b, int r, double d, int source, EffRef eff);   // Pokemon.
 int monHeal(Battle& b, int r, double d);
 int pokemonFaint(Battle& b, int r, int source, EffRef eff);         // Pokemon.faint (+ R&B wrappers)
 Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ignoreImm, bool srcGiven, bool effGiven);
+CondId effStatus(EffRef e);   // effect.status
 Relay trySetStatus(Battle& b, int r, CondId st, int source, EffRef srcEff);
 bool cureStatus(Battle& b, int r, bool silent = false);
 bool clearStatus(Battle& b, int r);

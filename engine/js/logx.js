@@ -73,7 +73,7 @@ function renderX(k, p, ctx) {
       case 1: return `|-fail|${who}|heal`; case 2: return `|-fail|${who}|${st(p[3])}`;
       case 3: return `|-fail|${who}|unboost|Attack|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`; case 4: return `|-fail|${who}|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`;
       case 5: return `|-fail|${who}|unboost|accuracy|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`;
-      case 6: return `|-fail|${who}|move: Substitute`; case 7: return `|-fail|${who}|move: Substitute|[weak]`;
+      case 8: return `|-fail|${who}|unboost|[from] ability: ${N.ability[p[3] - 1]}|[of] ${who}`; case 6: return `|-fail|${who}|move: Substitute`; case 7: return `|-fail|${who}|move: Substitute|[weak]`;
       default: return `|-fail|${who}`; }
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
     // the battle events (2026-12-20): a condition's name as its -start / -end line says it (readView compares it without "move: " / "ability: ")

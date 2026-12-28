@@ -249,9 +249,9 @@ static Relay obliviousTryBoost(Battle& b, HCtx& c) {   // effect.name === 'Intim
   return U(); }
 // Own Tempo (abilities.js): no confusion (one it already has when it gets the ability is cured with rnbmod's Speed Boost bookkeeping, and a status
 // move that confuses says so: neither is ported, so that run goes to JS), Intimidate's Attack drop blocked
-static Relay ownTempoUpdate(Battle& b, HCtx& c) { if (hasVol(b, c.target, C_CONFUSION)) { b.errors++; b.unsupported = "Own Tempo curing confusion"; } return U(); }
+static Relay ownTempoUpdate(Battle& b, HCtx& c) { if (hasVol(b, c.target, C_CONFUSION)) removeVolatile(b, c.target, C_CONFUSION); return U(); }
 static Relay ownTempoTryAddVolatile(Battle& b, HCtx& c) { (void)b; if ((Vid)(int)c.relay.n == C_CONFUSION) return Relay::nul(); return U(); }
-static Relay ownTempoHit(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].volatileStatus == C_CONFUSION) { b.errors++; b.unsupported = "a confusing move into Own Tempo"; } return U(); }
+static Relay ownTempoHit(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].volatileStatus == C_CONFUSION) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_OWNTEMPO}); } return U(); }
 static Relay ownTempoTryBoost(Battle& b, HCtx& c) {
   Boosts* bo = (Boosts*)c.relay.p;
   if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE && bo && bo->get(ATK)) { bo->del(ATK); lxFail(b, c.target, LF2_UNBOOST_ATK, A_OWNTEMPO); }
@@ -280,7 +280,7 @@ static Relay waterVeilUpdate(Battle& b, HCtx& c) { return statusCureUpdate(b, c,
 static Relay limberUpdate(Battle& b, HCtx& c) { return statusCureUpdate(b, c, C_PAR); }
 static Relay blockStatus(Battle& b, HCtx& c, CondId st, AbilityId ab) {
   if ((CondId)(int)c.relay.n != st) return U();
-  if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].status) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)ab}); }
+  if (effStatus(c.srcEff)) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)ab}); }
   return Relay::f();
 }
 static Relay waterVeilSetStatus(Battle& b, HCtx& c) { return blockStatus(b, c, C_BRN, A_WATERVEIL); }

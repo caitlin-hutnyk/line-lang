@@ -220,6 +220,8 @@ int monHeal(Battle& b, int r, double d) {
   return di;
 }
 // ---------------------------------------------------------------- status
+// sourceEffect.status: a status move's, or Synchronize's pseudo effect
+CondId effStatus(EffRef e) { return e.k == EK_MOVE ? (CondId)DEX.moves[e.id].status : e.k == EK_PSEUDO && e.id >= PS_SYNC ? (CondId)(e.id - PS_SYNC) : (CondId)0; }
 static int32_t newEffectOrder(Battle& b, int r, bool hasId) { if (hasId && (r < 0 || b.M(r).isActive)) return b.effectOrder++; return 0; }
 Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ignoreImm, bool srcGiven, bool effGiven) {
   Mon& m = b.M(r);
@@ -231,13 +233,13 @@ Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ign
       (hasType(b, r, T_POISON) || hasType(b, r, T_STEEL))) return Relay::f();
   if (source < 0) source = r;
   if (m.status == st) {   // -fail messages only: a status move's own status again -> |-fail|target|st; another status move -> |-fail|source + [still]
-    if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status == m.status) lxFail(b, r, LF2_STATUS, m.status);
-    else if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status) { lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
+    if (effStatus(srcEff) == m.status) lxFail(b, r, LF2_STATUS, m.status);
+    else if (effStatus(srcEff)) { lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
     return Relay::f();
   }
   if (!ignoreImm && st && !((st == C_PSN || st == C_TOX) && hasAbility(b, source, A_CORROSION))) {   // (Corrosion: no poison immunity)
     const char* nm = st == C_TOX ? "psn" : DEX.condIds[st - 1].c_str();
-    if (!runStatusImmunity(b, r, nm, false)) { if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status) { b.logImmune++; lxImmune(b, r); } return Relay::f(); }
+    if (!runStatusImmunity(b, r, nm, false)) { if (effStatus(srcEff)) { b.logImmune++; lxImmune(b, r); } return Relay::f(); }
   }
   CondId prev = m.status; EffState prevState = m.statusState;
   if (st) {
@@ -302,7 +304,7 @@ static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bo
     if (!hasHandler(effCond(v), E_Restart, PRE_ON)) return Relay::f();   // status.onRestart
     return singleEvent(b, E_Restart, effCond(v), getVol(b, r, v), r, source, srcEff, Relay::undef());
   }
-  if (!runStatusImmunity(b, r, volIdName(v).c_str(), false)) { if (srcEff.k == EK_MOVE && DEX.moves[srcEff.id].status) { b.logImmune++; lxImmune(b, r); } return Relay::f(); }
+  if (!runStatusImmunity(b, r, volIdName(v).c_str(), false)) { if (effStatus(srcEff)) { b.logImmune++; lxImmune(b, r); } return Relay::f(); }
   Relay res = runEvent(b, E_TryAddVolatile, r, source, srcEff, Relay::obj(v));
   if (!res.truthy()) return res;
   if (m.nvol >= MAXV) { b.errors++; b.unsupported = "too many volatiles"; return Relay::f(); }
@@ -524,6 +526,9 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
         Relay r = battleBoost(b, one, target, source, eff, isSecondary, isSelf, true, true, true); if (!has || r.truthy()) { r0 = r; has = true; }
         whiteHerbCheck(b, target); }
       b.rnbWHSplit = false; return r0; } }
+  // rnbmod D028: an ability's stat change at the cap ends a multi-hit move (Triple Kick / Axel excepted)
+  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && DEX.moves[b.activeMove.id].multihit && !DEX.moves[b.activeMove.id].multiaccuracy)
+    for (int i = 0; i < boost0.n; i++) if ((boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] >= 6) || (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] <= -6)) b.activeMove.rnbStop = true;
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
   if (!foePokemonLeft(b, target / 6)) return Relay::f();
@@ -682,7 +687,9 @@ void getMoveRequestData(Battle& b, int r, bool* trapped, std::vector<int>* slots
   if (lockedOut) *lockedOut = locked;
   bool canSw = canSwitch(b, r / 6) > 0;
   bool tr = false;
-  if (hardLocked) { m.maybeDisabled = false; m.maybeLocked = false; m.maybeTrapped = 0; if (m.trapped) tr = true; }
+  bool last = true; for (int p = m.position + 1; p < b.nAct; p++) { const int q = b.activeRef(r / 6, p); if (q >= 0 && !b.M(q).fainted) last = false; }   // isLastActive
+  if (!hardLocked && !last) { m.maybeDisabled = false; m.maybeLocked = false; m.maybeTrapped = 0; if (canSw && m.trapped) tr = true; }
+  else if (hardLocked) { m.maybeDisabled = false; m.maybeLocked = false; m.maybeTrapped = 0; if (m.trapped) tr = true; }
   else { m.maybeLocked = m.maybeLocked || m.maybeDisabled; if (canSw && m.trapped == 1) tr = true; }
   *trapped = tr;
 }

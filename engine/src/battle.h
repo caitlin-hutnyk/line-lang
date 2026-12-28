@@ -108,7 +108,7 @@ bool loadDex(const std::string& path, std::string* err);
 using Vid = uint16_t;                    // volatile / condition id: a CondId, or VMOVE | MoveId for a move's own condition (bide, pursuit)
 constexpr Vid VMOVE = 0x8000;
 enum EffKind : uint8_t { EK_NONE, EK_MOVE, EK_ABILITY, EK_ITEM, EK_STATUS, EK_COND, EK_SPECIES, EK_PSEUDO };
-enum Pseudo : uint16_t { PS_NONE, PS_DRAIN, PS_RECOIL, PS_CONFUSED };
+enum Pseudo : uint16_t { PS_NONE, PS_DRAIN, PS_RECOIL, PS_CONFUSED, PS_SYNC = 100 };   // PS_SYNC + status: Synchronize's {status, id: 'synchronize'} (no effectType)
 struct EffRef { EffKind k = EK_NONE; uint16_t id = 0; bool operator==(const EffRef& o) const { return k == o.k && id == o.id; } bool none() const { return k == EK_NONE; } };
 inline EffRef effMove(int id) { return {EK_MOVE, (uint16_t)id}; }
 inline EffRef effCond(Vid v) { return {EK_COND, v}; }
@@ -255,6 +255,8 @@ struct ActiveMove {
   int32_t rnbSavedDmg = 0; bool rnbHasSavedDmg = false;
   int32_t rnbFirstHit[4] = {0, 0, 0, 0};   // __rnbHits (first nonzero damage per battler id)
   bool rnbHitsAny = false;
+  bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
+  bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)
 };
 
 struct Battle {

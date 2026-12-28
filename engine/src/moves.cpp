@@ -189,7 +189,8 @@ bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWK
 bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG || id == M_COUNTER || id == M_MIRRORCOAT || id == M_ENDEAVOR; }   // the ported damageCallbacks (the capability check refuses the others)
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
   *undefinedOut = false;
-  if (!runImmunityType(b, target, move.type, !suppress, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes)) return -1;   // false
+  if (move.rnbStop && move.hit > 1) return -1;   // rnbmod D028
+  if (!runImmunityType(b, target, move.type, !suppress, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes | (move.scrappy ? 1u << T_FIGHTING | 1u << T_NORMAL : 0))) return -1;   // false
   if (move.id == M_SUPERFANG) return std::max(1, (int)std::floor(b.M(target).hp / 2.0));
   if (move.id == M_ENDEAVOR) return b.M(target).hp - b.M(source).hp;   // damageCallback: target.getUndynamaxedHP() - pokemon.hp
   if (move.id == M_COUNTER || move.id == M_MIRRORCOAT) { const EffState* st = getVol(b, source, (Vid)(VMOVE | move.id)); return !st ? 0 : st->totalDamage ? st->totalDamage : 1; }   // damageCallback   // damageCallback: clampIntRange(target.getUndynamaxedHP() / 2, 1)
@@ -354,7 +355,7 @@ static bool stepTryHit(Battle& b, int pokemon, ActiveMove& move, int* tg, int n,
 void breakScreens(Battle& b, int s);
 static bool stepTypeImmunity(Battle& b, int pokemon, ActiveMove& move, int* tg, int n, Relay* res) {
   if (move.ignoreImmunity < 0) move.ignoreImmunity = move.category == STATUS ? 1 : 0;
-  for (int i = 0; i < n; i++) res[i] = Relay::b(runImmunityType(b, tg[i], move.type, true, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes));
+  for (int i = 0; i < n; i++) res[i] = Relay::b(runImmunityType(b, tg[i], move.type, true, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes | (move.scrappy ? 1u << T_FIGHTING | 1u << T_NORMAL : 0)));
   // rnbmod ROM-DIFF C10: Brick Break / Psychic Fangs into a type-immune target still shatter its side's screens (not through a Protect volatile)
   if (move.id == M_BRICKBREAK || move.id == M_PSYCHICFANGS) for (int i = 0; i < n; i++) {
     const int t = tg[i]; if (res[i].k != Relay::FALSE_ || t < 0) continue;
@@ -584,19 +585,22 @@ static void secondaries(Battle& b, int* targets, int n, int source, ActiveMove& 
     if (target == -1) continue;
     // R2 S135: Flare Blitz thaws a frozen target before its burn roll (EFFECT_RECOIL_33_STATUS sets the status in MOVEEND_RECOIL, after MOVEEND_DEFROST)
     if (target >= 0 && move.id == M_FLAREBLITZ && b.M(target).status == C_FRZ && b.M(target).hp) cureStatus(b, target);
-    // runEvent('ModifySecondaries'): no handlers in the supported set (Shield Dust not supported)
-    if (target >= 0) runEvent(b, E_ModifySecondaries, target, source, effMove(move.id), Relay::obj(0));
+    // runEvent('ModifySecondaries'): Shield Dust / Covert Cloak (n: 1 = only the secondaries with a self part are kept). rnbmod S69: those
+    // Shield Dust removes are still rolled
+    bool selfOnly = false; if (target >= 0) selfOnly = (int)runEvent(b, E_ModifySecondaries, target, source, effMove(move.id), Relay::obj(0)).n == 1;
+    const bool dust = selfOnly && hasAbility(b, target, A_SHIELDDUST);
     if (b.dfr.sec) {   // a deferred multi-hit's flinch: one die on the last hit, "any of the hits flinched" (prove.js random)
-      if (move.lastHit && b.draw(DK_SEC, 2, soloFlinch(move), move.hit) == 0) moveHit(b, target, source, move, move.krFlinch ? MD{4, -1} : MD{1, 0}, true, isSelf);
+      if (move.lastHit && (!selfOnly || dust) && b.draw(DK_SEC, 2, soloFlinch(move), move.hit) == 0 && !selfOnly) moveHit(b, target, source, move, move.krFlinch ? MD{4, -1} : MD{1, 0}, true, isSelf);
       continue; }
     if (!move.secondariesDeleted) for (size_t k = 0; k < d.secondaries.size(); k++) {
-      const SecData& s = d.secondaries[k];
+      const SecData& s = d.secondaries[k]; const bool live = !selfOnly || s.hasSelf;
+      if (!live && !dust) continue;
       int roll = b.random(100);
       bool overflow = s.hasBoosts || s.hasSelf;
       int ch = s.chance < 0 ? -1 : s.chance * move.chanceMul; if (overflow && ch >= 0) ch = ch % 256;
-      if (s.chance < 0 || roll < ch) moveHit(b, target, source, move, {1, (int)k}, true, isSelf);   // (-2, a Substitute: moveHit on a null target, only the secondary's self part lands)
+      if (live && (s.chance < 0 || roll < ch)) moveHit(b, target, source, move, {1, (int)k}, true, isSelf);   // (-2, a Substitute: moveHit on a null target, only the secondary's self part lands)
     }
-    if (move.krFlinch) { b.krRoll = true; if (b.random(100) == 0) moveHit(b, target, source, move, {4, -1}, true, isSelf); }   // King's Rock's own roll
+    if (move.krFlinch && (!selfOnly || dust)) { b.krRoll = true; if (b.random(100) == 0 && !selfOnly) moveHit(b, target, source, move, {4, -1}, true, isSelf); }   // King's Rock's own roll
   }
 }
 static void afterMoveSecondaryEvent(Battle& b, int* targets, int n, int pokemon, ActiveMove& move) {
@@ -813,9 +817,10 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     else {
     if (!n) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); ok = false; goto done; }
     moveResult = trySpreadMoveHit(b, tg, n, pokemon, move); }
+    const MoveId own = move.id;   // (move IS b.activeMove: the next line replaces it)
     if (b.rnbNested && !moveResult) b.activeMove = b.rnbNestedAM;   // a move called from this one (Me First): battle.activeMove is the called move from here on
-    if (!u.hp) pokemonFaint(b, pokemon, pokemon, effMove(move.id));
-    if (!moveResult) { singleEvent(b, E_MoveFail, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef()); ok = false; goto done; }
+    if (!u.hp) pokemonFaint(b, pokemon, pokemon, effMove(own));
+    if (!moveResult) { singleEvent(b, E_MoveFail, effMove(own), nullptr, target, pokemon, effMove(own), Relay::undef()); ok = false; goto done; }
     if (!(move.hasSheerForce && hasAbility(b, pokemon, A_SHEERFORCE))) {
       runEvent(b, E_AfterMoveSecondarySelf, pokemon, target, effMove(move.id), Relay::undef());
     }
