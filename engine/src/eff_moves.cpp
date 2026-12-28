@@ -134,8 +134,73 @@ static Relay destinyKnotAttract(Battle& b, HCtx& c) { if (c.source < 0 || c.sour
 static Relay nightmareStart(Battle& b, HCtx& c) { if (b.M(c.target).status != C_SLP && !hasAbility(b, c.target, A_COMATOSE)) return Relay::f(); return startLog<VMOVE | M_NIGHTMARE>(b, c); }
 static Relay nightmareResidual(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 4.0, -1, -1, EffRef(), false, false, false, false); return U(); }
 
+static Relay NOTFAIL() { Relay r = Relay::nul(); r.k = Relay::STR; return r; }
+// ---- slot conditions: Future Sight / Doom Desire (the futuremove condition), Wish, Healing Wish
+SlotCond* getSlotCond(Battle& b, int bid, Vid v) { for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].bid == bid && !b.slotc[i].pend && b.slotc[i].st.id == v) return &b.slotc[i]; return nullptr; }
+static void eraseSlotCond(Battle& b, uint32_t inst) { for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].st.instance == inst) { for (int j = i; j + 1 < b.nslotc; j++) b.slotc[j] = b.slotc[j + 1]; b.nslotc--; return; } }
+bool addSlotCondition(Battle& b, int bid, Vid v, int source, EffRef srcEff) { (void)srcEff;
+  if (getSlotCond(b, bid, v)) return false;   // none has an onRestart
+  if (b.nslotc >= MAXSL) { b.errors++; b.unsupported = "too many slot conditions"; return false; }
+  SlotCond& s = b.slotc[b.nslotc++]; s = SlotCond(); s.bid = (int8_t)bid; s.st.id = v; s.st.effectOrder = b.effectOrder++; s.st.instance = b.instanceCounter++; s.st.source = (int8_t)source; s.st.sourceSlot = (int8_t)b.bid(source);
+  if (v == (Vid)C_FUTUREMOVE) { s.st.time = (int16_t)(b.turn - 1 + 2); s.st.hasTime = true; }   // onStart: endingTurn
+  else if (v == MV(M_WISH)) { s.st.time = (int16_t)((b.turn - 1) % 256); s.st.hasTime = true; s.st.subHp = b.M(source).maxhp; }   // startingTurn, hp x2
+  return true; }
+bool removeSlotCondition(Battle& b, int bid, Vid v) {
+  SlotCond* s = getSlotCond(b, bid, v); if (!s) return false;
+  const uint32_t inst = s->st.instance; const int act = b.activeRef(bid & 1, bid >> 1);
+  EffState st = s->st; singleEvent(b, E_End, effCond(v), &st, act, -1, EffRef(), U());
+  for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].st.instance == inst && b.slotc[i].pend) return true;   // (deferred: the hit is still to come)
+  eraseSlotCond(b, inst); return true; }
+static Relay futureTry(Battle& b, HCtx& c) {   // onTry(source, target)
+  const int user = c.target, tgt = c.source; if (tgt < 0) { b.errors++; b.unsupported = "Future Sight without a target"; return Relay::f(); }
+  if (!addSlotCondition(b, b.bid(tgt), (Vid)C_FUTUREMOVE, user, EffRef())) return Relay::f();
+  SlotCond* s = getSlotCond(b, b.bid(tgt), (Vid)C_FUTUREMOVE); Mon& m = b.M(user); s->st.move = b.activeMove.id;
+  hkLogX(b, LX_START2, hkRef(b, user), hkEff(effCond(MV(b.activeMove.id))), 0, -1);
+  s->snap = true; for (int i = 0; i < 7; i++) s->boosts[i] = m.boosts[i]; s->types[0] = m.types[0]; s->types[1] = m.types[1]; s->ntypes = m.ntypes; s->status = m.status; s->hp = m.hp; s->item = m.item;   // S267
+  return NOTFAIL(); }
+static void futureEndCore(Battle& b, int target, const SlotCond& s) {   // the condition's onEnd
+  const int src = s.st.source; Mon& u = b.M(src); Mon& t = b.M(target);
+  const Mon cur = u; const bool live = u.hp > 0 && u.isActive;   // S267: the use-time state for the hit
+  if (s.snap) { for (int i = 0; i < 7; i++) u.boosts[i] = s.boosts[i]; u.types[0] = s.types[0]; u.types[1] = s.types[1]; u.ntypes = s.ntypes;
+    if (live) { u.status = s.status; if (s.hp) u.hp = s.hp; if (!(u.usedItemThisTurn && u.lastItem == s.item)) u.item = s.item; } }
+  if (!(t.fainted || target == src)) {
+    hkLogX(b, LX_END, hkRef(b, target), hkEff(effCond(MV(s.st.move))), 0);
+    removeVolatile(b, target, MV(M_PROTECT)); removeVolatile(b, target, MV(M_ENDURE));
+    futureMoveHit(b, src, target, s.st.move, hasAbility(b, src, A_INFILTRATOR), hasAbility(b, src, A_NORMALIZE));
+    // (the Life Orb singleEvent passes the item as `move`: rnbmod S237's check, no totalDamage, ends it: no recoil)
+    b.hasActiveMove = false; checkWin(b, -1); }
+  if (s.snap) { for (int i = 0; i < 7; i++) u.boosts[i] = cur.boosts[i]; u.types[0] = cur.types[0]; u.types[1] = cur.types[1]; u.ntypes = cur.ntypes;
+    if (live) { u.status = cur.status; u.hp = cur.hp; u.item = cur.item; } }
+}
+static SlotCond* slotOf(Battle& b, EffState* st) { for (int i = 0; st && i < b.nslotc; i++) if (b.slotc[i].st.instance == st->instance) return &b.slotc[i]; return nullptr; }
+static Relay futureResidual(Battle& b, HCtx& c) { if ((b.turn - 1) % 256 < c.st->time) return U(); SlotCond* s = slotOf(b, c.st); if (s) removeSlotCondition(b, s->bid, (Vid)C_FUTUREMOVE); return U(); }
+static Relay futureEnd(Battle& b, HCtx& c) {
+  SlotCond* s = slotOf(b, c.st); if (!s) return U(); const int t = c.target;
+  if (t >= 0 && b.M(t).fainted && !b.rnbFSRun) { const Side& sd = b.side[t / 6]; for (int i = 0; i < sd.n; i++) if (sd.team[i].hp > 0 && !sd.team[i].fainted && !sd.team[i].isActive) { SlotCond k = *s; k.pend = true; eraseSlotCond(b, k.st.instance); b.slotc[b.nslotc++] = k; return U(); } }   // S270
+  if (t < 0) return U();
+  const SlotCond k = *s; futureEndCore(b, t, k); return U(); }
+void runPendingFuture(Battle& b) {
+  SlotCond p[MAXSL]; int n = 0; for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].pend) p[n++] = b.slotc[i];
+  for (int i = 0; i < n; i++) eraseSlotCond(b, p[i].st.instance);
+  for (int i = 0; i < n; i++) { const int q = b.activeRef(p[i].bid & 1, p[i].bid >> 1); if (q < 0 || b.M(q).fainted || !b.M(q).hp) continue;
+    const EffRef pe = b.effect; b.effect = effCond((Vid)C_FUTUREMOVE); b.rnbFSRun = true; futureEndCore(b, q, p[i]); b.rnbFSRun = false; b.effect = pe; }
+}
+static Relay wishResidual(Battle& b, HCtx& c) { if ((b.turn - 1) % 256 <= c.st->time) return U(); SlotCond* s = slotOf(b, c.st); if (s) removeSlotCondition(b, s->bid, MV(M_WISH)); return U(); }
+static Relay wishEnd(Battle& b, HCtx& c) { if (c.target >= 0 && !b.M(c.target).fainted) battleHeal(b, c.st->subHp / 2.0, c.target, c.target, EffRef(), true, true, false); return U(); }
+static Relay healingWishTryHit(Battle& b, HCtx& c) {   // onTryHit(source): the user is the target
+  if (canSwitch(b, c.target / 6)) return U(); lxAttr(b, LA_STILL); lxFail(b, c.target, LF2_PLAIN); return NOTFAIL(); }
+static Relay healingWishSwitchIn(Battle& b, HCtx& c) { singleEvent(b, E_Swap, effCond(MV(M_HEALINGWISH)), c.st, c.target, -1, EffRef(), U()); return U(); }
+static Relay healingWishSwap(Battle& b, HCtx& c) { Mon& m = b.M(c.target);
+  if (!m.fainted && (m.hp < m.maxhp || m.status)) { monHeal(b, c.target, m.maxhp); clearStatus(b, c.target); lxHP(b, LX_HEAL, c.target, effMove(M_HEALINGWISH), -1, 0); removeSlotCondition(b, b.bid(c.target), MV(M_HEALINGWISH)); }
+  return U(); }
 void registerMoveHandlers() {
   auto V = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_ON, f); };
+  // slot conditions
+  for (MoveId m : {M_FUTURESIGHT, M_DOOMDESIRE}) reg(EK_MOVE, m, E_Try, PRE_ON, futureTry);
+  const Vid FM = (Vid)C_FUTUREMOVE, WI = MV(M_WISH), HW = MV(M_HEALINGWISH);
+  regInline(EK_COND, FM, "onStart"); V(FM, E_Residual, futureResidual); V(FM, E_End, futureEnd);
+  regInline(EK_COND, WI, "onStart"); V(WI, E_Residual, wishResidual); V(WI, E_End, wishEnd);
+  reg(EK_MOVE, M_HEALINGWISH, E_TryHit, PRE_ON, healingWishTryHit); V(HW, E_SwitchIn, healingWishSwitchIn); V(HW, E_Swap, healingWishSwap);
   auto M = [](MoveId id, Ev e, HFn f) { reg(EK_MOVE, id, e, PRE_ON, f); }; (void)M;
   auto inl = [](EffKind k, uint16_t id, std::initializer_list<const char*> cbs) { for (auto* cb : cbs) regInline(k, id, cb); };
   // field conditions: mons.cpp addPseudoWeather / removePseudoWeather

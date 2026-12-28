@@ -76,6 +76,7 @@ struct MoveData {
   Boosts selfBoost; bool hasSelfBoost = false;   // move.selfBoost.boosts (Scale Shot, Clanging Scales): once, after the move
   bool mindBlownRecoil = false; // move.mindBlownRecoil (Mind Blown, Steel Beam)
   uint16_t terrain = 0;        // move.terrain (a MoveId: the terrain's condition is VMOVE | it)
+  uint16_t slotCondition = 0;        // move.slotCondition (Wish, Healing Wish)
   uint16_t pseudoWeather = 0;   // move.pseudoWeather (a MoveId): the move's own condition (Trick Room, Gravity ...); Plasma Fists: iondeluge
   int conditionDuration = 0; int condResidualOrder = 0;   // move.condition.onResidualOrder (0 = none)
   int condSideOrder = 0, condSideSub = 0;   // move.condition.onSideResidualOrder / SubOrder
@@ -175,6 +176,7 @@ struct Mon {
   int8_t boosts[7] = {0, 0, 0, 0, 0, 0, 0};
   MoveSlot moves[4]; uint8_t nmoves = 0; MoveSlot baseMoves[4];
   EffState vol[MAXV]; uint8_t nvol = 0;
+  bool rnbHW = false;            // __rnbHW (Healing Wish: replaced at once)
   bool isActive = false, fainted = false, faintQueued = false, isStarted = false, beingCalledBack = false, skipBeforeSwitchOutEventFlag = false;
   bool newlySwitched = false, statsRaisedThisTurn = false, statsLoweredThisTurn = false, maybeDisabled = false, maybeLocked = false;
   int8_t trapped = 0, maybeTrapped = 0;   // trapped: 0 false, 1 true, 2 'hidden'
@@ -232,6 +234,10 @@ struct Side {
   // choice
   bool choiceDone = false;
 };
+// side.slotConditions (Future Sight's futuremove, Wish, Healing Wish), in the order they were set. pend: rnbmod S270's __rnbFSPending (the
+// target had fainted: the hit waits for the replacement). snap: rnbmod S267's __rnbSnap (the user's battle state when the move was used)
+struct SlotCond { EffState st; int8_t bid = 0; bool pend = false, snap = false, snapItem = false; int8_t boosts[7] = {}; uint8_t types[2] = {0, 0}, ntypes = 0; CondId status = C_NONE; int16_t hp = 0; ItemId item = (ItemId)0; };
+constexpr int MAXSL = 9;
 struct SideChoice;
 enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS, CH_MEGAEVO };
 struct Action {
@@ -277,6 +283,7 @@ struct ActiveMove {
   bool tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
   int soulSaved = 0;             // move.__rnbSoulSaved (S260)
   int8_t auraBooster = -1;       // move.auraBooster (Dark Aura / Fairy Aura)
+  bool futureHit = false;        // the hit of Future Sight / Doom Desire: a move object without callbacks
   bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
   bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)
 };
@@ -292,6 +299,7 @@ struct Battle {
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
+  SlotCond slotc[MAXSL]; uint8_t nslotc = 0; bool rnbFSRun = false;   // side.slotConditions of all slots; __rnbFSRun
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
   Vid terrain = 0; EffState terrainState;           // field.terrain (VMOVE | the terrain move: its condition) / terrainState (duration 0: permanent)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
@@ -363,7 +371,7 @@ struct Battle {
   int allByBid(int* out, bool includeFainted = false) const { int n = 0; for (int p = 0; p < nAct; p++) for (int s = 0; s < 2; s++) { const int r = activeRef(s, p); if (r >= 0 && (includeFainted || !M(r).fainted)) out[n++] = r; } return n; }
   int alliesAndSelf(int s, int* out, bool all = false) const { int n = 0; for (int p = 0; p < nAct; p++) { const int r = activeRef(s, p); if (r >= 0 && (all || M(r).hp)) out[n++] = r; } return n; }   // side.allies(all)
   int foes(int r, int* out, bool all = false) const { return alliesAndSelf(1 - r / 6, out, all); }   // pokemon.foes(all)
-  int partner(int r) const { if (nAct < 2) return -1; const int p = activeRef(r / 6, 1 - M(r).position); return p == r ? -1 : p; }   // the mon in the other slot of its side (fainted too)
+  int partner(int r) const { if (nAct < 2 || M(r).position > 1) return -1; const int p = activeRef(r / 6, 1 - M(r).position); return p == r ? -1 : p; }   // the mon in the other slot of its side (fainted too)
   bool anyFoe(int r) const { int f[2]; return foes(r, f) > 0; }
   int bid(int r) const { return r < 0 ? -1 : (r / 6 == 0 ? 0 : 1) + 2 * M(r).position; }   // ROM battler id (singles: p1 0, p2 1)
   int monAtBid(int b) const { const int pos = b >> 1; return b < 0 || pos >= nAct ? -1 : activeRef(b & 1, pos); }

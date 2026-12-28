@@ -1387,10 +1387,11 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
     if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
-    if (d.selfSwitchCopy || d.ohko || (d.flags & (F_RECHARGE | F_FUTUREMOVE))) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
+    if (d.selfSwitchCopy || d.ohko || (d.flags & F_RECHARGE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
-    if (d.selfdestruct == 2 && m != M_FINALGAMBIT) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
+    if (d.flags & F_FUTUREMOVE) conds.push_back(C_FUTUREMOVE);
+    if (d.selfdestruct == 2 && m != M_FINALGAMBIT && m != M_HEALINGWISH) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
     { // several secondaries: the checker's PRNG patch has one 2-outcome die per random(100) only while they share one chance in (0, 100)
       int cs[8], nc = 0; auto add = [&](int ch) { if (ch <= 0 || ch >= 100) return; for (int i = 0; i < nc; i++) if (cs[i] == ch) return; if (nc < 8) cs[nc++] = ch; };
       for (auto& s : d.secondaries) add(s.chance); if (d.hasSelf) add(d.selfChance);

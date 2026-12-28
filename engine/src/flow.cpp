@@ -107,7 +107,13 @@ bool checkWin(Battle& b, int faintSide) {
 }
 static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && (e.id == C_PARTIALLYTRAPPED || e.id == C_HELLROOMMAGMASTORM || e.id == C_SANDSTORM || e.id == C_HAIL || e.id == (Vid)(VMOVE | M_CURSE) || e.id == (Vid)(VMOVE | M_NIGHTMARE))); }
 static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
-bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
+bool faintMessages1(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
+bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {   // rnbmod S255: Healing Wish's user is replaced at once
+  const bool r = faintMessages1(b, lastFirst, forceCheck, doCheckWin);
+  if (b.midTurn) for (int s = 0; s < 2; s++) for (int p = 0; p < b.nAct; p++) { const int q = b.activeRef(s, p); if (q < 0) continue; Mon& m = b.M(q); if (m.rnbHW && m.fainted) { m.rnbHW = false; if (canSwitch(b, s)) m.switchFlag = 1; } }
+  return r;
+}
+bool faintMessages1(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
   if (b.rnbDeferFaint) {   // rnbmod EOT faint deferral: only a team wiped by poison / burn / trap damage ends the battle at once
     bool lost = false;
     for (int i = 0; i < b.nfq; i++) { FaintEntry& f = b.faintQueue[i]; if (f.target < 0 || !ctlEffect(f.effect)) continue; const Side& sd = b.side[f.target / 6]; bool all = true; for (int k = 0; k < sd.n; k++) all &= sd.team[k].hp <= 0; lost |= all; }
@@ -389,6 +395,10 @@ void Battle::commitChoices() {
 
 // ---------------------------------------------------------------- turn
 void endTurn(Battle& b) {
+  if (b.nslotc) { bool any = false; for (int i = 0; i < b.nslotc; i++) any |= b.slotc[i].pend;   // rnbmod S270: deferred Future Sight hits on the replacement, before the next turn starts
+    if (any) { runPendingFuture(b); faintMessages(b); if (b.ended) return;
+      int act[4]; const int n = b.allActive(act, true); bool go = false; for (int i = 0; i < n; i++) go |= b.M(act[i]).fainted && canSwitch(b, act[i] / 6);
+      if (go) { for (int i = 0; i < n; i++) if (b.M(act[i]).fainted && canSwitch(b, act[i] / 6)) b.M(act[i]).switchFlag = 1; makeRequest(b, RQ_SWITCH); return; } } }
   b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
   b.turn++;
   b.lastSuccessfulMoveThisTurn = M_NONE;

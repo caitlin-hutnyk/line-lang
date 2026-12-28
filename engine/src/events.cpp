@@ -203,7 +203,7 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   else if (ev == E_Residual && pre == PRE_ON && h.eff.k == EK_COND) { int o = (h.eff.id & VMOVE) ? DEX.moves[h.eff.id & ~VMOVE].condResidualOrder : DEX.conds[h.eff.id].residualOrder; if (o) h.order = o; }
   if (!h.subOrder) {
     switch (h.eff.k) {
-      case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 || (h.stKind == 7 && h.tmp.fieldTgt) ? 5 : h.stKind == 8 ? 0 : 2; break;     // Condition; a side condition; weather / a field condition
+      case EK_COND: h.subOrder = h.stKind == 9 ? 3 : h.stKind == 5 ? 4 : h.stKind == 6 || (h.stKind == 7 && h.tmp.fieldTgt) ? 5 : h.stKind == 8 ? 0 : 2; break;     // Condition; a side condition; weather / a field condition
       case EK_ABILITY: h.subOrder = h.eff.id == A_POISONTOUCH || h.eff.id == A_PERISHBODY ? 6 : h.eff.id == A_STALL ? 9 : 7; break;
       case EK_ITEM: h.subOrder = 8; break;
       default: h.subOrder = 0; break;           // Status, Move, Species: not in effectTypeOrder
@@ -238,7 +238,7 @@ static void findPokemonHandlers0(Battle& b, int r, Ev ev, Pre pre, bool dur, HLi
     bool durOnly = !he && dur && st && st->duration > 0;
     if (!he && !durOnly) return;
     RH h; h.eff = e; h.he = he; h.hasCb = he != nullptr; h.holder = (int8_t)r; h.stKind = stKind; h.switchInFromStart = fromStart;
-    if (stKind == 2 && st) { h.vid = st->id; h.inst = st->instance; h.tmp = *st; }
+    if ((stKind == 2 || stKind == 9) && st) { h.vid = st->id; h.inst = st->instance; h.tmp = *st; }
     resolvePriority(b, h, ev, pre, meta, ev == E_SwitchIn || ev == E_RedirectTarget);
     if (fromStart) h.priority = e.k == EK_ABILITY ? DEX.abilities[e.id].switchInPriority : DEX.items[e.id].switchInPriority;   // onSwitchInPriority on an effect whose onStart runs as its onSwitchIn (Unnerve 1)
     out.push_back(h);
@@ -247,6 +247,8 @@ static void findPokemonHandlers0(Battle& b, int r, Ev ev, Pre pre, bool dur, HLi
   for (int i = 0; i < m.nvol; i++) add(effCond(m.vol[i].id), 2, &m.vol[i]);
   if (m.ability) add({EK_ABILITY, m.ability}, 3, &m.abilityState);
   if (m.item) add({EK_ITEM, m.item}, 4, &m.itemState);
+  if (b.nslotc && r == b.activeRef(r / 6, m.position)) { const int bid = b.bid(r);
+    for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].bid == bid && !b.slotc[i].pend) { add(effCond(b.slotc[i].st.id), 9, &b.slotc[i].st); } }
 }
 // findSideEventHandlers(side, callbackName, getKey, customHolder) / findFieldEventHandlers (the weather)
 static void findSideHandlers(Battle& b, int s, Ev ev, Pre pre, bool dur, int custom, HList& out) {
@@ -311,6 +313,7 @@ static EffState* liveState(Battle& b, RH& h) {
     case 4: return &b.M(h.holder).itemState;
     case 2: { EffState* s = getVol(b, h.holder, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 5: { EffState* s = getSideCond(b, h.side, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
+    case 9: { for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].st.instance == h.inst) return &b.slotc[i].st; return &h.tmp; }
     case 6: return b.weather == h.eff.id ? &b.weatherState : &h.tmp;
     case 7: { EffState* s = getPseudo(b, (MoveId)(h.vid & ~VMOVE)); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 8: return b.terrain == h.eff.id ? &b.terrainState : &h.tmp;
@@ -489,7 +492,8 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     for (int i = 0; i < na; i++) { int bid = b.bid(act[i].r); if (bid >= 0 && bid < 4) b.rnbEOTRank[bid] = (int16_t)i; }
     struct K { int k0, k1, k2, k3; } ; std::vector<std::pair<K, RH>> ks;
     for (int i = 0; i < hs.size(); i++) { RH& h = hs[i]; K k;
-      if (h.stKind == 6) k = {0, 2, 0, (int)i}; else if (h.stKind == 8) k = {0, 3, 0, (int)i}; else if (h.holder < 0) k = {0, h.stKind == 5 ? 0 : 3, 0, (int)i};
+      if (h.eff.k == EK_COND && (h.eff.id == C_FUTUREMOVE || h.eff.id == (Vid)(VMOVE | M_PERISHSONG))) k = {2, 0, 0, (int)i}; else if (h.stKind == 9) k = {0, h.eff.id == (Vid)(VMOVE | M_WISH) ? 1 : 3, 0, (int)i};
+      else if (h.stKind == 6) k = {0, 2, 0, (int)i}; else if (h.stKind == 8) k = {0, 3, 0, (int)i}; else if (h.holder < 0) k = {0, h.stKind == 5 ? 0 : 3, 0, (int)i};
       else { int c = romEot(h.eff); if (c < 0) c = h.eff.k == EK_ABILITY ? 2 : h.eff.k == EK_ITEM ? 3 : 30; k = {1, rank[h.holder], c, (int)i}; }
       ks.push_back({k, h}); }
     std::stable_sort(ks.begin(), ks.end(), [](auto& x, auto& y) { if (x.first.k0 != y.first.k0) return x.first.k0 < y.first.k0; if (x.first.k1 != y.first.k1) return x.first.k1 < y.first.k1;
@@ -498,7 +502,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
   }
   for (int hi = 0; hi < hs.size(); hi++) {
     RH& h = hs[hi];
-    if (h.holder >= 0 && b.M(h.holder).fainted) continue;
+    if (h.holder >= 0 && b.M(h.holder).fainted && h.stKind != 9) continue;
     if (residual && h.stKind != 0) {
       EffState* s = liveState(b, h);
       if (s && s->duration > 0 && (h.stKind == 1 || h.stKind == 2 || h.own)) {

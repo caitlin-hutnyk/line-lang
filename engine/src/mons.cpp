@@ -127,6 +127,7 @@ int runEffectiveness(Battle& b, int r, const ActiveMove& move) {
 
 // ---------------------------------------------------------------- HP
 int pokemonFaint(Battle& b, int r, int source, EffRef eff) {
+  if (b.hasActiveMove && (b.activeMove.id == M_HEALINGWISH || b.activeMove.id == M_LUNARDANCE) && b.activePokemon == r) b.M(r).rnbHW = true;   // S255
   b.M(r).rnbFaintTurn = b.turn; b.M(r).rnbFaintAct = b.rnbActSeq;   // rnbmod __rnbFaintTurn / __rnbFaintAct
   Mon& m = b.M(r);
   // rnbmod Pokemon.faint wrapper: retaliate timer; an exploding user's (selfdestruct 'always') waits: the next action's start or the Residual
@@ -705,6 +706,7 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
     if ((eff.k == EK_MOVE && eff.id == M_REST) || (eff.k == EK_COND && eff.id == (Vid)(VMOVE | M_LEECHSEED))) lxHP(b, LX_HEAL, target, EffRef(), -1, LF_SILENT);
     else if (eff.k == EK_PSEUDO && eff.id == PS_DRAIN) lxHP(b, LX_HEAL, target, EffRef(), source, LF_DRAIN);
     else if (eff.k == EK_MOVE) lxHP(b, LX_HEAL, target, EffRef(), -1, 0);
+    else if (eff.k == EK_COND && eff.id == (Vid)(VMOVE | M_WISH)) lxHP(b, LX_HEAL, target, effMove(M_WISH), -1, 0);   // (its onEnd's own line)
     else if (!eff.none()) lxHP(b, LX_HEAL, target, eff, source >= 0 && source != target ? source : -1, 0);
   }
   runEvent(b, E_Heal, target, source, eff, Relay::num(fin));

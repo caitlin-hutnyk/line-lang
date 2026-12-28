@@ -282,7 +282,7 @@ static int romAccuracy(Battle& b, int pokemon, int target, const ActiveMove& mov
   if (dab == A_WONDERSKIN && move.category == STATUS && mAcc > 50) mAcc = 50;
   int c = (int)std::floor((double)ACCT[buff + 6][0] * mAcc / ACCT[buff + 6][1]);
   if (ab == A_COMPOUNDEYES) c = c * 130 / 100; else if (ab == A_VICTORYSTAR) c = c * 110 / 100;
-  { const int al = b.partner(pokemon); if (al >= 0 && b.M(al).hp > 0 && hasAbility(b, al, A_VICTORYSTAR)) c = c * 110 / 100; }
+  if (b.dbl()) for (int p = 0; p < 2; p++) { const int al = b.activeRef(pokemon / 6, p); if (al >= 0 && al != pokemon && b.M(al).hp > 0 && hasAbility(b, al, A_VICTORYSTAR)) c = c * 110 / 100; }   // (a benched Future Sight user: both)
   if (dab == A_SANDVEIL && b.weather == C_SANDSTORM) c = c * 80 / 100; else if (dab == A_SNOWCLOAK && b.weather == C_HAIL) c = c * 80 / 100;
   if (dab == A_TANGLEDFEET && hasVol(b, target, C_CONFUSION)) c = c * 50 / 100;
   if (ab == A_HUSTLE && move.category == PHYSICAL) c = c * 80 / 100;
@@ -604,6 +604,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
         int s = target / 6; const bool hz = move.id == M_STEALTHROCK || move.id == M_SPIKES || move.id == M_TOXICSPIKES || move.id == M_STICKYWEB;
         if (hz && b.rnbHazardOwn) s = source / 6;
         hitResult = addSideCondition(b, s, d.sideCondition, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && d.slotCondition) { hitResult = Relay::b(addSlotCondition(b, b.bid(target), d.slotCondition, source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.pseudoWeather) { hitResult = addPseudoWeather(b, (MoveId)d.pseudoWeather, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.weather) { hitResult = Relay::b(setWeather(b, d.weather, source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.terrain) { hitResult = Relay::b(setTerrain(b, (Vid)(VMOVE | d.terrain), source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
@@ -735,7 +736,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     if (u.hp <= u.maxhp / 2.0 && hpBefore > u.maxhp / 2.0) runEvent(b, E_EmergencyExit, pokemon, pokemon, EffRef(), Relay::undef());
   }
   for (int i = 0; i < n; i++) { int t = tc[i]; if (t < 0 || t == pokemon) continue;   // target.gotAttacked + timesAttacked
-    if (moveDamage[i].k == Relay::NUM && moveDamage[i].n > 0 && d.category != STATUS) { Mon::AtkBy& a = b.M(t).atkBy[d.category == PHYSICAL ? 0 : 1]; a.src = (int8_t)pokemon; a.slot = (int8_t)b.bid(pokemon); a.dmg = (int32_t)moveDamage[i].n; }
+    if (moveDamage[i].k == Relay::NUM && moveDamage[i].n > 0 && d.category != STATUS) { Mon::AtkBy& a = b.M(t).atkBy[d.category == PHYSICAL ? 0 : 1]; a.src = (int8_t)pokemon; a.slot = (int8_t)(b.bid(pokemon) <= 5 ? b.bid(pokemon) : -1); a.dmg = (int32_t)moveDamage[i].n; }
     if (moveDamage[i].k == Relay::NUM) b.M(t).timesAttacked += hit - 1; }
   bool any = false; for (int i = 0; i < n; i++) any |= damage[i].truthy() || (damage[i].k == Relay::NUM && damage[i].n == 0);
   if (!any) { for (int i = 0; i < n; i++) outDamage[i] = damage[i]; return; }
@@ -768,7 +769,7 @@ static bool trySpreadMoveHit(Battle& b, int* targetsIn, int nIn, int pokemon, Ac
   if (n > 1) move.spreadHit = true;
   if (b.dbl() && n > 1 && (DEX.moves[move.id].selfBoostsData.n > 0 || DEX.moves[move.id].hasSelfBoost)) for (int i = 0; i < n; i++) if (targets[i] != pokemon && (move.rnbFirstTgt < 0 || b.bid(targets[i]) < b.bid(move.rnbFirstTgt))) move.rnbFirstTgt = (int8_t)targets[i];
   if (b.M(pokemon).rnbChargeNoTgt) { const MoveId id = b.M(pokemon).rnbChargeNoTgt; b.M(pokemon).rnbChargeNoTgt = M_NONE; if (move.id == id) { lxAttr(b, LA_STILL); return false; } }   // rnbmod S271
-  Relay h1 = singleEvent(b, E_Try, effMove(move.id), nullptr, pokemon, targets[0], effMove(move.id), Relay::undef());
+  Relay h1 = move.futureHit ? Relay::t() : singleEvent(b, E_Try, effMove(move.id), nullptr, pokemon, targets[0], effMove(move.id), Relay::undef());
   Relay hitResult = h1;
   if (h1.truthy()) { Relay h2 = singleEvent(b, E_PrepareHit, effMove(move.id), nullptr, targets[0], pokemon, effMove(move.id), Relay::undef()); hitResult = h2;
     if (h2.truthy()) hitResult = runEvent(b, E_PrepareHit, pokemon, targets[0], effMove(move.id), Relay::undef()); }
@@ -834,7 +835,7 @@ static int moveTargets(Battle& b, int pokemon, ActiveMove& move, int target, int
       if (b.dbl() && !DEX.moves[move.id].tracksTarget && !move.tracksTarget && !(move.id == M_PURSUIT && (b.M(target).beingCalledBack || b.M(target).switchFlag)) && !((move.flags & F_CHARGE) && !hasVol(b, pokemon, C_TWOTURNMOVE))) {   // not the charge turn of a two-turn move
         Relay r = runEvent(b, E_RedirectTarget, pokemon, pokemon, effMove(move.id), Relay::obj(target), false, true); if (r.k == Relay::OBJ) target = (int)r.n; }
       out[0] = target;
-      if (b.M(target).fainted) return 0;
+      if (b.M(target).fainted && !(move.flags & F_FUTUREMOVE)) return 0;
       if (b.dbl() && selected != target) lxAttr(b, LA_RETARGET, hkRef(b, target));
       return 1; }
   }
@@ -1038,6 +1039,11 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   if (!b.rnbHitReset) b.rnbHpDealt = 0;
   if (b.rnbLastUsedNext) b.rnbLastUsedMove = b.rnbLastUsedNext;   // rnbmod S257
   if (b.nSymb) symbiosisPending(b);   // S163
+}
+void futureMoveHit(Battle& b, int source, int target, MoveId id, bool infiltrates, bool normal) {   // new Move(moveData): no callbacks, ignoreImmunity false
+  ActiveMove m = makeActiveMove(id); m.futureHit = true; m.ignoreImmunity = 0; m.infiltrates = infiltrates; if (normal) m.type = T_NORMAL;
+  setActiveMove(b, &m, source, target);
+  int tg[4] = {target}; trySpreadMoveHit(b, tg, 1, source, b.activeMove);
 }
 // Bide's release: actions.tryMoveHit(target, pokemon, moveData {damage: totalDamage * 2, flags contact+protect, type Normal})
 Relay tryMoveHitBide(Battle& b, int target, int pokemon, int fixedDamage) {

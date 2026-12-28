@@ -174,6 +174,12 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
     Mon& p = b.M(s * 6 + i); p.rnbHasInherit = true; p.rnbInheritIdx = (int8_t)h["idx"].int_or(-1); p.rnbInheritItem = (ItemId)std::max(0, idx(DEX.itemIds, h["item0"].str_or("")));
     p.rnbInheritWt = (CondId)std::max(0, idx(DEX.condIds, h["weather"].str_or(""))); { const int t = idx(DEX.moveIds, h["terrain"].str_or("")); p.rnbInheritTer = t > 0 ? (Vid)(VMOVE | t) : (Vid)0; }
     actionIn(h["act"], b.rnbInheritActs[s * 6 + i]); }
+  b.nslotc = 0; for (size_t k = 0; k < v["slotc"].size() && k < MAXSL; k++) { const Value& c = v["slotc"][k]; SlotCond& s = b.slotc[b.nslotc++]; s = SlotCond();   // side.slotConditions
+    const Vid id = vidOf(c["id"].str_or("")); if (!id && err) *err += "unknown slot condition " + c["id"].str_or("") + "; "; stateIn(s.st, c); s.st.id = id; s.st.instance = b.instanceCounter++;
+    s.bid = (int8_t)c["bid"].int_or(0); s.pend = c["pend"].truthy(); s.st.time = (int16_t)c["time"].int_or(0); s.st.move = (MoveId)std::max(0, idx(DEX.moveIds, c["move"].str_or(""))); s.st.subHp = (int16_t)c["hp2"].int_or(0);
+    const Value& n = c["snap"]; if (n.kind != Value::Obj) continue; s.snap = true; for (int i = 0; i < 7; i++) s.boosts[i] = (int8_t)n["boosts"][i].int_or(0);
+    s.ntypes = 0; for (size_t i = 0; i < n["types"].size() && i < 2; i++) s.types[s.ntypes++] = (uint8_t)std::max(0, idx(DEX.typeIds, n["types"][i].str_or("")));
+    s.status = (CondId)std::max(0, idx(DEX.condIds, n["status"].str_or(""))); s.hp = (int16_t)n["hp"].int_or(0); s.item = (ItemId)std::max(0, idx(DEX.itemIds, n["item"].str_or(""))); }
   const Value& rb = v["rnb"];
   b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1; b.rnbP1InstaTurn = rb["p1Insta"].truthy() ? b.turn : -1; b.rnbSB0 = rb["sb0"].truthy();
   b.rnbHooks = rb["hooks"].truthy(); b.rnbLastUsedMove = (MoveId)std::max(0, idx(DEX.moveIds, rb["lastUsed"].str_or("")));
@@ -193,6 +199,10 @@ Value stateToJson(const Battle& b, bool withOrder) {
   o.set("weather", Value::str(b.weather ? nameOf(DEX.condIds, b.weather) : "")); o.set("weatherDur", b.weather && b.weatherState.duration >= 0 ? Value::num(b.weatherState.duration) : Value::null());
   { Value cs = Value::arr(); for (int k = 0; k < b.npseudo; k++) { Value x = stateOut(b.pseudo[k], withOrder); x.set("id", Value::str(vidName(b.pseudo[k].id))); x.set("fieldTgt", Value::boolean(b.pseudo[k].fieldTgt)); cs.push(x); } o.set("pseudo", cs); }
   o.set("terrain", Value::str(b.terrain ? nameOf(DEX.moveIds, b.terrain & ~VMOVE) : "")); o.set("terrainDur", b.terrain && b.terrainState.duration >= 0 ? Value::num(b.terrainState.duration) : Value::null());
+  { Value cs = Value::arr(); for (int k = 0; k < b.nslotc; k++) { const SlotCond& s = b.slotc[k]; Value x = Value::obj(); x.set("id", Value::str(vidName(s.st.id))); x.set("bid", Value::num(s.bid)); x.set("pend", Value::boolean(s.pend));
+    x.set("source", Value::num(s.st.source)); x.set("time", Value::num(s.st.time)); x.set("move", Value::str(nameOf(DEX.moveIds, s.st.move))); x.set("hp2", Value::num(s.st.subHp));
+    if (withOrder) x.set("effectOrder", Value::num(s.st.effectOrder));
+    if (s.snap) { Value n = Value::arr(); for (int i = 0; i < 7; i++) n.push(Value::num(s.boosts[i])); n.push(Value::num(s.hp)); n.push(Value::str(nameOf(DEX.itemIds, s.item))); n.push(Value::str(nameOf(DEX.condIds, s.status))); x.set("snap", n); } cs.push(x); } o.set("slotc", cs); }
   Value sides = Value::arr();
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; Value so = Value::obj();
