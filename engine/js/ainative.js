@@ -144,7 +144,7 @@ function switchInB(gc, gp, o, src) {
   const tally = new Map(), probsByIndex = [];
   for (let i = 0; i < n; i++) { const pr = O6[i]; probsByIndex.push(pr); if (pr > 0) tally.set(labels[i], (tally.get(labels[i]) || 0) + pr); }
   S.native++;
-  const r = {probs: Object.fromEntries(tally), probsByIndex};
+  const r = {probs: Object.fromEntries(tally), probsByIndex, detail: []};   // (detail: sim2.js writes it into its decision log)
   if (VERIFY) verifyS(gc(), gp(), o, r);
   return r;
 }
