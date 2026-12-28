@@ -38,7 +38,9 @@ bool moveInputs(const rnb::Battle& b, const AiExtra& x, MoveInputs& in, const ch
 // switch and of the "every move is bad" switch and their targets' odds are multiplied in (sum = 1 up to rounding, as sim.js aiMoveOdds adds them).
 // The "every move is bad" gate is the checker's (prove.js): each move's LOWEST score over the AI's draws; Struggle scores everything -100.
 struct MoveDecision { int nMoves = 0; double move[4] = {0}; bool mega = false; double sw[6] = {0}; ScoreOut scores; };
-bool aiMoveDecision(rnb::Battle& b, const AiExtra& x, MoveDecision& out, const char** why, HPTrack* box = nullptr);
+bool aiMoveDecision(rnb::Battle& b, const AiExtra& x, MoveDecision& out, const char** why, HPTrack* box = nullptr, bool before = true);   // before = false: the caller did aiBeforeDecision
+// its first step alone: the AI's own state changes at a decision (once per decision: it counts)
+void aiBeforeDecision(rnb::Battle& b);
 // Its HP box (box != null): sources 0 = the AI's active, 1 = your active, 2 + i = bench i (benchTeam order): the answer holds for every HP in
 // [lo, hi] of each source. (An AI HP of 1 is its own box: romAiProbe's Endure test reads hp == 1.) box is set by the call.
 

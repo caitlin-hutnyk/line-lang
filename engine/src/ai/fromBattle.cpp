@@ -128,10 +128,11 @@ bool moveInputs(const Battle& b, const AiExtra& x, MoveInputs& in, const char** 
   st.benchIsArray = true; st.bench = &in.bench;
   return true;
 }
-bool aiMoveDecision(Battle& b, const AiExtra& x, MoveDecision& out, const char** why, HPTrack* box) {
+void aiBeforeDecision(Battle& b) { rnb::romAiDecision(b, MAPS.romEff.data()); }
+bool aiMoveDecision(Battle& b, const AiExtra& x, MoveDecision& out, const char** why, HPTrack* box, bool before) {
   out = MoveDecision(); if (!MAPS.ok) NO("initFromBattle was not called");
   if (b.dbl()) NO("doubles"); if (!b.side[1].reqMove) NO("not a move request");
-  rnb::romAiDecision(b, MAPS.romEff.data());   // (before the AI reads the state, as aiMoveChoice does)
+  if (before) rnb::romAiDecision(b, MAPS.romEff.data());   // (before the AI reads the state, as aiMoveChoice does)
   MoveInputs in; if (!moveInputs(b, x, in, why)) return false;
   if (box) { trackSet(box, 0, in.ai); trackSet(box, 1, in.player); for (size_t i = 0; i < in.bench.size(); i++) trackSet(box, 2 + (int)i, in.bench[i]); if (in.ai.c.hp_ == 1) box->lo[0] = box->hi[0] = 1; else if (box->lo[0] < 2) box->lo[0] = 2; }
   TrackOn on(box); Bail bl; ScoreOut& r = out.scores;

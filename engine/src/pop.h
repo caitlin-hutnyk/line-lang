@@ -10,6 +10,7 @@ const Battle* popReg(napi_env env, int id);         // a ckReg'd state, or null
 void popSetCur(napi_env env, const Battle& b, int n1);   // the checker's current state (ckView, ckDump)
 const char* popAiInit();                              // popai.cpp: the AI's tables (once; aiLoad first), or why not
 void popIvs(const int8_t* v);                         // the sets' IVs, [side * 6 + team index][hp atk def spa spd spe]
+int popAiForget();                                    // popai.cpp: answers remembered (all forgotten when there are too many)
 uint64_t popFieldHash(uint64_t h, const Battle& b);      // popai.cpp: terrain, rooms
 // the AI's choice at its request (a move, a switch, a send-in), drawn with u from its exact odds; ours: our choice string when we are asked too,
 // else null. Writes the choice string; returns null, or why it cannot be made here

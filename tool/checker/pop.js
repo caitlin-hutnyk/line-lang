@@ -33,7 +33,7 @@ module.exports = x => {
 
   // one fight. gz: null, or a gauntlet's place: {k, K: the passes to play (0: as many as it takes), from: the starts per pass | null, more}
   async function fight(o, gz) {
-    const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, N = o.popn || 4000, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
+    const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, NG = (gz && gz.N) || o.popn || 0, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
     const st = gz && gz.from ? gz.st : x.startState(); START = st; REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx);
     const op = gz && gz.from ? {id: gz.reg} : ENG.popOpen(st.snap); if (op.why) return {why: op.why};
     const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = st.id + '|' + (usesPP ? 1 : 0) + '|' + (PLAN.ready ? 1 : 0);
@@ -42,9 +42,8 @@ module.exports = x => {
     const SCOPES = [[]], SCIX = new Map([['', 0]]), scopeId = a => { const k = a.join(); let i = SCIX.get(k); if (i === undefined) { SCIX.set(k, i = SCOPES.length); SCOPES.push(a); } return i; };
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
     const EVON = !!PLAN.events, CTX = new Map(), DK = new Map(); let CTXN = 0;
-    const CARRY = [], KEEP = [], A = {win: 0, loss: 0, any: 0, open: 0, anyN: 0, deaths: {}, causes: new Map(), steer: new Map(), turns: [], cases: new Map(), isl: [], runs: 0};
+    let CARRY, KEEP, A, LIN, N = NG || 1000, pilot = !NG; const clean = () => { CARRY = []; KEEP = []; LIN = []; A = {win: 0, loss: 0, any: 0, open: 0, anyN: 0, deaths: {}, causes: new Map(), steer: new Map(), turns: [], cases: new Map(), isl: [], runs: 0}; }; clean();   // LIN: per pass, per turn: the runs' lineage and what they did (for the ways)
     const cst = c => { let z = A.cases.get(c); if (!z) A.cases.set(c, z = {p: 0, death: 0, n: 0, w: 0, ai: new Map(), h: new Float64Array(3 * NM), bp: 0, bwhy: {}, cp: 0, cby: {}}); return z; };
-    const LIN = [];   // per island, per turn: the runs' lineage and what they did (for the ways)
     const PATHS = new Map(); const pathId = (p, line, e) => { const k = p + '|' + line + '|' + e.inout; let i = PATHS.get(k); if (i === undefined) PATHS.set(k, i = PATHS.size + 1); return i; };
     // the decision of a (situation, events, scope, case before): its pieces over the HP seen there so far
     const deciOf = (sit, ev, sc, pv) => { const c = sc * 4096 + pv, ck = c * 1048576 + (EVON && ev >= 0 ? evX(ev).kid + 1 : 0); let cx = CTX.get(ck); if (cx === undefined) CTX.set(ck, cx = CTXN++); const k = sit * 1048576 + cx; let q = DK.get(k);
@@ -54,9 +53,9 @@ module.exports = x => {
       q.ps = x.pieces(q.s.d, q.box, SCOPES[q.sc], q.evt, CASES[q.pv]).map(p => ({p, dims: p.box.map((b, i) => [i, b[0], b[1]]).filter(([i, a, z]) => a > q.box[i][0] || z < q.box[i][1]), g: null, w: 0}));
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.ci = caseId(p.c); z.scope = p.act ? scopeId(nextScope(SCOPES[q.sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) { z.err = c.err; z.bad = true; } else z.ch = c.s; } } };
     const T1 = T0 + (o.ms || 6000), threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)); let bad = '';
-    const maxT = x.horizon();
+    const maxT = x.horizon(); let PILOT = 0;
     for (let isl = 0; isl < (gz && gz.K || o.islands || 4000); isl++) {
-      if (isl >= CH0 && Date.now() > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
+      const TP = Date.now(); if (isl >= CH0 && TP > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
       const I = {win: 0, any: 0, loss: 0}, L = []; LIN.push(L); E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0), st.ivs); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
       let G = 1, hp = Int16Array.from({length: 12}, (_, i) => st.hp[i] || 0), sit = null, ev = Int32Array.of(-1), w = Float64Array.of(1), hurt = new Uint8Array(1), sc = new Int32Array(1), pv = new Int32Array(1), path = new Int32Array(1), alive = [0];
       let S0 = null; if (gz && gz.from) { S0 = gz.from[isl]; const n = S0.w.length; G = n; hp = new Int16Array(12 * n); sit = new Int32Array(n); ev = new Int32Array(n).fill(-1); E.popStart(S0.reg, S0.hp, S0.pp, sit, hp); w = S0.w; hurt = S0.hurt; sc = new Int32Array(n); pv = new Int32Array(n); path = new Int32Array(n); alive = [...Array(n).keys()]; L.S0 = S0; }
@@ -104,6 +103,8 @@ module.exports = x => {
         hp = out.hp; sit = out.sit; ev = out.ev; w = nw; hurt = nh; sc = ns; pv = np; path = npa; alive = al;
       }
       for (const r of alive) A.open += w[r];
+      // the first pass only learns the situations and how long a pass takes: then as many fights a pass as lets ~16 of them into the time
+      if (pilot) { pilot = false; const left = Math.max(500, T1 - Date.now()), dt = Math.max(1, Date.now() - TP); N = Math.round(Math.max(600, Math.min(16000, 1000 * left / 24 / dt))); for (const q of DK.values()) for (const z of q.ps || []) z.st = null; clean(); isl = -1; PILOT = 1; continue; }
       A.isl.push(I); if (isl + 1 >= 12 && isl % 2 && !(gz && gz.K)) { const se = seOf(A.isl.map(q => q.any)), sw = seOf(A.isl.map(q => q.win)); if (o.tick) o.tick(A.isl.length, se); if (se <= (o.se || 0.0005) && sw <= 1.5 * (o.se || 0.0005)) break; }
       if (o.breathe) await new Promise(r => setImmediate(r));
     }
@@ -133,7 +134,7 @@ module.exports = x => {
       return {p: g.p * sc1, hurt: g.hurt, planned: g.planned, err: g.err, bl: g.bl, send: !!g.d.forced, head: REP.pairs(g.d, g.box, NAMES), tail: `${g.hurt ? '  (after a death)' : ''}${tag}   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`, blText: g.bl ? blockedText(PLAN, g.bl) : '', ai: () => '', party: NAMES.slice(0, N1).map((n, k) => (npc(k) ? '' : n + ' ' + REP.rgs(g.box[k], k))).filter(Boolean).join(', '), ways: waysText(g.ways)}; });
     const deaths = {}; for (const [k, v] of Object.entries(A.deaths)) deaths[k] = v * sc1;
     const causes = {}; { let i = 0; for (const [k, v] of [...A.causes].sort((a, b) => b[1].p - a[1].p)) causes[k] = {p: v.p * sc1, n: v.n, sack: v.sack, c: v.c, ways: v.sack || i++ >= (o.v ? 99 : 6) ? [] : waysText(v.ways)}; }
-    return {win: mean(q => q.win), loss: mean(q => q.loss), any: mean(q => q.any), any2: se * se, anyN: A.anyN, deaths, causes, open: A.open * sc1, turns: A.turns, carry: CARRY, steer: A.steer, isl: A.isl, rows, fights: null, names: NAMES, islands: K, se, runs: A.runs, ms: Date.now() - T0, sits: SITS.length, evs: EVS.length};
+    return {win: mean(q => q.win), loss: mean(q => q.loss), any: mean(q => q.any), any2: se * se, anyN: A.anyN, deaths, causes, open: A.open * sc1, turns: A.turns, carry: CARRY, steer: A.steer, isl: A.isl, rows, fights: null, names: NAMES, islands: K, se, runs: A.runs, N, ms: Date.now() - T0, sits: SITS.length, evs: EVS.length};
   }
   // a gauntlet (several trainer: headers): its fights one after another, the same passes through all of them, each fight from the ways that pass
   // won the one before. One start is played out in JS per lead, items and statuses (and the lead's berry thresholds); HP and PP are set per fight
@@ -149,13 +150,13 @@ module.exports = x => {
       out.reg[r] = g.reg; for (let i = 0; i < nM; i++) { const h = q[8 * i]; out.hp[6 * r + i] = h > 0 ? Math.max(1, Math.min(g.st.mx[i], h + g.dh[i])) : 0; for (let j = 0; j < 4; j++) out.pp[24 * r + 4 * i + j] = q[8 * i + 4 + j]; } }
     return out; }
   async function gauntlet(o) {
-    const P0 = x.PLAN.whole || x.PLAN, F = P0.fights, all = P0.cases || [], warn = new Set(), A = {win: 0, loss: 0, any: 0, anyN: 0, deaths: {}, causes: {}, open: 0, turns: [], rows: [], fights: [], runs: 0, ms: 0}; let from = null, K = 0, regs = null, anyI = null, winI = null;
+    const P0 = x.PLAN.whole || x.PLAN, F = P0.fights, all = P0.cases || [], warn = new Set(), A = {win: 0, loss: 0, any: 0, anyN: 0, deaths: {}, causes: {}, open: 0, turns: [], rows: [], fights: [], runs: 0, ms: 0}; let from = null, K = 0, regs = null, anyI = null, winI = null, gN = 0;
     for (let k = 0; k < F.length; k++) {
       try { x.setPlan(Object.assign({}, P0, {whole: P0, trainer: F[k].trainer, cases: all.filter(c => c.fight === k || c.helper)}, k ? {start: {}, live: undefined} : {})); } catch (e) { return {bad: [`line ${F[k].line}: ${e.message}`]}; }
       if (x.DBL) return {bad: [`line ${F[k].line}: ${F[k].trainer} is a double battle: a gauntlet is singles for now`]};
       const s0 = x.startState(), chk = x.checkPlan(s0.mx); if (chk.bad.length) return {bad: chk.bad}; chk.warn.forEach(w => warn.add(w));
-      let gz = {k, K, from: null, more: k < F.length - 1}; if (k) { regs = {m: new Map(), mx: s0.mx, first: null}; const L = []; for (const C of from) { const z = startsOf(C, regs); if (z.why) return z; L.push(z); } if (!regs.first) break; gz = Object.assign(gz, {from: L, st: regs.first.st, reg: regs.first.reg}); }
-      const T = await fight(Object.assign({}, o, {ms: (o.ms || 6000) / F.length}, {se: (o.se || 0.0005) / Math.sqrt(F.length)}), gz); if (T.why || T.gone) return T; K = T.islands; from = T.carry;
+      let gz = {k, K, N: gN, from: null, more: k < F.length - 1}; if (k) { regs = {m: new Map(), mx: s0.mx, first: null}; const L = []; for (const C of from) { const z = startsOf(C, regs); if (z.why) return z; L.push(z); } if (!regs.first) break; gz = Object.assign(gz, {from: L, st: regs.first.st, reg: regs.first.reg}); }
+      const T = await fight(Object.assign({}, o, {ms: (o.ms || 6000) / F.length}, {se: (o.se || 0.0005) / Math.sqrt(F.length)}), gz); if (T.why || T.gone) return T; K = T.islands; gN = T.N; from = T.carry;
       anyI = T.isl.map((q, i) => q.any + (anyI ? anyI[i] : 0)); winI = T.isl.map(q => q.win);
       for (const [m, p] of Object.entries(T.deaths)) A.deaths[m] = (A.deaths[m] || 0) + p; for (const [kk, v] of Object.entries(T.causes)) { const e = A.causes[kk] = A.causes[kk] || {p: 0, n: 0, sack: v.sack, c: v.c}; e.p += v.p; e.n += v.n; e.ways = e.ways && e.ways.length ? e.ways : v.ways; }
       A.any += T.any; A.anyN += T.anyN; A.loss += T.loss; A.open += T.open; A.runs += T.runs; A.ms += T.ms; A.turns.push(...T.turns.map(t => Object.assign({fight: k}, t))); A.fights.push({trainer: F[k].trainer, line: F[k].line, won: T.win, names: x.NAMES.slice()}); A.rows.push(...T.rows); if (!gz.more) A.win = T.win; }
