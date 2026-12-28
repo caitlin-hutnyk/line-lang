@@ -75,6 +75,7 @@ struct MoveData {
   CondId weather = C_NONE;      // move.weather
   Boosts selfBoost; bool hasSelfBoost = false;   // move.selfBoost.boosts (Scale Shot, Clanging Scales): once, after the move
   bool mindBlownRecoil = false; // move.mindBlownRecoil (Mind Blown, Steel Beam)
+  uint16_t terrain = 0;        // move.terrain (a MoveId: the terrain's condition is VMOVE | it)
   uint16_t pseudoWeather = 0;   // move.pseudoWeather (a MoveId): the move's own condition (Trick Room, Gravity ...); Plasma Fists: iondeluge
   int conditionDuration = 0; int condResidualOrder = 0;   // move.condition.onResidualOrder (0 = none)
   int condSideOrder = 0, condSideSub = 0;   // move.condition.onSideResidualOrder / SubOrder
@@ -161,7 +162,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   bool hasCounter = false;                                                           // effectState.counter is set (the stall condition)
   bool fieldTgt = false;                                                             // field.pseudoWeather: effectState.target is set (runEvent has run a handler of it): subOrder 5, else 2
 };
-struct MoveSlot { MoveId id = M_NONE; int8_t pp = 0, maxpp = 0; bool disabled = false, used = false; };
+struct MoveSlot { MoveId id = M_NONE; int8_t pp = 0, maxpp = 0; uint8_t disabled = 0; bool used = false; };   // disabled 2 = 'hidden' (Imprison): the request of the side's last active mon shows the move as usable
 struct Mon {
   SpeciesId species = S_NONE, baseSpecies = S_NONE; uint8_t level = 1; NatureId nature = N_NONE; char gender = 'N';
   int16_t hp = 0, maxhp = 0, baseMaxhp = 0; int16_t stats[5] = {0, 0, 0, 0, 0};
@@ -195,7 +196,7 @@ struct Mon {
   struct AtkBy { int8_t src = -1, slot = -1; int32_t dmg = 0; } atkBy[2];
   int16_t rnbHpBefore = -1, rnbHpAfterHit = -1;   // rnbmod S105 (Berserk): HP at the move action's start / right after this move's hit (-1 = undefined; transient within an action)
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
-  CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
+  CondId rnbInheritWt = C_NONE; Vid rnbInheritTer = 0;   // the weather and terrain at the time of the switch (S299)
   int8_t rnbInheritAct = -1;   // index of the inherited action's data in rnbInheritActs
   bool rnbKnockedOff = false;  // __rnbKnockedOff: lost its item to Knock Off this battle (rnbmod S140; Trick / Switcheroo / Magician read it)
   int8_t slotOwn = -1;         // Side.split: the active slot this mon's trainer fills
@@ -278,6 +279,7 @@ struct Battle {
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
+  Vid terrain = 0; EffState terrainState;           // field.terrain (VMOVE | the terrain move: its condition) / terrainState (duration 0: permanent)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;
   MoveId lastSuccessfulMoveThisTurn = M_NONE;
@@ -303,7 +305,7 @@ struct Battle {
   bool rnbDeferFaint = false, rnbResidual = false, rnbInResidual = false;
   int16_t rnbEOTRank[4] = {9, 9, 9, 9}; bool rnbHasEOTRank = false;
   int8_t rnbSwitchSrcMove = 0;     // __rnbSwitchSrc set (a move with selfSwitch)
-  Action rnbInheritActs[4];        // S83 inherited pending actions (per battler id)
+  Action rnbInheritActs[12];       // S83 inherited pending actions (per mon ref: a dragged-in mon keeps its record until a later runSwitch action finds it active)
   Action choiceAct[2][2]; uint8_t nChoiceAct[2] = {0, 0};   // side.choice.actions
   // battle.log facts read by rnbmod movedFirstLast (1 = p1 'you', 2 = p2 'ai', 0 = none): first |move| side since the last |turn|,
   // first |move| or |switch| side since the last |turn|, the same for the previous turn, number of |turn| lines (saturates at 2)
@@ -323,6 +325,7 @@ struct Battle {
   // log facts the R&B layer reads from battle.log (runMove segment flags)
   int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
   bool logMoveLine = false;
+  bool rnbHasPrioNext = false; int rnbPrioNext = 0;   // the running move action's move.priority after ModifyPriority (runMove0: Psychic Terrain, Quick Guard... read it)
   bool rnbPrankSet = false, rnbPrankNext = false;   // Prankster: set by its ModifyPriority handler / the running move action's flag (flow.cpp, moves.cpp runMove0)
   bool rnbMLFound = false; int8_t rnbMLTgt = -1, rnbMLUser = -1; MoveId rnbMLWant = M_NONE;   // rnbmod S205: the running move's first |move| line (moves.cpp runMove0)
   std::string* trace = nullptr;    // optional readable log (diff harness)

@@ -31,6 +31,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   // (the weather speed abilities come first) then Quick Feet x1.5 with any status (this.status: 'fnt' counts, so a fainted
   // Quick Feet mon's switch action is faster too); the raw ability (getAbility), as rnbmod reads it
   if (m.ability == A_QUICKFEET && (m.status != C_NONE || m.statusFnt)) sp = (int)std::floor(sp * 150 / 100.0);
+  else if (m.ability == A_SURGESURFER && isTerrain(b, M_ELECTRICTERRAIN)) sp *= 2;
   int bo = m.boosts[SPE];   // runEvent('ModifyBoost') has no handlers in the supported set
   bo = std::max(-6, std::min(6, bo));
   sp = (int)std::floor((double)sp * STAGE[bo + 6][0] / STAGE[bo + 6][1]);
@@ -216,6 +217,23 @@ bool clearWeather(Battle& b) {
   eachEvent(b, E_WeatherChange);
   return true;
 }
+bool setTerrain(Battle& b, Vid t, int source, EffRef srcEff) {   // Field.setTerrain(status, source, sourceEffect): both given by the callers
+  if (b.terrain == t) return false;
+  b.terrain = t; EffState& s = b.terrainState; s = EffState(); s.id = t; s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
+  s.duration = srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, I_TERRAINEXTENDER) ? 8 : 5;   // R&B: an ability's terrain is permanent
+  hkLogX(b, LX_FIELD, t & ~VMOVE, 1, srcEff.k == EK_ABILITY ? srcEff.id : 0, srcEff.k == EK_ABILITY ? hkRef(b, source) : -1);   // onFieldStart
+  eachEvent(b, E_TerrainChange);
+  return true;
+}
+bool clearTerrain(Battle& b) {
+  if (!b.terrain) return false;
+  hkLogX(b, LX_FIELD, b.terrain & ~VMOVE, 0, 0, -1);   // onFieldEnd
+  b.terrain = 0; b.terrainState = EffState();
+  eachEvent(b, E_TerrainChange);
+  return true;
+}
+bool semiInvulnerable(const Battle& b, int r) {   // (Sky Drop: not ported)
+  for (MoveId m : {M_FLY, M_BOUNCE, M_DIVE, M_DIG, M_PHANTOMFORCE, M_SHADOWFORCE}) if (hasVol(b, r, (Vid)(VMOVE | m))) return true; return false; }
 void directDamage(Battle& b, double d, int target, int source, EffRef eff) {
   if (target < 0 || !b.M(target).hp || !d) return;
   monDamage(b, target, std::max(1.0, std::floor(d)), source, eff); lxHP(b, LX_DAMAGE, target, EffRef(), -1, 0);
@@ -277,12 +295,14 @@ bool cureStatus(Battle& b, int r, bool silent) {
   Mon& m = b.M(r); (void)silent;
   if (!m.hp || !m.status) return false;
   b.trace1("-curestatus " + monName(b, r)); lxCure(b, r, m.status, EffRef(), silent);
+  if (m.status == C_SLP) removeVolatile(b, r, (Vid)(VMOVE | M_NIGHTMARE));
   setStatus(b, r, C_NONE, -1, EffRef(), false, false, false);
   return true;
 }
 bool clearStatus(Battle& b, int r) {
   Mon& m = b.M(r);
   if (!m.hp || !m.status) return false;
+  if (m.status == C_SLP) removeVolatile(b, r, (Vid)(VMOVE | M_NIGHTMARE));
   setStatus(b, r, C_NONE, -1, EffRef(), false, false, false);
   return true;
 }
@@ -615,7 +635,7 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
   if (instafaint && target >= 0 && out.truthy() && b.M(target).hp <= 0) faintMessages(b, true);   // Steel Beam's recoil: that faint first
   // rnbmod R4 S192: a battler's HP berry is checked right after each of its own end-of-turn damage ticks
   if (out.truthy() && b.rnbDeferFaint && target >= 0 && b.M(target).hp > 0) {
-    bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE)));
+    bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE) || eff.id == (Vid)(VMOVE | M_LEECHSEED) || eff.id == (Vid)(VMOVE | M_NIGHTMARE)));
     if (tick) { Mon& m = b.M(target); if (m.item && DEX.items[m.item].isBerry && handlersOf({EK_ITEM, m.item})) {
         bool hasUpd = false; for (auto& h : *handlersOf({EK_ITEM, m.item})) hasUpd |= h.ev == E_Update && h.pre == PRE_ON;
         if (hasUpd) singleEvent(b, E_Update, {EK_ITEM, m.item}, &m.itemState, target, -1, EffRef(), Relay::undef()); } }
@@ -654,7 +674,7 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
   if (b.trace) { char buf[96]; snprintf(buf, sizeof buf, "-heal %s %d/%d [%s]", monName(b, target).c_str(), b.M(target).hp, b.M(target).maxhp, effKey(eff).c_str()); b.trace1(buf); }
   if (hkFull(b)) {   // battle.heal's -heal line: Rest (and Leech Seed) [silent]; drain [from] drain|[of] source; no effect: none; a move: plain;
                      // from another mon: [from] X|[of] source
-    if (eff.k == EK_MOVE && eff.id == M_REST) lxHP(b, LX_HEAL, target, EffRef(), -1, LF_SILENT);
+    if ((eff.k == EK_MOVE && eff.id == M_REST) || (eff.k == EK_COND && eff.id == (Vid)(VMOVE | M_LEECHSEED))) lxHP(b, LX_HEAL, target, EffRef(), -1, LF_SILENT);
     else if (eff.k == EK_PSEUDO && eff.id == PS_DRAIN) lxHP(b, LX_HEAL, target, EffRef(), source, LF_DRAIN);
     else if (eff.k == EK_MOVE) lxHP(b, LX_HEAL, target, EffRef(), -1, 0);
     else if (!eff.none()) lxHP(b, LX_HEAL, target, eff, source >= 0 && source != target ? source : -1, 0);
@@ -695,7 +715,9 @@ void getMoveRequestData(Battle& b, int r, bool* trapped, std::vector<int>* slots
   if (locked) m.trapped = 1;
   slots->clear();   // request.moves as move-slot indices (a locked move: just it); empty = Struggle
   if (locked) { int k = -1; for (int i = 0; i < m.nmoves; i++) if (m.moves[i].id == locked) { k = i; break; } slots->push_back(k); }
-  else { bool any = false; for (int i = 0; i < m.nmoves; i++) { bool dis = m.moves[i].disabled || m.moves[i].pp <= 0; if (!dis) any = true; slots->push_back(i); } if (!any) slots->clear(); }
+  else { bool any = false; for (int i = 0; i < m.nmoves; i++) { bool dis = m.moves[i].disabled || m.moves[i].pp <= 0; if (!dis) any = true; slots->push_back(i); }
+    if (!any) for (int i = 0; i < m.nmoves; i++) if (m.moves[i].disabled == 2 && m.moves[i].pp > 0) { b.errors++; b.unsupported = "every move sealed by Imprison"; }   // (Showdown hides it from the request)
+    if (!any) slots->clear(); }
   if (lockedOut) *lockedOut = locked;
   bool canSw = canSwitch(b, r / 6) > 0;
   bool tr = false;

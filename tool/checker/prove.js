@@ -443,7 +443,7 @@ function skey(b) {
     p.item, p.isActive ? 'A' + (DBL ? p.position : '') : '', p.activeTurns > 1 ? 'T' : 't', p.activeMoveActions > 0 ? 1 : 0, MODE === 'model' && km.lastMove && p.lastMove ? p.lastMove.id : '', p.lastItem || '', p.ateBerry ? 1 : 0, p.usedItemThisTurn ? 1 : 0, p.__rnbLMF ? 1 : 0, p.__rnbProtUses || 0].join('|');
   const side = s => effs(s.sideConditions) + '#' + s.team.map(t => mon(s.pokemon.find(p => p.set === t))).join(';');
   const rq = r => (!r ? '' : r.wait ? 'w' : r.forceSwitch ? 'f' : 'm'); const qs = () => (b.queue && b.queue.list || []).map(a => [a.choice, a.move ? a.move.id : '', a.pokemon ? a.pokemon.species.id : '', DBL ? a.targetLoc : ''].join('.')).join(',');
-  const k = [rq(b.p1.activeRequest), rq(b.p2.activeRequest), b.requestState === 'switch' ? qs() : '', b.field.weather, prim(b.field.weatherState), b.field.terrain, effs(b.field.pseudoWeather), side(b.p1), side(b.p2)].join('\n');
+  const k = [rq(b.p1.activeRequest), rq(b.p2.activeRequest), b.requestState === 'switch' ? qs() : '', b.field.weather, prim(b.field.weatherState), b.field.terrain && b.field.terrainState.duration > 0 ? b.field.terrain + '=' + b.field.terrainState.duration : b.field.terrain, effs(b.field.pseudoWeather), side(b.p1), side(b.p2)].join('\n');
   return k.indexOf('pokemon=') < 0 ? k : k.replace(/pokemon=[^;}]*/g, '');   // (the regex pass only where there is something to remove)
 }
 

@@ -83,6 +83,57 @@ static Relay soakHit(Battle& b, HCtx& c) { uint8_t ty[3]; const int n = getTypes
 static Relay acupressureHit(Battle& b, HCtx& c) { int st[7], n = 0; for (int k = 0; k < 7; k++) if (b.M(c.target).boosts[k] < 6) st[n++] = k; if (!n) return Relay::f();
   Boosts bo; bo.add(st[b.random(n)], 2); battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false); return U(); }
 
+// ---------------------------------------------------------------- terrain moves
+static bool onTerrain(Battle& b, int r, MoveId t) { return isTerrain(b, t) && isGrounded(b, r) > 0; }
+static Relay terrainPulseType(Battle& b, HCtx& c) { if (b.terrain && isGrounded(b, c.target) > 0) b.activeMove.type = isTerrain(b, M_ELECTRICTERRAIN) ? T_ELECTRIC : isTerrain(b, M_GRASSYTERRAIN) ? T_GRASS : isTerrain(b, M_MISTYTERRAIN) ? T_FAIRY : T_PSYCHIC; return U(); }
+static Relay terrainPulsePower(Battle& b, HCtx& c) { if (b.terrain && isGrounded(b, c.target) > 0) b.activeMove.basePower *= 2; return U(); }
+static Relay expandingForceTarget(Battle& b, HCtx& c) { if (onTerrain(b, c.target, M_PSYCHICTERRAIN)) b.activeMove.target = TG_ALLADJFOES; return U(); }
+template <int TER> static Relay terrainUserPower(Battle& b, HCtx& c) { if (onTerrain(b, c.target, (MoveId)TER)) b.chainModifyF(1.5); return U(); }   // onBasePower(basePower, source)
+static Relay grassyGlidePriority(Battle& b, HCtx& c) { return onTerrain(b, c.target, M_GRASSYTERRAIN) ? Relay::num(c.relay.n + 1) : U(); }
+static Relay steelRollerTry(Battle& b, HCtx& c) { (void)c; return Relay::b(b.terrain != 0); }
+static Relay steelRollerHit(Battle& b, HCtx& c) { (void)c; clearTerrain(b); return U(); }
+
+// ---------------------------------------------------------------- lasting effects on a mon
+template <int V> static Relay startLog(Battle& b, HCtx& c) { hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond((Vid)V)), 0, -1); return U(); }
+template <int V> static Relay endLog(Battle& b, HCtx& c) { hkLogX(b, LX_END, hkRef(b, c.target), hkEff(effCond((Vid)V)), 0); return U(); }
+static Relay destinyBondPrepare(Battle& b, HCtx& c) { removeVolatile(b, c.target, V_DESTINYBOND); return U(); }   // rnbmod: it never fails
+static Relay destinyBondBeforeMove(Battle& b, HCtx& c) { if (!moveIs(b, M_DESTINYBOND)) removeVolatile(b, c.target, V_DESTINYBOND); return U(); }
+static Relay destinyBondAborted(Battle& b, HCtx& c) { removeVolatile(b, c.target, V_DESTINYBOND); return U(); }
+static Relay destinyBondFaint(Battle& b, HCtx& c) {   // onFaint(target, source, effect); rnbmod: not from a later hit of a multi-hit, not from Poltergeist
+  if (c.source < 0 || c.srcEff.k != EK_MOVE || c.source / 6 == c.target / 6 || c.srcEff.id == M_POLTERGEIST || (DEX.moves[c.srcEff.id].flags & F_FUTUREMOVE)) return U();
+  if (b.hasActiveMove && b.activeMove.id == c.srcEff.id && b.activeMove.hit > 1) return U();
+  hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_DESTINYBOND); pokemonFaint(b, c.source, -1, EffRef()); return U(); }
+static Relay leechSeedTryImmunity(Battle& b, HCtx& c) { return Relay::b(!hasType(b, c.target, T_GRASS)); }
+static Relay leechSeedResidual(Battle& b, HCtx& c) {   // rnbmod W8b / S212 / S213
+  const EffState* s = getVol(b, c.target, MV(M_LEECHSEED)); if (!s) return U();
+  const int t = s->sourceSlot >= 0 ? b.monAtBid(s->sourceSlot) : -1; if (t < 0 || b.M(t).fainted || b.M(t).hp <= 0) return U();
+  Mon& p = b.M(c.target); if (p.fainted || p.hp <= 0) return U();
+  Relay d = battleDamage(b, p.baseMaxhp / 8.0, c.target, t, EffRef(), false, true, true, false); if (d.k != Relay::NUM) return U();
+  double h = d.n; if (!hasAbility(b, c.target, A_LIQUIDOOZE)) { if (hasItem(b, c.target, I_BIGROOT)) h = std::floor(h * 1300 / 1000); if (h == 0) h = 1; }
+  if (h) battleHeal(b, h, t, c.target, EffRef(), true, true, false); return U(); }
+static Relay poltergeistTry(Battle& b, HCtx& c) { return Relay::b(c.source >= 0 && b.M(c.source).item != I_NONE); }   // onTry(source, target)
+static Relay magnetRiseTry(Battle& b, HCtx& c) { const int t = c.source; if (hasVol(b, t, MV(M_SMACKDOWN)) || hasVol(b, t, MV(M_INGRAIN))) return Relay::f();
+  if (hasPseudo(b, M_GRAVITY)) { b.logCant++; lxCant(b, c.target, LC_GRAVITY, M_MAGNETRISE); return Relay::nul(); } return U(); }
+static Relay magnetRiseImmunity(Battle& b, HCtx& c) { (void)b; return c.typeArg && !strcmp(c.typeArg, "Ground") ? Relay::f() : U(); }
+static Relay laserFocusEnd(Battle& b, HCtx& c) { (void)b; (void)c; return U(); }   // (a silent line)
+static Relay tauntStart(Battle& b, HCtx& c) { if (b.M(c.target).activeTurns && willMove(b, c.target) < 0) c.st->duration++; return startLog<VMOVE | M_TAUNT>(b, c); }
+static Relay tauntDisableMove(Battle& b, HCtx& c) { Mon& p = T(b, c); for (int k = 0; k < p.nmoves; k++) if (DEX.moves[p.moves[k].id].category == STATUS && p.moves[k].id != M_MEFIRST) p.moves[k].disabled = 1; return U(); }
+static Relay tauntBeforeMove(Battle& b, HCtx& c) { if (!b.hasActiveMove || b.activeMove.category != STATUS || moveIs(b, M_MEFIRST)) return U(); b.logCant++; lxCant(b, c.target, LC_TAUNT, b.activeMove.id); return Relay::f(); }
+static int hasMoveSlot(const Mon& m, MoveId id) { for (int k = 0; k < m.nmoves; k++) if (m.moves[k].id == id) return k; return -1; }
+static Relay imprisonFoeDisable(Battle& b, HCtx& c) { const int s = c.st ? c.st->source : c.holder; Mon& p = T(b, c);
+  for (int k = 0; k < p.nmoves; k++) if (p.moves[k].id != M_STRUGGLE && p.moves[k].disabled != 1 && hasMoveSlot(b.M(s), p.moves[k].id) >= 0) p.moves[k].disabled = 2;
+  p.maybeDisabled = true; return U(); }
+static Relay imprisonFoeBeforeMove(Battle& b, HCtx& c) { const int s = c.st ? c.st->source : c.holder; if (!b.hasActiveMove || moveIs(b, M_STRUGGLE) || hasMoveSlot(b.M(s), b.activeMove.id) < 0) return U();
+  b.logCant++; lxCant(b, c.target, LC_IMPRISON, b.activeMove.id); return Relay::f(); }
+static Relay yawnTryHit(Battle& b, HCtx& c) { return b.M(c.target).status || !runStatusImmunity(b, c.target, "slp", false) ? Relay::f() : U(); }
+static Relay yawnEnd(Battle& b, HCtx& c) { trySetStatus(b, c.target, C_SLP, c.st ? c.st->source : -1, effCond(MV(M_YAWN))); return U(); }
+static Relay attractStart(Battle& b, HCtx& c) { if (!runEvent(b, E_Attract, c.target, c.source, EffRef(), U()).truthy()) return Relay::f(); return startLog<VMOVE | M_ATTRACT>(b, c); }   // rnbmod: no gender check
+static Relay attractUpdate(Battle& b, HCtx& c) { const EffState* s = getVol(b, c.target, MV(M_ATTRACT)); if (s && s->source >= 0 && !b.M(s->source).isActive) removeVolatile(b, c.target, MV(M_ATTRACT)); return U(); }
+static Relay attractBeforeMove(Battle& b, HCtx& c) { if (!b.randomChance(1, 2)) return U(); b.logCant++; lxCant(b, c.target, LC_ATTRACT, M_NONE); return Relay::f(); }
+static Relay destinyKnotAttract(Battle& b, HCtx& c) { if (c.source < 0 || c.source == c.target) return U(); if (!hasVol(b, c.source, MV(M_ATTRACT))) addVolatile(b, c.source, MV(M_ATTRACT), c.target, EffRef(), true, false); return U(); }
+static Relay nightmareStart(Battle& b, HCtx& c) { if (b.M(c.target).status != C_SLP && !hasAbility(b, c.target, A_COMATOSE)) return Relay::f(); return startLog<VMOVE | M_NIGHTMARE>(b, c); }
+static Relay nightmareResidual(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 4.0, -1, -1, EffRef(), false, false, false, false); return U(); }
+
 void registerMoveHandlers() {
   auto V = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_ON, f); };
   auto M = [](MoveId id, Ev e, HFn f) { reg(EK_MOVE, id, e, PRE_ON, f); }; (void)M;
@@ -105,6 +156,21 @@ void registerMoveHandlers() {
   M(M_SMELLINGSALTS, E_Hit, smellingSaltsHit); M(M_SOAK, E_Hit, soakHit); M(M_ACUPRESSURE, E_Hit, acupressureHit);
   for (ItemId i = (ItemId)1; i < I_COUNT; i = (ItemId)(i + 1)) if (DEX.items[i].exists && itemHasCb(i, "onMemory")) inl(EK_ITEM, i, {"onMemory"});
   inl(EK_COND, MV(M_IONDELUGE), {"onFieldStart"}); V(MV(M_IONDELUGE), E_ModifyType, ionDelugeModifyType); M(M_GRAVAPPLE, E_BasePower, gravAppleBasePower);
+  inl(EK_MOVE, M_RISINGVOLTAGE, {"basePowerCallback"}); M(M_TERRAINPULSE, E_ModifyType, terrainPulseType); M(M_TERRAINPULSE, E_ModifyMove, terrainPulsePower);
+  M(M_EXPANDINGFORCE, E_ModifyMove, expandingForceTarget); M(M_EXPANDINGFORCE, E_BasePower, terrainUserPower<M_PSYCHICTERRAIN>); M(M_MISTYEXPLOSION, E_BasePower, terrainUserPower<M_MISTYTERRAIN>);
+  M(M_GRASSYGLIDE, E_ModifyPriority, grassyGlidePriority); M(M_STEELROLLER, E_Try, steelRollerTry); M(M_STEELROLLER, E_Hit, steelRollerHit); M(M_STEELROLLER, E_AfterSubDamage, steelRollerHit);
+  auto VF = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_FOE, f); };
+  M(M_DESTINYBOND, E_PrepareHit, destinyBondPrepare); V(V_DESTINYBOND, E_Start, noopM); V(V_DESTINYBOND, E_Faint, destinyBondFaint); V(V_DESTINYBOND, E_BeforeMove, destinyBondBeforeMove); V(V_DESTINYBOND, E_MoveAborted, destinyBondAborted);
+  M(M_LEECHSEED, E_TryImmunity, leechSeedTryImmunity); V(MV(M_LEECHSEED), E_Start, startLog<VMOVE | M_LEECHSEED>); V(MV(M_LEECHSEED), E_Residual, leechSeedResidual);
+  M(M_POLTERGEIST, E_Try, poltergeistTry); M(M_POLTERGEIST, E_TryHit, noopM);   // (its -activate line: readLog does not read it)
+  M(M_MAGNETRISE, E_Try, magnetRiseTry); V(MV(M_MAGNETRISE), E_Start, startLog<VMOVE | M_MAGNETRISE>); V(MV(M_MAGNETRISE), E_End, endLog<VMOVE | M_MAGNETRISE>); V(MV(M_MAGNETRISE), E_Immunity, magnetRiseImmunity);
+  V(MV(M_LASERFOCUS), E_Start, startLog<VMOVE | M_LASERFOCUS>); regConst(EK_COND, MV(M_LASERFOCUS), E_Restart, PRE_ON, Relay::f()); regConst(EK_COND, MV(M_LASERFOCUS), E_ModifyCritRatio, PRE_ON, Relay::num(5)); V(MV(M_LASERFOCUS), E_End, laserFocusEnd);
+  V(MV(M_TAUNT), E_Start, tauntStart); V(MV(M_TAUNT), E_End, endLog<VMOVE | M_TAUNT>); V(MV(M_TAUNT), E_DisableMove, tauntDisableMove); V(MV(M_TAUNT), E_BeforeMove, tauntBeforeMove);
+  V(MV(M_IMPRISON), E_Start, startLog<VMOVE | M_IMPRISON>); VF(MV(M_IMPRISON), E_DisableMove, imprisonFoeDisable); VF(MV(M_IMPRISON), E_BeforeMove, imprisonFoeBeforeMove);
+  M(M_YAWN, E_TryHit, yawnTryHit); V(MV(M_YAWN), E_Start, startLog<VMOVE | M_YAWN>); V(MV(M_YAWN), E_End, yawnEnd);
+  regConst(EK_MOVE, M_ATTRACT, E_TryImmunity, PRE_ON, Relay::t()); V(MV(M_ATTRACT), E_Start, attractStart); V(MV(M_ATTRACT), E_Update, attractUpdate); V(MV(M_ATTRACT), E_BeforeMove, attractBeforeMove); V(MV(M_ATTRACT), E_End, noopM);
+  reg(EK_ITEM, I_DESTINYKNOT, E_Attract, PRE_ON, destinyKnotAttract);
+  V(MV(M_NIGHTMARE), E_Start, nightmareStart); V(MV(M_NIGHTMARE), E_Residual, nightmareResidual);
   V(MV(M_GRAVITY), E_ModifyAccuracy, gravityModifyAccuracy); V(MV(M_GRAVITY), E_DisableMove, gravityDisableMove); V(MV(M_GRAVITY), E_BeforeMove, gravityBeforeMove); V(MV(M_GRAVITY), E_ModifyMove, gravityBeforeMove);
 }
 }  // namespace rnb

@@ -114,7 +114,7 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 }
 
 // ---------------- view layout (int32 slots; ckLayout exports these)
-enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_SIZE = 16 };
+enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_TERRAIN, H_TDUR, H_SIZE = 24 };   // H_TERRAIN: the terrain's move id
 constexpr int PW_OFF = H_SIZE, PW_SZ = 4;                              // field.pseudoWeather: the count, then id, effectOrder, duration (-1 none), sourceSlot each
 constexpr int Q_OFF = PW_OFF + 1 + MAXPW * PW_SZ, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
@@ -153,7 +153,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   std::memset(v, 0, sizeof(int32_t) * MON_OFF);
   v[H_TURN] = b.turn; v[H_MIDTURN] = b.midTurn; v[H_ENDED] = b.ended; v[H_WINNER] = b.winner; v[H_REQSTATE] = b.requestState; v[H_MFL] = mflCode(b);
   v[H_NQ] = b.nq; v[H_EFFORDER] = b.effectOrder;
-  v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder;
+  v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder; v[H_TERRAIN] = b.terrain & ~VMOVE; v[H_TDUR] = b.terrainState.duration;
   v[PW_OFF] = b.npseudo; for (int i = 0; i < b.npseudo; i++) { int32_t* q = v + PW_OFF + 1 + i * PW_SZ; const EffState& e = b.pseudo[i]; q[0] = e.id; q[1] = e.effectOrder; q[2] = e.duration; q[3] = e.sourceSlot; }
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
@@ -164,8 +164,9 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
     for (int pos = 0; pos < b.nAct; pos++) { int32_t* w = pos ? o + S_REQ2 - S_REQ : o; const Side::Req& rq = sd.req[pos]; const int r = b.activeRef(s, pos);
       w[S_REQ_LOCKED] = rq.locked; w[S_REQ_N] = rq.nMoves; w[S_REQ_LOCKEDMOVE] = rq.lockedMove; w[S_REQ_TRAPPED] = rq.trapped; w[S_REQ_CANMEGA] = rq.canMega;
       w[S_REQ_MAYBETRAPPED] = (r >= 0 && !rq.locked && canSwitch(b, s) > 0 && b.M(r).trapped != 1 && b.M(r).maybeTrapped) ? 1 : 0;
+      const int q2 = pos == 0 && b.dbl() ? b.activeRef(s, 1) : -1; const bool last = q2 < 0 || b.M(q2).fainted;   // Pokemon.isLastActive: a hidden seal (Imprison) shows as usable there
       for (int i = 0; i < 4; i++) { const int k = rq.slot[i]; w[S_REQ_SLOT + i] = k;
-        w[S_REQ_DIS + i] = (r >= 0 && i < rq.nMoves && k >= 0) ? (b.M(r).moves[k].disabled || b.M(r).moves[k].pp <= 0) : 0; } }
+        w[S_REQ_DIS + i] = (r >= 0 && i < rq.nMoves && k >= 0) ? ((b.M(r).moves[k].disabled == 2 ? !last : b.M(r).moves[k].disabled != 0) || b.M(r).moves[k].pp <= 0) : 0; } }
     o[S_NCOND] = sd.ncond; for (int i = 0; i < sd.ncond; i++) { const EffState& c = sd.cond[i]; int32_t* q = o + S_CONDS + i * C_SIZE; q[0] = c.id; q[1] = c.effectOrder; q[2] = c.duration; q[3] = c.sourceSlot; q[4] = c.layers; }
     for (int i = 0; i < 6; i++) {
       int32_t m[M_SIZE]; std::memset(m, 0, sizeof m); if (i >= sd.n) m[M_SPECIES] = -1; else writeMon(b, s, i, m);
@@ -226,7 +227,7 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   auto set = [&](const char* k, int v) { napi_set_named_property(env, o, k, num(env, v)); };
   set("VIEW_SIZE", VIEW_SIZE); set("Q_OFF", Q_OFF); set("Q_SZ", Q_SZ); set("SIDE_OFF", SIDE_OFF); set("S_SIZE", S_SIZE); set("MON_OFF", MON_OFF); set("M_SIZE", M_SIZE); set("V_SIZE", V_SIZE);
   set("H_TURN", H_TURN); set("H_MIDTURN", H_MIDTURN); set("H_ENDED", H_ENDED); set("H_WINNER", H_WINNER); set("H_REQSTATE", H_REQSTATE); set("H_MFL", H_MFL); set("H_NQ", H_NQ);
-  set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
+  set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("H_TERRAIN", H_TERRAIN); set("H_TDUR", H_TDUR); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
   set("PW_OFF", PW_OFF); set("PW_SZ", PW_SZ); set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC); set("V_LINK", V_LINK);
   set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ACTIVE2", S_ACTIVE2); set("S_REQ2", S_REQ2); set("S_REQ_FORCE", S_REQ_FORCE); set("S_REQ2_FORCE", S_REQ2_FORCE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);

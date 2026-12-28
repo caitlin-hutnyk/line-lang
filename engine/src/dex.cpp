@@ -94,6 +94,7 @@ bool loadDex(const std::string& path, std::string* err) {
     md.mindBlownRecoil = id == "steelbeam" || id == "mindblown";
     for (const char* f : {"overrideDefensivePokemon",
                           "slotCondition", "smartTarget"}) if (m[f].truthy()) md.unmodelledData = true;
+    if (!m["terrain"].str_or("").empty()) md.terrain = (uint16_t)indexIn(DEX.moveIds, m["terrain"].str_or(""));
     if (!m["pseudoWeather"].str_or("").empty()) { md.pseudoWeather = (uint16_t)indexIn(DEX.moveIds, m["pseudoWeather"].str_or("")); if (!md.pseudoWeather) md.unmodelledData = true; }
     md.multiaccuracy = m["multiaccuracy"].truthy(); if (md.multiaccuracy && id != "triplekick" && id != "tripleaxel") md.unmodelledData = true;   // (moves.cpp hitStepMoveHitLoop)
     md.romSheerForce = m["romSheerForce"].kind == json::Value::Bool ? (m["romSheerForce"].b ? 1 : 0) : -1;
