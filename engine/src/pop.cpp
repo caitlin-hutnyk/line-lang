@@ -1,3 +1,4 @@
+#include <array>
 // The native fight player: tool/checker/pop.js's population of weighted fights, played one decision step at a time on threads
 // (docs/design/fast_engine.md, "The fight player"). A step = restore the fight, our choice, the AI's choices (its real odds), every die at its
 // real odds, until we are asked again or the fight ends. The plan's logic stays in JS: it runs once per distinct situation (popSit) and per
@@ -82,10 +83,9 @@ struct Ctx {
   // the j-th draw of a fight: for the first draws, run k of its group's n gets its own n-th of [0, 1) (a random order per draw), so a group's
   // first dice come out in their exact shares (Latin hypercube: each draw is still uniform, and independent of the others)
   double u() {
-    const double x = rng.u(); const int j = nd++; if (j >= 8 || n < 2) return x;
-    const uint64_t h = mix(gseed + (uint64_t)j * 0xD1342543DE82EF95ull);   // k -> (a k + c) mod n, a coprime to n
-    uint64_t a = 1 + h % (uint64_t)n; auto gcd = [](uint64_t p, uint64_t q) { while (q) { uint64_t t = p % q; p = q; q = t; } return p; }; while (gcd(a, n) != 1) a = 1 + a % (uint64_t)n;
-    const uint64_t c = mix(h) % (uint64_t)n, at = (a * (uint64_t)k + c) % (uint64_t)n; double v = ((double)at + x) / n; return v < 1 ? v : 0x1.fffffffffffffp-1;
+    const double x = rng.u(); const int j = nd++;
+    static const double AL[12] = {0.41421356237309515, 0.7320508075688772, 0.2360679774997898, 0.6457513110645907, 0.3166247903553998, 0.605551275463989, 0.12310562561766059, 0.35889894354067355, 0.795831523312719, 0.385164807134504, 0.5677643628300215, 0.08276253029821934};   // fractional parts of the square roots of the primes
+    if (j >= 12 || n < 2) return x; double v = (double)(mix(gseed + (uint64_t)j * 0xD1342543DE82EF95ull) >> 11) * 0x1.0p-53 + (double)k * AL[j]; v -= std::floor(v); return v < 1 ? v : 0x1.fffffffffffffp-1;
   }
 };
 int popDie(RunHooks* h, Battle&, int kind, int n, int a, int bb) {
@@ -299,7 +299,13 @@ struct K3 { uint64_t a, b; bool operator==(const K3& o) const { return a == o.a 
 struct SteerE { double w = 0; std::unordered_map<int, double> sits; int16_t lo[12], hi[12]; int32_t t0 = 1 << 30, t1 = 0; };
 struct LinT {   // a turn of a pass: who played it (from: the fight before), what, its dice; hp0: the HP the fights before had
   std::vector<int32_t> from, cho, k, n, pid, ev; std::vector<int16_t> hp0; uint64_t seed = 0; };
+// What earlier passes learnt, to spend the next pass's fights where they tell the most: ValE: how fights that stood at a spot (group, HP quarters)
+// ended (first unplanned death, win); VarE: how much one step from a group moves those odds. Any choice of numbers is unbiased (a fight stands
+// for its group's weight / n), so a bad estimate costs precision, never truth.
+struct ValE { double w = 0, d = 0, v = 0; }; struct VarE { double n = 0, d = 0, v = 0; };
+struct Trail { std::vector<uint64_t> kg, k2, gs, nkg, nk2; std::vector<double> w; std::vector<uint8_t> flag; };   // a turn: per played fight its spot, the group it was played in, what happened (1 first death, 2 won, 4 over); nkg / nk2: its spot next turn (0: none)
 struct Run {
+  std::unordered_map<uint64_t, ValE> val; std::unordered_map<uint64_t, VarE> var; std::vector<Trail> trail; int16_t maxhp[12] = {0}; double sumWS = 0, sumNT = 0, lastWS = 0, lastNT = 0;
   int once = 0, NM = 12, N1 = 6, npc = 0, sack = 0, keep = 0, stamp = 0; std::vector<Deci> dec; std::unordered_map<uint64_t, int> decIx; std::vector<PieceN> pc; std::vector<int32_t> dims; std::vector<std::string> cho; std::unordered_map<std::string, int> choIx;
   std::vector<int32_t> evKid, evIo;
   // the sums
@@ -321,7 +327,7 @@ napi_value PopChoice(napi_env env, napi_callback_info info) { ARGS(1); const std
 void hpOf(const uint64_t* st, int16_t* out, Full& f) { unpack(P.base.data(), st, f); for (int s = 0, k = 0; s < 2; s++) for (int i = 0; i < f.b.side[s].n; i++, k++) out[k] = f.b.side[s].team[i].hp; }
 napi_value PopPass(napi_env env, napi_callback_info info) {
   ARGS(4); if (!P.on) return fail(env, "popPass: no population"); napi_get_value_double(env, a[1], &Q.scale); Q.isl++; Q.lin.emplace_back(); Q.any = Q.win = Q.loss = 0; Q.wonV.clear(); Q.wonW.clear(); Q.wonH.clear(); Q.rng.s = seedOf(env, a[0]); const int n = (int)P.gen.at.size(); auto f = std::make_unique<Full>();
-  Q.hp.assign(12 * n, 0); Q.sit.resize(n); Q.gh.resize(n); for (int r = 0; r < n; r++) { hpOf(P.gen.at[r], &Q.hp[12 * r], *f); Q.sit[r] = sitNo(sitHash(f->b, P.flags, SM_ASK), *f); Q.gh[r] = sitHash(f->b, P.flags, SM_GROUP); }
+  Q.hp.assign(12 * n, 0); Q.sit.resize(n); Q.gh.resize(n); for (int r = 0; r < n; r++) { hpOf(P.gen.at[r], &Q.hp[12 * r], *f); if (!r) for (int q = 0, k = 0; q < 2; q++) for (int i = 0; i < f->b.side[q].n && k < 12; i++, k++) Q.maxhp[k] = f->b.side[q].team[i].maxhp; Q.sit[r] = sitNo(sitHash(f->b, P.flags, SM_ASK), *f); Q.gh[r] = sitHash(f->b, P.flags, SM_GROUP); }
   Q.w.assign(n, Q.scale); Q.hurt.assign(n, 0); if (argc > 3) { double* w; uint8_t* h; size_t m; if (typed(env, a[2], &w, &m) && (int)m == n) Q.w.assign(w, w + n); if (typed(env, a[3], &h, &m) && (int)m == n) Q.hurt.assign(h, h + n); }
   Q.ev.assign(n, -1); Q.sc.assign(n, 0); Q.pv.assign(n, 0); Q.line.assign(n, 0); Q.path.assign(n, 1); Q.alive.resize(n); for (int r = 0; r < n; r++) Q.alive[r] = r; return undef(env);
 }
@@ -342,10 +348,11 @@ napi_value PopPieces(napi_env env, napi_callback_info info) {
   for (int k = 0; k < D.np; k++) { if (i + 6 > n) return fail(env, "popPieces: short"); PieceN p{q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4], q[i + 5], (int)Q.dims.size()}; i += 6; if (i + 3 * p.nd > n) return fail(env, "popPieces: short"); Q.dims.insert(Q.dims.end(), q + i, q + i + 3 * p.nd); i += 3 * p.nd; Q.pc.push_back(p); }
   const size_t m = Q.pc.size(); Q.pw.resize(2 * m, 0); Q.steer.resize(2 * m); Q.ph.resize(24 * m, 0); Q.pn.resize(m, 0); Q.pword.resize(m, 0); napi_value v; napi_create_int32(env, D.p0, &v); return v;
 }
-struct Grp { double w = 0; int coarse = 0, hurt = 0; std::vector<int32_t> j; };
+struct Grp { uint64_t key = 0; double w = 0, ws = 0; int coarse = 0, hurt = 0; std::vector<int32_t> j; };
 napi_value PopGo(napi_env env, napi_callback_info info) {
   ARGS(3); const int t = argI(env, a[0]), N = argI(env, a[1]); int nt = argI(env, a[2]); const int NM = Q.NM, N1 = Q.N1; std::string bad; static std::vector<Grp> G; std::unordered_map<uint64_t, int> ix; int ng = 0; std::vector<int32_t> pid(Q.alive.size(), -1), keepR;
-  auto sf = std::make_unique<Full>(); auto grp = [&](uint64_t k) { auto it = ix.find(k); if (it != ix.end()) return it->second; if (ng == (int)G.size()) G.emplace_back(); G[ng].w = 0; G[ng].j.clear(); ix.emplace(k, ng); return ng++; };
+  std::vector<uint64_t> kg(Q.sit.size(), 0), k2(Q.sit.size(), 0); if (t == 1) { Q.trail.clear(); Q.sumWS = Q.sumNT = 0; }
+  auto sf = std::make_unique<Full>(); auto grp = [&](uint64_t k) { auto it = ix.find(k); if (it != ix.end()) return it->second; if (ng == (int)G.size()) G.emplace_back(); G[ng].w = 0; G[ng].key = k; G[ng].j.clear(); ix.emplace(k, ng); return ng++; };
   for (size_t j = 0; j < Q.alive.size() && bad.empty(); j++) { const int r = Q.alive[j]; const Deci& D = Q.dec[Q.dq[j]]; const int16_t* h = &Q.hp[12 * r]; int p = -1;
     if (D.np == 1) p = D.p0; else for (int k = 0; k < D.np && p < 0; k++) { const PieceN& z = Q.pc[D.p0 + k]; const int32_t* d = &Q.dims[z.d0]; bool ok = true; for (int i = 0; i < z.nd && ok; i++, d += 3) ok = h[d[0]] >= d[1] && h[d[0]] <= d[2]; if (ok) p = D.p0 + k; }
     if (p < 0) { bad = "no piece of the plan covers a fight"; break; } const PieceN& z = Q.pc[p]; const double W = Q.w[r]; const int hu = Q.hurt[r]; Q.pw[2 * p + hu] += W; pid[j] = p;
@@ -353,30 +360,48 @@ napi_value PopGo(napi_env env, napi_callback_info info) {
       unpack(P.base.data(), P.gen.at[r], *sf); const int full = sitNo(sitHash(sf->b, P.flags, SM_FULL), *sf); s.sits[full] += W;
       WayE& e = Q.ways[K3{(uint64_t)(2 * p + hu), Q.path[r]}]; e.w += W; if (W > e.top) { e.top = W; e.isl = Q.isl; e.t = t - 1; e.r = r; }
       if (Q.keep && !hu) { keepR.push_back(r); Q.keptPid.push_back(p); Q.keptT.push_back(t); Q.keptW.push_back(W); Q.keptSit.push_back(full); Q.keptHp.insert(Q.keptHp.end(), h, h + 12); } continue; }
-    const int g = grp(hcomb(Q.gh[r], ((uint64_t)(uint32_t)z.grp << 32) | (uint32_t)hu)); G[g].w += W; G[g].coarse = z.coarse; G[g].hurt = hu; G[g].j.push_back((int32_t)j); }
+    const int g = grp(hcomb(Q.gh[r], ((uint64_t)(uint32_t)z.grp << 32) | (uint32_t)hu)); G[g].w += W; G[g].coarse = z.coarse; G[g].hurt = hu; G[g].j.push_back((int32_t)j); kg[r] = G[g].key; { uint64_t q = G[g].key; for (int i = 0; i < NM; i++) q = hcomb(q, (uint64_t)(4 * std::max<int>(h[i], 0) / std::max(1, (int)Q.maxhp[i]))); k2[r] = q; } }
   if (!keepR.empty()) { auto f = std::make_unique<Full>(); for (int r : keepR) { unpack(P.base.data(), P.gen.at[r], *f); Q.keptIx.push_back((int32_t)P.kept.size()); P.kept.push_back(pack(P.keptSlab, P.base.data(), *f)); } }
   // very rare versions of a situation share one group
-  std::vector<int> use; { std::unordered_map<uint64_t, int> C; const int n0 = ng; for (int g = 0; g < n0; g++) { if (G[g].w >= 4.0 * Q.scale / N) { use.push_back(g); continue; } const uint64_t k = ((uint64_t)(uint32_t)G[g].coarse << 32) | (uint32_t)G[g].hurt; auto it = C.find(k); if (it == C.end()) { C.emplace(k, g); use.push_back(g); } else { Grp& e = G[it->second]; e.w += G[g].w; e.j.insert(e.j.end(), G[g].j.begin(), G[g].j.end()); } } }
+  std::vector<int> use; { std::unordered_map<uint64_t, int> C; const int n0 = ng; for (int g = 0; g < n0; g++) { if (G[g].w >= 4.0 * Q.scale / N) { use.push_back(g); continue; } const uint64_t k = ((uint64_t)(uint32_t)G[g].coarse << 32) | (uint32_t)G[g].hurt; auto it = C.find(k); if (it == C.end()) { C.emplace(k, g); use.push_back(g); } else { Grp& e = G[it->second]; e.key = mix(k ^ 0x51ED270B); e.w += G[g].w; e.j.insert(e.j.end(), G[g].j.begin(), G[g].j.end()); } } }
   double tot = 0, all = 0; for (int g : use) { tot += std::sqrt(G[g].w); all += G[g].w; } const double NT = std::max(20.0, N * std::min(1.0, 2 * std::sqrt(all / Q.scale)));
+  if (!Q.trail.empty()) { Q.trail.back().nkg = kg; Q.trail.back().nk2 = k2; }
+  const bool learnt = Q.lastWS > 0; const double A = learnt ? 0.4 : 1, B = learnt ? 0.6 * N * Q.lastNT / Q.lastWS : 0; double ws = 0; for (int g : use) { Grp& e = G[g]; auto it = Q.var.find(e.key); double v = 0.02; if (it != Q.var.end()) v = (0.08 + it->second.d + it->second.v / 2.25) / (4 + it->second.n); e.ws = e.w / Q.scale * std::sqrt(v); ws += e.ws; }
+  Q.sumWS += ws; Q.sumNT += NT / N; const double cap = learnt && B * ws > 3.0 * N ? 3.0 * N / (B * ws) : 1; Trail T;
   LinT L; std::vector<double> nw; std::vector<std::pair<double, int32_t>> ord;
-  if (bad.empty()) for (int g : use) { Grp& e = G[g]; const int n = std::max(1, (int)std::lround(NT * std::sqrt(e.w) / tot)), m = (int)e.j.size(); const double each = e.w / n; ord.resize(m);   // systematic choice in HP order: a chosen fight stands for e.w / n
+  if (bad.empty()) for (int g : use) { Grp& e = G[g]; const int n = std::max(1, (int)std::lround(A * NT * std::sqrt(e.w) / tot + B * cap * e.ws)), m = (int)e.j.size(); const double each = e.w / n; ord.resize(m);   // systematic choice in HP order: a chosen fight stands for e.w / n
     for (int i = 0; i < m; i++) { const int16_t* h = &Q.hp[12 * Q.alive[e.j[i]]]; double v = 0; for (int k = 0; k < NM; k++) v = v * 1.7 + h[k]; ord[i] = {v, e.j[i]}; } std::sort(ord.begin(), ord.end());
-    double u = each * Q.rng.u(), acc = 0; int c = 0; for (int i = 0; i < m; i++) { const int j = ord[i].second, r = Q.alive[j]; acc += Q.w[r]; while ((u < acc || i == m - 1) && c < n) { L.from.push_back(r); L.pid.push_back(pid[j]); L.cho.push_back(Q.pc[pid[j]].choice); L.k.push_back(c); L.n.push_back(n); nw.push_back(each); c++; u += each; } } }
+    double u = each * Q.rng.u(), acc = 0; int c = 0; for (int i = 0; i < m; i++) { const int j = ord[i].second, r = Q.alive[j]; acc += Q.w[r]; while ((u < acc || i == m - 1) && c < n) { L.from.push_back(r); L.pid.push_back(pid[j]); L.cho.push_back(Q.pc[pid[j]].choice); L.k.push_back(c); L.n.push_back(n); nw.push_back(each); T.kg.push_back(kg[r]); T.k2.push_back(k2[r]); T.gs.push_back(e.key); c++; u += each; } } }
   const int R = (int)L.from.size(); Q.runs += R; std::vector<int16_t> hp(12 * R, 0); std::vector<int32_t> sit(R), ev(R); std::vector<uint64_t> gh(R); std::vector<uint8_t> end(R), hu(R); std::vector<int32_t> al, sc(R), pv(R), line(R), wonR; std::vector<uint64_t> path(R);
   if (R && bad.empty()) { L.seed = Q.rng.s = mix(Q.rng.s); playRuns(env, R, L.from.data(), L.cho.data(), L.k.data(), L.n.data(), Q.cho, L.seed, nt, hp.data(), sit.data(), gh.data(), ev.data(), end.data(), bad); }
   if ((int)Q.tn.size() < t) { Q.tn.resize(t, 0); Q.tg.resize(t, 0); } Q.tn[t - 1] += R; Q.tg[t - 1] = std::max(Q.tg[t - 1], (int32_t)use.size());
+  T.w = nw; T.flag.assign(R, 0);
   if (bad.empty()) for (int r = 0; r < R; r++) { const int f = L.from[r], p = L.pid[r]; const double W = nw[r]; const int16_t *h = &hp[12 * r], *h0 = &Q.hp[12 * f]; const PieceN& z = Q.pc[p]; Q.pn[p] += 1; Q.pword[p] += W; double* H = &Q.ph[24 * p]; int died = 0;
     for (int i = 0; i < NM; i++) { H[2 * i] += W * h[i]; H[2 * i + 1] += W * h[i] * h[i]; if (i < N1 && h[i] <= 0 && h0[i] > 0 && !(Q.npc >> i & 1)) died |= 1 << i; }
     Q.ai[((uint64_t)(uint32_t)p << 32) | (uint32_t)ev[r]] += W; hu[r] = Q.hurt[f]; path[r] = Q.path[f]; line[r] = z.cas; sc[r] = z.scope; pv[r] = z.cas;
     if (died) { DeathE& e = Q.deaths[K3{((uint64_t)(uint32_t)p << 32) | (uint32_t)ev[r], hcomb(Q.path[f], (uint64_t)died | (uint64_t)t << 16)}]; e.died = died; e.w += W; e.n++; if (W > e.top) { e.top = W; e.isl = Q.isl; e.t = t; e.r = r; } }
-    if (((died & ~Q.sack) || end[r] == 2) && !hu[r]) { hu[r] = 1; Q.any += W; Q.anyN++; }
+    if (((died & ~Q.sack) || end[r] == 2) && !hu[r]) { hu[r] = 1; Q.any += W; Q.anyN++; T.flag[r] |= 1; }
+    if (end[r]) T.flag[r] |= end[r] == 1 ? 6 : 4;
     if (end[r] == 1) { Q.win += W; wonR.push_back(r); } else if (end[r] == 2) Q.loss += W; else al.push_back(r); }
   for (int r : wonR) { Q.wonW.push_back(nw[r]); Q.wonH.push_back(hu[r]); } if (!wonR.empty()) carryOf(wonR, Q.wonV);
-  L.ev = ev; L.hp0 = std::move(Q.hp); Q.lin.back().push_back(std::move(L));
+  Q.trail.push_back(std::move(T)); L.ev = ev; L.hp0 = std::move(Q.hp); Q.lin.back().push_back(std::move(L));
   Q.hp = std::move(hp); Q.sit = std::move(sit); Q.gh = std::move(gh); Q.ev = std::move(ev); Q.w = std::move(nw); Q.hurt = std::move(hu); Q.sc = std::move(sc); Q.pv = std::move(pv); Q.line = std::move(line); Q.path = std::move(path); Q.alive = std::move(al);
   napi_value res, v; napi_create_array_with_length(env, 5, &res); auto num = [&](int i, double d) { napi_create_double(env, d, &v); napi_set_element(env, res, i, v); }; num(0, (double)P.sits.size()); num(1, (double)P.evs.size()); napi_create_string_utf8(env, bad.data(), bad.size(), &v); napi_set_element(env, res, 2, v); num(3, R); num(4, (double)Q.alive.size()); return res;
 }
-napi_value PopPassEnd(napi_env env, napi_callback_info) { double o = 0; for (int r : Q.alive) o += Q.w[r]; Q.open += o; const double v[4] = {Q.any, Q.win, Q.loss, o}; return arr(env, napi_float64_array, v, 4); }
+// the pass, from its last turn back: what each spot was worth, and how much each group's step moved it
+void learn() {
+  const double S = 1 / Q.scale; std::vector<double> d, v; std::unordered_map<uint64_t, std::array<double, 5>> M;
+  for (size_t t = Q.trail.size(); t-- > 0;) { const Trail& T = Q.trail[t]; const size_t R = T.w.size(); d.assign(R, 0); v.assign(R, 0); M.clear();
+    for (size_t r = 0; r < R; r++) { d[r] = T.flag[r] & 1; v[r] = T.flag[r] >> 1 & 1;
+      if (!(T.flag[r] & 4) && r < T.nkg.size() && T.nkg[r]) { auto it = Q.val.find(T.nk2[r]); if (it == Q.val.end()) it = Q.val.find(T.nkg[r]); if (it != Q.val.end() && it->second.w > 0) { if (!d[r]) d[r] = it->second.d / it->second.w; v[r] = it->second.v / it->second.w; } }
+      auto& m = M[T.gs[r]]; m[0] += 1; m[1] += d[r]; m[2] += d[r] * d[r]; m[3] += v[r]; m[4] += v[r] * v[r]; }
+    for (size_t r = 0; r < R; r++) for (uint64_t k : {T.kg[r], T.k2[r]}) { ValE& e = Q.val[k]; const double w = T.w[r] * S; e.w += w; e.d += w * d[r]; e.v += w * v[r]; }
+    for (auto& e : M) { const auto& m = e.second; if (m[0] < 2) continue; VarE& q = Q.var[e.first]; q.n += m[0] - 1; q.d += std::max(0.0, m[2] - m[1] * m[1] / m[0]); q.v += std::max(0.0, m[4] - m[3] * m[3] / m[0]); } }
+  Q.lastWS = Q.sumWS; Q.lastNT = Q.sumNT;
+  if (getenv("RNB_PROVE_VARDBG") && Q.isl == 20) { FILE* o = fopen(getenv("RNB_PROVE_VARDBG"), "w"); double T0 = 0; fprintf(o, "turn: runs groups predicted-variance\n"); for (size_t t = 0; t < Q.trail.size(); t++) { const Trail& T = Q.trail[t]; std::unordered_map<uint64_t, std::pair<double, int>> g; for (size_t r = 0; r < T.w.size(); r++) { auto& e = g[T.gs[r]]; e.first += T.w[r] * S; e.second++; }
+      double q = 0, top = 0, tw = 0, tv = 0; int tn = 0; for (auto& e : g) { auto it = Q.var.find(e.first); if (it == Q.var.end()) continue; const double x = e.second.first * e.second.first * it->second.d / it->second.n / e.second.second; q += x; if (x > top) { top = x; tn = e.second.second; tw = e.second.first; tv = it->second.d / it->second.n; } } T0 += q; fprintf(o, "%zu: %zu %zu %.3g   top %.3g (w %.3g n %d var %.3g)\n", t + 1, T.w.size(), g.size(), q, top, tw, tn, tv); } fprintf(o, "sum %.3g -> se per pass %.3f%%\n", T0, 100 * std::sqrt(T0)); fclose(o); }
+}
+napi_value PopPassEnd(napi_env env, napi_callback_info) { static const bool OFF = getenv("RNB_PROVE_NOLEARN") != nullptr; if (!OFF) learn(); double o = 0; for (int r : Q.alive) o += Q.w[r]; Q.open += o; const double v[4] = {Q.any, Q.win, Q.loss, o}; return arr(env, napi_float64_array, v, 4); }
 napi_value PopWon(napi_env env, napi_callback_info) { napi_value o; napi_create_object(env, &o); napi_set_named_property(env, o, "v", i32(env, Q.wonV)); napi_set_named_property(env, o, "w", arr(env, napi_float64_array, Q.wonW.data(), Q.wonW.size())); napi_set_named_property(env, o, "hurt", arr(env, napi_uint8_array, Q.wonH.data(), Q.wonH.size())); return o; }
 napi_value PopTake(napi_env env, napi_callback_info) {
   napi_value o; napi_create_object(env, &o); auto put = [&](const char* n, napi_value v) { napi_set_named_property(env, o, n, v); }; auto F64 = [&](const std::vector<double>& v) { return arr(env, napi_float64_array, v.data(), v.size()); };
