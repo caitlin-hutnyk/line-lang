@@ -82,6 +82,8 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
   b.effectOrder = v["effectOrder"].int_or(0);
   if (v.has("weather")) { const std::string w = v["weather"].str_or(""); if (!w.empty()) { const int k = idx(DEX.condIds, w); if (k <= 0) { if (err) *err += "unknown weather " + w + "; "; } else b.weather = (CondId)k; }
     stateIn(b.weatherState, v["weatherState"]); b.weatherState.id = b.weather; b.wHasOrder = v["weatherState"]["hasOrder"].truthy(); b.wHasSlot = v["weatherState"]["hasSlot"].truthy(); }
+  for (size_t k = 0; k < v["pseudo"].size(); k++) { const Value& cv = v["pseudo"][k]; const Vid id = vidOf(cv["id"].str_or("")); if (!id || b.npseudo >= MAXPW) { if (err) *err += "field condition " + cv["id"].str_or("") + "; "; continue; }
+    EffState& es = b.pseudo[b.npseudo++]; stateIn(es, cv); es.id = id; es.fieldTgt = cv["fieldTgt"].truthy(); es.instance = b.instanceCounter++; }
   if (v.has("terrain")) { const std::string w = v["terrain"].str_or(""); if (!w.empty()) { const int k = idx(DEX.moveIds, w); if (k <= 0) { if (err) *err += "unknown terrain " + w + "; "; } else b.terrain = (Vid)(VMOVE | k);
       stateIn(b.terrainState, v["terrainState"]); b.terrainState.id = b.terrain; } }
   { const Value& f = v["mfl"]; if (f.size() == 4) { b.mflCur = (int8_t)f[0].int_or(0); b.mflCurAny = (int8_t)f[1].int_or(0); b.mflPrevAny = (int8_t)f[2].int_or(0); b.mflTurns = (uint8_t)f[3].int_or(0); } }
@@ -133,7 +135,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       for (int k = 0; k < 7; k++) p.boosts[k] = (int8_t)m["boosts"][k].int_or(0);
       p.nmoves = (uint8_t)std::min<size_t>(4, m["moves"].size());
       for (int k = 0; k < p.nmoves; k++) { const Value& mv = m["moves"][k]; MoveSlot& ms = p.moves[k]; ms.id = (MoveId)need(idx(DEX.moveIds, mv["id"].str_or("")), "move", mv["id"].str_or(""));
-        ms.pp = (int8_t)mv["pp"].int_or(0); ms.maxpp = (int8_t)mv["maxpp"].int_or(0); ms.disabled = mv["disabled"].truthy(); ms.used = mv["used"].truthy(); }
+        ms.pp = (int8_t)mv["pp"].int_or(0); ms.maxpp = (int8_t)mv["maxpp"].int_or(0); ms.disabled = mv["disabled"].truthy() ? mv["hidden"].truthy() ? 2 : 1 : 0; ms.used = mv["used"].truthy(); }
       p.nvol = 0;
       for (size_t k = 0; k < m["volatiles"].size() && k < MAXV; k++) { const Value& vv = m["volatiles"][k]; Vid id = vidOf(vv["id"].str_or(""));
         if (!id) { if (err) *err += "unknown volatile " + vv["id"].str_or("") + "; "; continue; }
@@ -156,20 +158,27 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       p.rnbLMF = r["lmf"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbDLPending = r["dlPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy(); p.rnbHoldEOT = r["holdEOT"].truthy(); p.rnbStoleBlock = r["stole"].truthy(); p.rnbMoxieDone = r["moxieDone"].truthy(); p.rnbFaintTurn = r["faintNow"].truthy() ? b.turn : -1;
       p.rnbEotTurn = r["eotTurn"].kind == Value::Num ? (int32_t)r["eotTurn"].n : -1; p.rnbEotPrio = r["eotPrio"].num_or(0); p.rnbEotFrac = r["eotFrac"].num_or(0);
       p.rnbMoveHitTurn = r["moveHitTurn"].kind == Value::Num ? (int32_t)r["moveHitTurn"].n : -1;
+      p.rnbLoweredTurn = r["loweredTurn"].kind == Value::Num ? (int32_t)r["loweredTurn"].n : -1;
+      for (int k = 0; k < 2; k++) { const Value& a = r["atkBy"][k]; if (a.kind == Value::Arr) { p.atkBy[k].src = (int8_t)a[0].int_or(-1); p.atkBy[k].slot = (int8_t)a[1].int_or(-1); p.atkBy[k].dmg = a[2].int_or(0); } }
       p.rnbKnockedOff = r["knockedOff"].truthy();
       p.rnbProtUses = r["protUses"].int_or(0); p.rnbProtTry = r["protTry"].truthy(); p.rnbLastProt = r["lastProt"].truthy();
     }
   }
-  const Value& q = v["queue"]; b.nq = 0;
-  for (size_t i = 0; i < q.size() && i < MAXQ; i++) { const Value& a = q[i]; Action& x = b.queue[b.nq++];
+  auto actionIn = [&](const Value& a, Action& x) {
     x.choice = choiceOf(a["choice"].str_or("")); x.order = a["order"].num_or(0); x.hasOrder = a["order"].kind == Value::Num;
     x.priority = a["priority"].num_or(0); x.hasPriority = a["priority"].kind == Value::Num; x.fractionalPriority = a["fractionalPriority"].num_or(0); x.speed = a["speed"].num_or(0);
     x.pokemon = (int8_t)a["pokemon"].int_or(-1); x.target = (int8_t)a["target"].int_or(-1); x.move = (MoveId)std::max(0, idx(DEX.moveIds, a["move"].str_or("")));
     x.targetLoc = (int8_t)a["targetLoc"].int_or(0); x.originalTarget = (int8_t)a["originalTarget"].int_or(-1); x.sourceEffect = effFromKey(a["sourceEffect"].str_or(""));
-    x.rnbRequeued = a["rnbRequeued"].truthy(); x.pranksterBoosted = a["pranksterBoosted"].truthy(); }
+    x.rnbRequeued = a["rnbRequeued"].truthy(); x.pranksterBoosted = a["pranksterBoosted"].truthy(); };
+  const Value& q = v["queue"]; b.nq = 0;
+  for (size_t i = 0; i < q.size() && i < MAXQ; i++) actionIn(q[i], b.queue[b.nq++]);
+  for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) { const Value& h = v["sides"][s]["mons"][i]["rnb"]["inherit"]; if (h.kind != Value::Obj) continue;   // rnbmod S83: __rnbInherit
+    Mon& p = b.M(s * 6 + i); p.rnbHasInherit = true; p.rnbInheritIdx = (int8_t)h["idx"].int_or(-1); p.rnbInheritItem = (ItemId)std::max(0, idx(DEX.itemIds, h["item0"].str_or("")));
+    p.rnbInheritWt = (CondId)std::max(0, idx(DEX.condIds, h["weather"].str_or(""))); { const int t = idx(DEX.moveIds, h["terrain"].str_or("")); p.rnbInheritTer = t > 0 ? (Vid)(VMOVE | t) : (Vid)0; }
+    actionIn(h["act"], b.rnbInheritActs[s * 6 + i]); }
   const Value& rb = v["rnb"];
   b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1; b.rnbP1InstaTurn = rb["p1Insta"].truthy() ? b.turn : -1; b.rnbSB0 = rb["sb0"].truthy(); b.rnbIgnDisg = rb["ignDisg"].truthy(); b.rnbIgnDisgEOT = rb["ignDisgEOT"].truthy() ? b.turn : -1;
-  b.rnbHooks = rb["hooks"].truthy();
+  b.rnbHooks = rb["hooks"].truthy(); b.rnbLastUsedMove = (MoveId)std::max(0, idx(DEX.moveIds, rb["lastUsed"].str_or("")));
   b.rnbResidualTurn = rb["residualTurn"].kind == Value::Num ? (int32_t)rb["residualTurn"].n : -1;
   b.rnbHpDealt = rb["hpDealt"].int_or(0);
   b.rnbLastDealt = rb["lastDealt"].int_or(0); b.rnbHasLastDealt = rb["lastDealt"].kind == Value::Num;
@@ -184,6 +193,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
   o.set("effectOrder", Value::num(b.effectOrder));
   { Value f = Value::arr(); f.push(Value::num(b.mflCur)); f.push(Value::num(b.mflCurAny)); f.push(Value::num(b.mflPrevAny)); f.push(Value::num(b.mflTurns)); o.set("mfl", f); }
   o.set("weather", Value::str(b.weather ? nameOf(DEX.condIds, b.weather) : "")); o.set("weatherDur", b.weather && b.weatherState.duration >= 0 ? Value::num(b.weatherState.duration) : Value::null());
+  { Value cs = Value::arr(); for (int k = 0; k < b.npseudo; k++) { Value x = stateOut(b.pseudo[k], withOrder); x.set("id", Value::str(vidName(b.pseudo[k].id))); x.set("fieldTgt", Value::boolean(b.pseudo[k].fieldTgt)); cs.push(x); } o.set("pseudo", cs); }
   o.set("terrain", Value::str(b.terrain ? nameOf(DEX.moveIds, b.terrain & ~VMOVE) : "")); o.set("terrainDur", b.terrain && b.terrainState.duration >= 0 ? Value::num(b.terrainState.duration) : Value::null());
   Value sides = Value::arr();
   for (int s = 0; s < 2; s++) {
@@ -203,7 +213,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
       { Value g = Value::obj(); g.set("canMega", Value::str(p.megaSpecies ? nameOf(DEX.speciesIds, p.megaSpecies) : "")); g.set("baseSpecies", Value::str(nameOf(DEX.speciesIds, p.baseSpecies)));
         g.set("baseAbility", Value::str(nameOf(DEX.abilityIds, p.baseAbility))); g.set("maxhp", Value::num(p.maxhp)); g.set("weighthg", Value::num(p.weighthg)); g.set("regress", Value::boolean(p.formeRegression));
         Value st = Value::arr(); for (int k = 0; k < 5; k++) st.push(Value::num(p.stats[k])); g.set("stats", st);
-        Value ty = Value::arr(); for (int k = 0; k < p.ntypes; k++) ty.push(Value::str(DEX.typeIds[p.types[k] - 1])); g.set("types", ty); m.set("form", g); }
+        Value ty = Value::arr(); for (int k = 0; k < p.ntypes; k++) ty.push(Value::str(p.types[k] ? DEX.typeIds[p.types[k] - 1] : "")); g.set("types", ty); m.set("form", g); }
       m.set("ability", Value::str(nameOf(DEX.abilityIds, p.ability))); m.set("item", Value::str(nameOf(DEX.itemIds, p.item))); m.set("lastItem", Value::str(nameOf(DEX.itemIds, p.lastItem)));
       m.set("usedItemThisTurn", Value::boolean(p.usedItemThisTurn)); m.set("ateBerry", Value::boolean(p.ateBerry));
       m.set("status", Value::str(p.statusFnt ? "fnt" : nameOf(DEX.condIds, p.status)));
@@ -225,7 +235,9 @@ Value stateToJson(const Battle& b, bool withOrder) {
       m.set("speed", Value::num(p.speed)); m.set("timesAttacked", Value::num(p.timesAttacked));
       Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("dlPending", Value::boolean(p.rnbDLPending)); r.set("holdEOT", Value::boolean(p.rnbHoldEOT)); r.set("stole", Value::boolean(p.rnbStoleBlock)); r.set("moxieDone", Value::boolean(p.rnbMoxieDone)); r.set("faintNow", Value::boolean(p.fainted && p.rnbFaintTurn == b.turn)); r.set("eotTurn", Value::num(p.rnbEotTurn));
       r.set("eotPrio", Value::num(p.rnbEotPrio)); r.set("knockedOff", Value::boolean(p.rnbKnockedOff));
-      r.set("protUses", Value::num(p.rnbProtUses)); r.set("protTry", Value::boolean(p.rnbProtTry)); r.set("lastProt", Value::boolean(p.rnbLastProt)); m.set("rnb", r);
+      r.set("protUses", Value::num(p.rnbProtUses)); r.set("protTry", Value::boolean(p.rnbProtTry)); r.set("lastProt", Value::boolean(p.rnbLastProt));
+      r.set("lowered", Value::boolean(p.rnbLoweredTurn == b.turn && b.turn > 0));
+      { Value ab = Value::arr(); for (auto& a : p.atkBy) { if (a.src < 0) { ab.push(Value::null()); continue; } Value x = Value::arr(); x.push(Value::num(a.src)); x.push(Value::num(a.slot)); x.push(Value::num(a.dmg)); ab.push(x); } r.set("atkBy", ab); } r.set("inherit", p.rnbHasInherit ? Value::num(p.rnbInheritIdx) : Value::null()); m.set("rnb", r);
       mons.push(m);
     }
     so.set("mons", mons); sides.push(so);
@@ -236,7 +248,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
     x.set("target", Value::num(a.target)); x.set("move", Value::str(nameOf(DEX.moveIds, a.move))); x.set("priority", a.hasPriority ? Value::num(a.priority) : Value::null());
     x.set("speed", Value::num(a.speed)); x.set("pranksterBoosted", Value::boolean(a.pranksterBoosted)); q.push(x); }
   o.set("queue", q);
-  Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); rb.set("p1Insta", Value::boolean(b.rnbP1InstaTurn == b.turn)); rb.set("sb0", Value::boolean(b.rnbSB0)); rb.set("ignDisg", Value::boolean(b.rnbIgnDisg)); rb.set("ignDisgEOT", Value::boolean(b.rnbIgnDisgEOT == b.turn)); o.set("rnb", rb);
+  Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); rb.set("p1Insta", Value::boolean(b.rnbP1InstaTurn == b.turn)); rb.set("sb0", Value::boolean(b.rnbSB0)); rb.set("ignDisg", Value::boolean(b.rnbIgnDisg)); rb.set("ignDisgEOT", Value::boolean(b.rnbIgnDisgEOT == b.turn)); rb.set("lastUsed", Value::str(nameOf(DEX.moveIds, b.rnbLastUsedMove))); o.set("rnb", rb);
   return o;
 }
 }  // namespace rnb
