@@ -44,25 +44,25 @@ inline uint64_t mix(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)
 inline uint64_t hcomb(uint64_t h, uint64_t v) { return mix(h ^ (v + 0x632BE59BD9B4E019ull)); }
 
 // ---------------- a fight at rest: its difference to the start state, in 8-byte words (a Battle is ~15 KB, a fight changes ~1 KB of it)
-struct Full { Battle b; AiMem mem; };
+struct alignas(16) Full { Battle b; AiMem mem; };
 static_assert(std::is_trivially_copyable<Full>::value, "copied as bytes");
-constexpr size_t FW = (sizeof(Full) + 7) / 8;
-union Words { uint64_t w[FW]; Words() {} };
-inline void toWords(const Full& f, uint64_t* w) { w[FW - 1] = 0; std::memcpy(w, &f, sizeof f); }
+constexpr size_t FW = sizeof(Full) / 8;   // (alignas: a whole number of words)
+inline const uint64_t* words(const Full& f) { return (const uint64_t*)&f; }
 struct Slab {   // one thread's packed fights of a generation
   std::vector<std::unique_ptr<uint64_t[]>> blocks; size_t used = 0, cap = 0;
   uint64_t* take(size_t n) { if (used + n > cap) { cap = std::max<size_t>(1 << 17, n); blocks.emplace_back(new uint64_t[cap]); used = 0; } uint64_t* p = blocks.back().get() + used; used += n; return p; }
 };
 struct Gen { std::vector<const uint64_t*> at; std::vector<Slab> slabs; };
-const uint64_t* pack(Slab& s, const uint64_t* base, const uint64_t* w) {   // [bitmap words, changed words]
-  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}; size_t n = 0; for (size_t i = 0; i < FW; i++) if (w[i] != base[i]) { bm[i >> 6] |= 1ull << (i & 63); n++; }
-  uint64_t* p = s.take(BM + n); std::memcpy(p, bm, sizeof bm); uint64_t* q = p + BM; for (size_t k = 0; k < BM; k++) for (uint64_t m = bm[k]; m; m &= m - 1) *q++ = w[k * 64 + __builtin_ctzll(m)];
-  return p;
+const uint64_t* pack(Slab& s, const uint64_t* __restrict base, const Full& f) {   // [bitmap words, changed words]
+  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}, ch[FW]; size_t n = 0; const uint64_t* __restrict w = words(f);
+  for (size_t i = 0; i + 8 <= FW; i += 8) { uint64_t d = 0; for (int k = 0; k < 8; k++) d |= w[i + k] ^ base[i + k]; if (!d) continue;
+    uint64_t m = 0; for (int k = 0; k < 8; k++) { const bool x = w[i + k] != base[i + k]; ch[n] = w[i + k]; n += x; m |= (uint64_t)x << k; } bm[i >> 6] |= m << (i & 63); }
+  for (size_t i = FW & ~(size_t)7; i < FW; i++) if (w[i] != base[i]) { ch[n++] = w[i]; bm[i >> 6] |= 1ull << (i & 63); }
+  uint64_t* p = s.take(BM + n); std::memcpy(p, bm, sizeof bm); std::memcpy(p + BM, ch, n * 8); return p;
 }
 void unpack(const uint64_t* base, const uint64_t* p, Full& f) {
-  constexpr size_t BM = (FW + 63) / 64; Words w; std::memcpy(w.w, base, sizeof w.w); const uint64_t* q = p + BM;
-  for (size_t k = 0; k < BM; k++) for (uint64_t m = p[k]; m; m &= m - 1) w.w[k * 64 + __builtin_ctzll(m)] = *q++;
-  std::memcpy((void*)&f, w.w, sizeof f);
+  constexpr size_t BM = (FW + 63) / 64; std::memcpy((void*)&f, base, sizeof f); uint64_t* w = (uint64_t*)&f; const uint64_t* q = p + BM;
+  for (size_t k = 0; k < BM; k++) for (uint64_t m = p[k]; m; m &= m - 1) w[k * 64 + __builtin_ctzll(m)] = *q++;
 }
 
 // ---------------- the population (one per process: the checker's server plays one plan at a time)
@@ -178,9 +178,9 @@ uint64_t seedOf(napi_env env, napi_value v) { double d = 0; napi_get_value_doubl
 napi_value PopBegin(napi_env env, napi_callback_info info) {
   size_t argc = 2; napi_value a[2]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t id = -1, fl = 0; napi_get_value_int32(env, a[0], &id); napi_get_value_int32(env, a[1], &fl);
   const Battle* r = popReg(env, id); if (!r) return fail(env, "popBegin: bad state id");
-  static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(FW); toWords(f, w.data());
+  static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(words(f), words(f) + FW);
   if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); }   // another start: the situations' texts belong to it
-  P.on = true; P.gen = Gen(); P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), w.data()));
+  P.on = true; P.gen = Gen(); P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), f));
   napi_value u; napi_get_undefined(env, &u); return u;
 }
 napi_value PopStep(napi_env env, napi_callback_info info) {
@@ -193,7 +193,7 @@ napi_value PopStep(napi_env env, napi_callback_info info) {
   for (int r = 0; r < R; r++) if (runs[4 * r] < 0 || runs[4 * r] >= (int)P.gen.at.size() || runs[4 * r + 1] < 0 || runs[4 * r + 1] >= (int)ch.size()) return fail(env, "popStep: run out of range");
   Gen next; next.at.assign(R, nullptr); next.slabs.resize(nt); std::atomic<int> at{0}; std::string bad; std::vector<Ctx> cx(nt); for (Ctx& c : cx) initCtx(c, env);
   auto work = [&](int t) {
-    Ctx& c = cx[t]; Slab& sl = next.slabs[t]; auto f = std::make_unique<Full>(); auto w = std::make_unique<Words>(); std::vector<int32_t> rec; std::unordered_map<uint64_t, int> ls, le;   // (ids this thread knows: no lock)
+    Ctx& c = cx[t]; Slab& sl = next.slabs[t]; auto f = std::make_unique<Full>(); std::vector<int32_t> rec; std::unordered_map<uint64_t, int> ls, le;   // (ids this thread knows: no lock)
     for (;;) { const int r0 = at.fetch_add(32); if (r0 >= R) break; for (int r = r0; r < std::min(R, r0 + 32); r++) {
       const int32_t* q = runs + 4 * r; unpack(P.base.data(), P.gen.at[q[0]], *f); seedRun(c, seed, r, q[2], q[3], r - q[2]); c.bad = nullptr;
       const int e = step(*f, ch[q[1]], c); end[r] = (uint8_t)e; Battle& b = f->b;
@@ -201,9 +201,9 @@ napi_value PopStep(napi_env env, napi_callback_info info) {
       if (e == 3) { std::lock_guard<std::mutex> g(P.mu); if (bad.empty()) bad = c.bad ? c.bad : "?"; sit[r] = ev[r] = -1; next.at[r] = P.gen.at[q[0]]; continue; }
       const uint64_t eh = evHash(c.hk, rec); auto ie = le.find(eh); if (ie != le.end()) ev[r] = ie->second;
       else { std::lock_guard<std::mutex> g(P.mu); auto x = P.evIx.find(eh); int id; if (x != P.evIx.end()) id = x->second; else { id = (int)P.evs.size(); P.evs.push_back({rec}); P.evIx.emplace(eh, id); } le.emplace(eh, id); ev[r] = id; }
-      toWords(*f, w->w); next.at[r] = pack(sl, P.base.data(), w->w); if (e) { sit[r] = -1; continue; }
+      next.at[r] = pack(sl, P.base.data(), *f); if (e) { sit[r] = -1; continue; }
       const uint64_t sh = sitHash(b, P.flags); auto is = ls.find(sh); if (is != ls.end()) sit[r] = is->second;
-      else { std::lock_guard<std::mutex> g(P.mu); auto x = P.sitIx.find(sh); int id; if (x != P.sitIx.end()) id = x->second; else { id = (int)P.sits.size(); P.sits.push_back({pack(P.sitSlab, P.base.data(), w->w)}); P.sitIx.emplace(sh, id); } ls.emplace(sh, id); sit[r] = id; }
+      else { std::lock_guard<std::mutex> g(P.mu); auto x = P.sitIx.find(sh); int id; if (x != P.sitIx.end()) id = x->second; else { id = (int)P.sits.size(); P.sits.push_back({pack(P.sitSlab, P.base.data(), *f)}); P.sitIx.emplace(sh, id); } ls.emplace(sh, id); sit[r] = id; }
     } }
   };
   if (nt == 1) work(0); else { std::vector<std::thread> th; for (int t = 0; t < nt; t++) th.emplace_back(work, t); for (auto& x : th) x.join(); }
@@ -240,9 +240,9 @@ void setStart(Battle& b, const int16_t* hp, const int8_t* pp) { Side& sd = b.sid
 napi_value PopStart(napi_env env, napi_callback_info info) {
   size_t argc = 5; napi_value a[5]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t *q, *sit; int16_t *hp, *oh; int8_t* pp; size_t n, m;
   if (!P.on || !typed(env, a[0], &q, &n) || !typed(env, a[1], &hp, &m) || m < n * 6 || !typed(env, a[2], &pp, &m) || m < n * 24 || !typed(env, a[3], &sit, &m) || m < n || !typed(env, a[4], &oh, &m) || m < n * 12) return fail(env, "popStart");
-  Gen g; g.slabs.resize(1); auto f = std::make_unique<Full>(); auto w = std::make_unique<Words>();
-  for (size_t i = 0; i < n; i++) { const Battle* r = popReg(env, q[i]); if (!r) return fail(env, "popStart: bad state id"); *f = Full(); f->b = *r; setStart(f->b, hp + 6 * i, pp + 24 * i); toWords(*f, w->w); g.at.push_back(pack(g.slabs[0], P.base.data(), w->w));
-    const uint64_t sh = sitHash(f->b, P.flags); auto x = P.sitIx.find(sh); if (x != P.sitIx.end()) sit[i] = x->second; else { sit[i] = (int)P.sits.size(); P.sits.push_back({pack(P.sitSlab, P.base.data(), w->w)}); P.sitIx.emplace(sh, sit[i]); }
+  Gen g; g.slabs.resize(1); auto f = std::make_unique<Full>();
+  for (size_t i = 0; i < n; i++) { const Battle* r = popReg(env, q[i]); if (!r) return fail(env, "popStart: bad state id"); *f = Full(); f->b = *r; setStart(f->b, hp + 6 * i, pp + 24 * i); g.at.push_back(pack(g.slabs[0], P.base.data(), *f));
+    const uint64_t sh = sitHash(f->b, P.flags); auto x = P.sitIx.find(sh); if (x != P.sitIx.end()) sit[i] = x->second; else { sit[i] = (int)P.sits.size(); P.sits.push_back({pack(P.sitSlab, P.base.data(), *f)}); P.sitIx.emplace(sh, sit[i]); }
     for (int s = 0, k = 0; s < 2; s++) for (int j = 0; j < f->b.side[s].n; j++, k++) oh[12 * i + k] = f->b.side[s].team[j].hp; }
   P.gen = std::move(g); napi_value u; napi_get_undefined(env, &u); return u;
 }
