@@ -86,9 +86,10 @@ struct MoveData {
   std::vector<std::string> subCbNames;   // callbacks inside the move's secondaries / self ('secondary.onHit', 'self.onHit'): none is ported
   bool breaksProtect = false;            // move.breaksProtect (Feint, Hyperspace Hole): hitStepBreakProtect
 };
-struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
+struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; int16_t baseAtk = 0; };
 enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6 };
 struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
+  int16_t flingBP = 0, giftBP = 0; uint8_t giftType = 0;   // items: fling.basePower, naturalGift
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -154,6 +155,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   int16_t layers = 0;                                                                // Spikes / Toxic Spikes: effectState.layers (0 = none)
   Vid linkStatus = 0; uint8_t nLinked = 0; int8_t linked[4] = {-1, -1, -1, -1};      // effectState.linkedStatus / linkedPokemon (trapped <-> trapper); 0 = none
   int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
+  bool lostFocus = false;                                                            // Focus Punch: effectState.lostFocus
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
   bool seek = false;                                                                 // Trace: abilityState.seek
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
@@ -195,6 +197,7 @@ struct Mon {
   int32_t rnbSelfHurtAct = -1, rnbFaintAct = -1, rnbFaintTurn = -1; bool rnbMoxieDone = false;   // rnbmod: the action of its own recoil / Life Orb, of its faint; the faint's turn
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
+  MoveId ltm = M_NONE, ltmFrom[4] = {};    // rnbmod S220 (Mirror Move): __rnbLTM, __rnbLTMFrom[battler]
   int32_t rnbRaisedTurn = -1;              // __rnbRaisedTurn: the last turn one of its stats rose (Burning Jealousy)
   int16_t baseStats[5] = {0, 0, 0, 0, 0};  // baseStoredStats: what clearVolatile gives back after Power Split / Transform
   int32_t rnbLoweredTurn = -1;             // __rnbLoweredTurn: the last turn one of its stats fell (Lash Out)
@@ -241,7 +244,7 @@ struct Side {
 struct SlotCond { EffState st; int8_t bid = 0; bool pend = false, snap = false, snapItem = false; int8_t boosts[7] = {}; uint8_t types[2] = {0, 0}, ntypes = 0; CondId status = C_NONE; int16_t hp = 0; ItemId item = (ItemId)0; };
 constexpr int MAXSL = 9;
 struct SideChoice;
-enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS, CH_MEGAEVO };
+enum Choice : uint8_t { CH_NONE, CH_START, CH_MOVE, CH_BEFORETURNMOVE, CH_SWITCH, CH_INSTASWITCH, CH_RUNSWITCH, CH_BEFORETURN, CH_RESIDUAL, CH_PASS, CH_MEGAEVO, CH_PRIORITYCHARGE };
 struct Action {
   Choice choice = CH_NONE; double order = 0; bool hasOrder = false; double priority = 0, fractionalPriority = 0, speed = 0; bool hasPriority = false;
   int8_t pokemon = -1, target = -1; MoveId move = M_NONE; int8_t targetLoc = 0; int8_t originalTarget = -1;
@@ -290,6 +293,9 @@ struct ActiveMove {
   bool smartTarget = false;      // move.smartTarget still true during rnbmod2 DD1's silent accuracy roll
   bool smartOff = false;         // move.smartTarget = false after a redirection (Follow Me, Lightning Rod)
   bool forceSTAB = false; uint16_t sideCondOver = 0, selfSideCond = 0;   // a combined pledge: move.forceSTAB, .sideCondition, .self.sideCondition (move ids)
+  ItemId flingItem = I_NONE; CondId flingSec = C_NONE;   // Fling: the item thrown, the status / volatile of the secondary it adds
+  bool volDeleted = false, selfSwitchOff = false;        // No Retreat: move.volatileStatus deleted; Parting Shot: move.selfSwitch deleted
+  int8_t allies[6] = {}, nAllies = 0; mutable int8_t iAlly = 0;         // Beat Up: move.allies
   bool futureHit = false;        // the hit of Future Sight / Doom Desire: a move object without callbacks
   bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
   bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)

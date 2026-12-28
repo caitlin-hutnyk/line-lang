@@ -192,11 +192,13 @@ EffState* getPseudo(Battle& b, MoveId m) { for (int i = 0; i < b.npseudo; i++) i
 Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
   (void)srcEff;
   if (getPseudo(b, m)) {   // onFieldRestart: the rooms end
+    if (m == M_ECHOEDVOICE) { EffState* st = getPseudo(b, m); if (st->duration != 2) { st->duration = 2; if (st->multiplier < 5) st->multiplier++; } return Relay::undef(); }
     if (m == M_TRICKROOM || m == M_MAGICROOM || m == M_WONDERROOM) { removePseudoWeather(b, m); return Relay::t(); }
     return Relay::f(); }
   if (b.npseudo >= MAXPW) { b.errors++; b.unsupported = "too many field conditions"; return Relay::f(); }
   EffState& st = b.pseudo[b.npseudo++]; st = EffState(); st.id = VMOVE | m; st.instance = b.instanceCounter++; st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
-  st.duration = m == M_FAIRYLOCK ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
+  if (m == M_ECHOEDVOICE) st.multiplier = 1;
+  st.duration = m == M_FAIRYLOCK || m == M_ECHOEDVOICE ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
   if (m == M_GRAVITY) {   // onFieldStart
     int act[4]; const int n = b.allActive(act);
     for (int i = 0; i < n; i++) { const int r = act[i]; const bool a = removeVolatile(b, r, (Vid)(VMOVE | M_BOUNCE)), f = a || removeVolatile(b, r, (Vid)(VMOVE | M_FLY));
@@ -210,7 +212,7 @@ Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
 }
 bool removePseudoWeather(Battle& b, MoveId m) {
   for (int i = 0; i < b.npseudo; i++) if (b.pseudo[i].id == (Vid)(VMOVE | m)) { for (int k = i; k + 1 < b.npseudo; k++) b.pseudo[k] = b.pseudo[k + 1]; b.npseudo--;
-    if (m != M_FAIRYLOCK && m != M_IONDELUGE) hkLogX(b, LX_FIELDEND, m); return true; }   // onFieldEnd's -fieldend
+    if (m != M_FAIRYLOCK && m != M_IONDELUGE && m != M_ECHOEDVOICE) hkLogX(b, LX_FIELDEND, m); return true; }   // onFieldEnd's -fieldend
   return false;
 }
 bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {

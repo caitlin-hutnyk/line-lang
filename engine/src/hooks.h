@@ -47,6 +47,7 @@ enum LogX : int32_t {
   LX_MEGA,         // who, species                                         |-mega|who|Species
   LX_START2,       // who, condition effect, move, of                      |-start|who|Name[|Move][|[of] Y]   (the -start lines but confusion / Substitute)
   LX_FIELD,        // move (its field condition), 1 start / 0 end, ability, of   |-fieldstart|move: X[|[from] ability: Y|[of] Z]   |-fieldend|move: X
+  LX_PERISH = 32,   // who, the count, silent                               |-start|who|perishN[|[silent]]
   LX_FIELDEND = 30,   // move (a field condition)                          |-fieldend|move: Trick Room
   LX_ANIM,            // who, move, target                                  |-anim|who|Move|target   (battle.addMove: later attributes go on this line)
 };

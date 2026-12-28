@@ -39,7 +39,7 @@ class Fallback extends Error {}
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const KIND = ['roll', 'sec', 'chance', 'die'];
 const STOPS = [null, 'sethp', 'heal', 'move', 'dice', 'side effect'];
-const CHOICES = ['', 'start', 'move', 'beforeTurnMove', 'switch', 'instaswitch', 'runSwitch', 'beforeTurn', 'residual', 'pass'];
+const CHOICES = ['', 'start', 'move', 'beforeTurnMove', 'switch', 'instaswitch', 'runSwitch', 'beforeTurn', 'residual', 'pass', 'megaEvo', 'priorityChargeMove'];
 const BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 
 // ---------------------------------------------------------------- init (first eligible run: the binding's consts are initialized by then)

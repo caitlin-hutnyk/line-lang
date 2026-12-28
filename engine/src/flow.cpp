@@ -17,7 +17,7 @@ int comparePriorityA(const Action& a, const Action& c) {
 }
 static double orderOf(Choice c) {
   switch (c) { case CH_START: return 2; case CH_INSTASWITCH: return 3; case CH_BEFORETURN: return 4; case CH_BEFORETURNMOVE: return 5; case CH_RUNSWITCH: return 101;
-    case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_RESIDUAL: return 300; default: return 200; }
+    case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_PRIORITYCHARGE: return 107; case CH_RESIDUAL: return 300; default: return 200; }
 }
 void getActionSpeedA(Battle& b, Action& a) {
   // rnbmod: the ROM's mid-turn re-sort re-checks Custap (not eaten): <= 1/4 HP (Gluttony 1/2), no opposing Unnerve, a priority <= 0 move
@@ -47,6 +47,7 @@ static int resolveAction(Battle& b, Action a, bool midTurn, Action* out) {
         n += resolveAction(b, bt, false, out + n);
       }
       if (a.mega) { Action me; me.choice = CH_MEGAEVO; me.pokemon = a.pokemon; n += resolveAction(b, me, false, out + n); }   // (isSkyDropped: Sky Drop is not ported)
+      if (a.move == M_FOCUSPUNCH) { Action pc; pc.choice = CH_PRIORITYCHARGE; pc.pokemon = a.pokemon; pc.move = a.move; n += resolveAction(b, pc, false, out + n); }   // move.priorityChargeCallback
       Relay fp = runEvent(b, E_FractionalPriority, a.pokemon, -1, effMove(a.move), Relay::num(0));
       a.fractionalPriority = fp.k == Relay::NUM ? fp.n : 0;
     } else if (a.choice == CH_SWITCH || a.choice == CH_INSTASWITCH) {
@@ -171,6 +172,9 @@ static void doRunSwitchCore(Battle& b, int pokemon) {   // original runSwitch
 static void runSwitch0(Battle& b, int pokemon);
 // rnbmod S221: the mon that replaces one whose Eject Button went off during a move takes its Stealth Rock / Spikes on the last battler
 void runSwitch(Battle& b, int pokemon) {
+  { int grp[MAXQ + 1], n = 0; grp[n++] = pokemon; for (int i = 0; i < b.nq && b.queue[i].choice == CH_RUNSWITCH; i++) grp[n++] = b.queue[i].pokemon;   // rnbmod S220: Mirror Move's records
+    for (int i = 0; i < n; i++) { Mon& m = b.M(grp[i]); m.ltm = M_NONE; for (MoveId& x : m.ltmFrom) x = M_NONE; const int bi = b.bid(grp[i]); int act[4]; const int na = b.allActive(act);
+      for (int k = 0; k < na; k++) { if (act[k] == grp[i]) continue; if (act[k] / 6 != grp[i] / 6) b.M(act[k]).ltm = M_NONE; b.M(act[k]).ltmFrom[bi] = M_NONE; } } }
   Side& sd = b.side[pokemon / 6]; const bool ej = sd.rnbEjectPend; sd.rnbEjectPend = false;
   if (ej) b.M(pokemon).rnbEjectIn = true;
   runSwitch0(b, pokemon);
@@ -515,6 +519,7 @@ bool runAction(Battle& b, Action action) {
     case CH_RUNSWITCH: runSwitch(b, action.pokemon); break;
     case CH_BEFORETURN: eachEvent(b, E_BeforeTurn); break;
     case CH_MEGAEVO: runMegaEvo(b, action.pokemon); break;
+    case CH_PRIORITYCHARGE: { const Mon& m = b.M(action.pokemon); if (!m.isActive || m.fainted) goto epilogue_ret_false; addVolatile(b, action.pokemon, (Vid)(VMOVE | M_FOCUSPUNCH)); break; }
     case CH_RESIDUAL: {
       clearActiveMove(b, true);
       updateSpeed(b);
