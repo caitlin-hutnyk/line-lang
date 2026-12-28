@@ -436,12 +436,25 @@ const ppKeep = () => (PLAN && (PLAN.__ppk || Object.defineProperty(PLAN, '__ppk'
 // Our side keeps which of its moves have been used, because the AI reads them (playerRevealed, tool/sim/sim.js).
 const LASTMOVE_READERS = new Set(['encore', 'disable', 'torment', 'instruct', 'copycat', 'mirrormove', 'mimic', 'sketch', 'spite', 'eeriespell', 'grudge', 'gigatonhammer', 'bloodmoon', 'transform']), PP_DRAINERS = new Set(['spite', 'eeriespell', 'grudge']);
 const keyMode = b => (PLAN && PLAN.__km) || (() => { const all = [...b.p1.pokemon, ...b.p2.pokemon], ids = new Set(all.flatMap(p => [...p.moveSlots, ...(p.baseMoveSlots || [])].map(m => m.id))), abil = new Set(all.flatMap(p => [toID(p.ability), toID(p.baseAbility || '')])), line = !!(PLAN && PLAN.cases);
-  const km = {lastMove: !line || DBL || abil.has('dancer') || abil.has('imposter') || [...ids].some(i => LASTMOVE_READERS.has(i)), ppNear: line && ![...ids].some(i => PP_DRAINERS.has(i))}; if (PLAN) Object.defineProperty(PLAN, '__km', {value: km, configurable: true}); return km; })();
+  const km = {lastMove: !line || DBL || abil.has('dancer') || abil.has('imposter') || [...ids].some(i => LASTMOVE_READERS.has(i)), ppNear: line && ![...ids].some(i => PP_DRAINERS.has(i)),
+    fusion: ids.has('fusionflare') || ids.has('fusionbolt'), lashout: ids.has('lashout'), hitBy: ['revenge', 'avalanche', 'metalburst', 'comeuppance'].some(i => ids.has(i)), burst: ids.has('metalburst') || ids.has('comeuppance')}; if (PLAN) Object.defineProperty(PLAN, '__km', {value: km, configurable: true}); return km; })();
 const SKC = new WeakMap();   // a facade mon (engine) -> its part of skey at a version of its fields, for a plan and mode
 // which PP the state key keeps apart is part of a stored step: its outs are grouped by that key, so a step stored for a plan without a PP
 // condition is no answer once the plan has one (the warm editor checker, cristin.line, 2026-12-23)
 // (nothing for a plan without one: the key also seeds the thinning of HP points, so its numbers stay what they were)
 const ppSig = () => (PLAN && (PLAN.foePP || ppKeep().size) ? ['pp:' + (PLAN.foePP ? 'foe' : '') + '/' + [...ppKeep()].sort().join()] : []);
+// more a later step reads, only where the fight has what reads it: slot conditions (Future Sight, Wish, Healing Wish), who hit a mon this turn
+// (Revenge, Avalanche, Metal Burst), a stat lowered this turn (Lash Out), the last move used by anyone (the Fusion moves), rnbmod S83's pending action
+const atkOf = p => p.__atk || ['Physical', 'Special'].map(c => { let r = null; for (const a of p.attackedBy || []) if (a.thisTurn && a.damage > 0 && p.battle.dex.moves.get(a.move).category === c) r = [/^p[12][a-c]$/.test(a.slot) ? (a.slot[1] === '1' ? 0 : 1) + 2 * (a.slot.charCodeAt(2) - 97) : -1, a.damage]; return r; });
+function xtra(b, km) { const out = [], sides = [b.p1, b.p2], ix = p => (p ? (p.side === b.p2 ? 6 : 0) + p.side.team.indexOf(p.set) : -1);
+  const slot = (s, bid, w) => { const t = s.endingTurn !== undefined ? s.endingTurn : s.startingTurn, n = s.__rnbSnap; out.push([w, s.id, bid, t === undefined ? '' : t - b.turn, ix(s.source), s.hp || '', s.move || '', n ? [JSON.stringify(n.boosts), n.types.join('/'), n.status || '', n.item || ''].join('.') : ''].join(':')); };
+  for (const sd of sides) (sd.slotConditions || []).forEach((sc, p) => { for (const id in sc) slot(sc[id], (sd === b.p2 ? 1 : 0) + 2 * p, 'slot'); });
+  for (const x of b.__rnbFSPending || []) slot(x.state, (x.side === b.p2 ? 1 : 0) + 2 * x.pos, 'pend');
+  if (km.fusion && b.__rnbLastUsedMove && /^fusion/.test(b.__rnbLastUsedMove)) out.push('last ' + b.__rnbLastUsedMove);
+  for (const sd of sides) for (const p of sd.pokemon) { if (p.hp <= 0) continue; if (p.__rnbInherit) out.push('inherit ' + ix(p) + '.' + p.__rnbInherit.idx);
+    if (!b.midTurn || !p.isActive) continue; if (km.lashout && b.turn > 0 && p.__rnbLoweredTurn === b.turn) out.push('low ' + ix(p));
+    if (km.hitBy) atkOf(p).forEach((a, i) => { if (a) out.push('hit ' + ix(p) + '.' + i + '.' + a[0] + (km.burst ? '.' + a[1] : '')); }); }
+  return out.join('\n'); }
 function skey(b) {
   const km = keyMode(b), ppOf = (m, foe) => ((foe && PLAN && PLAN.foePP ? m.pp >= HORIZON : km.ppNear ? m.pp > 2 : m.pp >= HORIZON / 2 - 2) && (foe || !ppKeep().has(m.id)) ? 'ok' : m.pp);
   const mon = p => { if (p.__ver === undefined) return mon0(p); const e = SKC.get(p); if (e !== undefined && e.v === p.__ver && e.P === PLAN && e.M === MODE) return e.s; const s = mon0(p); SKC.set(p, {v: p.__ver, P: PLAN, M: MODE, s}); return s; };
@@ -449,7 +462,8 @@ function skey(b) {
     p.item, p.isActive ? 'A' + (DBL ? p.position : '') : '', p.activeTurns > 1 ? 'T' : 't', p.activeMoveActions > 0 ? 1 : 0, MODE === 'model' && km.lastMove && p.lastMove ? p.lastMove.id : '', p.lastItem || '', p.ateBerry ? 1 : 0, p.usedItemThisTurn ? 1 : 0, p.__rnbLMF ? 1 : 0, p.__rnbProtUses || 0].join('|');
   const side = s => effs(s.sideConditions) + '#' + s.team.map(t => mon(s.pokemon.find(p => p.set === t))).join(';');
   const rq = r => (!r ? '' : r.wait ? 'w' : r.forceSwitch ? 'f' : 'm'); const qs = () => (b.queue && b.queue.list || []).map(a => [a.choice, a.move ? a.move.id : '', a.pokemon ? a.pokemon.species.id : '', DBL ? a.targetLoc : ''].join('.')).join(',');
-  const k = [rq(b.p1.activeRequest), rq(b.p2.activeRequest), b.requestState === 'switch' ? qs() : '', b.field.weather, prim(b.field.weatherState), b.field.terrain && b.field.terrainState.duration > 0 ? b.field.terrain + '=' + b.field.terrainState.duration : b.field.terrain, effs(b.field.pseudoWeather), side(b.p1), side(b.p2)].join('\n');
+  const k = [rq(b.p1.activeRequest), rq(b.p2.activeRequest), b.requestState === 'switch' ? qs() : '', b.field.weather, prim(b.field.weatherState), b.field.terrain && b.field.terrainState.duration > 0 ? b.field.terrain + '=' + b.field.terrainState.duration : b.field.terrain, effs(b.field.pseudoWeather), side(b.p1), side(b.p2)].join('\n'), xk = xtra(b, km);
+  if (xk) return (k + '\n' + xk).replace(/pokemon=[^;}]*/g, '');
   return k.indexOf('pokemon=') < 0 ? k : k.replace(/pokemon=[^;}]*/g, '');   // (the regex pass only where there is something to remove)
 }
 
