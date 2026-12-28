@@ -93,7 +93,7 @@ bool loadDex(const std::string& path, std::string* err) {
     if (m["selfBoost"].kind == json::Value::Obj) { md.hasSelfBoost = true; md.selfBoost = boostsOf(m["selfBoost"]["boosts"]); }
     md.mindBlownRecoil = id == "steelbeam" || id == "mindblown";
     for (const char* f : {"overrideDefensivePokemon",
-                          "smartTarget"}) if (m[f].truthy()) md.unmodelledData = true;
+                          "smartTarget"}) if (m[f].truthy() && id != "dragondarts") md.unmodelledData = true;
     if (!m["slotCondition"].str_or("").empty()) { std::string w = m["slotCondition"].str_or(""); for (char& ch : w) ch = (char)tolower(ch); const int k = indexIn(DEX.moveIds, w); if (k) md.slotCondition = (uint16_t)(VMOVE | k); else md.unmodelledData = true; }
     if (!m["terrain"].str_or("").empty()) md.terrain = (uint16_t)indexIn(DEX.moveIds, m["terrain"].str_or(""));
     if (!m["pseudoWeather"].str_or("").empty()) { md.pseudoWeather = (uint16_t)indexIn(DEX.moveIds, m["pseudoWeather"].str_or("")); if (!md.pseudoWeather) md.unmodelledData = true; }

@@ -939,7 +939,7 @@ static Relay anyRedirect(Battle& b, HCtx& c, uint8_t type) {   // onAnyRedirectT
   if (!b.hasActiveMove || b.activeMove.type != type || c.holder < 0 || c.source < 0 || c.holder / 6 == c.source / 6) return U();   // (ROM: never an ally's move)
   const Tgt t = b.activeMove.target == TG_RANDOMNORMAL || b.activeMove.target == TG_ADJFOE ? TG_NORMAL : b.activeMove.target;
   if (!validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, t)) return U();
-  return Relay::obj(c.holder); }
+  b.activeMove.smartOff = true; return Relay::obj(c.holder); }
 static Relay lightningRodRedirect(Battle& b, HCtx& c) { return anyRedirect(b, c, T_ELECTRIC); }
 // Counter / Mirror Coat (moves.js): beforeTurnCallback adds the volatile (flow.cpp); onStart: slot null, damage 0; onDamagingHit from a foe's
 // physical / special move: slot = its slot, damage = 2x; onRedirectTarget (priority -1): the user's own move goes to that slot; onTry: fails
@@ -972,7 +972,7 @@ static Relay trappedTrap(Battle& b, HCtx& c) { if (runStatusImmunity(b, c.target
 static Relay followMeTry(Battle& b, HCtx& c) { (void)c; return b.dbl() ? Relay::t() : Relay::f(); }
 static Relay followMeRedirect(Battle& b, HCtx& c) {   // onFoeRedirectTarget
   if (!b.hasActiveMove || c.holder < 0 || c.source < 0 || !validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, b.activeMove.target)) return U();
-  return Relay::obj(c.holder); }
+  b.activeMove.smartOff = true; return Relay::obj(c.holder); }
 static Relay ragePowderRedirect(Battle& b, HCtx& c) { return c.source >= 0 && runStatusImmunity(b, c.source, "powder", false) ? followMeRedirect(b, c) : U(); }
 // Flash Fire: the volatile is the ability's own condition (c:flashfire); a status Fire move (Will-O-Wisp) is blocked without the boost (rnbmod S123).
 // (rnbmod S225's recoil of an absorbed recoil move needs a Fire one: Flare Blitz, refused.)
@@ -1378,7 +1378,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.pseudoWeather) vol((Vid)(VMOVE | d.pseudoWeather)); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit") && !(m == M_BURNUP && sc == "self.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit") && !((m == M_BURNUP || m == M_BATONPASS) && sc == "self.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)
@@ -1387,7 +1387,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
     if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
-    if (d.selfSwitchCopy || d.ohko || (d.flags & F_RECHARGE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
+    if ((d.selfSwitchCopy && m != M_BATONPASS) || d.ohko || (d.flags & F_RECHARGE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
     if (d.flags & F_FUTUREMOVE) conds.push_back(C_FUTUREMOVE);

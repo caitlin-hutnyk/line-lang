@@ -195,6 +195,10 @@ static Relay healingWishSwap(Battle& b, HCtx& c) { Mon& m = b.M(c.target);
   return U(); }
 void registerMoveHandlers() {
   auto V = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_ON, f); };
+  reg(EK_MOVE, M_BATONPASS, E_Hit, PRE_ON, [](Battle& b, HCtx& c) -> Relay { if (canSwitch(b, c.target / 6)) return U(); lxAttr(b, LA_STILL); lxFail(b, c.target, LF2_PLAIN); return NOTFAIL(); });
+  reg(EK_MOVE, M_MEMENTO, E_TryMove, PRE_ON, [](Battle& b, HCtx& c) -> Relay {   // S263: no faint against a semi-invulnerable target
+    if (c.source >= 0 && !hasAbility(b, c.target, A_NOGUARD) && !hasAbility(b, c.source, A_NOGUARD)) for (MoveId v : {M_FLY, M_BOUNCE, M_DIG, M_DIVE, M_PHANTOMFORCE, M_SHADOWFORCE, M_SKYDROP}) if (hasVol(b, c.source, MV(v))) { b.activeMove.selfdestruct = 0; break; }
+    return Relay::t(); });
   // slot conditions
   for (MoveId m : {M_FUTURESIGHT, M_DOOMDESIRE}) reg(EK_MOVE, m, E_Try, PRE_ON, futureTry);
   const Vid FM = (Vid)C_FUTUREMOVE, WI = MV(M_WISH), HW = MV(M_HEALINGWISH);

@@ -283,6 +283,9 @@ struct ActiveMove {
   bool tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
   int soulSaved = 0;             // move.__rnbSoulSaved (S260)
   int8_t auraBooster = -1;       // move.auraBooster (Dark Aura / Fairy Aura)
+  int8_t multiOver = -1;         // move.multihit replaced (0: undefined, a called multi-hit move hits once; 1: one Dragon Dart)
+  bool smartTarget = false;      // move.smartTarget still true during rnbmod2 DD1's silent accuracy roll
+  bool smartOff = false;         // move.smartTarget = false after a redirection (Follow Me, Lightning Rod)
   bool futureHit = false;        // the hit of Future Sight / Doom Desire: a move object without callbacks
   bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
   bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)

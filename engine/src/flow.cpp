@@ -254,6 +254,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
       singleEvent(b, E_End, {EK_ABILITY, o.ability}, &o.abilityState, old, -1, EffRef(), Relay::undef());
       singleEvent(b, E_End, {EK_ITEM, o.item}, &o.itemState, old, -1, EffRef(), Relay::undef());
       cancelAction(b, old);
+      if (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitchCopy) copyVolatileFrom(b, pokemon, old);   // Baton Pass
       clearVolatile(b, old, true);
     }
     if (old >= 0) {

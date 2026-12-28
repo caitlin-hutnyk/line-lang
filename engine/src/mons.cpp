@@ -430,6 +430,23 @@ bool romAiDecision(Battle& b, const uint8_t* romEff) {
   }
   return changed;
 }
+// pokemon.copyVolatileFrom(old, 'copyvolatile'): Baton Pass (the noCopy conditions stay behind)
+static bool noCopy(Vid v) {
+  if (v & VMOVE) switch (v & ~VMOVE) { case M_MIRRORCOAT: case M_ATTRACT: case M_COUNTER: case M_DEFENSECURL: case M_DESTINYBOND: case M_DISABLE: case M_ENCORE: case M_FORESIGHT: case M_GLAIVERUSH: case M_IMPRISON: case M_LOCKON: case M_MINIMIZE:
+    case M_MIRACLEEYE: case M_NIGHTMARE: case M_SALTCURE: case M_SMACKDOWN: case M_SPOTLIGHT: case M_STOCKPILE: case M_SYRUPBOMB: case M_TORMENT: case M_YAWN: return true; default: return false; }
+  const std::string id = v <= DEX.condIds.size() ? DEX.condIds[v - 1] : "";
+  for (const char* k : {"trapped", "trapper", "choicelock", "dynamax", "commanded", "commanding", "hellroommagmastorm", "gmaxchistrike", "flashfire", "protosynthesis", "quarkdrive"}) if (id == k) return true;
+  return id.compare(0, 5, "rnbic") == 0;
+}
+void copyVolatileFrom(Battle& b, int r, int from) {
+  clearVolatile(b, r, true);
+  Mon& m = b.M(r); Mon& o = b.M(from);
+  for (int i = 0; i < 7; i++) m.boosts[i] = o.boosts[i];
+  for (int i = 0; i < o.nvol; i++) { EffState& e = o.vol[i]; if (noCopy(e.id)) continue; EffState& n = m.vol[m.nvol++]; n = e; n.effectOrder = 0; n.instance = b.instanceCounter++;   // (not active yet: no effect order)
+    if (e.id == (Vid)(VMOVE | M_POWERTRICK) || e.id == (Vid)(VMOVE | M_POWERSHIFT) || e.id == (Vid)(VMOVE | M_GASTROACID)) { b.errors++; b.unsupported = "Baton Pass with a volatile that has onCopy"; }
+    if (e.linkStatus) { for (int k = 0; k < e.nLinked; k++) if (e.linked[k] >= 0) if (EffState* q = getVol(b, e.linked[k], e.linkStatus)) for (int j = 0; j < q->nLinked; j++) if (q->linked[j] == from) q->linked[j] = (int8_t)r; e.linkStatus = 0; e.nLinked = 0; } }
+  clearVolatile(b, from, true);
+}
 void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   Mon& m = b.M(r);
   for (int i = 0; i < 7; i++) m.boosts[i] = 0;
@@ -583,7 +600,7 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
       b.rnbWHSplit = false; return r0; } }
   if (target >= 0) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
   // rnbmod D028: an ability's stat change at the cap ends a multi-hit move (Triple Kick / Axel excepted)
-  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && DEX.moves[b.activeMove.id].multihit && !DEX.moves[b.activeMove.id].multiaccuracy)
+  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && multihitOf(b.activeMove) && !DEX.moves[b.activeMove.id].multiaccuracy)
     for (int i = 0; i < boost0.n; i++) if ((boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] >= 6) || (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] <= -6)) b.activeMove.rnbStop = true;
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
