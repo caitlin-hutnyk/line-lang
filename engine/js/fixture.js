@@ -35,7 +35,8 @@ function pool() {
   POOL.mega = !process.env.RNB_FIX_MEGA ? [] : ids(dj.items, 'items').map(id => dex.items.get(id)).filter(it => it.megaStone && typeof it.megaStone === 'object' && ok(ENG.capability([], [it.id], [])))
     .flatMap(it => Object.entries(it.megaStone).filter(([b, m]) => dex.species.get(b).exists && dex.species.get(m).exists && ok(ENG.capability([dex.species.get(b).abilities[0]].map(x => dex.abilities.get(x).id), [], []))).map(([b]) => [b, it.name]));
   // RNB_FIX_AIDEX=1: only what the trainer AI's damage calc knows (engine/js/aibattle.js)
-  if (process.env.RNB_FIX_AIDEX) { const J = require('../data/aidex.json'); for (const [k, g] of [['species', 'species'], ['a', 'abilities'], ['i', 'items'], ['m', 'moves']]) { const s = new Set(J[g].map(x => x.name)), dg = {a: 'abilities', i: 'items', m: 'moves', species: 'species'}[k]; POOL[k] = POOL[k].filter(id => s.has(dex[dg].get(id).name)); } }
+  if (process.env.RNB_FIX_AIDEX) { const J = require('../data/aidex.json'); for (const [k, g] of [['species', 'species'], ['a', 'abilities'], ['i', 'items'], ['m', 'moves']]) { const s = new Set(J[g].map(x => x.name)), dg = {a: 'abilities', i: 'items', m: 'moves', species: 'species'}[k]; POOL[k] = POOL[k].filter(id => s.has(dex[dg].get(id).name)); }
+    const it = new Set(J.items.map(x => x.name)); POOL.mega = POOL.mega.filter(([, i]) => it.has(i)); }
   POOL.focus = (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean); POOL.dex = dex; return POOL;
 }
 function randomSets(seed, n = 6) {

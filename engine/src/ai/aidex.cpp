@@ -67,6 +67,8 @@ bool loadDex(const std::string& path, std::string* err) {
     d.seedStat = t["seed"].s.empty() ? -1 : statOf(t["seed"].s);
     const std::string& n = d.name; d.isZ = n.find(" Z") != std::string::npos; d.isPlate = n.find("Plate") != std::string::npos; d.isDrive = n.find("Drive") != std::string::npos;
     d.isMemory = n.find("Memory") != std::string::npos; d.isGriseous = n.find("Griseous") != std::string::npos;
+    if (d.isMemory) d.holdType = tyByName(n.substr(0, n.find(' ')));
+    if (d.isDrive) d.holdType = n == "Burn Drive" ? tyByName("Fire") : n == "Chill Drive" ? tyByName("Ice") : n == "Douse Drive" ? tyByName("Water") : n == "Shock Drive" ? tyByName("Electric") : 0;
     if (n.size() > 4 && n.compare(n.size() - 4, 4, " Gem") == 0) d.gemType = tyByName(n.substr(0, n.size() - 4));
     if (n.find("Seed") != std::string::npos) { size_t sp = n.find(' '); d.seedTerrain = terrainByName(sp == std::string::npos ? n : n.substr(0, sp)); if (d.seedTerrain < 0) d.seedTerrain = 0; }
     D.it.push_back(d); D.itName[d.name] = (int)D.it.size() - 1; if (d.gemType > 0 && d.gemType < 32) D.gemOf[d.gemType] = (int)D.it.size() - 1; }
@@ -90,6 +92,7 @@ bool loadDex(const std::string& path, std::string* err) {
       else d.unknownFields = true; }
     D.mv.push_back(d); D.mvName[d.name] = (int)D.mv.size() - 1; D.mvId[d.id] = (int)D.mv.size() - 1; }
   // ai.js's own constants
+  { std::vector<std::string> v; for (size_t i = 0; i < j["aiCbm"].size(); i++) v.push_back(j["aiCbm"][i].s); D.aiSets["CBM_EFFECT"] = v; }
   for (auto& kv : *j["aiSets"].o) { std::vector<std::string> v; for (size_t i = 0; i < kv.second.size(); i++) v.push_back(kv.second[i].s);
     std::vector<uint8_t> a(D.ab.size() + 1, 0), t(D.it.size() + 1, 0); for (auto& n : v) { const int x = abByName(n), y = itByName(n); if (x > 0) a[x] = 1; if (y > 0) t[y] = 1; }
     D.abSets[kv.first] = a; D.itSets[kv.first] = t; D.aiSets[kv.first] = v; }

@@ -161,7 +161,7 @@ function packState(st, out, o = 0) {
   out[o + 73] = volMask(st.aiVolatiles, 'aiVolatiles'); out[o + 74] = volMask(st.playerVolatiles, 'playerVolatiles');
   out[o + 75] = st.aiPerishCount === undefined ? -1000 : num(st.aiPerishCount, 'perish count');
   out[o + 76] = mvIx(st.playerLockedMove, 'locked move'); out[o + 77] = mvIx(st.playerEncoredMove, 'encored move'); out[o + 78] = mvIx(st.playerDisabledMove, 'disabled move'); out[o + 79] = mvIx(st.aiChoiceLocked, 'choice lock');
-  out[o + 80] = num(st.aiStockpile || 0, 'stockpile'); out[o + 81] = st.aiUsedItem ? idx().it.get(st.aiUsedItem) || -1 : 0; out[o + 82] = bool(st.aiWish);
+  out[o + 80] = num(st.aiStockpile || 0, 'stockpile'); out[o + 81] = st.aiUsedItem ? idx().it.get(st.aiUsedItem) || (/Berry$/.test(st.aiUsedItem) ? -2 : -1) : 0; out[o + 82] = bool(st.aiWish);
   packAField(st.f || {}, out, o);
   const fl = (st.aiFirstTurn ? 1 : 0) | (st.aiAteBerry ? 2 : 0) | (st.aiLastMoveFailed ? 4 : 0) | (st.aiLastMoveFailed !== undefined ? 8 : 0) | (st.playerAteBerry ? 16 : 0) |
     (st.playerRecharging ? 32 : 0) | (st.playerTruantLoafing ? 64 : 0) | (Array.isArray(st.aiBench) ? 128 : 0) | (st.aiAlive !== undefined ? 256 : 0) | (st.playerAlive !== undefined ? 512 : 0);

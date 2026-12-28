@@ -134,15 +134,33 @@ function mutateView(p, moves) {
 function corpusMoves(file, kind) { const s = new Set(); let k = 0;
   for (const rec of C.records(file)) { if (rec.t !== kind || k++ % 20) continue; const a = C.dec(rec.i, rec.dict); const vs = kind === 'M' ? [a[0], a[1]] : [...a[0], a[1]]; for (const v of vs) for (const m of v.moves || []) s.add(m.name); }
   return [...s]; }
-const fuzzField = o => { if (chance(0.5)) o.f = Object.assign({}, o.f, {weather: pick([undefined, 'Sun', 'Rain', 'Sand', 'Hail'])}); };
+const WX = [undefined, 'Sun', 'Rain', 'Sand', 'Hail', 'Harsh Sunshine', 'Heavy Rain'], TERR = [undefined, 'Electric', 'Grassy', 'Misty', 'Psychic'];
+const fuzzSide = s => { s = Object.assign({}, s); for (const k of ['sr', 'stickyWeb', 'reflect', 'lightScreen', 'auroraVeil', 'tailwind']) if (chance(0.15)) s[k] = chance(0.6); if (chance(0.15)) s.spikes = Math.floor(rnd() * 4); if (chance(0.15)) s.toxicSpikes = Math.floor(rnd() * 3); return s; };
+const fuzzField = o => { if (chance(0.5)) o.f = Object.assign({}, o.f, {weather: pick(WX)}); if (chance(0.35)) o.f = Object.assign({}, o.f, {terrain: pick(TERR)}); if (chance(0.15)) o.f = Object.assign({}, o.f, {trickRoom: true});
+  if (chance(0.3)) o.f = Object.assign({}, o.f, {player: fuzzSide((o.f || {}).player), ai: fuzzSide((o.f || {}).ai)}); };
+const STATUSM = MOVES.filter(m => D.moveInfo(m).category === 'Status'), RULEM = MOVES.filter(m => { const r = AI.romMove(m); return r && !['HIT', 'BURN_HIT', 'FREEZE_HIT', 'FLINCH_HIT', 'POISON_HIT', 'RECOIL_33', 'RECOIL_25', 'ABSORB'].includes(r.effect); });
+const fuzzVols = p => { const v = []; for (const x of P.AI_VOLN) if (chance(p)) v.push(x); const s = v.filter(x => SEMIS.includes(x)); if (chance(0.3)) v.push(pick([...P.INERT_VOLS])); return s.length > 1 ? v.filter(x => !SEMIS.includes(x) || x === s[0]) : v; };
+const ruleMove = p => { const ms = p.moves.slice(), i = Math.floor(rnd() * Math.max(1, ms.length)), nm = chance(0.5) ? pick(STATUSM) : pick(RULEM); if (chance(0.98) && ms.some(m => m.name === nm)) return p; ms[Math.min(i, 3)] = new calc.Move(gen, nm, {ability: p.ability, item: p.item, species: p.name}); p = keepMeta(p, {}); p.moves = ms; return p; };
+const spice = p => { if (chance(0.08)) p = keepMeta(p, {boosts: Object.assign({}, p.boosts, {accuracy: pick([1, -1, -6, 6]), evasion: pick([0, 0, 2, -6, 6])})}); if (chance(0.1)) { p = keepMeta(p, {}); p.meta = Object.assign({}, p.meta, {gender: pick(['M', 'F', 'N'])}); } if (chance(0.2)) p = keepMeta(p, {curHP: p.maxHP()}); return p; };
+// the rest of the state object, at random: every field sim.js / sim2.js can fill in (locks, PP, Stockpile, Perish count, used item, the bench...)
+function fuzzState(st, ai, pl, views) {
+  const pm = () => pick(pl.moves).name, am = () => pick(ai.moves).name;
+  if (chance(0.3)) st.aiVolatiles = fuzzVols(pick([0.02, 0.05, 0.12])); if (chance(0.3)) st.playerVolatiles = fuzzVols(pick([0.02, 0.05, 0.12]));
+  if (chance(0.08)) st.playerLockedMove = pm(); if (chance(0.08)) st.playerEncoredMove = pm(); if (chance(0.08)) st.playerDisabledMove = pm(); if (chance(0.08)) st.aiChoiceLocked = am(); if (chance(0.1)) st.playerMovePP = pl.moves.map(() => (chance(0.3) ? 0 : 5));
+  if (chance(0.1)) st.aiStockpile = Math.floor(rnd() * 4); if (chance(0.1)) st.aiPerishCount = Math.floor(rnd() * 4); if (chance(0.15)) st.aiUsedItem = pick(ITEMS); if (chance(0.1)) st.aiWish = true; if (chance(0.15)) st.aiProtectCount = Math.floor(rnd() * 4);
+  if (chance(0.1)) st.aiUsedMoves = ai.moves.filter(() => chance(0.7)).map(m => m.name); if (chance(0.1)) st.playerRevealed = pl.moves.filter(() => chance(0.6)).map(m => m.name); if (chance(0.05)) st.playerRecharging = true; if (chance(0.05)) st.playerTruantLoafing = true; if (chance(0.1)) st.playerAteBerry = true;
+  if (chance(0.5) && Array.isArray(st.aiBench)) { const n = Math.floor(rnd() * 4); st.aiBench = []; for (let i = 0; i < n; i++) st.aiBench.push(mutateView(pick(views()), [])); if (chance(0.1)) delete st.aiBench; }
+}
+const LAZY = process.argv.includes('--lazy'), EXL = require(path.join(ROOT, 'tool/lib/aiexact')), ex0 = EXL.explore; if (LAZY) E.aiForceLazy(true);
 function scoreFuzz(file) {
-  const n = arg('n', 5000), moves = corpusMoves(file, 'M'), A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), St = new Float64Array(P.STATE_N), O = new Float64Array(16);
+  const n = arg('n', 5000), moves = corpusMoves(file, 'M'), A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), St = new Float64Array(P.STATE_N), O = new Float64Array(16), BN = new Float64Array(5 * P.VIEW_N);
   const recs = []; for (const rec of C.records(file)) if (rec.t === 'M') recs.push(rec);
   const S = {tried: 0, jsThrew: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0, boxPts: 0, boxSame: 0, boxBad: 0}; let shown = 0;
   for (let t = 0; t < n; t++) {
     S.tried++;
     const rec = pick(recs), [ai0, pl0, st0] = C.dec(rec.i, rec.dict);
-    const ai = mutateView(ai0, moves), pl = mutateView(pl0, moves), st = Object.assign({}, st0);
+    let ai = mutateView(ai0, moves), pl = mutateView(pl0, moves); const st = Object.assign({}, st0); const rich = LAZY || chance(0.7);
+    if (rich) { ai = spice(ai); pl = spice(pl); for (let k = 0; k < 4; k++) if (chance(0.45)) ai = ruleMove(ai); if (chance(0.3)) pl = ruleMove(pl); if (LAZY) { const ms = pl.moves.slice(); ms[0] = new calc.Move(gen, pick(['Frost Breath', 'Storm Throw', 'Wicked Blow', 'Surging Strikes']), {ability: pl.ability, item: pl.item, species: pl.name}); pl = keepMeta(pl, {boosts: {atk: -4, spa: -4}}); pl.moves = ms; if (chance(0.5)) { ai = keepMeta(ai, {}); ai.moves = ai.moves.slice(0, 1 + Math.floor(rnd() * 2)); } } }
     if (chance(0.2)) st.aiFirstTurn = !st.aiFirstTurn;
     if (chance(0.15)) st.aiLastMove = chance(0.3) ? undefined : pick(ai.moves).name;
     if (chance(0.15)) st.playerLastMove = chance(0.3) ? undefined : pick(pl.moves).name;
@@ -150,32 +168,35 @@ function scoreFuzz(file) {
     if (chance(0.1)) st.aiAteBerry = !st.aiAteBerry;
     if (chance(0.1)) st.aiAlive = 1 + Math.floor(rnd() * 6);
     if (chance(0.1)) st.playerAlive = 1 + Math.floor(rnd() * 6);
-    fuzzField(st); for (const k of ['aiVolatiles', 'playerVolatiles']) if (chance(0.15)) st[k] = [pick([...P.INERT_VOLS, ...P.AI_VOLN])];
+    fuzzField(st); if (rich) fuzzState(st, ai, pl, () => { const r2 = pick(recs); return [C.dec(r2.i, r2.dict)[0]]; }); else for (const k of ['aiVolatiles', 'playerVolatiles']) if (chance(0.15)) st[k] = [pick([...P.INERT_VOLS, ...P.AI_VOLN])];
     try { A.fill(0); B.fill(0); St.fill(0); P.packView(ai, A); P.packView(pl, B); P.packState(st, St); }
     catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
-    const rc = E.aiScoreMoves(A, B, St, O);
+    let nb = -1; if (Array.isArray(st.aiBench)) try { BN.fill(0); st.aiBench.forEach((c, i) => P.packView(c, BN, i * P.VIEW_N)); nb = st.aiBench.length; } catch (e) { if (!(e instanceof P.Refuse)) throw e; }
+    const rc = E.aiScoreMoves(A, B, St, O, BN, nb); if (rc === 0 && O[1] < 0) { let sum = 0; for (const l of new Set(ai.moves.map(m => m.name))) sum += O[2 + 3 * ai.moves.findIndex(m => m.name === l)]; S.lazy = (S.lazy || 0) + 1; if (!(Math.abs(sum - 1) < 1e-9)) { S.bad++; console.log('LAZY: the odds add up to', sum, desc(ai), desc(pl)); } continue; }
+    if (rc === 0 && O[1] > arg('leaves', 30000)) { count(S.packRefused, 'skipped: many outcomes'); continue; }
     if (rc !== 0) { count(S.refused, E.aiWhy()); continue; }
-    let js; try { js = C.fixed(() => AI.scoreMoves(ai, pl, Object.assign({}, st, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; continue; }
+    let js; try { js = C.fixed(() => AI.scoreMoves(ai, pl, Object.assign({}, st, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; count(S.packRefused, 'JS threw ' + e.message); continue; }
     S.native++;
-    const nn = O[0], labels = ai.moves.map(m => m.name), pk = Object.keys(js.probs); let ok = nn === labels.length && pk.length === nn && pk.every((x, i) => x === labels[i]);
+    const nn = O[0], labels = ai.moves.map(m => m.name), pk = Object.keys(js.probs), ulab = [...new Set(labels)]; let ok = nn === labels.length && pk.length === ulab.length && pk.every((x, i) => x === ulab[i]);
     for (let i = 0; ok && i < nn; i++) { if (!Object.is(js.probs[labels[i]], O[2 + 3 * i])) ok = false;
       const d = js.detail[i]; if (!d || d.move !== labels[i] || !d.scoreRange || d.scoreRange[0] !== O[3 + 3 * i] || d.scoreRange[1] !== O[4 + 3 * i]) ok = false; }
-    if (ok) S.same++; else { S.bad++; if (shown++ < 8) console.log('MISMATCH', desc(ai), 'vs', desc(pl), JSON.stringify(Object.assign({}, st, {f: undefined, aiBench: undefined})), '\n   JS', JSON.stringify(js.probs), JSON.stringify(js.detail.map(d => d.scoreRange)),
+    if (ok) S.same++; else { S.bad++; if (shown++ < 8) console.log('MISMATCH', desc(ai), 'vs', desc(pl), JSON.stringify(Object.assign({}, st, {aiBench: (st.aiBench || []).map(desc)})), '\n   JS', JSON.stringify(js.probs), JSON.stringify(js.detail.map(d => d.scoreRange)),
       '\n   native', JSON.stringify(labels.map((l, i) => [l, O[2 + 3 * i], O[3 + 3 * i], O[4 + 3 * i]]))); }
     // the HP box: the JS AI at HP points inside it gives the box's answer
-    if (BOXPTS) { const OB = new Float64Array(24); if (E.aiScoreMovesBox(A, B, St, OB, 0) !== 0) continue;
+    if (BOXPTS) { const OB = new Float64Array(32); if (E.aiScoreMovesBox(A, B, St, OB, 0, BN, nb) !== 0) continue; const bh = i => OB[20 + 2 * i] + Math.floor(rnd() * (OB[21 + 2 * i] - OB[20 + 2 * i] + 1));
       for (let j = 0; j < BOXPTS; j++) { const ha = OB[16] + Math.floor(rnd() * (OB[17] - OB[16] + 1)), hb = OB[18] + Math.floor(rnd() * (OB[19] - OB[18] + 1));
         const a2 = withHP(ai, ha), p2 = withHP(pl, hb), A3 = new Float64Array(P.VIEW_N), B3 = new Float64Array(P.VIEW_N);
         try { P.packView(a2, A3); P.packView(p2, B3); } catch (e) { continue; } if (!sameMasked(A3, A) || !sameMasked(B3, B)) continue;
-        S.boxPts++; let j2; try { j2 = C.fixed(() => AI.scoreMoves(a2, p2, Object.assign({}, st, {trials: 2000, exact: true}))); } catch (e) { continue; }
-        const lb = a2.moves.map(m => m.name); let ok2 = Object.keys(j2.probs).length === OB[0];
+        S.boxPts++; let j2; try { j2 = C.fixed(() => AI.scoreMoves(a2, p2, Object.assign({}, st, nb > 0 ? {aiBench: st.aiBench.map((c, i) => withHP(c, bh(i)))} : {}, {trials: 2000, exact: true}))); } catch (e) { continue; }
+        const lb = a2.moves.map(m => m.name); let ok2 = Object.keys(j2.probs).length === new Set(lb).size;
         for (let i = 0; ok2 && i < OB[0]; i++) if (!Object.is(j2.probs[lb[i]], OB[2 + 3 * i]) || j2.detail[i].scoreRange[0] !== OB[3 + 3 * i] || j2.detail[i].scoreRange[1] !== OB[4 + 3 * i]) ok2 = false;
         if (ok2) S.boxSame++; else { S.boxBad++; if (shown++ < 8) console.log('BOX MISMATCH', desc(ai), 'vs', desc(pl), 'box', [OB[16], OB[17], OB[18], OB[19]], 'at', ha, hb, '| JS', JSON.stringify(j2.probs), '| box', JSON.stringify([...OB.slice(0, 14)])); } } }
   }
-  console.log(`scoreMoves fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}` + (BOXPTS ? `; HP box points ${S.boxPts}: JS same ${S.boxSame}, MISMATCH ${S.boxBad}` : ''));
+  console.log(`scoreMoves fuzz: tried ${S.tried}, lazy threat (the JS throws) ${S.lazy || 0}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}` + (BOXPTS ? `; HP box points ${S.boxPts}: JS same ${S.boxSame}, MISMATCH ${S.boxBad}` : ''));
   console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
   return S.bad;
 }
+const MEGAS = J.species.map(s => s.name).filter(n => /-(Mega|Primal)/.test(n) && M.baseFormOf({name: n, meta: {}}));
 function switchFuzz(file) {
   const n = arg('n', 5000), moves = corpusMoves(file, 'S'), C6 = new Float64Array(6 * P.VIEW_N), B = new Float64Array(P.VIEW_N), F = new Float64Array(P.AFIELD_N), SO = new Float64Array(P.SWOPT_N), O = new Float64Array(6);
   const recs = []; for (const rec of C.records(file)) if (rec.t === 'S') recs.push(rec);
@@ -183,15 +204,15 @@ function switchFuzz(file) {
   for (let t = 0; t < n; t++) {
     S.tried++;
     const rec = pick(recs), [c0, pl0, so0] = C.dec(rec.i, rec.dict);
-    const cands = c0.map(c => (chance(0.5) ? mutateView(c, moves) : c)), pl = mutateView(pl0, moves), so = Object.assign({}, so0);
+    const cands = c0.map(c => { c = chance(0.5) ? mutateView(c, moves) : c; if (chance(0.06)) c = keepMeta(c, {item: pick(['Electric Seed', 'Grassy Seed', 'Misty Seed', 'Psychic Seed'])}); if (chance(0.03)) c = keepMeta(c, {species: pick(MEGAS), ability: pick(ABILITIES)}); if (chance(0.02)) { c = keepMeta(c, {}); c.originalCurHP = 0; } return c; }), pl = mutateView(pl0, moves), so = Object.assign({}, so0);
     if (chance(0.3)) so.movedFirst = pick([undefined, 'you', 'ai', 'none']);
     if (chance(0.3)) so.faintedAbility = chance(0.5) ? 'Skill Link' : pick(ABILITIES);
-    fuzzField(so); if (chance(0.1)) so.playerVolatiles = [pick([...P.INERT_VOLS, ...P.AI_VOLN])];
+    fuzzField(so); if (chance(0.1)) so.playerVolatiles = [pick([...P.INERT_VOLS, ...P.AI_VOLN])]; else if (chance(0.3)) so.playerVolatiles = fuzzVols(0.05); if (chance(0.25)) so.slotVolatiles = fuzzVols(0.06); if (chance(0.2)) so.moldBreaker = pick([undefined, 'player', 'candidate', 'move', true, false]);
     try { C6.fill(0); B.fill(0); F.fill(0); SO.fill(0); cands.forEach((c, i) => P.packView(c, C6, i * P.VIEW_N)); P.packView(pl, B); P.packSwOpts(so, SO, F); }
     catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
     const rc = E.aiSwitchIn(C6, cands.length, B, F, SO, O);
     if (rc !== 0) { count(S.refused, E.aiWhy()); continue; }
-    let js; try { js = C.fixed(() => AI.switchIn(cands, pl, Object.assign({}, so, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; continue; }
+    let js; try { js = C.fixed(() => AI.switchIn(cands, pl, Object.assign({}, so, {trials: 2000, exact: true}))); } catch (e) { S.jsThrew++; count(S.packRefused, 'JS threw ' + e.message); continue; }
     S.native++;
     const tally = new Map(), byIdx = cands.map((c, i) => { if (O[i] > 0) tally.set(c.name, (tally.get(c.name) || 0) + O[i]); return O[i]; });
     let ok = js.probsByIndex.length === byIdx.length && js.probsByIndex.every((v, i) => Object.is(v, byIdx[i]));

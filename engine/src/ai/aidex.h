@@ -30,7 +30,7 @@ struct MoveD {   // the calc dex move (calc/dist data): what new calc.Move() rea
   bool unknownFields = false;   // a data field the native calc does not read (refused at use)
 };
 struct ItemD { std::string id, name; bool berry = false; int ngP = 0, ngT = 0; bool hasNg = false; int mega = 0; int boostType = 0, resistType = 0, fling = 0;
-  int giftP = 0, giftT = 0; bool hasGift = false; int seedStat = -1; bool isZ = false, isPlate = false, isDrive = false, isMemory = false, isGriseous = false;
+  int giftP = 0, giftT = 0; bool hasGift = false; int seedStat = -1; bool isZ = false, isPlate = false, isDrive = false, isMemory = false; int holdType = 0, isGriseous = false;
   int gemType = 0; int seedTerrain = 0;
   int romFling = 0, oobP = 0, oobT = 0; };   // ai.js ROM_FLING / naturalGiftOOB
 struct TypeD { std::string id, name; std::vector<double> eff; };

@@ -4,13 +4,14 @@
 // At every decision of the AI: (1) the views and the state object it is scored on, field by field, against the ones sim.js hands the JS AI
 // (packed by aipack.js); (2) the whole distribution over its final choices against sim.js aiMoveChoice / aiSwitchChoice itself, run once per
 // outcome of its draws as the line checker does (prove.js: exact odds, the lowest score per move at the hard-switch gate).
-//   node engine/js/aibattle.js [--seeds 40] [--steps 40] [--seed0 1] [--js 1: compare distributions too (default)] [-v]
+//   node engine/js/aibattle.js [--seeds 40] [--steps 40] [--seed0 1] [--js 1: compare distributions too (default)] [--jslimit 30000: the JS's outcome limit] [-v]
 'use strict';
 const path = require('path');
 const F = require('./fixture'), C = require('./convert'), P = require('./aipack');
 const ENG = path.join(__dirname, '..'), E = require(path.join(ENG, 'build', 'rnb_engine.node'));
 E.load(path.join(ENG, 'data', 'dex.json')); E.aiLoad(path.join(ENG, 'data', 'aidex.json'));
 const {S, R} = F, AI = require(F.ROOT + '/lib/ai');
+{ const EX = require(F.ROOT + '/lib/aiexact'), ex0 = EX.explore, i = process.argv.indexOf('--jslimit'), lim = i < 0 ? 30000 : +process.argv[i + 1]; EX.explore = (r, t, l) => ex0(r, t, l, lim); }   // (a foe with a guaranteed crit: up to 2e6 outcomes, a minute each in JS)
 const argOf = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : +process.argv[i + 1]; };
 const VERB = process.argv.includes('-v'), JS = argOf('js', 1);
 const mulberry = S.mulberry32, pickR = (a, r) => a[Math.floor(r() * a.length)];
@@ -48,12 +49,13 @@ function moveDecision(b, tag) {
   T.moves++; const st0 = JSON.stringify(C.toState(b)), iv = ivsOf(b); CAP = null; hooks(true);
   let dist = null;
   try { if (JS) { let n = 0; dist = outcomes(() => { const c = runMove(b); if (!n++) R.romAiProbe = () => {}; return c; }); } else runMove(b); }   // (the probe changes the battle: once)
+  catch (e) { if (!/more than \d+ outcomes|too many outcomes/.test(e.message)) throw e; cnt(T.skipped, 'too many outcomes in JS (views and state compared only)'); dist = null; }
   finally { hooks(false); }
   try { A.fill(0); B.fill(0); St.fill(0); BN.fill(0); P.packView(CAP.ai, A); P.packView(CAP.pl, B); P.packState(Object.assign({}, CAP.st, {exact: true}), St); CAP.bench.forEach((c, i) => P.packView(c, BN, i * P.VIEW_N)); }
   catch (e) { if (!(e instanceof P.Refuse)) throw e; cnt(T.packRefused, e.message); return; }
   const [df, why] = E.aiBattleMove(st0, iv, A, B, St, BN, CAP.bench.length, O);
   if (df) return bad('inputs ' + tag, df + ' (' + CAP.ai.name + ' vs ' + CAP.pl.name + ')'); T.viewsOk++;
-  if (why) return cnt(T.refused, 'move: ' + why); if (!JS) return;
+  if (why) return cnt(T.refused, 'move: ' + why); if (!JS || !dist) return;
   const want = new Map(); let sum = 0; for (const [c, w] of dist) want.set(c, (want.get(c) || 0) + w);
   const got = new Map(); for (let k = 0; k < 4; k++) if (O[2 + k] > 0) got.set('move ' + (k + 1) + (O[1] ? ' mega' : ''), O[2 + k]);
   for (let t = 0; t < 6; t++) if (O[6 + t] > 0) got.set('switch ' + (b.p2.pokemon.findIndex(p => p.set === b.p2.team[t]) + 1), O[6 + t]);
