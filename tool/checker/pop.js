@@ -28,7 +28,7 @@ module.exports = x => {
   const teamed = (b, s) => String(s).replace(/switch (\d+)/g, (m, n) => 'switch @' + mons(b).indexOf(b.p1.pokemon[n - 1]));
   // our action as the battle's choice string there; {err} when it cannot be made
   const choiceOf = (s, act) => { let c = s.act.get(act); if (c !== undefined) return c; if (s.id < 0) E.popState(0); else E.popSit(s.id); const b = ENG.popFacade(); x.setBAT(b);
-    try { const p = x.actOf(act, b); c = {s: p.trust ? trustOf(p.trust, b) : teamed(b, x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p))}; } catch (e) { c = {err: e.message}; } s.act.set(act, c); return c; };
+    try { const p = x.actOf(act, b); c = {s: p.trust ? trustOf(p.trust, b) : teamed(b, x.DBL ? SN.S2.toChoice(b, p, Object.assign([null, null], {oursOnly: true})) : S.toChoice(b, p))}; } catch (e) { c = {err: e.message}; } s.act.set(act, c); return c; };
   const evX = id => { let e = EVS[id]; if (e) return e; const lines = ENG.popLines(E.popEvents(id)), all = x.allMons(); const evt = stepEvents(lines, all), ev = REP.turnEvents(lines), k = evt.join();
     let kid = EVKEY.get(k); if (kid === undefined) EVKEY.set(k, kid = EVKEY.size); const inout = ev.filter(t => / fainted$| came in$/.test(t)).join(',');
     let io = IOKEY.get(inout); if (io === undefined) IOKEY.set(inout, io = IOKEY.size); return EVS[id] = {evt, kid, io, why: faintCauses(lines, all), ai: lines.filter(l => /^\|move\|p2/.test(l)).map(l => LID(l.split('|')[3])).join('+') || '-', ev}; };
@@ -63,7 +63,7 @@ module.exports = x => {
     const threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)), maxT = x.horizon(), ISL = [], S0S = []; let W0 = 0, CARRY = null, lastN = 0;
     const enter = () => { if (!gz) return; E.popCtx(gz.k); x.planBack(gz.plan); START = st; op.id = ENG.popOpen(st.snap).id; E.popState(0); x.setBAT(ENG.popFacade()); REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx); [KEY, SITS, EVS, EVKEY, IOKEY] = MEM; }, leave = () => { MEM = [KEY, SITS, EVS, EVKEY, IOKEY]; }; leave();
     const pass = (N, S0) => { const isl = ISL.length; lastN = N; CARRY = null;
-      const era = E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0) | (PLAN.ready ? 4 : 0), st.ivs); if (era !== KEY) { KEY = era; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); } if (!isl || gz) { E.popState(0); x.setBAT(ENG.popFacade()); }
+      E.popTag(x.TAG ? x.line._p1.reduce((a, m, i) => a | (m.npcPartner ? 1 << i : 0), 0) : 0, (x.line.partnerSend || SN.S2.TAG_PARTNER_SEND[x.line.trainer]) === 'score'); const era = E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0) | (PLAN.ready ? 4 : 0), st.ivs); if (era !== KEY) { KEY = era; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); } if (!isl || gz) { E.popState(0); x.setBAT(ENG.popFacade()); }
       const rs = Math.floor(x.rng() * 2 ** 48); S0S.push(S0 || null); if (S0) { const n = S0.w.length; E.popStart(S0.reg, S0.hp, S0.pp, new Int32Array(n), new Int16Array(12 * n)); E.popPass(rs, S0.wt, S0.w, S0.hurt); } else E.popPass(rs, N / 1000);
       for (let t = 1; t <= maxT; t++) { x.setTURN(t); const L = E.popAsk(t); for (let k = 0; k < L.length; k += 30) { const box = []; for (let i = 0; i < NM; i++) box.push([L[k + 6 + i], L[k + 18 + i]]); decide(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], box); }
         const r = E.popGo(t, N, threads); if (r[2]) return r[2]; evInfo(r[1]); if (!r[4]) break; }
@@ -171,6 +171,6 @@ module.exports = x => {
         op.risk /= w; for (const D of [op.dead, op.ko]) for (const k of Object.keys(D)) D[k] /= w; for (const z of op.next.values()) z.p /= w; op.kos = Object.values(op.ko).reduce((a, b) => a + b, 0); } };
     measure(opts, 3000); const ok = opts.filter(q => !q.err).sort((a, b) => a.risk - b.risk || b.kos - a.kos); if (!ok.length) return {why: opts.length ? opts[0].err : 'no option there'};
     print('  ' + REP.aiText(aiW).trim()); REP.printTry(print, ok, o); print(`${opts.length} options, ${runs} turns played, ${((Date.now() - T0) / 1000).toFixed(2)} s`); return {}; }
-  const choiceAt = act => { try { const b = ENG.popFacade(); x.setBAT(b); const p = x.actOf(act, b); return {s: teamed(b, x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p))}; } catch (e) { return {err: e.message}; } };
+  const choiceAt = act => { try { const b = ENG.popFacade(); x.setBAT(b); const p = x.actOf(act, b); return {s: teamed(b, x.DBL ? SN.S2.toChoice(b, p, Object.assign([null, null], {oursOnly: true})) : S.toChoice(b, p))}; } catch (e) { return {err: e.message}; } };
   return {play, tryAll};
 };
