@@ -2,6 +2,8 @@
 #pragma once
 #include "ai/fromBattle.h"
 #include <node_api.h>
+#include <array>
+#include <map>
 #include "core.h"
 #include "hooks.h"
 namespace rnb {
@@ -18,5 +20,6 @@ uint64_t popFieldHash(uint64_t h, const Battle& b, bool turns);   // popai.cpp: 
 // Writes the choice string; returns null, or why it cannot be made here. popNote: before every request of a double battle
 const char* popAiChoose(Battle& b, AiMem& mem, const char* ours, Dice& draw, char* out, int cap);
 const char* popAiPartner(Battle& b, int used, bool byScore, Dice& draw, char* out, int cap);
+const char* popAiOdds(Battle& b, const AiMem& mem, double w, std::map<std::array<int, 4>, double>& M);   // every pick with its odds
 void popNote(const Battle& b, AiMem& mem); bool popOursLeft(const Battle& b);
 }

@@ -4,7 +4,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -72,7 +74,20 @@ int say(char* out, int cap, const Side& s, const Ans& a, const Ans::P& q) {   //
 uint64_t memKey(const Battle& b, const AiMem& m, uint64_t v) { H k; k.a(v); k.a((uint64_t)m.lastTypes[0][0] | (uint64_t)m.lastTypes[0][1] << 8 | (uint64_t)m.lastTypes[0][2] << 16 | (uint64_t)m.lastTypes[1][0] << 24 | (uint64_t)m.lastTypes[1][1] << 32 | (uint64_t)m.lastTypes[1][2] << 40 | (uint64_t)m.nLast[0] << 48 | (uint64_t)m.nLast[1] << 52);
   uint64_t own = 0; for (int s = 0; s < 2; s++) { own = own * 2 + b.side[s].split; for (int i = 0; i < 6; i++) own = own * 3 + (uint64_t)(b.side[s].team[i].slotOwn + 1); } k.a(own); k.a((uint64_t)m.megaSeen | (uint64_t)(b.turn == 1) << 16 | (uint64_t)(b.weatherState.source >= 0 ? b.M(b.weatherState.source).species : 0) << 20); return k.h; }
 int hpAt(const Battle& b, int r) { return r >= 0 ? b.M(r).hp : -1; }
-// doubles: the two slots one after the other, the second seeing what the first chose
+// one slot's move decision, the second seeing what the first chose
+const char* slotAns(Battle& b, const AiMem& mem, int k, const ai::SlotPrev& prev, const Ans*& a) {
+  const Side& s = b.side[1]; int16_t hp[8]; int n = 0; hp[n++] = (int16_t)hpAt(b, b.activeRef(1, k)); hp[n++] = (int16_t)hpAt(b, b.activeRef(1, 1 - k)); hp[n++] = (int16_t)hpAt(b, b.activeRef(0, 0)); hp[n++] = (int16_t)hpAt(b, b.activeRef(0, 1));
+  for (int t = 0; t < s.n && n < 8; t++) if (upMon(b, 6 + t) && !s.team[t].isActive && t != prev.team && (!s.split || s.team[t].slotOwn == k)) hp[n++] = s.team[t].hp;
+  return answer(keyOf(b, k ? 2 : 0, -1, memKey(b, mem, (uint64_t)prev.move | (uint64_t)(uint8_t)(prev.team + 1) << 16)), hp, n, a, [&](Ans& z, ai::HPTrack* T, const char** why) { ai::SlotDecision d; if (!ai::aiSlotDecision(b, X, mem, k, prev, d, why, T)) return false; addSlot(z, d); return true; });
+}
+ai::SlotPrev chosen(const Battle& b, AiMem& mem, int k, const Ans& a, const Ans::P& q) { ai::SlotDecision d; d.mega = a.mega; ai::SlotPick c; c.kind = q.kind; c.entry = q.entry; c.loc = q.loc; c.team = q.team; c.move = (MoveId)q.move; return ai::aiSlotChosen(b, mem, k, d, c); }
+// the single battle's move decision (aiBeforeDecision done)
+const char* moveAns(Battle& b, const Ans*& a) {
+  const Side& s = b.side[1]; int16_t hp[8]; int n = 0; hp[n++] = b.M(b.activeRef(1)).hp; hp[n++] = b.M(b.activeRef(0)).hp; for (int i = 0; i < s.n; i++) if (s.team[i].hp > 0 && !s.team[i].isActive) hp[n++] = s.team[i].hp;
+  return answer(keyOf(b, 0, -1), hp, n, a, [&](Ans& z, ai::HPTrack* T, const char** why) { ai::MoveDecision d; if (!ai::aiMoveDecision(b, X, d, why, T, false)) return false; z.mega = d.mega; const Side::Req& r = s.req[0]; const Mon& m = b.M(b.activeRef(1));
+    for (int i = 0; i < d.nMoves; i++) addTo(z, {ai::SK_MOVE, (int8_t)i, 0, -1, (uint16_t)(r.locked ? r.lockedMove : i < 4 && r.slot[i] >= 0 ? m.moves[r.slot[i]].id : (MoveId)M_STRUGGLE)}, d.move[i]); for (int i = 0; i < 6; i++) addTo(z, {ai::SK_SWITCH, 0, 0, (int8_t)i, 0}, d.sw[i]); return true; });
+}
+// doubles: the two slots one after the other
 const char* doubles(Battle& b, AiMem& mem, const char* ours, Dice& u, char* out, int cap) {
   const Side& s = b.side[1]; int len = 0; auto part = [&](const Ans& a, const Ans::P& q) { if (len) len += snprintf(out + len, cap - len, ", "); len += say(out + len, cap - len, s, a, q); };
   if (s.reqForceSwitch) { int pend[2] = {-1, -1}; if (ours && b.side[0].reqForceSwitch) { const char* p = ours; for (int k = 0; k < 2 && p; k++) { while (*p == ' ' || *p == ',') p++; if (!strncmp(p, "switch ", 7)) pend[k] = b.side[0].pokemon[atoi(p + 7) - 1]; p = strchr(p, ','); } }
@@ -83,10 +98,7 @@ const char* doubles(Battle& b, AiMem& mem, const char* ours, Dice& u, char* out,
       const Ans::P& q = drawOf(*a, a->np > 1 ? u() : 0); if (q.kind == ai::SK_SWITCH) used |= (uint8_t)(1 << q.team); part(*a, q); }
     return nullptr; }
   ai::aiBeforeDecision(b); ai::SlotPrev prev;
-  for (int k = 0; k < 2; k++) { const Ans* a; int16_t hp[8]; int n = 0; hp[n++] = (int16_t)hpAt(b, b.activeRef(1, k)); hp[n++] = (int16_t)hpAt(b, b.activeRef(1, 1 - k)); hp[n++] = (int16_t)hpAt(b, b.activeRef(0, 0)); hp[n++] = (int16_t)hpAt(b, b.activeRef(0, 1));
-    for (int t = 0; t < s.n && n < 8; t++) if (upMon(b, 6 + t) && !s.team[t].isActive && t != prev.team && (!s.split || s.team[t].slotOwn == k)) hp[n++] = s.team[t].hp;
-    const char* w = answer(keyOf(b, k ? 2 : 0, -1, memKey(b, mem, (uint64_t)prev.move | (uint64_t)(uint8_t)(prev.team + 1) << 16)), hp, n, a, [&](Ans& z, ai::HPTrack* T, const char** why) { ai::SlotDecision d; if (!ai::aiSlotDecision(b, X, mem, k, prev, d, why, T)) return false; addSlot(z, d); return true; }); if (w) return w;
-    const Ans::P& q = drawOf(*a, a->np > 1 ? u() : 0); part(*a, q); ai::SlotDecision d; d.mega = a->mega; ai::SlotPick c; c.kind = q.kind; c.entry = q.entry; c.loc = q.loc; c.team = q.team; c.move = (MoveId)q.move; prev = ai::aiSlotChosen(b, mem, k, d, c); }
+  for (int k = 0; k < 2; k++) { const Ans* a; const char* w = slotAns(b, mem, k, prev, a); if (w) return w; const Ans::P& q = drawOf(*a, a->np > 1 ? u() : 0); part(*a, q); prev = chosen(b, mem, k, *a, q); }
   return nullptr;
 }
 }  // namespace
@@ -111,13 +123,20 @@ const char* popAiChoose(Battle& b, AiMem& mem, const char* ours, Dice& draw, cha
     const Side::Req& r = s.req[0]; const Mon& m = b.M(b.activeRef(1)); if (r.locked) { snprintf(out, cap, "move 1"); return nullptr; }
     for (int i = 0; i < r.nMoves; i++) if (r.slot[i] < 0 || (!m.moves[r.slot[i]].disabled && m.moves[r.slot[i]].pp > 0)) o[n++] = i + 1; if (!n) return "no move"; snprintf(out, cap, "move %d", o[(int)(u * n)]); return nullptr; }
   if (b.dbl()) return doubles(b, mem, ours, draw, out, cap);
-  const Side& s = b.side[1]; const bool send = s.reqForceSwitch; int foe = -1; if (send && ours && !strncmp(ours, "switch ", 7)) foe = b.side[0].pokemon[atoi(ours + 7) - 1];
-  int16_t hp[8]; int n = 0; if (!send) { ai::aiBeforeDecision(b); hp[n++] = b.M(b.activeRef(1)).hp; hp[n++] = b.M(b.activeRef(0)).hp; } for (int i = 0; i < s.n; i++) if (s.team[i].hp > 0 && !s.team[i].isActive) hp[n++] = s.team[i].hp;
-  if (send) { const int r = foe >= 0 ? foe : b.activeRef(0); hp[n++] = r >= 0 ? b.M(r).hp : 0; }
-  const Ans* a; const char* w = answer(keyOf(b, send, foe), hp, n, a, [&](Ans& z, ai::HPTrack* T, const char** why) {
-    if (send) { ai::SendDecision d; if (!ai::aiSendDecision(b, X, foe, d, why, T)) return false; for (int i = 0; i < 6; i++) addTo(z, {ai::SK_SWITCH, 0, 0, (int8_t)i, 0}, d.to[i]); return true; }
-    ai::MoveDecision d; if (!ai::aiMoveDecision(b, X, d, why, T, false)) return false; z.mega = d.mega; for (int i = 0; i < d.nMoves; i++) addTo(z, {ai::SK_MOVE, (int8_t)i, 0, -1, 0}, d.move[i]); for (int i = 0; i < 6; i++) addTo(z, {ai::SK_SWITCH, 0, 0, (int8_t)i, 0}, d.sw[i]); return true; }); if (w) return w;
-  say(out, cap, s, *a, drawOf(*a, draw())); return nullptr;
+  const Side& s = b.side[1]; const Ans* a; const char* w; if (!s.reqForceSwitch) { ai::aiBeforeDecision(b); w = moveAns(b, a); } else {
+    const int foe = ours && !strncmp(ours, "switch ", 7) ? b.side[0].pokemon[atoi(ours + 7) - 1] : -1, r = foe >= 0 ? foe : b.activeRef(0); int16_t hp[8]; int n = 0; for (int i = 0; i < s.n; i++) if (s.team[i].hp > 0 && !s.team[i].isActive) hp[n++] = s.team[i].hp; hp[n++] = (int16_t)(r >= 0 ? b.M(r).hp : 0);
+    w = answer(keyOf(b, 1, foe), hp, n, a, [&](Ans& z, ai::HPTrack* T, const char** why) { ai::SendDecision d; if (!ai::aiSendDecision(b, X, foe, d, why, T)) return false; for (int i = 0; i < 6; i++) addTo(z, {ai::SK_SWITCH, 0, 0, (int8_t)i, 0}, d.to[i]); return true; }); }
+  if (w) return w; say(out, cap, s, *a, drawOf(*a, draw())); return nullptr;
+}
+// what the AI would do at this spot: every pick with its odds times w, by (mon, kind, move | team, target mon or -1); nothing when it is not asked for a move
+const char* popAiOdds(Battle& b, const AiMem& mem, double w, std::map<std::array<int, 4>, double>& M) {
+  const Side& s = b.side[1]; if (b.requestState == RQ_NONE || s.reqWait || !s.reqMove) return nullptr; ai::aiBeforeDecision(b); const Ans* a; const char* y;
+  auto put = [&](int k, const Ans::P& q, double p) { if (q.kind != ai::SK_PASS) M[{b.activeRef(1, k), q.kind, q.kind == ai::SK_MOVE ? (int)q.move : (int)q.team, q.kind == ai::SK_MOVE && q.loc ? b.activeRef(q.loc < 0 ? 1 : 0, std::abs(q.loc) - 1) : -1}] += p; };
+  auto each = [&](const Ans& z, auto&& f) { const Ans c = z; for (int i = 0; i < c.np; i++) f(c, c.pick[i], (c.cut[i] - (i ? c.cut[i - 1] : 0)) / c.cut[c.np - 1]); };   // (a copy: the memory may grow meanwhile)
+  if (!b.dbl()) { if ((y = moveAns(b, a))) return y; each(*a, [&](const Ans&, const Ans::P& q, double p) { put(0, q, w * p); }); return nullptr; }
+  if ((y = slotAns(b, mem, 0, ai::SlotPrev(), a))) return y; const char* bad = nullptr;
+  each(*a, [&](const Ans& z, const Ans::P& q, double p) { put(0, q, w * p); AiMem m = mem; const ai::SlotPrev prev = chosen(b, m, 0, z, q); const Ans* a2; if (const char* e = slotAns(b, m, 1, prev, a2)) { bad = e; return; } each(*a2, [&](const Ans&, const Ans::P& q2, double p2) { put(1, q2, w * p * p2); }); });
+  return bad;
 }
 int popAiForget() { int n = 0; for (Shard& g : SH) { std::lock_guard<std::mutex> l(g.mu); for (auto& e : g.m) n += (int)e.second.v.size(); } if (n > 600000) { for (Shard& g : SH) { std::lock_guard<std::mutex> l(g.mu); g.m.clear(); } GEN++; } return n; }
 }

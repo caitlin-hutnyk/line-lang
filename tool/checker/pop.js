@@ -46,7 +46,7 @@ module.exports = x => {
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
     const GIX = new Map(), grpId = k => { let i = GIX.get(k); if (i === undefined) GIX.set(k, i = GIX.size); return i; }, CHOS = [], choId = s => { const i = E.popChoice(s); CHOS[i] = s; return i; }; let MEM = null;
     const EVON = !!PLAN.events, PIECE = [], bits = f => NAMES.slice(0, N1).reduce((a, _, i) => a | (f(i) ? 1 << i : 0), 0); let evN = 0;
-    E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1 : 0, gz ? 1 : 0);
+    E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1e9 : 300, gz ? 1 : 0);
     // what the cases' conditions ask about: whose status and marks (item, confusion ...), which stat stages; the rest makes no new decision
     { let sm = 0, mm = 0, bm = 0; const who = n => (n === 'me' ? 1 << 12 : n === 'foe' ? 1 << 13 : NAMES.reduce((a, _, i) => a | (x.nameIs(n, i) ? 1 << (i < N1 ? i : 6 + i - N1) : 0), 0) || ~0);
       for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); }
@@ -84,7 +84,7 @@ module.exports = x => {
       SGR.set(id, g); g.p += W; g.t = hull(hull(g.t, row[2]), row[3]); for (let i = 0; i < NM; i++) g.box[i] = hull(hull(g.box[i], row[4 + i]), row[16 + i]);  }
     for (let k = 0; k < Z.steerSits.length; k += 3) { const g = SGR.get(Z.steerSits[k]), s = sitX(Z.steerSits[k + 1]); g.ds.set(s, (g.ds.get(s) || 0) + Z.steerSits[k + 2]); }
     for (let k = 0; k < Z.ways.length; k += 7) { const [id, path, w, top, isl, t, r] = Z.ways.subarray(k, k + 7); way(SGR.get(id).ways, path, w, top, [isl, t, r]); }
-    for (let k = 0; k < Z.kept.length; k += 17) { const g = SGR.get(2 * Z.kept[k + 1]); if (!g.planned) (g.kept = g.kept || []).push({id: Z.kept[k], w: Z.kept[k + 3], hp: Array.from(Z.kept.subarray(k + 5, k + 5 + NM)), d: sitX(Z.kept[k + 4]).d, t: Z.kept[k + 2]}); }
+    for (let k = 0; k < Z.kept.length; k += 17) { const g = SGR.get(Z.kept[k + 1]); (g.kept = g.kept || []).push({id: Z.kept[k], w: Z.kept[k + 3], hp: Array.from(Z.kept.subarray(k + 5, k + 5 + NM)), d: sitX(Z.kept[k + 4]).d, t: Z.kept[k + 2]}); }
 
     // ---------- the report: every sum over the passes / their number
     const K = A.isl.length, sc1 = 1 / W0, se = seOf(A.isl, 'any'), mean = f => A.isl.reduce((a, q) => a + f(q), 0) / W0; REP.setStart({mx: st.mx, hp: st.hp});
@@ -97,9 +97,13 @@ module.exports = x => {
         return {t: k + 1, line: z.c.line, text: z.c.text, mes: d.mes || [d.me], foes: d.foes || [d.foe], forced: !!d.forced, hp: hp0, ev: e.ev, say: recs ? REP.sayLines(ENG.popLines(recs[k]), hp0) : null, st: x.DBL ? null : {[d.me]: REP.monText(d, d.me, d.boosts.me), [d.foe]: REP.monText(d, d.foe, d.boosts.foe)}}; }); };
     const waysOf = M => { const L = [...M.values()].sort((a, b) => b.w - a.w), tot = L.reduce((a, e) => a + e.w, 0) || 1; return L.filter((e, i) => i === 0 || e.w / tot >= 0.01).slice(0, 2).map(e => ({share: e.w / tot, steps: stepsOf(e.at)})); };
     const waysText = M => { const out = []; if (o.ways) REP.printWays(l => out.push(l), waysOf(M)); return out; };
+    // the AI's exact odds there: "Dedenne: Dazzling Gleam 68%, Electroweb > Parasect 32%; Clefairy: Follow Me 50%"
+    const MVN = id => require('../node_modules/@pkmn/sim').Dex.mod('gen8').moves.get(ENG.ids().moves[id - 1]).name, oddsOf = g => { const L = g.kept || [], st = Math.max(1, Math.ceil(L.length / 1200)), K = L.filter((_, i) => i % st === 0); if (!K.length || g.d.forced) return ''; const R = E.popOdds(Int32Array.from(K, e => e.id), Float64Array.from(K, e => e.w)), by = new Map(), nmOf = r => NAMES[r < 6 ? r : N1 + r - 6];
+      for (let k = 0; k < R.length; k += 5) { let e = by.get(R[k]); if (!e) by.set(R[k], e = {w: 0, m: []}); e.w += R[k + 4]; e.m.push([R[k + 1] === 2 ? 'switch ' + NAMES[N1 + R[k + 2]] : MVN(R[k + 2]) + (R[k + 3] >= 0 ? ' > ' + nmOf(R[k + 3]) : ''), R[k + 4]]); }
+      return [...by].map(([r, e]) => `${nmOf(r)}: ` + e.m.map(([n, v]) => [n, Math.round(100 * v / e.w)]).filter(z => z[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => `${n} ${v}%`).join(', ')).join('; '); };
     const rows = [...A.steer.values()].sort((a, b) => b.p - a.p).map(g => { const D = [...g.ds].map(([s, W]) => ({d: s.d, w: W})), sts = [...D.reduce((m, q) => { const k = REP.stText(q.d, NAMES); return m.set(k, (m.get(k) || 0) + q.w); }, new Map())].sort((a, b) => b[1] - a[1]).map(q => q[0]), fd = fieldTags(D, i => NAMES[i]);
       const tags = [...sts.slice(0, 1).filter(Boolean), ...fd].join(', ') + (sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''), tag = tags ? `  [${tags.trim()}]` : '';
-      return {p: g.p * sc1, hurt: g.hurt, planned: g.planned, err: g.err, bl: g.bl, send: !!g.d.forced, head: REP.pairs(g.d, g.box, NAMES), tail: `${g.hurt ? '  (after a death)' : ''}${tag}   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`, blText: g.bl ? blockedText(PLAN, g.bl) : '', ai: () => '', party: NAMES.slice(0, N1).map((n, k) => (npc(k) ? '' : n + ' ' + REP.rgs(g.box[k], k))).filter(Boolean).join(', '), ways: waysText(g.ways)}; });
+      return {p: g.p * sc1, hurt: g.hurt, planned: g.planned, err: g.err, bl: g.bl, send: !!g.d.forced, head: REP.pairs(g.d, g.box, NAMES), tail: `${g.hurt ? '  (after a death)' : ''}${tag}   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`, blText: g.bl ? blockedText(PLAN, g.bl) : '', ai: () => oddsOf(g), party: NAMES.slice(0, N1).map((n, k) => (npc(k) ? '' : n + ' ' + REP.rgs(g.box[k], k))).filter(Boolean).join(', '), ways: waysText(g.ways)}; });
     const deaths = {}; for (const [k, v] of Object.entries(A.deaths)) deaths[k] = v * sc1;
     const causes = {}; { let i = 0; for (const [k, v] of [...A.causes].sort((a, b) => b[1].p - a[1].p)) causes[k] = {p: v.p * sc1, n: v.n, sack: v.sack, c: v.c, ways: v.sack || i++ >= (o.v ? 99 : 6) ? [] : waysText(v.ways)}; }
     return {win: mean(q => q.win), loss: mean(q => q.loss), any: mean(q => q.any), any2: se * se, anyN: A.anyN, deaths, causes, open: A.open * sc1, turns: A.turns, steer: A.steer, isl: A.isl, rows, fights: null, names: NAMES, islands: K, W0, se, runs: A.runs, N: lastN, ms: Date.now() - T0, sits: SITS.length, evs: EVS.length}; };
@@ -157,7 +161,7 @@ module.exports = x => {
     const T0 = Date.now(), {NAMES, N1} = x, pickN = /\s*#(\d+)$/.exec(o.try) || [0, 1], tq = o.try.replace(/\s*#\d+$/, '') || 'top', want = tq === 'top' ? null : /^(.+?)\s+vs\s+(.+)$/.exec(tq), pct = REP.pct;
     const T = await fight({popn: 3000, islands: 4, ms: 4000, keep: true, gone: o.gone, threads: o.threads}, null); if (T.why || T.gone) return T;
     const has = (L, s) => s.split('+').every(n => L.some(q => q >= 0 && x.nameIs(n.trim().replace(/ (full|any|[\d+-]+)$/, ''), q))), G = new Map();
-    for (const g of T.steer.values()) { if (!g.kept || (want && !(has(g.d.mes || [g.d.me], want[1]) && has(g.d.foes || [g.d.foe], want[2])))) continue;   // a spot's versions apart (status, stages, field)
+    for (const g of T.steer.values()) { if (!g.kept || g.hurt || g.planned || (want && !(has(g.d.mes || [g.d.me], want[1]) && has(g.d.foes || [g.d.foe], want[2])))) continue;   // a spot's versions apart (status, stages, field)
       for (const e of g.kept) { const st = REP.stText(e.d, NAMES), k = [x.pairKey(e.d), e.d.forced, st, JSON.stringify([e.d.mes, e.d.need, e.d.movesOf, e.d.moves, e.d.trapped])].join('|'); let v = G.get(k); if (!v) G.set(k, v = {d: e.d, st, p: 0, box: NAMES.map(() => null), t: null, L: []}); v.p += e.w / T.W0; v.t = hull(v.t, e.t); v.box = v.box.map((b, i) => hull(b, e.hp[i])); v.L.push(e); } }
     const SG = [...G.values()].sort((a, b) => b.p - a.p); if (!SG.length) { print('nothing uncovered there'); return {}; }
     const g = SG[Math.min(SG.length, +pickN[1]) - 1], d = g.d; print(`${REP.pairs(d, g.box, NAMES)}${g.st ? '  [' + g.st + ']' : ''}, turn ${g.t[0]}: ${pct(g.p)} of fights${SG.length > 1 ? `   [version ${SG.indexOf(g) + 1} of ${SG.length}; others: --try "A vs X #2"]` : ''}`);
