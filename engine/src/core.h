@@ -110,7 +110,7 @@ bool disguiseHeal(Battle& b, int t, EffRef e); void iceFaceStart(Battle& b, int 
 inline bool rainy(int w) { return w == C_RAINDANCE || w == C_PRIMORDIALSEA; } inline bool sunnyW(int w) { return w == C_SUNNYDAY || w == C_DESOLATELAND; }
 CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff);   // Pokemon.effectiveWeather; Field.setWeather (null: a strong weather holds)
 int memoryType(int item); int plateType(int item);   // item.onPlate (eff_items.cpp)
-inline int mhOf(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
+inline int multihitOf(const ActiveMove& m) { return m.multiOver >= 0 ? m.multiOver : m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhOf(const ActiveMove& m) { return multihitOf(m); } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
 void fatigueConfusion(Battle& b);   // the end of the residual action (eff_abil.cpp)
 inline void recordHit(ActiveMove& m, int bid, int d) { const uint8_t k = (uint8_t)(1u << bid); if (!(m.hitKeys & k) || !m.rnbFirstHit[bid]) m.rnbFirstHit[bid] = d; m.hitKeys |= k; }   // rnbmod rnbRecHit
 bool eeCanSwitch(const Battle& b, int r); void eePending(Battle& b, MoveId id); int pinchTarget(Battle& b, int hold, bool roomService); bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
@@ -199,6 +199,12 @@ int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove&
 void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target);
 void clearActiveMove(Battle& b, bool failed);
 ActiveMove makeActiveMove(MoveId id);
+void copyVolatileFrom(Battle& b, int r, int from);
+SlotCond* getSlotCond(Battle& b, int bid, Vid v);   // side.slotConditions[slot][v]
+bool addSlotCondition(Battle& b, int bid, Vid v, int source, EffRef srcEff);
+bool removeSlotCondition(Battle& b, int bid, Vid v);
+void futureMoveHit(Battle& b, int source, int target, MoveId id, bool infiltrates, bool normal);   // moves.cpp: the futuremove condition's trySpreadMoveHit
+void runPendingFuture(Battle& b);   // rnbmod S270
 bool canDrag(const Battle& b, int s);   // battle.canSwitch(side) inside forceSwitch / Red Card (rnbmod S252)
 int getRandomTarget(Battle& b, int pokemon, Tgt t);
 int getTarget(Battle& b, int pokemon, MoveId move, int targetLoc, int originalTarget);

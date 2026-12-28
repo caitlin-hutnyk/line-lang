@@ -114,7 +114,7 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 }
 
 // ---------------- view layout (int32 slots; ckLayout exports these)
-enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_TERRAIN, H_TDUR, H_SIZE = 24 };   // H_TERRAIN: the terrain's move id
+enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_TERRAIN, H_TDUR, H_XTRA, H_SIZE = 24 };   // H_TERRAIN: the terrain's move id
 constexpr int PW_OFF = H_SIZE, PW_SZ = 4;                              // field.pseudoWeather: the count, then id, effectOrder, duration (-1 none), sourceSlot each
 constexpr int Q_OFF = PW_OFF + 1 + MAXPW * PW_SZ, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
@@ -126,7 +126,9 @@ enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTE
 enum { M_SPECIES, M_BASESPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
        M_ABILITY, M_LASTITEM, M_XFLAGS, M_IGN, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
        M_MOVES, M_NVOL = M_MOVES + 20, M_ETYPES, M_VOLS = M_ETYPES + 3, M_SIZE = M_VOLS + MAXV * V_SIZE };   // M_ETYPES: n, t0, t1 = getTypes() (Type event)
-constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, VIEW_SIZE = DIRTY_OFF + 12;
+constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, XM_OFF = DIRTY_OFF + 12, XM_SZ = 6, XS_OFF = XM_OFF + 12 * XM_SZ, XS_SZ = 20, VIEW_SIZE = XS_OFF + 1 + MAXSL * XS_SZ;
+// H_XTRA: 1 the XM block is set (per mon: loweredTurn == turn, attackedBy slot + 1 / damage of the physical and the special hit, __rnbInherit idx + 1),
+// 2 the XS block (slot conditions: the count, then id, battler id, pending, source, turn, hp x2, move, snap, boosts 7, types 2, status, item), 4 up: __rnbLastUsedMove << 2
 // a mon's field groups: DIRTY_OFF + mon slot = the groups whose ints changed since the view before (checker_run.js refreshMon rewrites only
 // those). A block that did not change is not rewritten in the view either (it still holds the same ints)
 enum { G_SPEC = 1, G_HP = 2, G_STATUS = 4, G_BOOSTS = 8, G_ITEMS = 16, G_FLAGS = 32, G_TYPES = 64, G_MOVES = 128, G_VOLS = 256 };
@@ -154,6 +156,12 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   v[H_TURN] = b.turn; v[H_MIDTURN] = b.midTurn; v[H_ENDED] = b.ended; v[H_WINNER] = b.winner; v[H_REQSTATE] = b.requestState; v[H_MFL] = mflCode(b);
   v[H_NQ] = b.nq; v[H_EFFORDER] = b.effectOrder;
   v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder; v[H_TERRAIN] = b.terrain & ~VMOVE; v[H_TDUR] = b.terrainState.duration;
+  { int x = b.nslotc ? 2 : 0; for (int r = 0; r < 12; r++) { const Mon& p = b.side[r / 6].team[r % 6]; const bool low = b.turn > 0 && p.rnbLoweredTurn == b.turn;
+      if (low || p.atkBy[0].src >= 0 || p.atkBy[1].src >= 0 || p.rnbHasInherit) x |= 1;
+      int32_t* q = v + XM_OFF + r * XM_SZ; q[0] = low; for (int k = 0; k < 2; k++) { q[1 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].slot + 1 : 0; q[2 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].dmg : 0; } q[5] = p.rnbHasInherit ? p.rnbInheritIdx + 2 : 0; }
+    v[H_XTRA] = x | b.rnbLastUsedMove << 2;
+    v[XS_OFF] = b.nslotc; for (int i = 0; i < b.nslotc; i++) { const SlotCond& s = b.slotc[i]; int32_t* q = v + XS_OFF + 1 + i * XS_SZ;
+      q[0] = s.st.id; q[1] = s.bid; q[2] = s.pend; q[3] = s.st.source; q[4] = s.st.time; q[5] = s.st.subHp; q[6] = s.st.move; q[7] = s.snap; for (int k = 0; k < 7; k++) q[8 + k] = s.boosts[k]; q[15] = s.ntypes > 0 ? s.types[0] : 0; q[16] = s.ntypes > 1 ? s.types[1] : 0; q[17] = s.status; q[18] = s.item; q[19] = s.st.effectOrder; } }
   v[PW_OFF] = b.npseudo; for (int i = 0; i < b.npseudo; i++) { int32_t* q = v + PW_OFF + 1 + i * PW_SZ; const EffState& e = b.pseudo[i]; q[0] = e.id; q[1] = e.effectOrder; q[2] = e.duration; q[3] = e.sourceSlot; }
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
@@ -233,7 +241,7 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   set("VIEW_SIZE", VIEW_SIZE); set("Q_OFF", Q_OFF); set("Q_SZ", Q_SZ); set("SIDE_OFF", SIDE_OFF); set("S_SIZE", S_SIZE); set("MON_OFF", MON_OFF); set("M_SIZE", M_SIZE); set("V_SIZE", V_SIZE);
   set("H_TURN", H_TURN); set("H_MIDTURN", H_MIDTURN); set("H_ENDED", H_ENDED); set("H_WINNER", H_WINNER); set("H_REQSTATE", H_REQSTATE); set("H_MFL", H_MFL); set("H_NQ", H_NQ);
   set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("H_TERRAIN", H_TERRAIN); set("H_TDUR", H_TDUR); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
-  set("PW_OFF", PW_OFF); set("PW_SZ", PW_SZ); set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC); set("V_LINK", V_LINK);
+  set("PW_OFF", PW_OFF); set("H_XTRA", H_XTRA); set("XM_OFF", XM_OFF); set("XM_SZ", XM_SZ); set("XS_OFF", XS_OFF); set("XS_SZ", XS_SZ); set("PW_SZ", PW_SZ); set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC); set("V_LINK", V_LINK);
   set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ACTIVE2", S_ACTIVE2); set("S_REQ2", S_REQ2); set("S_REQ_FORCE", S_REQ_FORCE); set("S_REQ2_FORCE", S_REQ2_FORCE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);
   set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE); set("S_REQ_CANMEGA", S_REQ_CANMEGA);

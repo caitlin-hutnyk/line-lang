@@ -71,6 +71,7 @@ static uint8_t GEMTYPE[I_COUNT];   // a gem's type (Bug Gem: T_BUG), 0 = not a g
 static bool gemFor(Battle& b, int r, uint8_t type) { const ItemId it = b.M(r).item; return it && GEMTYPE[it] && GEMTYPE[it] == type; }
 static Relay confusionBeforeMove(Battle& b, HCtx& c) {
   int r = c.target; EffState* cf = getVol(b, r, C_CONFUSION); if (!cf) return U();
+  if (b.hasActiveMove && b.activeMove.id == M_FLING && !b.M(r).item) return U();   // rnbmod S265: item-less Fling skips the check
   cf->time--;
   if (!cf->time) { removeVolatile(b, r, C_CONFUSION); return U(); }
   b.trace1("-activate " + monName(b, r) + " confusion"); hkLogX(b, LX_ACTIVATE, hkRef(b, r), LV_CONFUSION);
@@ -655,14 +656,15 @@ static Relay expertBeltModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove &&
 static Relay evioliteModify(Battle& b, HCtx& c) { if (DEX.species[T(b, c).baseSpecies].nfe) b.chainModifyF(1.5); return U(); }
 
 // ---------------------------------------------------------------- move callbacks
-static Relay bugBiteHit(Battle& b, HCtx& c) {
+static Relay bugBiteHit(Battle& b, HCtx& c) {   // Pluck too
+  const EffRef eff = effMove(b.hasActiveMove && b.activeMove.id == M_PLUCK ? M_PLUCK : M_BUGBITE);
   int target = c.target, source = c.source; ItemId it = b.M(target).item;
   if (b.M(source).hp && it && DEX.items[it].isBerry) {
     ItemId taken = takeItem(b, target, source);
     if (taken) {
       lxEndItem(b, target, it, LE_STEALEAT, source);
-      Relay e = singleEvent(b, E_Eat, {EK_ITEM, it}, &b.M(target).itemState, source, source, effMove(M_BUGBITE), U());
-      if (e.truthy()) runEvent(b, E_EatItem, source, source, effMove(M_BUGBITE), Relay::obj(it));
+      Relay e = singleEvent(b, E_Eat, {EK_ITEM, it}, &b.M(target).itemState, source, source, eff, U());
+      if (e.truthy()) runEvent(b, E_EatItem, source, source, eff, Relay::obj(it));
       bool hasEat = false; if (auto* hs = handlersOf({EK_ITEM, it})) for (auto& h : *hs) hasEat |= h.ev == E_Eat;
       if (hasEat) b.M(source).ateBerry = true;
     }
@@ -942,7 +944,7 @@ static Relay resistBerryModifyDamage(Battle& b, HCtx& c) {   // the resist berri
   return U(); }
 static Relay doubleAtk(Battle& b, HCtx& c) { (void)c; b.chainModifyF(2); return U(); }
 static Relay facadeBasePower(Battle& b, HCtx& c) { const CondId s = b.M(c.target).status; if (s && s != C_SLP) b.chainModifyF(2); return U(); }
-static Relay sereneGraceModifyMove(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) b.activeMove.chanceMul = 2; return U(); }
+static Relay sereneGraceModifyMove(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) b.activeMove.chanceMul *= 2; return U(); }
 static Relay pechaUpdate(Battle& b, HCtx& c) { const CondId s = T(b, c).status; if (s == C_PSN || s == C_TOX) eatItem(b, c.target); return U(); }
 static Relay pechaEat(Battle& b, HCtx& c) { const CondId s = T(b, c).status; if (s == C_PSN || s == C_TOX) cureStatus(b, c.target); return U(); }
 static Relay aspearUpdate(Battle& b, HCtx& c) { if (T(b, c).status == C_FRZ) eatItem(b, c.target); return U(); }
@@ -952,10 +954,10 @@ static Relay lightningRodTryHit(Battle& b, HCtx& c) {
   Boosts bo; bo.add(SPA, 1); if (!battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false).truthy()) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_LIGHTNINGROD}); }
   return Relay::nul(); }
 static Relay anyRedirect(Battle& b, HCtx& c, uint8_t type) {   // onAnyRedirectTarget (Lightning Rod, Storm Drain)
-  if (!b.hasActiveMove || b.activeMove.type != type || c.holder < 0 || c.source < 0 || c.holder / 6 == c.source / 6) return U();   // (ROM: never an ally's move)
+  if (!b.hasActiveMove || b.activeMove.type != type || (b.activeMove.flags & F_PLEDGECOMBO) || c.holder < 0 || c.source < 0 || c.holder / 6 == c.source / 6) return U();   // (ROM: never an ally's move)
   const Tgt t = b.activeMove.target == TG_RANDOMNORMAL || b.activeMove.target == TG_ADJFOE ? TG_NORMAL : b.activeMove.target;
   if (!validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, t)) return U();
-  return Relay::obj(c.holder); }
+  b.activeMove.smartOff = true; return Relay::obj(c.holder); }
 static Relay lightningRodRedirect(Battle& b, HCtx& c) { return anyRedirect(b, c, T_ELECTRIC); }
 // Counter / Mirror Coat (moves.js): beforeTurnCallback adds the volatile (flow.cpp); onStart: slot null, damage 0; onDamagingHit from a foe's
 // physical / special move: slot = its slot, damage = 2x; onRedirectTarget (priority -1): the user's own move goes to that slot; onTry: fails
@@ -988,7 +990,7 @@ static Relay trappedTrap(Battle& b, HCtx& c) { if (runStatusImmunity(b, c.target
 static Relay followMeTry(Battle& b, HCtx& c) { (void)c; return b.dbl() ? Relay::t() : Relay::f(); }
 static Relay followMeRedirect(Battle& b, HCtx& c) {   // onFoeRedirectTarget
   if (!b.hasActiveMove || c.holder < 0 || c.source < 0 || !validTargetLoc(b, getLocOf(b, c.source, c.holder), c.source, b.activeMove.target)) return U();
-  return Relay::obj(c.holder); }
+  b.activeMove.smartOff = true; return Relay::obj(c.holder); }
 static Relay ragePowderRedirect(Battle& b, HCtx& c) { return c.source >= 0 && runStatusImmunity(b, c.source, "powder", false) ? followMeRedirect(b, c) : U(); }
 // Flash Fire: the volatile is the ability's own condition (c:flashfire); a status Fire move (Will-O-Wisp) is blocked without the boost (rnbmod S123).
 // (rnbmod S225's recoil of an absorbed recoil move needs a Fire one: Flare Blitz, refused.)
@@ -1032,7 +1034,7 @@ static Relay unnerveEnd(Battle& b, HCtx& c) { (void)b; if (c.st) c.st->unnerved 
 static Relay unnerveFoeTryEatItem(Battle& b, HCtx& c) { return (c.holder >= 0 && b.M(c.holder).abilityState.unnerved) ? Relay::f() : Relay::t(); }   // !effectState.unnerved
 static Relay gemSourceTryPrimaryHit(Battle& b, HCtx& c) {   // items.js <type>gem (rnbmod: not for an intercepting Pursuit; the early Ice Face bust: Ice Face is refused)
   if (b.rnbPursuitIntercept || !b.hasActiveMove || c.source < 0) return U();
-  if (c.target == c.source || b.activeMove.category == STATUS) return U();   // (the pledge moves: refused on their own)
+  if (c.target == c.source || b.activeMove.category == STATUS || (b.activeMove.flags & F_PLEDGECOMBO)) return U();
   if (gemFor(b, c.source, b.activeMove.type) && useItem(b, c.source)) addVolatile(b, c.source, C_GEM);
   return U(); }
 static Relay gemBasePower(Battle& b, HCtx& c) {   // rnbmod's gem condition: one move (one use a turn here), its first target, its first hit
@@ -1316,7 +1318,7 @@ void registerHandlers() {
   { const Vid enc = (Vid)(VMOVE | M_ENCORE); V(enc, E_Start, encoreStart); V(enc, E_OverrideAction, encoreOverrideAction); V(enc, E_Residual, encoreResidual); V(enc, E_End, logEnd<VMOVE | M_ENCORE>); V(enc, E_DisableMove, encoreDisableMove); }
   M(M_DISABLE, E_TryHit, disableTryHit); V(dis, E_Start, disableStart); V(dis, E_End, logEnd<VMOVE | M_DISABLE>); V(dis, E_BeforeMove, disableBeforeMove); V(dis, E_DisableMove, disableDisableMove);
   // moves
-  M(M_BUGBITE, E_Hit, bugBiteHit); M(M_FAKEOUT, E_Try, fakeOutTry); M(M_WAKEUPSLAP, E_Hit, wakeUpSlapHit); M(M_LOWKICK, E_TryHit, lowKickTryHit);
+  M(M_BUGBITE, E_Hit, bugBiteHit); M(M_PLUCK, E_Hit, bugBiteHit); M(M_FAKEOUT, E_Try, fakeOutTry); M(M_WAKEUPSLAP, E_Hit, wakeUpSlapHit); M(M_LOWKICK, E_TryHit, lowKickTryHit);
   M(M_BRICKBREAK, E_TryHit, brickBreakTryHit); M(M_SUCKERPUNCH, E_Try, suckerPunchTry); M(M_RETALIATE, E_BasePower, retaliateBasePower);
   M(M_INCINERATE, E_Hit, incinerateHit); M(M_REST, E_Try, restTry); M(M_REST, E_Hit, restHit);
   M(M_BRINE, E_BasePower, brineBasePower); M(M_ROLLOUT, E_ModifyMove, rolloutModifyMove); M(M_ROLLOUT, E_AfterMove, rolloutAfterMove);
@@ -1396,7 +1398,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.pseudoWeather) vol((Vid)(VMOVE | d.pseudoWeather)); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit") && !(m == M_BURNUP && sc == "self.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP || m == M_BURNINGJEALOUSY) && sc == "secondary.onHit") && !((m == M_BURNUP || m == M_BATONPASS) && sc == "self.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)
@@ -1404,11 +1406,12 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // refused on its own (Rock Head, Shell Bell, Life Orb, Disguise, Soul-Heart, Flash Fire, Substitute, Emergency Exit / Wimp Out). Flare Blitz
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
-    if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
-    if (d.selfSwitchCopy || d.ohko || (d.flags & F_FUTUREMOVE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
+    if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && m != M_HEALBELL && m != M_AROMATHERAPY && m != M_PERISHSONG && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
+    if ((d.selfSwitchCopy && m != M_BATONPASS)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
-    if (d.selfdestruct == 2 && m != M_FINALGAMBIT) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
+    if (d.flags & F_FUTUREMOVE) conds.push_back(C_FUTUREMOVE);
+    if (d.selfdestruct == 2 && m != M_FINALGAMBIT && m != M_HEALINGWISH) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
     { // several secondaries: the checker's PRNG patch has one 2-outcome die per random(100) only while they share one chance in (0, 100)
       int cs[8], nc = 0; auto add = [&](int ch) { if (ch <= 0 || ch >= 100) return; for (int i = 0; i < nc; i++) if (cs[i] == ch) return; if (nc < 8) cs[nc++] = ch; };
       for (auto& s : d.secondaries) add(s.chance); if (d.hasSelf) add(d.selfChance);

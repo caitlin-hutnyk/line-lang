@@ -163,7 +163,6 @@ static Relay sandSpitDamagingHit(Battle& b, HCtx& c) { setWeather(b, C_SANDSTORM
 static Relay innardsOutDamagingHit(Battle& b, HCtx& c) {
   if (T(b, c).hp) return U(); double d = c.relay.k == Relay::NUM ? c.relay.n : 0; if (b.hasActiveMove) d += b.activeMove.totalDamage;
   if (b.hasActiveMove && b.activeMove.isBideRelease) d = 0;   // (its move object has no totalDamage: NaN, a -damage line without damage)
-  if (b.hasActiveMove && b.activeMove.id == M_DRAGONDARTS) { b.errors++; b.unsupported = "Innards Out: Dragon Darts"; return U(); }
   battleDamage(b, d, c.source, c.target, EffRef(), false, true, true, false); return U(); }
 static Relay rattledAfterBoost(Battle& b, HCtx& c) { const Boosts* bo = (const Boosts*)c.relay.p; if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE && bo && bo->get(ATK)) selfBoost(b, SPE, 1); return U(); }
 static Relay steadfastFlinch(Battle& b, HCtx& c) { (void)c; selfBoost(b, SPE, 1); return U(); }
@@ -356,7 +355,7 @@ static Relay wanderingSpiritDamagingHit(Battle& b, HCtx& c) {
   const int t = c.target, s = c.source; if (!contact(b, s, t)) return U();
   if (!b.M(t).hp) { b.wsT = (int8_t)t; b.wsS = (int8_t)s; b.wsTA = b.M(t).ability; return U(); }   // S141: the swap waits for the faint script (wanderingSpiritKO)
   const AbilityId a0 = b.M(t).ability; skillSwap(b, s, t); const AbilityId a1 = b.M(t).ability;
-  if (a1 != a0 && setsAttacker(a1) && b.hasActiveMove) { ActiveMove& m = b.activeMove; if (mhOf(m) && !m.lastHit) m.rnbWS = (int8_t)b.bid(t); m.rnbWSNoLO = true; }   // S185, S193
+  if (a1 != a0 && setsAttacker(a1) && b.hasActiveMove) { ActiveMove& m = b.activeMove; if (multihitOf(m) && !m.lastHit) m.rnbWS = (int8_t)b.bid(t); m.rnbWSNoLO = true; }   // S185, S193
   return U(); }
 void wanderingSpiritKO(Battle& b) {   // after faintMessages: a KO'd Wandering Spirit still swaps (S141)
   if (b.wsT < 0) return; const int t = b.wsT, s = b.wsS; b.wsT = -1; if (s < 0 || !b.M(s).hp) return;
@@ -391,7 +390,7 @@ static Relay colorChange(Battle& b, HCtx& c) {
   if (b.dbl() && p.position == 1) { const int q = willMove(b, t); if (q >= 0 && b.queue[q].move == M_CURSE) b.queue[q].targetLoc = -1; }   // Curse Glitch
   return U(); }
 static Relay colorChangeDamagingHit(Battle& b, HCtx& c) { if (!b.hasActiveMove) return U(); const ActiveMove& m = b.activeMove;
-  return (m.hasSheerForce && c.source >= 0 && hasAbility(b, c.source, A_SHEERFORCE)) || (mhOf(m) && !m.lastHit) ? colorChange(b, c) : U(); }   // S216
+  return (m.hasSheerForce && c.source >= 0 && hasAbility(b, c.source, A_SHEERFORCE)) || (multihitOf(m) && !m.lastHit) ? colorChange(b, c) : U(); }   // S216
 // ---------------------------------------------------------------- Gorilla Tactics: abilityState.choiceLock (EffState.move)
 static Relay gorillaClear(Battle& b, HCtx& c) { if (c.st) c.st->move = M_NONE; T(b, c).abilityState.move = M_NONE; return U(); }
 static Relay gorillaBeforeMove(Battle& b, HCtx& c) { const MoveId l = T(b, c).abilityState.move; if (!b.hasActiveMove || b.activeMove.id == M_STRUGGLE || !l || l == b.activeMove.id) return U();
@@ -434,7 +433,7 @@ static Relay symbiosisAllyAfterUseItem(Battle& b, HCtx& c) {
   const bool had = b.M(p).item != I_NONE; if (b.M(p).switchFlag) return U();
   const ItemId it = takeItem(b, h, -1); if (!it) return U();
   if (!singleEvent(b, E_TakeItem, {EK_ITEM, it}, &b.M(h).itemState, p, h, b.effect, Relay::obj(it)).truthy() || !setItem(b, p, it)) { b.M(h).item = it; return U(); }
-  if (b.hasActiveMove && !had && b.M(p).item && mhOf(b.activeMove) && !b.activeMove.lastHit && b.activePokemon >= 0 && b.activePokemon != p && b.M(p).hp) { b.activeMove.rnbWS = (int8_t)b.bid(p); b.activeMove.rnbWSNoLO = true; }
+  if (b.hasActiveMove && !had && b.M(p).item && multihitOf(b.activeMove) && !b.activeMove.lastHit && b.activePokemon >= 0 && b.activePokemon != p && b.M(p).hp) { b.activeMove.rnbWS = (int8_t)b.bid(p); b.activeMove.rnbWSNoLO = true; }
   return U(); }
 void symbiosisPending(Battle& b) {   // the end of a move: the deferred passes
   const int n = b.nSymb; int8_t l[4][2]; memcpy(l, b.symb, sizeof l); b.nSymb = 0;
@@ -463,7 +462,7 @@ const FormData* formOf(const Mon& m, int sp) { if (m.forms) for (auto& f : m.for
 bool setSpecies(Battle& b, int r, int sp) {
   Mon& m = b.M(r); const FormData* f = formOf(m, sp); if (!f) { b.errors++; b.unsupported = "a forme the engine has no stats for"; return false; }
   const SpeciesData& d = DEX.species[sp]; m.species = (SpeciesId)sp; m.ntypes = d.ntypes; m.types[0] = d.types[0]; m.types[1] = d.types[1]; m.weighthg = (int16_t)d.weighthg;
-  for (int k = 0; k < 5; k++) m.stats[k] = f->stats[k];
+  for (int k = 0; k < 5; k++) m.stats[k] = m.baseStats[k] = f->stats[k];
   m.speed = m.stats[SPE]; return true; }
 bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent) {
   Mon& m = b.M(r); if (!setSpecies(b, r, sp)) return false; if (b.trace) b.trace1("-formechange " + monName(b, r) + " " + DEX.species[sp].name);
