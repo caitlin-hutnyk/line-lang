@@ -63,30 +63,30 @@ function loadAIHooked(fnName) {
 // viewDamage differential: every viewDamage() call of the corpus replay (the AI's damage view: ai.js viewDamage + engine.js damage + the calc)
 function vdmgDiff(file) {
   const AI = loadAIHooked('viewDamage'), J = require(path.join(ENG, 'data', 'aidex.json'));
-  const A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), F = new Float64Array(P.AFIELD_N), O = new Float64Array(24);
+  const A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), F = new Float64Array(P.AFIELD_N), X = new Float64Array(24), O = new Float64Array(72);
   const S = {calls: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0, nulls: 0, byMode: {}}; let shown = 0;
   const MODES = {battle: 0, switch: 1, switch_player: 2};
   global.__aiHook = {
     pre(a) { S.calls++; const [att, def, moveName, f, mode, extra = {}] = a;
       try { const ex = extra || {};
-        for (const k of ['semi', 'revealed', 'airborne']) if (ex[k]) throw new P.Refuse('extra ' + k + '=' + JSON.stringify(ex[k]));
-        if ((ex.defVols && ex.defVols.length) || (ex.attVols && ex.attVols.length)) throw new P.Refuse('extra volatiles');
         for (const k of Object.keys(ex)) if (!['semi', 'revealed', 'defVols', 'attVols', 'lmf', 'airborne', 'postKO', 'staleAbility'].includes(k)) throw new P.Refuse('extra key ' + k);
         if (!(mode in MODES)) throw new P.Refuse('mode ' + mode);
         const sa = ex.staleAbility === undefined || ex.staleAbility === '' ? 0 : P.idx().ab.get(ex.staleAbility); if (sa === undefined) throw new P.Refuse('stale ability ' + ex.staleAbility);
         A.fill(0); B.fill(0); F.fill(0); P.packView(att, A); P.packView(def, B); P.packAField(f || {}, F);
-        return {mv: moveName, mode: MODES[mode], lmf: !!ex.lmf, sa, pk: !!ex.postKO}; }
+        X.fill(0); X[0] = MODES[mode]; X[1] = ex.lmf ? 1 : 0; X[2] = sa; X[3] = ex.postKO ? 1 : 0; X[4] = ex.airborne ? 1 : 0; X[5] = ex.semi ? P.AI_VOLN.indexOf(ex.semi) : -1; X[6] = ex.revealed === 'ghost' ? 1 : ex.revealed === 'dark' ? 2 : 0;
+        X[7] = P.volMask(ex.defVols || []); X[8] = P.volMask(ex.attVols || []);
+        return {mv: moveName, mode: MODES[mode]}; }
       catch (e) { if (!(e instanceof P.Refuse)) throw e; S.packRefused[e.message] = (S.packRefused[e.message] || 0) + 1; return null; } },
     post(t, a, r) {
-      if (!t) return; const rc = E.aiViewDamage(A, B, t.mv, F, t.mode, t.lmf, O, t.sa, t.pk); S.byMode[t.mode] = (S.byMode[t.mode] || 0) + 1;
+      if (!t) return; const rc = E.aiViewDamage(A, B, t.mv, F, X, O); S.byMode[t.mode] = (S.byMode[t.mode] || 0) + 1;
       if (rc === 1) { const w = E.aiWhy(); S.refused[w] = (S.refused[w] || 0) + 1; return; }
       S.native++; let ok;
       if (rc === 2) { ok = r === null; S.nulls++; }
       else if (!r) ok = false;
-      else { ok = O[0] === r.min && O[1] === r.max && O[2] === (r.crit ? 1 : 0) && O[3] === (r.realZero ? 1 : 0) && O[5] === r.hits;
+      else { ok = O[0] === r.min && O[1] === r.max && O[2] === (r.crit ? 1 : 0) && O[3] === (r.hitRolls ? 1 : 0);
         for (let i = 0; ok && i < 16; i++) if (!Object.is(O[8 + i], r.rolls[i])) ok = false;
         const ty = O[4] > 0 ? J.types[O[4] - 1].name : undefined; if (!r.move || ty !== r.move.type) ok = false;
-        if (r.hitRolls) ok = false; }
+        if (r.hitRolls && !r.hitRolls.every((h, k) => h.every((x, i) => Object.is(x, O[24 + 16 * k + i])))) ok = false; }
       if (ok) S.same++; else { S.bad++; if (shown++ < 6) console.log('MISMATCH', a[0].name, '->', a[1].name, t.mv, 'mode', a[4], JSON.stringify(r && {min: r.min, max: r.max, crit: r.crit, rz: r.realZero, ty: r.move && r.move.type, hits: r.hits, rolls: r.rolls}),
         '| native', rc, JSON.stringify([...O])); }
     }};
@@ -156,7 +156,7 @@ function switchDiff(file) {
 function boxDiff(file) {
   const M = require(path.join(ENG, '..', 'tool/lib/mons')), JS = process.argv.includes('--js'), K = arg('points', 4), rnd = C.mulberry32(arg('seed', 7));
   const AIL = () => require(path.join(ENG, '..', 'tool/lib/ai'));
-  const A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), St = new Float64Array(P.STATE_N), O = new Float64Array(24), O2 = new Float64Array(24);
+  const A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), St = new Float64Array(P.STATE_N), O = new Float64Array(32), O2 = new Float64Array(32);
   const C6 = new Float64Array(6 * P.VIEW_N), F = new Float64Array(P.AFIELD_N), SO = new Float64Array(P.SWOPT_N), T6 = new Float64Array(6 * P.VIEW_N), TB = new Float64Array(P.VIEW_N);
   const S = {M: {rec: 0, native: 0, pts: 0, same: 0, bad: 0, js: 0, jsSame: 0, jsBad: 0, jsSkip: 0, point: 0, width: [0, 0]}, S: {rec: 0, native: 0, pts: 0, same: 0, bad: 0, js: 0, jsSame: 0, jsBad: 0, jsSkip: 0, point: 0, width: 0, srcs: 0}};
   let shown = 0; const lim = arg('limit', 0), every = arg('every', 1); let k = 0;

@@ -71,7 +71,7 @@ static AMon withItem(const AMon& p, int item) { WS ch; ch.hasItem = true; ch.ite
 // p.clone() as a view (the calc constructor's instance; a type-restoring wrapper keeps wrapping), with p's moves and meta
 static AMon cloneV(const AMon& p) {
   AMon q; q.c = calcClone(p); const CMon& r = q.c;
-  q.nsTypes = r.ntypes; for (int i = 0; i < 2; i++) q.sTypes[i] = r.types[i]; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = true; q.sBase = r.sBase;
+  q.nsTypes = r.ntypes; for (int i = 0; i < 2; i++) q.sTypes[i] = r.types[i]; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = r.sGender != 0; q.sBase = r.sBase;
   q.wrapped = p.wrapped; q.nwTypes = p.nwTypes; q.wTypes[0] = p.wTypes[0]; q.wTypes[1] = p.wTypes[1];
   q.nmoves = p.nmoves; for (int i = 0; i < p.nmoves; i++) q.moves[i] = p.moves[i]; q.meta = p.meta; return q;
 }

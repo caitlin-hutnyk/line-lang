@@ -19,7 +19,8 @@ struct AField { bool doubles = false; int weather = 0, terrain = 0; bool trickRo
   bool spread = false; int spreadAI = 0, spreadPl = 0; bool spreadAlive = false; bool alive[4] = {false, false, false, false}; };   // f.spread {ai, player, alive}
 struct DView { bool ok = false; double rolls[16] = {0}; double min = 0, max = 0, minPct = 0, maxPct = 0; bool crit = false; int moveType = 0; int hits = 1;
   bool hasHits = false; double hitRolls[3][16] = {{0}}; };   // hitRolls: Triple Kick / Triple Axel, one roll array per hit
-struct Bail { const char* why = nullptr; void set(const char* w) { if (!why) why = w; } };
+struct Bail { const char* why = nullptr; bool limit = false;   // limit: refused for its number of outcomes
+  void set(const char* w) { if (!why) why = w; } };
 enum { MODE_BATTLE = 0, MODE_SWITCH = 1, MODE_SWITCH_PLAYER = 2 };
 // viewDamage's extra: lmf (the AI's last move failed), airborne (the attacker is not terrain-affected), semi (the target's first
 // semi-invulnerable volatile, a VolBit; -1 none), revealed (1 'ghost', 2 'dark'), postKO + staleAbility (the send-in picker), the volatiles

@@ -11,7 +11,7 @@ void initTables();
 namespace {
 struct Maps { bool ok = false; std::string err; std::vector<int> sp, ab, it, ty, na, mv; std::vector<int> hp;   // engine id -> AI dex id (-1: the AI's dex has none); hp: type -> Hidden Power <type>
   std::vector<int8_t> cond, mvol;   // CondId / MoveId of a volatile -> VolBit (-1: ai.js never reads it)
-  std::vector<uint8_t> romEff, choice, selfSwitch; } MAPS;
+  std::vector<uint8_t> romEff, choice, selfSwitch; int terr[4] = {-1, -1, -1, -1}; } MAPS;
 int nameIx(const std::unordered_map<std::string, int>& m, const std::string& n) { auto it = m.find(n); return it == m.end() ? -1 : it->second; }
 void build() {
   Maps& M = MAPS; const Dex& D = dex(); const rnb::Dex& R = rnb::DEX;
@@ -24,6 +24,7 @@ void build() {
   for (size_t i = 1; i < R.types.size(); i++) { M.ty[i] = nameIx(D.tyName, R.types[i].name); M.hp[i] = nameIx(D.mvId, toID("Hidden Power " + R.types[i].name)); }
   M.na.assign(R.natures.size(), -1); for (size_t i = 1; i < R.natures.size(); i++) M.na[i] = nameIx(D.naName, R.natures[i].name);
   M.mv.assign(nM, -1); M.mv[0] = 0; M.romEff.assign(nM, 0); M.selfSwitch.assign(nM, 0);
+  { const char* T[4] = {"electricterrain", "grassyterrain", "mistyterrain", "psychicterrain"}; for (size_t i = 1; i < nM; i++) for (int k = 0; k < 4; k++) if (R.moveIds[i - 1] == T[k]) M.terr[k] = (int)i; }
   for (size_t i = 1; i < nM; i++) { const std::string& id = R.moveIds[i - 1]; M.mv[i] = nameIx(D.mvId, toID(R.moves[i].name.empty() ? id : R.moves[i].name)); M.selfSwitch[i] = R.moves[i].selfSwitch || R.moves[i].selfSwitchCopy;
     const RomD* r = romDOf(id); const int e = r ? r->effect : 0;   // rnbmod romAiProbe's effects (checker_run.js ckInit romEff)
     if (e > 0) M.romEff[i] = e == effectId("ENDURE") ? 1 : e == effectId("PROTECT") ? (id == "wideguard" || id == "quickguard" || id == "craftyshield" ? 0 : 2) : e == effectId("ATTRACT") ? 3 : 0; }
@@ -39,6 +40,9 @@ constexpr Vid mvVol(int m) { return (Vid)(rnb::VMOVE | m); }
 bool sideCond(const rnb::Side& s, int mv, int* layers = nullptr) { for (int i = 0; i < s.ncond; i++) if (s.cond[i].id == mvVol(mv)) { if (layers) *layers = s.cond[i].layers; return true; } return false; }
 ASide sideView(const rnb::Side& s) { ASide o; o.sr = sideCond(s, rnb::M_STEALTHROCK); sideCond(s, rnb::M_SPIKES, &o.spikes); sideCond(s, rnb::M_TOXICSPIKES, &o.toxicSpikes); o.stickyWeb = sideCond(s, rnb::M_STICKYWEB);
   o.reflect = sideCond(s, rnb::M_REFLECT); o.lightScreen = sideCond(s, rnb::M_LIGHTSCREEN); o.auroraVeil = sideCond(s, rnb::M_AURORAVEIL); o.tailwind = sideCond(s, rnb::M_TAILWIND); return o; }
+// Battle::terrain where the engine has it (VMOVE | the terrain move), else 0: written so that this file builds with either battle.h
+template <class B> auto terrainOf(const B& b, int) -> decltype((int)b.terrain) { const int m = (int)b.terrain ? ((int)b.terrain & ~(int)rnb::VMOVE) : 0; return !m ? 0 : m == MAPS.terr[0] ? TR_ELECTRIC : m == MAPS.terr[1] ? TR_GRASSY : m == MAPS.terr[2] ? TR_MISTY : m == MAPS.terr[3] ? TR_PSYCHIC : 0; }
+template <class B> int terrainOf(const B&, long) { return 0; }
 AField fieldView(const Battle& b, const AiExtra& x) {   // sim.js fieldOf
   AField f; const int w = b.weather;
   f.weather = x.weather >= 0 ? x.weather : w == rnb::C_RAINDANCE ? W_RAIN : w == rnb::C_SUNNYDAY ? W_SUN : w == rnb::C_SANDSTORM ? W_SAND : w == rnb::C_HAIL ? W_HAIL : w == rnb::C_PRIMORDIALSEA ? W_HEAVYRAIN : w == rnb::C_DESOLATELAND ? W_HARSHSUN : WEATHER_NONE;
@@ -143,16 +147,17 @@ bool aiMoveDecision(Battle& b, const AiExtra& x, MoveDecision& out, const char**
   // request.trapped, request.maybeTrapped (Pokemon.getMoveRequestData: only when the side can switch; never set on a locked request)
   const bool trapped = rq.trapped || (!rq.locked && !in.bench.empty() && me.trapped != 1 && me.maybeTrapped);
   if (!trapped && !in.bench.empty()) {
-    auto go = [&]() { HsOut h; if (!hardSwitchTargetExact(bl, in.bench, in.player, in.st.f, in.ai.meta.movedFirst, in.st.plVol, in.st.aiVol, h)) return false;
+    HsOpts ho; ho.movedFirst = in.ai.meta.movedFirst; ho.playerVol = in.st.plVol; ho.slotVol = in.st.aiVol;
+    auto go = [&]() { HsOut h; if (!hardSwitchTargetExact(bl, in.bench, &in.player, in.st.f, ho, h)) return false;
       if (h.distNone >= 1) return true; const double w = stay * 0.5 * 1; for (size_t i = 0; i < in.bench.size(); i++) out.sw[in.benchTeam[i]] += w * h.dist[i]; stay -= w * (1 - h.distNone); return true; };
-    if (in.st.perishCount == 0 && !(in.st.aiVol & V_TRAP) && !abilityTrapsAI(in.ai, in.player, in.st.f) && !go()) NO(bl.why ? bl.why : "refused");
+    if (in.st.perishCount == 0 && !(in.st.aiVol & V_TRAP) && !abilityTrapsAI(in.ai, {&in.player}, in.st.f) && !go()) NO(bl.why ? bl.why : "refused");
     bool allBad = true; for (int i = 0; i < r.n; i++) if (!strug && !(r.lo[i] <= -5)) allBad = false;
     if (allBad && hardSwitchGates(in.ai, in.player, in.st.f, in.st.aiVol, in.st.plVol) && !go()) NO(bl.why ? bl.why : "refused");
   }
   // the scored move -> the request's entry: the first usable one of that name, else the first usable one
   int first = 0; while (first < n && off[first]) first++; if (first >= n) NO("no usable move in the request");
-  out.nMoves = n; out.mega = rq.canMega;
-  for (int i = 0; i < r.n; i++) { if (!(r.probs[i] > 0)) continue; int k = -1; for (int j = 0; j < n && k < 0; j++) if (!off[j] && ids[j] == in.ai.moves[i].calc) k = j; out.move[k < 0 ? first : k] += r.probs[i] * stay; }
+  out.nMoves = n; out.mega = rq.canMega && !strug;   // (a Struggle request offers no mega evolution)
+  for (int i = 0; i < r.n; i++) { bool dup = false; for (int j = 0; j < i; j++) if (r.labels[j] == r.labels[i]) dup = true; if (dup || !(r.probs[i] > 0)) continue; int k = -1; for (int j = 0; j < n && k < 0; j++) if (!off[j] && ids[j] == in.ai.moves[i].calc) k = j; out.move[k < 0 ? first : k] += r.probs[i] * stay; }
   return true;
 }
 bool aiSendDecision(const Battle& b, const AiExtra& x, int foe, SendDecision& out, const char** why, HPTrack* box, int* candTeam) {
