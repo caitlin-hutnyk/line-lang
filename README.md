@@ -112,8 +112,8 @@ Plus a [step-by-step tutorial](examples/tutorial/) and short [feature examples](
 - **The AI** (`tool/lib/ai.js`) is a model of Run & Bun's battle AI: how it scores each move, when it switches, which mon it sends in
   next. It was built from the R&B AI document and checked against the ROM.
 - **Trainer sets and damage** come from [dekzeh's Run & Bun calc](https://dekzeh.github.io/calc/) (`calc/`).
-- **The checker** (`tool/checker/`) walks the fight as a tree: at each decision your plan picks the first matching case, and every AI
-  pick and roll branches with its exact probability. Very branchy fights and doubles are sampled instead, with an error bar.
+- **The checker** (`tool/checker/`) plays your plan in tens of thousands of weighted fights on a C++ engine: at each decision your plan
+  picks the first matching case, the AI picks by its exact odds, and the report's numbers come with an error bar (about ±0.1%).
   See [docs/reference/checker.md](docs/reference/checker.md).
 
 The numbers are as good as the model. The AI model is very close but not perfect, and a few mechanics and bugs are approximations.

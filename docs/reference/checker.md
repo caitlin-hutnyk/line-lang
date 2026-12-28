@@ -1,10 +1,11 @@
 # Line checker
 
-Checks a written battle line against every AI choice and every die (doubles and very branchy fights: against weighted sampled fights), on the same simulator the play-tests use, without playing seeds.
+Checks a written battle line: the C++ engine plays the plan in tens of thousands of weighted fights against the trainer AI's exact odds (singles, doubles, tag battles and gauntlets) until every
+number is known to about +-0.1% of fights, usually in one to three seconds. `--prove` and `--ai any` work through every AI choice and die by branches instead.
 
     tool/checker/prove <plan.json>                 AI model: odds of every death, and what causes them
     tool/checker/prove <plan.json> --ai any        strict: the AI may click any legal move; PROVEN SAFE or a replayed counterexample
-    options: --set key=json (override a plan field)  --full (keep going past 5% death risk)  --eps 1e-6 (drop rarer branches)  --eps-fallback 1e-3 (the cut to use when --eps runs out of time, before sampling; the editor asks for 1e-4 with this)  --json  -v
+    options: --final (a third of the usual error bar, up to 30 s)  --prove (by branches)  --set key=json (override a plan field)  --full (keep going past 5% death risk)  --eps 1e-6 (drop rarer branches)  --eps-fallback 1e-3 (the cut to use when --eps runs out of time, before sampling; the editor asks for 1e-4 with this)  --json  -v
 
 The first call starts a warm server (exits after 30 idle minutes); results of unchanged situations are reused. It runs one worker thread per
 core share (cores / lock slots, 2..8: 6 on a 12-core Mac with 2 slots; `RNB_PROVE_JOBS=n` overrides) and restarts itself only past ~0.6 GB + 0.3 GB
@@ -53,21 +54,34 @@ A case whose odds do not add up hides an AI pick made only inside its HP range (
 Masquerain 32-42): it is redone, asking the AI at points inside the range and at the HP points and damage rolls where that pick showed up, and follows it.
 Its branches too rare to follow are then priced at the case's HP points too, not at the low end of the range (where such a send-in is never made).
 
+## The fight player (the default check)
+`engine/src/pop.cpp` (fights) + `engine/src/popai.cpp` (the AI) + `tool/checker/pop.js` (the plan's side).
+- A *pass* is a population of weighted fights played side by side, turn by turn, all on the engine. Fights in the same kind of situation (same mons, statuses, items, stages, volatiles and field; same case)
+  form a group, and a group's fights are drawn again from it by weight each turn, so rare branches keep fights of their own instead of being dropped and the weights always add up to 100%.
+- The plan's logic stays in JS but runs once per distinct situation, not per fight. Two situations that no condition of the plan can tell apart are one.
+- About 12 passes are played. They are independent, so their spread is the error bar: `unplanned death 2.00% (+-0.05%)` is one standard error, and two of them hold the true number 19 times in 20. It stops once that
+  is 0.05% (0.02% with `--final`), or after 6 seconds (30).
+- After each pass it learns, from the end of the fights backwards, which situations decide deaths and wins, and spends the next pass's fights there. This only decides where fights go: the numbers are unbiased whatever it
+  learnt. A check after an edit starts from what the last one learnt. The first dice of a group are drawn evenly spread (a Kronecker sequence), which cuts the noise again.
+- The AI's answers are remembered by everything it reads (`fromBattle.h` lists it) with the HP ranges they hold for; `RNB_PROVE_AIVERIFY=1` works every remembered answer out again and compares.
+- What it cannot play (a move, ability or item the engine lacks; the notes in `RNB_PROVE_POPSTAT=1` say which) is checked the old way: singles by branches, else by the JS sampler below.
+- Until 2026-12-28 singles were checked by branches (`--prove`). That check keeps a few HP points per branch, and its odds were off by up to 0.4% of fights where a death hung on one late HP range (it printed no error bar for that).
+
 ## Limits
-- Proofs are for singles; doubles are sampled (below), two-trainer doubles untested. It proves the line on our sim + AI model; a sim or AI bug is invisible to it.
+- `--prove` is for singles. It proves the line on our sim + AI model; a sim or AI bug is invisible to it.
 - Safety across an HP range rests on testing its ends and every known HP threshold (audited by `--verify-bounds` and `--fuzz N`), not on a formal proof.
-- Odds are estimates from weighted points (agree with Monte Carlo within its error, see test.js), not exact numbers.
+- `--prove`'s odds are estimates from weighted HP points (up to 0.4% of fights off), not exact numbers: use the plain check for odds.
 - An AI pick made only inside an HP range is found because the odds stop adding up. If the AI makes the same pick at both ends of the range and at every point
   asked, a pick made only between them is not seen, and its share counts as that pick.
 
-## Sampled mode (doubles, and singles with too many branches)
-Doubles multiply too fast to enumerate, so `sample.js` plays real fights on the unmodified sim, turn by turn, as weighted battle snapshots. Rare situations keep a few
+## The JS sampler (what the engine cannot play yet)
+`sample.js` plays real fights on the unmodified JS simulator, turn by turn, as weighted battle snapshots. Rare situations keep a few
 runs each instead of being dropped (no lost probability), AI crits are drawn 3x as often and weighted down, and a turn already played with the same battle, action and dice is reused.
-- Chosen automatically: double battles, and singles whose enumeration passes 30 s (120 s with `--final`). `--sample` / `--prove` force either. `--n 400` fights (draft), `--final` 4000.
+- `RNB_PROVE_JSSAMPLE=1 ... --sample` forces it (an independent reference for the fight player). `--n 400` fights (draft), `--final` 4000.
 - Draft: about +-0.5 points on a 2% risk. A risk under ~0.5% can be missed at 400: "none seen (under about X)" means exactly that. Price it with `--final` (+-0.15).
 - `--try` tries every joint option of both slots (about 130 at a lead, a few seconds).
 - Tag battles (Archie at Mt. Pyre, Maxie and Tabitha at the Space Center): `sim2.js` `TAG_PARTNER` / `tagHooks`. The NPC partner is slot 2 of our side; one action per
-  case, sampled only (`--prove` and `--ai any` say so), always on JS. [Syntax](../syntax.md#tag-battles).
+  case; not with `--prove` or `--ai any` (they say so). [Syntax](../syntax.md#tag-battles).
 - Doubles cases: `A HP + B HP vs X HP + Y HP -> Move > Target | Move2`; see `line.js`, example `plans/dez.line`.
 - Each open spot (planned and unplanned steers) says what the AI picks there: `AI: Emolga: Discharge 100%; Marowak: Flamethrower > Grotle 41%, ...`,
   the AI's exact odds per AI mon over every sampled battle that reached the spot, weighted. Doubles: `sim2.aiMoveOdds` (slot 1, then slot 2 for each of
@@ -205,7 +219,7 @@ trainer: Winstrate Victoria
 Arcanine-Hisui vs Abomasnow -> Flamethrower
 ...
 ```
-- Sampled fights only (the client sends a gauntlet to the sampled server; no 30 s exact attempt). Singles only. `--tree` says it has no tree for a gauntlet yet.
+- Every pass goes through all the fights. Singles only. `--tree` says it has no tree for a gauntlet yet.
 - Each fight starts from every way the one before was won, weighted: our HP, status (sleep keeps up to 3 turns left), held items, PP. A consumed
   item (a berry eaten, a Focus Sash used) is gone; an item the foe took (Knock Off, Thief, Trick) comes back, as it does after a battle. Stat
   stages and volatiles end with each battle. EXP and level-ups are not modelled.

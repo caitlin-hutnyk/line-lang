@@ -46,7 +46,7 @@ The report has three parts.
    ```
    "Unplanned" means a mon that isn't listed in `sacks:`.
 
-**Exact or sampled.** Singles are worked out exactly: every AI pick, every damage roll and every crit, with HP grouped into ranges. If that takes more than 30 seconds, or the fight is a double battle, the checker plays thousands of weighted sample fights instead. The report says `(too many branches to enumerate: sampled fights instead)`, and the death figure gets a `±`.
+**How sure the numbers are.** The checker plays your line in tens of thousands of weighted fights on a fast engine, with the AI's exact odds. The death figure says how far off it can be: `2.0% (+-0.05%)` means the true number is almost surely between 1.9% and 2.1%. It plays until that is about 0.1%, usually one to three seconds.
 
 ### Options
 
@@ -54,14 +54,14 @@ The report has three parts.
 |---|---|
 | `--try` | Lists every move and switch at the biggest open spot, with death odds, KO odds and where each one leads. This is the main way to decide what to write next. |
 | `--try "Masquerain vs Lopunny"` | Same, at a spot you name. Add `#2` to get the next-likeliest version of it. |
-| `--final` | Tighter odds (exact mode drops fewer rare branches, and sampled mode plays 4000 fights instead of 400). Use it before you trust a final number. |
+| `--final` | Tighter odds: up to 30 seconds for an error bar under half the usual one. |
 | `--tree` | Prints one node per decision (HP ranges, who moves first, the AI's odds) and the likeliest route into each open spot. Singles only. |
 | `--tree --json` | The same tree as JSON (schema in [design/line_tree_schema.md](design/line_tree_schema.md)). |
 | `--json` | The report as JSON. |
 | `--ai any` | A strict proof: the AI may click any legal move, not just what the AI model would pick. It answers PROVEN SAFE, or replays a counterexample. |
-| `--sample` / `--prove` | Forces sampled or exact mode. |
+| `--prove` | Works through the fight by branches instead of playing it (singles; slower, and its odds are rougher). |
 | `--horizon N` | Turns to follow per fight. Overrides the file's `turns:` header (default 40). |
-| `--ways` | Sampled fights (doubles, and very branchy singles): prints the two likeliest ways into each open spot and to each death, turn by turn. |
+| `--ways` | Prints the two likeliest ways into each open spot and to each death, turn by turn. |
 | `--quick` | Prints a rough pass first, then the exact report. |
 | `-v` | Prints every step, grouped by matchup. |
 
