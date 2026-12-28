@@ -12,7 +12,7 @@
 //   popRetell(fights: Int32Array n x 3 [pass, turns played, run], threads, starts | null) -> {sit: Int32Array n (the situation after it, SM_FULL; -1 over),
 //                                             off: Int32Array n + 1, rec: Int32Array (the records of its last turn), rolls: Int32Array m x 5 [fight, target, attacker, lowest, highest roll of the hit], bad: fights that came out differently}
 //   popTreePaths(fights: Int32Array n x 3) -> Int32Array: the rows each fight stood at, turn by turn
-//   popFacts(sits: Int32Array) -> Int32Array n x 3 [turn, our active mon's Speed, the foe's]
+//   popFacts(sits: Int32Array) -> Int32Array n x 5 [turn, the Speeds of our active mon, the foe's, our second one, the foe's second (-1 none)]
 struct TRow { double w = 0, top = -1; int32_t t = 0, cls = 0, hurt = 0, isl = 0, r = 0; uint64_t gh = 0; int16_t lo[12], hi[12]; };
 struct TEdge { double w = 0, top = -1, top2 = -1; int32_t from = 0, ev = 0, to = 0, n = 0, at[3] = {0, 0, 0}, at2[3] = {-1, 0, 0}; int16_t dlo[12], dhi[12], lo[12], hi[12], blo[12], bhi[12]; };
 struct TreeS { std::vector<TRow> rows; std::vector<std::vector<std::vector<int32_t>>> rowOf; } TS;   // rowOf[pass][turn - 1][fight before it]
@@ -79,7 +79,7 @@ napi_value PopRetell(napi_env env, napi_callback_info info) {
 }
 napi_value PopFacts(napi_env env, napi_callback_info info) {
   ARGS(1); int32_t* q; size_t n; if (!typed(env, a[0], &q, &n)) return fail(env, "popFacts"); std::vector<int32_t> o; auto f = std::make_unique<Full>(); RunHooks h = popHooks(env);
-  for (size_t i = 0; i < n; i++) { if (q[i] < 0 || q[i] >= (int)P.sits.size()) return fail(env, "popFacts: bad id"); unpack(P.base.data(), P.sits[q[i]].st, *f); Battle& b = f->b; b.hooks = &h; o.push_back(b.turn); for (int s = 0; s < 2; s++) { const int r = b.activeRef(s, 0); o.push_back(r >= 0 && b.M(r).hp > 0 ? getStatSpe(b, r) : -1); } }
+  for (size_t i = 0; i < n; i++) { if (q[i] < 0 || q[i] >= (int)P.sits.size()) return fail(env, "popFacts: bad id"); unpack(P.base.data(), P.sits[q[i]].st, *f); Battle& b = f->b; b.hooks = &h; o.push_back(b.turn); for (int k = 0; k < 4; k++) { const int r = k < 2 || b.dbl() ? b.activeRef(k & 1, k >> 1) : -1; o.push_back(r >= 0 && b.M(r).hp > 0 ? getStatSpe(b, r) : -1); } }
   return i32(env, o);
 }
 // the rows a fight stood at, turn by turn (popTreeRows first): per fight [pass, turns played, run] its turns played + 1 rows (-1: it was over)

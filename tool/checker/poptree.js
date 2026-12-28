@@ -47,7 +47,7 @@ function build(x, P, part, next, traces, o, mark) {
   const {E, ENG, NAMES, N1} = x, {T, plan: PLAN} = part, {PIECE, SCOPES, W0, st} = T.lin, S0S = part.S0, NM = NAMES.length, threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)), sc1 = part.f / W0, STAT = process.env.RNB_PROVE_POPSTAT;
   const isFoe = i => i >= N1, tail = PLAN.trainer.split(' ').pop();
   x.setMAXHP(st.mx); E.popState(0); const X = {NAMES, N1, PLAN, MODE: 'model', MAXHP: st.mx, EPS: o.eps, pc: x.report.pct}; let DX = null; const dexOf = () => DX || (DX = ENG.popFacade().dex);
-  const W = require('./tree_out')(X, dexOf), {nm, hull, rg, moveName, evWords, SEC, firstOf, goalWords, traceKeys} = W;
+  const W = require('./tree_out')(X, dexOf), {nm, hull, rg, moveName, evWords, SEC, firstOf, goalWords, sides, traceKeys} = W;
   const {readLog, sayBeats} = require('./beats')({nm, isFoe, mons: x.mons, perishBy: () => LIN.perishCause(x.allMons())}), linesOf = rec => ENG.popLines(rec);
 
   // ---------- the plan's side of a spot: what acts there, in which lines' reach, after which events a case asks about
@@ -58,31 +58,38 @@ function build(x, P, part, next, traces, o, mark) {
   // ---------- the spots: rows of the lineage (turn, kind of situation, what acts there), put together when they read the same
   const R = E.popTreeRows(cls, threads), nR = R.length / ROW; mark('rows ' + nR);
   const G = []; for (let i = 0; i < nR; i++) { const g = R[ROW * i + 1], w = R[ROW * i + 4]; let e = G[g]; if (!e) e = G[g] = {w: 0, top: -1, i: 0, goal: false}; e.w += w; if (w > e.top) { e.top = w; e.i = i; } if (!CLS[R[ROW * i + 2]].fact) e.goal = true; }
+  const first = (L, d) => { const v = L.filter(i => i >= 0), k = v.find(i => !d.dead[i]); return k === undefined ? v[0] : k; }, seen = d => (d.mes ? Object.assign({}, d, {me: first(d.mes, d), foe: first(d.foes, d)}) : d), act = d => (d.mes ? [...d.mes, ...d.foes].filter(i => i >= 0) : [d.me, d.foe]);
   const starts = S0S, retell = L => { const q = new Int32Array(3 * L.length); L.forEach((f, i) => q.set(f, 3 * i)); const r = E.popRetell(q, threads, starts); if (r.bad) mark('RETOLD DIFFERENTLY ' + r.bad); r.roll = new Map(); for (let k = 0; k < r.rolls.length; k += 5) { const i = r.rolls[k]; if (!r.roll.has(i)) r.roll.set(i, []); r.roll.get(i).push({roll: r.rolls[k + 1], by: r.rolls[k + 2], lo: r.rolls[k + 3], hi: r.rolls[k + 4]}); } r.recOf = i => r.rec.subarray(r.off[i], r.off[i + 1]); return r; };
-  const fightOf = i => [R[ROW * i + 5], R[ROW * i] - 1, R[ROW * i + 6]], low = 1e-6 * W0;   // (a kind of situation in under a millionth of the fights is not looked at, unless the plan has nothing for it)
-  const asked = G.map((e, g) => g).filter(g => G[g].goal || G[g].w >= low), r1 = retell(asked.map(g => fightOf(G[g].i))); asked.forEach((g, i) => { G[g].d = P.sitX(r1.sit[i]).d; }); mark('kinds ' + G.length + ' asked ' + asked.length);
-  const looks = d => JSON.stringify([d.me, d.foe, d.forced, d.status, d.dead, d.boosts, d.fx, d.web, d.fweb, d.rocks, d.spikes, d.tspikes]);
-  const N = new Map(), rowN = new Array(nR).fill(null);
-  for (let i = 0; i < nR; i++) { const b = ROW * i, g = G[R[b + 1]]; if (!g.d) continue; const c = CLS[R[b + 2]], look = g.look || (g.look = looks(g.d)), hurt = R[b + 3], k = [R[b], R[b + 2], c.fact ? '' : hurt, look].join('|'); let n = N.get(k);
-    if (!n) N.set(k, n = {step: R[b], c: Object.assign({}, c, {d: g.d, key: look, me: nm(g.d.me), foe: nm(g.d.foe)}), w: 0, top: -1, row: i, hurt: 0, hp: NAMES.map(() => null), out: [], in: [], keep: false, ix: -1});
-    const w = R[b + 4]; n.w += w; if (w > n.top) { n.top = w; n.row = i; } n.hurt = Math.max(n.hurt, hurt); for (let m = 0; m < NM; m++) n.hp[m] = hull(n.hp[m], [Math.max(0, R[b + 7 + m]), Math.max(0, R[b + 19 + m])]); rowN[i] = n; }
-  const all = [...N.values()]; for (const n of all) n.p = n.w * sc1; mark('spots ' + all.length);
+  const fightOf = i => [R[ROW * i + 5], R[ROW * i] - 1, R[ROW * i + 6]];
+  // (doubles: me / foe = the first of a side's active mons that still stands; mes / foes are both)
+  const looks = d => JSON.stringify([d.mes, d.foes, d.need, d.me, d.foe, d.forced, d.status, d.dead, d.boosts, d.fx, d.web, d.fweb, d.rocks, d.spikes, d.tspikes]);
+  const N = new Map(), rowN = new Array(nR).fill(null), rowsOf = G.map(() => []); for (let i = 0; i < nR; i++) rowsOf[R[ROW * i + 1]].push(i);
+  // kinds of situation looked at: a fight of each is told again for what it looks like, its rows go to the spots
+  let told = 0; const look = gs => { const L = gs.filter(g => !G[g].d), r1 = L.length ? retell(L.map(g => fightOf(G[g].i))) : null; told += L.length; L.forEach((g, j) => { const e = G[g]; e.d = seen(P.sitX(r1.sit[j]).d); const k0 = looks(e.d);
+    for (const i of rowsOf[g]) { const b = ROW * i, c = CLS[R[b + 2]], hurt = R[b + 3], k = [R[b], R[b + 2], c.fact ? '' : hurt, k0].join('|'); let n = N.get(k); if (!n) N.set(k, n = {step: R[b], c: Object.assign({}, c, {d: e.d, key: k0, me: nm(e.d.me), foe: nm(e.d.foe)}), w: 0, top: -1, row: i, hurt: 0, hp: NAMES.map(() => null), out: [], in: [], keep: false, ix: -1});
+      const w = R[b + 4]; n.w += w; if (w > n.top) { n.top = w; n.row = i; } n.hurt = Math.max(n.hurt, hurt); for (let m = 0; m < NM; m++) n.hp[m] = hull(n.hp[m], [Math.max(0, R[b + 7 + m]), Math.max(0, R[b + 19 + m])]); rowN[i] = n; } }); };
+  // the open spots' kinds all, the others by weight until what is left is a tenth of the cut; a rarer one when a way that is drawn runs through it
+  { let n = 0, rest = G.reduce((a, e) => a + (e.goal ? 0 : e.w), 0); const gs = G.map((e, g) => g).sort((a, b) => G[b].w - G[a].w).filter(g => { const e = G[g]; if (e.goal) return true; const yes = rest > 0.1 * o.eps * W0 && n++ < 3000; rest -= e.w; return yes; }); look(gs); mark('kinds ' + G.length + ' looked at ' + told); }
+  const every = () => { const L = [...N.values()]; for (const n of L) n.p = n.w * sc1; return L; }, all = every(); mark('spots ' + all.length);
 
   // ---------- goals: the open spots in the same situation (statuses and stages apart, as a case can ask for them); together they are the report's rows
-  const stOf = d => [d.forced ? 'send' : '', d.web ? 'web' : '', d.fweb ? 'foe web' : '', d.rocks ? 'rocks' : '', ...LIN.hzTags(d), d.status[d.me] && d.status[d.me] !== 'fnt' && 'me ' + d.status[d.me], d.status[d.foe] && d.status[d.foe] !== 'fnt' && 'foe ' + d.status[d.foe], ...['me', 'foe'].flatMap(s => Object.entries(d.boosts[s]).filter(z => z[1]).map(([k, v]) => `${s} ${k} ${v > 0 ? '+' : ''}${v}`))].filter(Boolean).join(', ');
+  const stOf = d => d.mes ? x.report.stText(d, NAMES) : [d.forced ? 'send' : '', d.web ? 'web' : '', d.fweb ? 'foe web' : '', d.rocks ? 'rocks' : '', ...LIN.hzTags(d), d.status[d.me] && d.status[d.me] !== 'fnt' && 'me ' + d.status[d.me], d.status[d.foe] && d.status[d.foe] !== 'fnt' && 'foe ' + d.status[d.foe], ...['me', 'foe'].flatMap(s => Object.entries(d.boosts[s]).filter(z => z[1]).map(([k, v]) => `${s} ${k} ${v > 0 ? '+' : ''}${v}`))].filter(Boolean).join(', ');
   const GG = new Map(); for (const n of all) { if (n.c.fact) continue; const c = n.c, d = c.d, s = stOf(d), blocked = W.blockedOf(c), pl = /^steer by line (\d+)$/.exec(c.ferr), k = JSON.stringify([d.me, d.foe, s, c.ferr, blocked, n.hurt]); let g = GG.get(k);
     if (!g) GG.set(k, g = {st: s, p: 0, nodes: [], box: null, t: null, reason: c.ferr || null, blocked, planned: pl ? {line: +pl[1]} : null, forced: !!d.forced, afterDeath: !!n.hurt}); g.p += n.p; g.nodes.push(n); g.box = g.box ? g.box.map((r, i) => hull(r, n.hp[i])) : n.hp.slice(); g.t = hull(g.t, [n.step, n.step]); }
+
+  // many tiny ones (a double's stages): those under a tenth of the cut go with the biggest of the same mons and reason, as versions of it
+  { const L = [...GG].sort((a, b) => b[1].p - a[1].p), big = new Map(); L.forEach(([k, g], i) => { const d = g.nodes[0].c.d, q = JSON.stringify([(d.mes || [d.me]).slice().sort(), (d.foes || [d.foe]).slice().sort(), g.forced, g.reason, g.blocked, g.afterDeath]), b = big.get(q); if (!b) big.set(q, g); else if (i >= 20 && g.p < o.eps / 10) { GG.delete(k); b.p += g.p; b.nodes.push(...g.nodes); b.box = b.box.map((r, m) => hull(r, g.box[m])); b.t = hull(b.t, g.t); b.versions = (b.versions || 1) + 1; } }); }
 
   // ---------- which of them are drawn: the ones at the cut or above, and the likeliest way into each open spot and each top death
   const by = (a, b) => b.p - a.p;
   for (const n of all) if (n.p >= o.eps || (!n.c.fact && n.p >= o.eps / 4)) n.keep = true; for (const g of GG.values()) { g.n0 = g.nodes.reduce((a, b) => (b.p > a.p ? b : a)); g.n0.keep = true; }   // (a goal's p counts its spots that are too rare to draw)
-  const walks = (L, f) => { const q = new Int32Array(3 * L.length); L.forEach((z, i) => q.set(z, 3 * i)); const v = E.popTreePaths(q); let at = 0; L.forEach((z, i) => { f(Array.from(v.subarray(at, at += z[1] + 1), k => (k < 0 ? null : rowN[k])), i); }); };
+  const walks = (L, f) => { const q = new Int32Array(3 * L.length); L.forEach((z, i) => q.set(z, 3 * i)); const v = E.popTreePaths(q); let at = 0; { const more = new Set(); for (const k of v) if (k >= 0 && !rowN[k]) more.add(R[ROW * k + 1]); if (more.size) look([...more]); } L.forEach((z, i) => { f(Array.from(v.subarray(at, at += z[1] + 1), k => (k < 0 ? null : rowN[k])), i); }); };
   walks(all.filter(n => !n.c.fact && n.keep).map(n => fightOf(n.row)), w => w.forEach(n => { if (n) n.keep = true; }));
   const ways = []; walks(traces.map(t => t.at), (w, i) => { ways[i] = w; w.forEach(n => { if (n) n.keep = true; }); });
   // what happened there: per node, course of events and where it led; an edge = everything that led to the same place. A node only reached through
   // ones that are not drawn gets its likeliest way drawn too
   let nodes, M; const NX = 1 << 24, lead = next ? part.at.map(p => { const j = next.at.indexOf(p); return j < 0 ? new Int32Array(0) : next.startAt[j]; }) : null;
-  for (let go = 0; go < 3; go++) { nodes = all.filter(n => n.keep).sort((a, b) => a.step - b.step || by(a, b)); nodes.forEach((n, i) => { n.ix = i; }); M = E.popTreeEdges(Int32Array.from(rowN, n => (n && n.keep ? n.ix : -1)), threads, lead);
+  for (let go = 0; go < 3; go++) { nodes = every().filter(n => n.keep).sort((a, b) => a.step - b.step || by(a, b)); nodes.forEach((n, i) => { n.ix = i; }); M = E.popTreeEdges(Int32Array.from(rowN, n => (n && n.keep ? n.ix : -1)), threads, lead);
     const into = new Set(); for (let b = 0; b < M.length; b += EDGE) if (M[b + 2] >= 0 && M[b + 2] < NX) into.add(M[b + 2]); const lone = nodes.filter(n => n.step > 1 && !into.has(n.ix)); if (!lone.length) break; walks(lone.map(n => fightOf(n.row)), w => w.forEach(n => { if (n) n.keep = true; })); }
   mark('drawn ' + nodes.length); const edges = [], END = {'-1': 'win', '-2': 'loss', '-3': 'open', '-4': 'cut'}, box = (b, k) => NAMES.map((_, m) => [Math.max(0, M[b + 12 + 24 * k + m]), Math.max(0, M[b + 24 + 24 * k + m])]);
   const from = nodes.map(() => new Map());
@@ -101,9 +108,9 @@ function build(x, P, part, next, traces, o, mark) {
 
   // ---------- a node's facts: its heaviest fight there
   const F = E.popFacts(r2.sit.subarray(0, nodes.length));
-  nodes.forEach((n, i) => { const id = r2.sit[n.told], d = P.sitX(id).d, c = n.c; c.d = d; n.turn = F[3 * i]; E.popSit(id); const ms = x.mons(ENG.popFacade()), dex = dexOf();
-    const mon = (m, s) => { const p = ms[m], stt = d.status[m] && d.status[m] !== 'fnt' ? d.status[m] : '', B = s ? d.boosts.foe : d.boosts.me; return {mon: m, name: nm(m), hp: n.hp[m], max: st.mx[m], status: stt, boosts: Object.fromEntries(Object.entries(B || {}).filter(z => z[1])), spe: F[3 * i + 1 + s] < 0 ? null : F[3 * i + 1 + s], item: p.item ? dex.items.get(p.item).name : null, ability: p.ability ? dex.abilities.get(p.ability).name : null, dry: p.moveSlots.filter(v => v.pp <= 0).map(v => moveName(v.id))}; };
-    n.me = mon(d.me, 0); n.foe = mon(d.foe, 1); n.mons = NAMES.map((_, m) => ({mon: m, name: nm(m), hp: n.hp[m], status: d.status[m] && d.status[m] !== 'fnt' ? d.status[m] : ''}));
+  nodes.forEach((n, i) => { const id = r2.sit[n.told], d = seen(P.sitX(id).d), c = n.c; c.d = d; n.turn = F[5 * i]; E.popSit(id); const ms = x.mons(ENG.popFacade()), dex = dexOf();
+    const mon = (m, s) => { const p = ms[m], stt = d.status[m] && d.status[m] !== 'fnt' ? d.status[m] : '', B = d.mes ? d.boosts[m] : s ? d.boosts.foe : d.boosts.me, spe = F[5 * i + 1 + s + (d.mes && (s ? d.foes : d.mes)[1] === m ? 2 : 0)]; return {mon: m, name: nm(m), hp: n.hp[m], max: st.mx[m], status: stt, boosts: Object.fromEntries(Object.entries(B || {}).filter(z => z[1])), spe: spe < 0 ? null : spe, item: p.item ? dex.items.get(p.item).name : null, ability: p.ability ? dex.abilities.get(p.ability).name : null, dry: p.moveSlots.filter(v => v.pp <= 0).map(v => moveName(v.id))}; };
+    n.me = mon(d.me, 0); n.foe = mon(d.foe, 1); if (d.mes) { n.mes = d.mes.filter(m => m >= 0).map(m => mon(m, 0)); n.foes = d.foes.filter(m => m >= 0).map(m => mon(m, 1)); } n.mons = NAMES.map((_, m) => ({mon: m, name: nm(m), hp: n.hp[m], status: d.status[m] && d.status[m] !== 'fnt' ? d.status[m] : ''}));
     n.field = [...(d.fx || []).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${nm(+m[1])} ${m[2]}` : f; }), ...(d.web ? ['web'] : []), ...(d.fweb ? ['foe web'] : []), ...(d.rocks ? ['rocks'] : []), ...LIN.hzTags(d)]; n.events = c.held; });
   E.popState(0); const FB = ENG.popFacade(); mark('facts');
 
@@ -111,9 +118,9 @@ function build(x, P, part, next, traces, o, mark) {
   const whoIs = s => { const m = /^(p[12])[a-z]?: (.*)$/.exec(s || ''); return m ? x.mons(FB).findIndex(p => p.side.id === m[1] && p.name === m[2]) : -1; };
   const chanceOf = (mv, hit) => { const m = dexOf().moves.get(mv), S = m && m.exists ? [...(m.secondaries || []), ...(m.secondary ? [m.secondary] : [])] : [], s = S.find(q => q.chance && q.chance < 100 && hit(q)); return s ? `${m.name} ${SEC(m.id, s.chance)} (${s.chance}%)` : null; };
   const sure = mv => { const m = dexOf().moves.get(mv), s = m && m.secondary; return !!(s && s.volatileStatus === 'flinch' && s.chance >= 100); };   // (Fake Out's flinch decides nothing)
-  const eventsOf = lines => { const out = [], add = t => { if (t && !out.includes(t)) out.push(t); }; let mv = null, foeMv = null, last = null;
+  const eventsOf = lines => { const out = [], add = t => { if (t && !out.includes(t)) out.push(t); }; let mv = null, foeMv = [], last = null;
     for (const l of lines) { const p = l.split('|'), t = p[1], src = p.some(q => q.startsWith('[from]'));
-      if (t === 'move') { const i = whoIs(p[2]); mv = last = p[3]; if (isFoe(i)) { if (!foeMv) foeMv = {mon: i, move: p[3]}; add(`${nm(i)} ${p[3]}`); } }
+      if (t === 'move') { const i = whoIs(p[2]); mv = last = p[3]; if (isFoe(i)) { if (x.DBL ? !foeMv.some(q => q.mon === i) : !foeMv.length) foeMv.push(x.DBL ? {mon: i, move: p[3]} : {move: p[3]}); add(`${nm(i)} ${p[3]}`); } }
       else if (t === '-crit') add(`${mv} crit`); else if (t === '-miss') add(`${mv} missed`);
       else if (t === 'cant') { const i = whoIs(p[2]); add(p[3] === 'flinch' ? (sure(last) ? null : chanceOf(last, q => q.volatileStatus === 'flinch') || `${nm(i)} flinched`) : p[3] === 'par' ? `${nm(i)} fully paralyzed` : null); mv = null; }
       else if (t === '-status' && !src && mv) add(chanceOf(mv, q => q.status === p[3])); else if (t === '-start' && p[3] === 'confusion' && !src && mv) add(chanceOf(mv, q => q.volatileStatus === 'confusion'));
@@ -128,24 +135,26 @@ function build(x, P, part, next, traces, o, mark) {
     if (q.b !== undefined) for (const b of rd.beats) if (b.k === 'hit' && b.lo !== undefined && b.hp > 0) { const m = b.target; if (rd.beats.some(z => z !== b && z.k === 'hit' && z.target === m)) continue;
       const other = hp0[m] - rd.hp[m] - b.dmg, lo = Math.max(b.lo, M[q.b + 12 + m] - other), hi = Math.min(b.hi, M[q.b + 24 + m] - other); if (lo <= b.dmg && b.dmg <= hi) { b.lo = lo; b.hi = hi; } }
     return rd; };
+  const put = (A, a, w) => { const k = (a.mon === undefined ? '' : a.mon) + '|' + a.move, q = A.get(k); if (q) q.w += w; else A.set(k, {a, w}); };   // a pick of the AI's: {move, mon: in doubles}
   const COURSE = new Map(), course = ev => { let v = COURSE.get(ev); if (!v) COURSE.set(ev, v = eventsOf(linesOf(E.popEvents(ev)))); return v; };
   for (const e of edges) { e.reads = []; e.sends = []; e.deaths = []; e.picks = []; e.paths = []; e.events = []; e.hits = []; e.first = null; e.after = null; if (e.rare) { e.text = 'rarer branches: played, not drawn'; continue; }
-    const f = n => n / e.w, W1 = new Map(), A = new Map(), S = new Map(), D = new Map(); let hb = null, ha = null;
-    for (const q of e.L) { const rds = (q.told || []).map(k => read(k, q)), v = rds.length ? eventsOf(rds[0].lines) : course(q.ev), k = v.ev.join('|'); q.rd = rds[0] || null; e.reads.push(...rds);
-      if (v.ai) A.set(v.ai.move, (A.get(v.ai.move) || 0) + q.w); for (const t of q.x.evt) if (t[0] === 'i' && isFoe(+t.slice(1))) S.set(+t.slice(1), (S.get(+t.slice(1)) || 0) + q.w);
+    const f = n => n / e.w, W1 = new Map(), A = new Map(), S = new Map(), D = new Map(); let hb = null, ha = null, sum = 0, w1 = null;
+    // (the last hundredth of an edge's fights, when it takes many courses: with its likeliest way, unread)
+    for (const q of e.L) { const tiny = !q.told && !q.dead.length && sum > 0.99 * e.w && W1.size >= 8; sum += q.w; if (tiny) { const a = box(q.b, 1); ha = ha.map((r, i) => hull(r, a[i])); w1.w += q.w; continue; } const rds = (q.told || []).map(k => read(k, q)), v = rds.length ? eventsOf(rds[0].lines) : course(q.ev), k = v.ev.join('|'); q.rd = rds[0] || null; e.reads.push(...rds);
+      for (const a of v.ai) put(A, a, q.w); for (const t of q.x.evt) if (t[0] === 'i' && isFoe(+t.slice(1))) S.set(+t.slice(1), (S.get(+t.slice(1)) || 0) + q.w);
       for (const m of q.dead) { let z = D.get(m); const y = q.x.why.find(s => x.LID(x.sname(s.split(':')[0])) === x.LID(x.sname(nm(m)))) || '', c = / \(crit\)$/.test(y); if (!z) D.set(m, z = {mon: m, name: nm(m), by: y.replace(/^[^:]*: /, '').replace(/ \(crit\)$/, '') || 'unknown', crit: c, sack: x.isSack(nm(m))}); }
-      const a = box(q.b, 1), z = box(q.b, 2); ha = ha ? ha.map((r, i) => hull(r, a[i])) : a; let w = W1.get(k); if (!w) W1.set(k, w = {w: 0, events: v.ev, rd: null, from: null, hp: null}); w.w += q.w; w.rd = w.rd || q.rd; w.from = w.from ? w.from.map((r, i) => hull(r, z[i])) : z; w.hp = w.hp ? w.hp.map((r, i) => hull(r, a[i])) : a; }
-    e.picks = [...A].map(([move, w]) => ({move, p: f(w)})).sort(by); e.sends = [...S].map(([m, w]) => ({mon: m, name: nm(m), p: f(w)})).sort(by); e.deaths = [...D.values()];
-    const span = (B, d) => (d ? [d.me, d.foe] : []).map(i => [i, B[i][0], B[i][1]]);
+      const a = box(q.b, 1), z = box(q.b, 2); ha = ha ? ha.map((r, i) => hull(r, a[i])) : a; let w = W1.get(k); if (!w) W1.set(k, w = {w: 0, events: v.ev, rd: null, from: null, hp: null}); w1 = w1 || w; w.w += q.w; w.rd = w.rd || q.rd; w.from = w.from ? w.from.map((r, i) => hull(r, z[i])) : z; w.hp = w.hp ? w.hp.map((r, i) => hull(r, a[i])) : a; }
+    e.picks = [...A.values()].map(({a, w}) => Object.assign({}, a, {p: f(w)})).sort(by); e.sends = [...S].map(([m, w]) => ({mon: m, name: nm(m), p: f(w)})).sort(by); e.deaths = [...D.values()];
+    const span = (B, d) => (d ? act(d) : []).map(i => [i, B[i][0], B[i][1]]);
     e.paths = [...W1.values()].sort((a, b) => b.w - a.w).slice(0, 40).map(w => ({p: e.p * f(w.w), events: w.events, ...(w.rd ? {text: sayBeats(w.rd.beats, false)} : {}), from: span(w.from, e.from.c.d), hp: e.to && !e.cross ? span(w.hp, e.to.c.d) : [], ...(e.cross ? {hpAll: w.hp} : {}), rd: w.rd})); const w0 = e.paths[0], R0 = w0.rd || e.reads[0]; e.events = w0.events;
     e.text = R0 ? sayBeats(R0.beats, false) : e.events.join('; '); e.first = R0 ? R0.first : null; e.hits = R0 ? R0.beats.filter(b => b.k === 'hit').map(b => ({by: b.by, target: b.target, move: b.move, dmg: b.lo === undefined ? [b.dmg, b.dmg] : [b.lo, b.hi], crit: !!b.crit, ko: b.hp === 0})) : [];
-    let me = e.from.c.d.me, foe = e.from.c.d.foe; if (e.cross) e.ha = ha; else if (e.to) { me = e.to.c.d.me; foe = e.to.c.d.foe; } else if (R0) for (const b of R0.beats) if (b.k === 'in') { if (isFoe(b.who)) foe = b.who; else me = b.who; }
-    e.after = {me: {mon: me, name: nm(me), hp: ha[me]}, foe: {mon: foe, name: nm(foe), hp: ha[foe]}}; }
+    const D1 = !e.cross && e.to && e.to.c.d.mes ? e.to.c.d : null, sd = L => L.filter(i => i >= 0).map(i => ({mon: i, name: nm(i), hp: ha[i]})); let me = e.from.c.d.me, foe = e.from.c.d.foe; if (e.cross) e.ha = ha; else if (e.to) { me = e.to.c.d.me; foe = e.to.c.d.foe; } else if (R0) for (const b of R0.beats) if (b.k === 'in') { if (isFoe(b.who)) foe = b.who; else me = b.who; }
+    e.after = {me: {mon: me, name: nm(me), hp: ha[me]}, foe: {mon: foe, name: nm(foe), hp: ha[foe]}, ...(D1 ? {mes: sd(D1.mes), foes: sd(D1.foes)} : {})}; }
   mark('words');
 
   // ---------- per node: the AI's picks (what it did there: a foe that fell or flinched before its move shows none), who moves first, the damage seen
-  for (const n of nodes) { const A = new Map(), H = new Map(); let tot = 0; for (const e of n.out) for (const q of e.picks) { A.set(q.move, (A.get(q.move) || 0) + q.p * e.p); tot += q.p * e.p; }
-    n.ai = [...A].map(([move, p]) => ({move, p: p / tot})).sort(by); n.first = firstOf(n);
+  for (const n of nodes) { const A = new Map(), H = new Map(), tot = {}; for (const e of n.out) for (const {p, ...a} of e.picks) { put(A, a, p * e.p); tot[a.mon] = (tot[a.mon] || 0) + p * e.p; }
+    n.ai = [...A.values()].map(({a, w}) => Object.assign({}, a, {p: w / tot[a.mon]})).sort((a, b) => (a.mon || 0) - (b.mon || 0) || b.p - a.p); n.first = firstOf(n);
     for (const e of n.out) for (const rd of e.reads) for (const b of rd.beats) if (b.k === 'hit' && !b.crit && b.lo !== undefined) { const k = b.by + '|' + b.move + '|' + b.target; H.set(k, hull(H.get(k), [b.lo, b.hi])); }
     n.dmg = [...H].map(([k, r]) => { const [a, move, t] = k.split('|'); return {by: +a, move, target: +t, dmg: r}; }); }
 
@@ -155,7 +164,7 @@ function build(x, P, part, next, traces, o, mark) {
   // ---------- the deaths: the fight that stands for each top cause, turn by turn (a gauntlet's: from the fight before, back to the first)
   traces.forEach((tr, i) => { const B = [], keys = [], who = tr.cause.split(':')[0], dm = NAMES.findIndex((n, m) => m < N1 && x.LID(x.sname(n)) === x.LID(x.sname(who)));
     const steps = chains[i].map(s => { const rd = read(s.told, {hp0: s.hp}), n = s.n, d = n.c.d, at = n.step + part.step0, e = n.out.find(z => (s.to ? z.to === s.to : (!z.to || z.cross) && !z.rare)) || n.out.find(z => z.rare) || n.out[0]; keys.push(...traceKeys(rd.beats, at)); B.push(...rd.beats.map(b => Object.assign({step: at}, b)));
-      return {node: n, edge: e, step: at, turn: n.turn, case: n.c.cl ? n.c.cl.line : null, text: `${nm(d.me)} ${s.hp[d.me]} vs ${nm(d.foe)} ${s.hp[d.foe]}, ${W.actText(n)}: ${sayBeats(rd.beats, true)}`}; });
+      return {node: n, edge: e, step: at, turn: n.turn, case: n.c.cl ? n.c.cl.line : null, text: `${sides(d, i => nm(i) + ' ' + s.hp[i])}, ${W.actText(n)}: ${sayBeats(rd.beats, true)}`}; });
     tr.dm = dm; tr.B.unshift(...B); tr.keys.unshift(...keys); tr.steps.unshift(...steps); });
   if (part.prev) { const q = new Int32Array(3 * traces.length); traces.forEach((t, i) => q.set(t.at, 3 * i)); const O = E.popOrigin(q); part.prev.enter(); traces.forEach((t, i) => { const j = part.prev.at.indexOf(part.at[t.at[0]]), v = E.popWonRuns(j); t.at = [j, v[2 * O[i]], v[2 * O[i] + 1]]; }); part.enter(); }
   mark('goals, traces'); const startAt = part.at ? part.at.map((_, j) => Int32Array.from(E.popTreeStarts(j), r => (r >= 0 && rowN[r] && rowN[r].keep ? rowN[r].ix : -1))) : null;

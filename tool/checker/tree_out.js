@@ -19,7 +19,9 @@ module.exports = (x, dex0) => {
     const via = (c.via || [])[0], repeat = !!(from && (from.c.cl === cl || (c.scope || []).includes(cl.line))); if (cl.helper) return {kind: 'helper', line: cl.line, helper: cl.helper, via: via ? via.line : null, goal: null, repeat};
     return {kind: cl.then != null ? 'if' : repeat ? 'repeat' : 'case', line: cl.line, helper: null, via: via ? via.line : null, goal: null, repeat}; };
   const decidedText = q => (!q ? '' : q.kind === 'goal' ? `GOAL ${q.goal}${q.line ? ` (planned steer, line ${q.line})` : ''}` : q.kind === 'helper' ? `helper ${q.helper}: ${q.line}${q.via ? ` (called by ${q.via})` : ''}` : q.kind === 'if' ? `if ${q.line}${q.repeat ? ' again' : ''}` : q.kind === 'repeat' ? `line ${q.line} again` : `line ${q.line}`);
-  const actText = n => { const a = n.c.fact; if (!a) return null; const m = /^(move|switch) (.*?)( mega)?$/.exec(a); return !m ? a : m[1] === 'switch' ? (n.c.d.forced ? 'send ' : 'switch ') + m[2] : (m[2] === 'recharge' ? 'Recharge' : moveName(m[2])) + (m[3] ? ' mega' : '') + (n.c.auto ? ' (automatic)' : ''); };   // automatic: the game plays the turn (prove.js autoAct)
+  // a double's turn, a part per slot: "U-turn mega > Meowstic | Detect" (- : nothing asked of it)
+  const act2Text = (a, d) => { const v = JSON.parse(a); if (v[0] && v[0].trust) return 'trust ' + v[0].trust; return v.map(q => !q ? '-' : q.switch ? (d.forced ? 'send ' : 'switch ') + q.switch : moveName(q.move) + (q.mega ? ' mega' : '') + (q.target === undefined || q.target === null ? '' : ' > ' + (typeof q.target === 'number' ? nm(d.foes[q.target]) : q.target))).join(' | '); };
+  const actText = n => { const a = n.c.fact; if (!a) return null; if (a.startsWith('D:')) return act2Text(a.slice(2), n.c.d) + (n.c.auto ? ' (automatic)' : ''); const m = /^(move|switch) (.*?)( mega)?$/.exec(a); return !m ? a : m[1] === 'switch' ? (n.c.d.forced ? 'send ' : 'switch ') + m[2] : (m[2] === 'recharge' ? 'Recharge' : moveName(m[2])) + (m[3] ? ' mega' : '') + (n.c.auto ? ' (automatic)' : ''); };   // automatic: the game plays the turn (prove.js autoAct)
 
   const blockedOf = c => (c.blk ? {line: c.cl.line, why: c.ferr, fits: c.fit ? c.fit.line : null} : null);   // a goal node where the case that matched can't act
   // a chance of a move's added effect as words: "flinch", "paralysis", "spd -1"
@@ -29,18 +31,20 @@ module.exports = (x, dex0) => {
   // who acts first at a node with the AI's picks n.ai (an ordinary-priority move), and why
   const firstOf = n => { const c = n.c, d = c.d, tr = (d.fx || []).includes('trick room'), act = c.fact || '', mm = /^move (.*?)( mega)?$/.exec(act), ours = mm ? dex.moves.get(mm[1]) : null, op = ours && ours.exists ? ours.priority : 0;
     const why = []; let w = null;
-    if (d.forced) w = null; else if (/^switch/.test(act)) { w = 'me'; why.push('a switch goes first'); }
+    if (d.forced || d.mes) w = null; else if (/^switch/.test(act)) { w = 'me'; why.push('a switch goes first'); }
     else if (n.me.spe !== null && n.foe.spe !== null) { const a = n.me.spe, b = n.foe.spe; w = a === b ? 'tie' : (a > b) !== tr ? 'me' : 'foe'; if (op > 0) w = 'me'; if (op < 0) w = 'foe';
       why.push(`${n.foe.name} ${b} ${a === b ? '=' : a > b ? '<' : '>'} ${n.me.name} ${a}${tr ? ' (Trick Room: slower first)' : ''}`); if (op) why.push(`${moveName(mm[1])} ${op > 0 ? '+' : ''}${op}`);
       for (const q of n.ai) { const m = dex.moves.get(q.move); if (m && m.exists && m.priority !== op && m.priority !== 0) why.push(`${m.name} ${m.priority > 0 ? '+' : ''}${m.priority}`); } }
     return {who: w, why: why.join('; ')}; }
+  // both sides of a spot, f(mon) each: "A vs X", doubles "A + B vs X + Y"
+  const sides = (d, f) => [d.mes || [d.me], d.foes || [d.foe]].map(L => L.filter(i => i >= 0).map(f).join(' + ')).join(' vs ');
   // a goal's conditions in case syntax, the same for reading (tags), and the case line to paste. g: {st, d, reason, nodes, box, n0}
   const goalWords = g => { const d = g.d;
     g.conds = g.st.split(', ').filter(s => s && s !== 'send' && !/^!! /.test(s) && !/^steer by line /.test(s) && !/ fnt$/.test(s));
     { const cu = /cannot use (.+) here$/.exec(g.reason || ''); if (cu) g.conds.push('no ' + cu[1] + ' left'); }   // out of PP: the suggested case says so
-    const fx = (d.fx || []).filter(f => !/^\d+:no item$/.test(f) && g.nodes.every(q => (q.c.d.fx || []).includes(f))).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${+m[1] === d.me ? 'me' : +m[1] === d.foe ? 'foe' : nm(+m[1])} ${m[2]}` : f; }); g.conds.push(...fx);   // field facts true in every node of the goal
-    g.tags = [...g.conds.slice(0, g.conds.length - fx.length), ...LIN.fieldTags(g.nodes.map(q => ({d: q.c.d, w: q.p})), (i, d1) => (i === d1.me ? 'me' : i === d1.foe ? 'foe' : nm(i)))];   // the same for reading: with the turns left
-    g.stub = `${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.conds.length ? ' if ' + g.conds.join(', ') : ''} -> ${d.forced ? 'send ' : ''}`;
+    const fx = (d.fx || []).filter(f => !/^\d+:no item$/.test(f) && g.nodes.every(q => (q.c.d.fx || []).includes(f))).map(f => { const m = /^(\d+):(.*)$/.exec(f); return m ? `${d.mes ? nm(+m[1]) : +m[1] === d.me ? 'me' : +m[1] === d.foe ? 'foe' : nm(+m[1])} ${m[2]}` : f; }); g.conds.push(...fx);   // field facts true in every node of the goal
+    g.tags = [...g.conds.slice(0, g.conds.length - fx.length), ...LIN.fieldTags(g.nodes.map(q => ({d: q.c.d, w: q.p})), (i, d1) => (d1.mes ? nm(i) : i === d1.me ? 'me' : i === d1.foe ? 'foe' : nm(i)))];   // the same for reading: with the turns left
+    g.stub = `${sides(d, i => nm(i) + ' ' + rgCase(g.box[i], i))}${g.conds.length ? ' if ' + g.conds.join(', ') : ''} -> ${d.forced ? 'send ' : ''}`;
   };
 
   // a trace's step: what made the death happen (flinches, crits, misses, statuses); and the whole of it for the mon dm that died, beats with .step
@@ -66,18 +70,18 @@ module.exports = (x, dex0) => {
       summary: {verdict: x.verdict, anyDeath: x.anyDeath, win: x.wins, loss: x.losses, steer, planned, plannedBy, unplanned, cut: x.pruned, open, unaccounted: 1 - x.wins - x.losses - steer - x.pruned - open, deaths: x.perMon, sacks: PLAN.sacks || [], causes: (x.top || []).map(([k, v]) => ({what: k, p: v.p})), errors, seconds: x.seconds + (Date.now() - T0) / 1000, ...(x.more || {})},
       cases: cases.map(({note, ...c}) => c),
       nodes: nodes.map(n => ({id: n.id, key: key(n), step: n.step, turn: n.turn, p: n.p, case: n.c.fact && n.c.cl ? n.c.cl.line : null, action: actText(n), forced: !!(n.c.d && n.c.d.forced), goal: n.goal ? n.goal.id : null, blocked: blockedOf(n.c), scope: (n.c.scope || []).map(Math.floor), decided: decided(n, null), helper: n.c.cl && n.c.fact ? n.c.cl.helper || null : null, via: (n.c.via || [])[0] ? n.c.via[0].line : null, events: n.events === undefined ? null : n.events,
-        me: n.me || null, foe: n.foe || null, mons: n.mons || [], field: n.field || [], first: n.first || {who: null, why: ''}, ai: n.ai || [], dmg: n.dmg || [], out: n.out.map(e => e.id), in: n.in.map(e => e.id), lost: n.lost || 0})),
+        me: n.me || null, foe: n.foe || null, ...(n.mes ? {mes: n.mes, foes: n.foes} : {}), mons: n.mons || [], field: n.field || [], first: n.first || {who: null, why: ''}, ai: n.ai || [], dmg: n.dmg || [], out: n.out.map(e => e.id), in: n.in.map(e => e.id), lost: n.lost || 0})),
       helpers: Object.values(PLAN.defs || {}).map(h => ({name: h.name, line: h.line, cases: (PLAN.cases || []).filter(c => c.then === h.line && c.helper).map(c => c.line)})),
       edges: edges.map(e => ({id: e.id, from: e.from.id, to: e.to ? e.to.id : null, end: e.end, decidedBy: e.to ? decided(e.to, e.from) : null, p: e.p, share: e.p / e.from.p, text: e.text, first: e.first, hits: e.hits, events: e.events, paths: e.paths.map(w => ({p: w.p, events: w.events, ...(w.text !== undefined ? {text: w.text} : {}), from: w.from, hp: w.hp})), after: e.after, deaths: e.deaths.map(({p, ...d}) => d), sends: e.sends})),
       goals: goals.map(g => ({id: g.id, p: g.p, error: g.p >= BAR, nodes: g.nodes.map(n => n.id), steps: g.t, me: {mon: g.d.me, name: nm(g.d.me), hp: g.box[g.d.me], status: g.n0.mons[g.d.me].status}, foe: {mon: g.d.foe, name: nm(g.d.foe), hp: g.box[g.d.foe], status: g.n0.mons[g.d.foe].status},
-        mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, tags: g.tags, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub})),
+        ...(g.d.mes ? {mes: g.d.mes.filter(i => i >= 0), foes: g.d.foes.filter(i => i >= 0)} : {}), mons: NAMES.map((_, i) => ({mon: i, name: nm(i), hp: g.box[i], status: g.n0.mons[i].status})), forced: g.forced, afterDeath: g.afterDeath, conds: g.conds, tags: g.tags, reason: g.reason, blocked: g.blocked || null, planned: g.planned || null, parentCase: g.parentCase, ai: g.ai, aiByHp: g.aiByHp || null, stub: g.stub, ...(g.versions ? {versions: g.versions} : {})})),
       traces: traces.map(t => ({cause: t.cause, p: t.p, mon: t.mon, summary: t.summary, events: t.key, concrete: t.concrete, steps: t.steps}))};
     print(JSON.stringify(J)); return; }
 
   // ---------- text ----------
   const P = s => print(s), pcs = v => (v >= 1 - 1e-9 ? '100%' : v >= 0.9995 ? '>99.9%' : pc(v)).padStart(6), when = n => `step ${n.step}${n.turn ? ', turn ' + n.turn : ''}`;
-  const state = (hp, me, foe, n) => { const ex = (i, side) => { const m = n && n.mons ? n.mons[i] : null, B = n && (i === n.c.d.me ? n.me : i === n.c.d.foe ? n.foe : null), b = B ? Object.entries(B.boosts).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`) : []; const s = [m && m.status, ...b].filter(Boolean); return s.length ? ` (${s.join(', ')})` : ''; };
-    return `${nm(me)} ${rg(hp[me], me)}${ex(me)} vs ${nm(foe)} ${rg(hp[foe], foe)}${ex(foe)}`; };
+  const state = (hp, me, foe, n) => { const ex = (i, side) => { const m = n && n.mons ? n.mons[i] : null, B = n && (i === n.c.d.me ? n.me : i === n.c.d.foe ? n.foe : [...(n.mes || []), ...(n.foes || [])].find(q => q.mon === i)), b = B ? Object.entries(B.boosts).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`) : []; const s = [m && m.status, ...b].filter(Boolean); return s.length ? ` (${s.join(', ')})` : ''; };
+    return n && n.c.d.mes ? sides(n.c.d, i => `${nm(i)} ${rg(hp[i], i)}${ex(i)}`) : `${nm(me)} ${rg(hp[me], me)}${ex(me)} vs ${nm(foe)} ${rg(hp[foe], foe)}${ex(foe)}`; };
   P(`${PLAN.trainer}: branch tree${file ? ' of ' + file : ''}  (${MODE === 'any' ? 'AI may click anything' : 'AI model'}; branches under ${pc(x.EPS)} not ${x.more ? 'drawn' : 'followed'})`);
   P(`unplanned death ${pc(x.anyDeath)}${x.more ? ` (+-${pc(x.more.se)})` : ''}   win ${pc(x.wins)}   planned steer ${pc(planned)}   unplanned steer ${pc(unplanned)}${open ? '   still going ' + pc(open) : ''}   ${x.more ? '' : `too rare to follow ${pc(x.pruned)}   `}${errors ? `${errors} COVERAGE ERROR${errors > 1 ? 'S' : ''} (steers at ${pc(BAR)} or more${errP ? `, ${errP} of them planned` : ''}: goals below)` : 'no coverage errors'}`);
   for (const w of x.warn || []) P('WARNING ' + w); for (const w of LIN.warnText(PLAN)) P('WARNING ' + w);
@@ -89,21 +93,21 @@ module.exports = (x, dex0) => {
     P(`${head}   line ${c.cl.line}${c.cl.helper ? ` (helper ${c.cl.helper}${(c.via || [])[0] ? ', called by line ' + c.via[0].line : ''})` : c.cl.then != null ? ` (${c.cl.kw || 'then'}, after line ${c.cl.then})` : ''}: ${actText(n)}`);
     const sub = [];
     if (n.first && n.first.who) sub.push(`${n.first.who === 'tie' ? 'speed tie' : (n.first.who === 'me' ? nm(d.me) : nm(d.foe)) + ' moves first'}: ${n.first.why}`);
-    if (n.ai && n.ai.length) sub.push('AI: ' + n.ai.map(a => `${a.move} ${pc(a.p)}`).join(', '));
+    if (n.ai && n.ai.length) sub.push('AI: ' + n.ai.map(a => `${a.mon === undefined ? '' : nm(a.mon) + ' '}${a.move} ${pc(a.p)}`).join(', '));
     const hitsTo = (q, t) => { const h = n.hp[t], a = Math.ceil(h[0] / q.dmg[1]), b = Math.ceil(h[1] / Math.max(1, q.dmg[0])); return `${a === b ? a : a + '-' + b} hit${b > 1 ? 's' : ''}`; };
     const byT = t => n.dmg.filter(q => q.target === t).map(q => `${nm(q.by)} ${q.move} ${q.dmg[0] === q.dmg[1] ? q.dmg[0] : q.dmg[0] + '-' + q.dmg[1]} (${hitsTo(q, t)})`).join(', ');
     if (n.dmg.length) sub.push('damage: ' + [...new Set(n.dmg.map(q => q.target))].sort((a, b) => b - a).map(t => `${byT(t)} on ${nm(t)} ${rg(n.hp[t], t)}`).join('; '));
     if (n.field.length) sub.push('field: ' + n.field.join(', ')); if (n.events && n.events.length) sub.push('last turn: ' + n.events.join(', '));
     for (const s of sub) P('       ' + s);
     for (const e of n.out) { if (!opt.v && (e.rare ? e.p < 0.01 * n.p : e.p < x.EPS / 10)) continue; const dst = e.to ? `-> ${e.to.id} [${decidedText(decided(e.to, n))}]` : e.end === 'win' ? '-> WIN' : e.end === 'loss' ? '-> LOSS' : e.end === 'open' ? '-> still going' : e.rare ? '-> (rarer, cut)' : `-> (${pc(e.p)}, stops)`;
-      const deaths = e.deaths.length ? '  DEATH ' + e.deaths.map(z => `${z.name}${z.sack ? ' (planned)' : ''}: ${z.by}${z.crit ? ' crit' : ''}`).join(', ') : '', aft = e.after && e.after.me && e.after.foe ? `   [${e.after.me.name} ${rg(e.after.me.hp, e.after.me.mon)} vs ${e.after.foe.name} ${rg(e.after.foe.hp, e.after.foe.mon)}]` : '';
-      const ev = e.events.filter(s => !new RegExp('^' + nm(d.foe) + ' ').test(s)), evs = ev.length ? `  {${ev.join(', ')}}` : '', pk = e.picks && e.picks.length > 1 ? `  (AI: ${e.picks.map(q => q.move + ' ' + pc(q.p)).join(', ')})` : '';
+      const deaths = e.deaths.length ? '  DEATH ' + e.deaths.map(z => `${z.name}${z.sack ? ' (planned)' : ''}: ${z.by}${z.crit ? ' crit' : ''}`).join(', ') : '', aft = e.after && e.after.me && e.after.foe ? `   [${[e.after.mes || [e.after.me], e.after.foes || [e.after.foe]].map(L => L.map(q => q.name + ' ' + rg(q.hp, q.mon)).join(' + ')).join(' vs ')}]` : '';
+      const ev = e.events.filter(s => !new RegExp('^' + nm(d.foe) + ' ').test(s)), evs = ev.length ? `  {${ev.join(', ')}}` : '', pk = e.picks && e.picks.length > 1 ? `  (AI: ${e.picks.map(q => (q.mon === undefined ? '' : nm(q.mon) + ' ') + q.move + ' ' + pc(q.p)).join(', ')})` : '';
       const base = new Set(e.events), isPick = v => v.startsWith(nm(d.foe) + ' ') && !/ crit$| missed$|\(\d+%\)$/.test(v), A = new Map(); for (const w of e.paths.slice(1)) { const k = w.events.filter(v => !base.has(v) && !isPick(v) && !/ sends /.test(v)).join(', '); if (k) A.set(k, (A.get(k) || 0) + w.p); }
       const alt = [...A].filter(([, p]) => p >= 0.01 * e.p).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, p]) => `${k} ${pc(p / e.p)}`), also = alt.length ? `  (also: ${alt.join('; ')})` : '';
       P(`         ${pcs(e.p / n.p)} ${dst.padEnd(26)} ${e.text}${evs}${also}${pk}${deaths}${aft}`); }
     if (n.lost > 0.01 * n.p && n.lost > 1e-5) P(`         !! ${pcs(n.lost / n.p)} of this node's fights reach no next state: the checker lost them (a checker bug; its odds here are not trustworthy)`); }
   const goalText = g => { const d = g.d;
-      P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${nm(d.me)} ${rgCase(g.box[d.me], d.me)} vs ${nm(d.foe)} ${rgCase(g.box[d.foe], d.foe)}${g.tags.length || d.forced ? '  [' + [...(d.forced ? ['send'] : []), ...g.tags].join(', ') + ']' : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
+      P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${sides(d, i => nm(i) + ' ' + rgCase(g.box[i], i))}${g.tags.length || d.forced ? '  [' + [...(d.forced ? ['send'] : []), ...g.tags].join(', ') + ']' : ''}${g.versions ? `  (or ${g.versions - 1} other version${g.versions > 2 ? 's' : ''})` : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
       if (g.p > 0.2 * steer || opt.v) P('       party: ' + NAMES.slice(0, N1).map((z, i) => z + ' ' + rgCase(g.box[i], i)).join(', '));
       if (g.blocked) P(`       why: ${LIN.blockedText(PLAN, g.blocked)}`); else if (g.reason && !g.planned) P(`       why: ${g.reason}`);
       if (g.ai && g.ai.length) P('       AI there: ' + g.ai.map(a => `${a.move} ${pc(a.p)}`).join(', '));
@@ -114,4 +118,4 @@ module.exports = (x, dex0) => {
   if (traces.length) { P('\n=== deaths: the likeliest way to each, replayed with concrete dice ==='); for (const t of traces) { P(`${pc(t.p)}  ${t.cause}${t.concrete ? '' : '   (no concrete replay found: tree path)'}${t.key.length ? '   key: ' + t.key.join(', ') : ''}`); if (t.summary) P(`   ${t.summary}`); t.steps.forEach((s, k) => P(`   ${k + 1}. ${s.node} ${s.case ? 'line ' + s.case : 'no case'}: ${s.text}`)); } }
   P('\n=== cases ==='); for (const c of cases) P(`${String(c.line).padStart(3)}  ${(c.then != null ? '  then ' : '') + c.text}`.padEnd(70) + ` ${c.uses ? (c.uses > 1.02 ? ('x' + c.uses.toFixed(1)).padStart(7) : pcs(Math.min(1, c.uses)).padStart(7)) : ' unused'}${c.death ? '  death ' + pc(c.death) : ''}${c.note}   ${c.nodes.slice(0, 6).join(' ')}${c.nodes.length > 6 ? ' ...' : ''}`);
   P(`${nodes.length} nodes, ${edges.length} edges, ${goals.length} goals; ${x.more ? `${x.runs} turns played in` : 'checker'} ${x.seconds.toFixed(1)} s + tree ${((Date.now() - T0) / 1000).toFixed(1)} s`); }
-  return {BAR, nm, hull, rg, rgCase, moveName, evWords, decided, decidedText, actText, blockedOf, SEC, firstOf, goalWords, traceKeys, traceSummary, output}; };
+  return {BAR, nm, hull, rg, rgCase, moveName, evWords, decided, decidedText, actText, blockedOf, SEC, firstOf, goalWords, sides, traceKeys, traceSummary, output}; };

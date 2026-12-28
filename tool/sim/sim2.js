@@ -411,6 +411,7 @@ function toChoice(battle, acts, pendingOut) {
     const need = req.forceSwitch ? req.forceSwitch[i] : req.active && req.active[i] && alive(side.active[i]);
     if (!need) { parts.push('pass'); continue; }
     if (tag && i === 1) {   // NPC partner slot: never the player's choice
+      if (pendingOut.oursOnly) continue;   // (the fight player's engine draws the partner's own pick)
       if (req.forceSwitch) { const k = partnerSwitchChoice(battle, battle.rnbMem, switched); if (k === null) { parts.push('pass'); continue; } pendingOut[1] = side.pokemon[k]; parts.push(`switch ${k + 1}`); }
       else parts.push(partnerMoveChoice(battle, battle.rnbMem, null));
       continue;
@@ -736,4 +737,4 @@ function run(line, n = 100, opts = {}) {
   return {stats, unsupported: unsup};
 }
 
-module.exports = {run, runOne, prepare, trace, deathPhases, toCalc, fieldOf, aiMoveChoices, aiMoveOdds, aiSwitchChoices, makeCtx, toChoice, rnbRules, ownerHooks, refillHooks, tagHooks, asksUs, oursLeft, TAG_PARTNER, TAG_ENEMY2, TAG_LEAD, alive};
+module.exports = {run, runOne, prepare, trace, deathPhases, toCalc, fieldOf, aiMoveChoices, aiMoveOdds, aiSwitchChoices, makeCtx, toChoice, rnbRules, ownerHooks, refillHooks, tagHooks, asksUs, oursLeft, TAG_PARTNER, TAG_PARTNER_SEND, TAG_ENEMY2, TAG_LEAD, alive};

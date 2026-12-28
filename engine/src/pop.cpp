@@ -85,7 +85,7 @@ void unpack(const uint64_t* base, const uint64_t* p, Full& f) {
 // ---------------- the population (one per process: the checker's server plays one plan at a time)
 struct SitE { const uint64_t* st; }; struct EvE { std::vector<int32_t> rec; };
 struct Pop {
-  std::vector<const uint64_t*> kept; Slab keptSlab; bool on = false; int era = 0, flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
+  std::vector<const uint64_t*> kept; Slab keptSlab; bool on = false; int era = 0, tagNpc = 0; bool byScore = false; int flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
   std::unordered_map<uint64_t, int> sitIx, evIx; std::vector<SitE> sits; std::vector<EvE> evs; std::mutex mu;
 };
 // one of each per fight of a gauntlet (popCtx): P the population and its situations, Q the plan's side and the sums, SEE what the plan asks
@@ -189,17 +189,21 @@ int sitNo(uint64_t sh, const Full& f) { auto x = P.sitIx.find(sh); if (x != P.si
 // our choice string: JS says "switch @<team index>" (the party's order differs between fights of one situation)
 const char* ourChoice(const Battle& b, const std::string& c, char* buf, size_t cap) { if (c.find('@') == std::string::npos) return c.c_str(); size_t o = 0; for (size_t i = 0; i < c.size() && o + 4 < cap; i++) { if (c[i] != '@') { buf[o++] = c[i]; continue; } const int t = c[++i] - '0'; int pos = 0; for (int k = 0; k < b.side[0].n; k++) if (b.side[0].pokemon[k] == t) pos = k + 1; o += snprintf(buf + o, cap - o, "%d", pos); } buf[o] = 0; return buf; }
 int step(Full& f, const std::string& choice0, Ctx& c) {   // 0 goes on, 1 won, 2 lost, 3 not playable
-  Battle& b = f.b; char cbuf[96]; const char* choice = ourChoice(b, choice0, cbuf, sizeof cbuf); RunHooks& h = c.hk; h.len = 0; h.overflow = false; h.pos = 0; h.forcing = -1; h.lastKind = -1; b.rnbHooks = false; b.tape = nullptr; b.hooks = &h; b.trace = nullptr; b.effectState = nullptr; b.eventDepth = 0;
-  bool acted = false; int r = 3; auto req = [&](int s) { return b.requestState != RQ_NONE && !b.side[s].reqWait && (b.side[s].reqMove || b.side[s].reqForceSwitch); };
+  Battle& b = f.b; char cbuf[96], full[96]; const char* choice = ourChoice(b, choice0, cbuf, sizeof cbuf); RunHooks& h = c.hk; h.len = 0; h.overflow = false; h.pos = 0; h.forcing = -1; h.lastKind = -1; b.rnbHooks = false; b.tape = nullptr; b.hooks = &h; b.trace = nullptr; b.effectState = nullptr; b.eventDepth = 0;
+  bool acted = false; int r = 3; auto req = [&](int s) { return b.requestState != RQ_NONE && !b.side[s].reqWait && (b.side[s].reqMove || b.side[s].reqForceSwitch); }; Dice draw{[](void* x) { return ((Ctx*)x)->u(); }, &c};
+  const Side& us = b.side[0]; const bool tag = us.split;   // a tag battle: our second slot is the partner's, and it is lost when our own mons are all down
+  auto asks = [&]() { if (!tag) return true; const int q = b.activeRef(0, 0); if (!us.reqForceSwitch) return q >= 0 && b.M(q).hp > 0 && !b.M(q).fainted; if (!us.req[0].force) return false; for (int i = 0; i < us.n; i++) if (us.team[i].slotOwn == 0 && us.team[i].hp > 0 && !us.team[i].isActive) return true; return false; };
   for (int guard = 0; guard < 400; guard++) {
     if (b.errors || b.unsupported) { c.bad = b.unsupported ? b.unsupported : "engine error"; break; }
-    if (b.ended) { r = b.winner == 0 ? 1 : 2; break; }
-    const bool r1 = req(0), r2 = req(1); if (r1 && acted) { r = 0; break; } if (!r1 && !r2) { c.bad = "no request"; break; }
-    if (r1 && !strncmp(choice, "trust ", 6)) { acted = true; trustEnd(b, choice, c); if (c.bad) break; continue; }
-    char ai[64]; if (r2) { const char* w = popAiChoose(b, f.mem, r1 ? choice : nullptr, c.u(), ai, sizeof ai, h); if (w) { c.bad = w; break; } }
-    if (b.errors || b.unsupported) continue;
-    if (r2 && !b.choose(1, ai)) { if (!b.unsupported) c.bad = "the AI's choice was refused"; else c.bad = b.unsupported; break; }
-    if (r1) { acted = true; if (!b.choose(0, choice)) { static thread_local char why[160]; if (!b.unsupported) { const int me = b.activeRef(0, 0); snprintf(why, sizeof why, "our choice was refused: %s (team %d, species %d, hp %d, %d moves, force %d, trapped %d)", choice, me, me >= 0 ? b.M(me).species : -1, me >= 0 ? b.M(me).hp : 0, b.side[0].req[0].nMoves, b.side[0].reqForceSwitch, b.side[0].req[0].trapped); } c.bad = b.unsupported ? b.unsupported : why; break; } }
+    if (tag && !popOursLeft(b)) { r = 2; break; } if (b.ended) { r = b.winner == 0 ? 1 : 2; break; }
+    const bool r1 = req(0), r2 = req(1), us1 = r1 && asks(); if (us1 && acted) { r = 0; break; } if (!r1 && !r2) { c.bad = "no request"; break; }
+    if (us1 && !strncmp(choice, "trust ", 6)) { acted = true; trustEnd(b, choice, c); if (c.bad) break; continue; }
+    const char* mine = choice; if (b.dbl()) popNote(b, f.mem);
+    if (tag && r1) { char par[48]; const char* o = us1 ? choice : "pass"; const char* w = popAiPartner(b, !strncmp(o, "switch ", 7) ? us.pokemon[atoi(o + 7) - 1] : -1, P.byScore, draw, par, sizeof par); if (w) { c.bad = w; break; } snprintf(full, sizeof full, "%s, %s", o, par); mine = full; }
+    char ai[96]; if (r2) { const char* w = popAiChoose(b, f.mem, r1 ? mine : nullptr, draw, ai, sizeof ai); if (w) { c.bad = w; break; } }
+    if (b.errors || b.unsupported) continue; static thread_local char why[200];
+    if (r2 && !b.choose(1, ai)) { if (!b.unsupported) snprintf(why, sizeof why, "the AI's choice was refused: %s (turn %d, force %d)", ai, b.turn, b.side[1].reqForceSwitch); c.bad = b.unsupported ? b.unsupported : why; break; }
+    if (r1) { acted |= us1; if (!b.choose(0, mine)) { if (!b.unsupported) { const int me = b.activeRef(0, 0); snprintf(why, sizeof why, "our choice was refused: %s (team %d, species %d, hp %d, %d moves, force %d, trapped %d)", mine, me, me >= 0 ? b.M(me).species : -1, me >= 0 ? b.M(me).hp : 0, us.req[0].nMoves, us.reqForceSwitch, us.req[0].trapped); } c.bad = b.unsupported ? b.unsupported : why; break; } }
   }
   if (h.overflow) { c.bad = "output overflow"; r = 3; }
   b.hooks = nullptr; b.tape = nullptr; b.effectState = nullptr; return r;
@@ -211,7 +215,7 @@ uint64_t seedOf(napi_env env, napi_value v) { double d = 0; napi_get_value_doubl
 napi_value PopBegin(napi_env env, napi_callback_info info) {
   size_t argc = 3; napi_value a[3]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t id = -1, fl = 0; { int8_t* iv; size_t m; if (argc < 3 || !typed(env, a[2], &iv, &m) || m < 72) return fail(env, "popBegin: IVs"); if (const char* w = popAiInit()) return fail(env, std::string("popBegin: ") + w); popIvs(iv); popAiForget(); } napi_get_value_int32(env, a[0], &id); napi_get_value_int32(env, a[1], &fl);
   const Battle* r = popReg(env, id); if (!r) return fail(env, "popBegin: bad state id");
-  static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(words(f), words(f) + FW);
+  static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; if (P.tagNpc) { f.b.side[0].split = true; for (int i = 0; i < 6; i++) f.b.side[0].team[i].slotOwn = (int8_t)(P.tagNpc >> i & 1); } std::vector<uint64_t> w(words(f), words(f) + FW);
   if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); P.era++; }   // another start: the situations' texts belong to it
   P.on = true; P.gen = Gen(); if (!(fl & 2)) { P.kept.clear(); P.keptSlab = Slab(); } P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), f));
   napi_value u; napi_create_int32(env, P.era, &u); return u;   // (the numbering of the situations and courses: another one when this changes)
@@ -302,6 +306,7 @@ void carryOf(const std::vector<int32_t>& runs, std::vector<int32_t>& o) {
 //   popNew(once, npcMask, sackMask, NM, N1, keep)     forget the plan side: decisions, pieces, choices, sums (a new check)
 //   popSee(status, marks, stats, pp: Int32Array)      what the plan's conditions ask about (See; pp: per move [side, move, exact PP, n, n x a PP where the answer changes])
 //   popCtx(k)                                        the calls after this are about fight k of a gauntlet
+//   popTag(npc, byScore)                             before popBegin: a tag battle's partner mons (bits), and whether it picks its send-ins by score
 //   popPass(seed, weight, w?, hurt?)                  a pass starts (after popBegin, or popStart with the fights' weights); weight: what the pass counts (its fights)
 //   popAsk(t) -> Int32Array n x 30                    the decisions this turn's fights are at that JS must (re)do: [id, sit, ev, scope, line before, ., lo x 12, hi x 12]
 //   popPieces(id, Int32Array)                         a decision's pieces: [n, then per piece: choice | -1, scope after, case, group class, coarse class, nd, nd x (mon, lo, hi)]; -> the first piece's number
@@ -344,6 +349,7 @@ template <class T> napi_value arr(napi_env env, napi_typedarray_type ty, const T
 #define ARGS(N) size_t argc = N; napi_value a[N]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr)
 napi_value PopNew(napi_env env, napi_callback_info info) { ARGS(7); const std::vector<int32_t> ek = Q.evKid, eo = Q.evIo; Q = Run(); Q.evKid = ek; Q.evIo = eo; Q.once = argI(env, a[0]); Q.npc = argI(env, a[1]); Q.sack = argI(env, a[2]); Q.NM = argI(env, a[3]); Q.N1 = argI(env, a[4]); Q.keep = argI(env, a[5]); if (argc > 6) Q.fed = argI(env, a[6]); return undef(env); }
 napi_value PopCtx(napi_env env, napi_callback_info info) { ARGS(1); const size_t k = (size_t)std::max(0, argI(env, a[0])); if (k > 63) return fail(env, "popCtx"); while (PALL.size() <= k) { PALL.emplace_back(); QALL.emplace_back(); SEEALL.emplace_back(); } PCUR = &PALL[k]; QCUR = &QALL[k]; SEECUR = &SEEALL[k]; return undef(env); }
+napi_value PopTag(napi_env env, napi_callback_info info) { ARGS(2); P.tagNpc = argI(env, a[0]); P.byScore = argI(env, a[1]) != 0; return undef(env); }
 napi_value PopSee(napi_env env, napi_callback_info info) { ARGS(4); SEE = See(); SEE.st = (uint32_t)argI(env, a[0]); SEE.mk = (uint32_t)argI(env, a[1]); SEE.bo = (uint32_t)argI(env, a[2]); int32_t* q; size_t n; if (!typed(env, a[3], &q, &n)) return fail(env, "popSee"); uint64_t h = hcomb(hcomb(SEE.st, SEE.mk), SEE.bo); for (size_t i = 0; i < n; i++) h = hcomb(h, (uint32_t)q[i]); SEE.sig = h;
   for (size_t i = 0; i + 4 <= n;) { PPAsk p{q[i], q[i + 1], q[i + 2], {}}; const int m = q[i + 3]; i += 4; for (int k = 0; k < m && i < n; k++) p.at.push_back(q[i++]); SEE.pp.push_back(p); } return undef(env); }
 napi_value PopClear(napi_env env, napi_callback_info) { Q.clearSums(); return undef(env); }
@@ -458,6 +464,6 @@ napi_value PopSteps(napi_env env, napi_callback_info info) {
 void registerPop(napi_env env, napi_value exports) {
   auto D = [&](const char* n, napi_callback f) { napi_property_descriptor d = {n, nullptr, f, nullptr, nullptr, nullptr, napi_default, nullptr}; napi_define_properties(env, exports, 1, &d); };
   D("popBegin", PopBegin); D("popStep", PopStep); D("popSit", PopSit); D("popState", PopState); D("popEvents", PopEvents); D("popReplay", PopReplay); D("popKeep", PopKeep); D("popFrom", PopFrom); D("popStart", PopStart);
-  D("popNew", PopNew); D("popSee", PopSee); D("popCtx", PopCtx); D("popClear", PopClear); D("popPass", PopPass); D("popAsk", PopAsk); D("popPieces", PopPieces); D("popChoice", PopChoice); D("popGo", PopGo); D("popEvInfo", PopEvInfo); D("popPassEnd", PopPassEnd); D("popWon", PopWon); D("popLearn", PopLearn); D("popTake", PopTake); D("popSteps", PopSteps);
+  D("popNew", PopNew); D("popSee", PopSee); D("popTag", PopTag); D("popCtx", PopCtx); D("popClear", PopClear); D("popPass", PopPass); D("popAsk", PopAsk); D("popPieces", PopPieces); D("popChoice", PopChoice); D("popGo", PopGo); D("popEvInfo", PopEvInfo); D("popPassEnd", PopPassEnd); D("popWon", PopWon); D("popLearn", PopLearn); D("popTake", PopTake); D("popSteps", PopSteps);
   D("popTreeRows", PopTreeRows); D("popTreeStarts", PopTreeStarts); D("popWonRuns", PopWonRuns); D("popOrigin", PopOrigin); D("popTreeEdges", PopTreeEdges); D("popRetell", PopRetell); D("popFacts", PopFacts); D("popTreePaths", PopTreePaths);
 }
