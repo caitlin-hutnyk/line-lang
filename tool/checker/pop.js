@@ -53,7 +53,7 @@ module.exports = x => {
       q.box = q.box ? q.box.map((b, i) => [Math.min(b[0], lo[i]), Math.max(b[1], hi[i])]) : Array.from(lo, (v, i) => [v, hi[i]]);
       q.ps = x.pieces(q.s.d, q.box, SCOPES[q.sc], q.evt, CASES[q.pv]).map(p => ({p, dims: p.box.map((b, i) => [i, b[0], b[1]]).filter(([i, a, z]) => a > q.box[i][0] || z < q.box[i][1]), g: null, w: 0}));
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.ci = caseId(p.c); z.scope = p.act ? scopeId(nextScope(SCOPES[q.sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) { z.err = c.err; z.bad = true; } else z.ch = c.s; } } };
-    const T1 = o.ms ? T0 + o.ms : Infinity, threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)); let bad = '';
+    const T1 = T0 + (o.ms || 6000), threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)); let bad = '';
     const maxT = x.horizon();
     for (let isl = 0; isl < (gz && gz.K || o.islands || 4000); isl++) {
       if (isl >= CH0 && Date.now() > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
@@ -153,7 +153,7 @@ module.exports = x => {
       if (x.DBL) return {bad: [`line ${F[k].line}: ${F[k].trainer} is a double battle: a gauntlet is singles for now`]};
       const s0 = x.startState(), chk = x.checkPlan(s0.mx); if (chk.bad.length) return {bad: chk.bad}; chk.warn.forEach(w => warn.add(w));
       let gz = {k, K, from: null, more: k < F.length - 1}; if (k) { regs = {m: new Map(), mx: s0.mx, first: null}; const L = []; for (const C of from) { const z = startsOf(C, regs); if (z.why) return z; L.push(z); } if (!regs.first) break; gz = Object.assign(gz, {from: L, st: regs.first.st, reg: regs.first.reg}); }
-      const T = await fight(Object.assign({}, o, o.ms ? {ms: o.ms / F.length} : {}, {se: (o.se || 0.0005) / Math.sqrt(F.length)}), gz); if (T.why || T.gone) return T; K = T.islands; from = T.carry;
+      const T = await fight(Object.assign({}, o, {ms: (o.ms || 6000) / F.length}, {se: (o.se || 0.0005) / Math.sqrt(F.length)}), gz); if (T.why || T.gone) return T; K = T.islands; from = T.carry;
       anyI = T.isl.map((q, i) => q.any + (anyI ? anyI[i] : 0)); winI = T.isl.map(q => q.win);
       for (const [m, p] of Object.entries(T.deaths)) A.deaths[m] = (A.deaths[m] || 0) + p; for (const [kk, v] of Object.entries(T.causes)) { const e = A.causes[kk] = A.causes[kk] || {p: 0, n: 0, sack: v.sack, c: v.c}; e.p += v.p; e.n += v.n; e.ways = e.ways && e.ways.length ? e.ways : v.ways; }
       A.any += T.any; A.anyN += T.anyN; A.loss += T.loss; A.open += T.open; A.runs += T.runs; A.ms += T.ms; A.turns.push(...T.turns.map(t => Object.assign({fight: k}, t))); A.fights.push({trainer: F[k].trainer, line: F[k].line, won: T.win, names: x.NAMES.slice()}); A.rows.push(...T.rows); if (!gz.more) A.win = T.win; }
