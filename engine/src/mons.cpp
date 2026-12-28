@@ -632,7 +632,7 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
     if (un) by = -by;
     if (by) {
       success = anySuccess = true;
-      if (!eff.none()) lxBoost(b, target, bo.stat[i], by, un, eff.k == EK_ITEM || (eff.k == EK_MOVE && eff.id == M_BELLYDRUM) || (eff.k == EK_ABILITY && eff.id == A_ANGERPOINT) ? eff : EffRef());   // (Belly Drum / Anger Point: '-setboost')   // a move / ability (after its '-ability' line) / item ([from] item: X)
+      lxBoost(b, target, bo.stat[i], by, un, eff.k == EK_ITEM || (eff.k == EK_MOVE && eff.id == M_BELLYDRUM) || (eff.k == EK_ABILITY && eff.id == A_ANGERPOINT) ? eff : EffRef());   // (Belly Drum / Anger Point: '-setboost')   // a move / ability (after its '-ability' line) / item ([from] item: X)
       if (eff.k == EK_ABILITY && !boosted) boosted = true;
       runEvent(b, E_AfterEachBoost, target, source, eff, Relay::obj(0, &cur));
     } else if (eff.k == EK_ABILITY) { if (isSecondary || isSelf) lxBoost(b, target, bo.stat[i], by, un, EffRef()); }

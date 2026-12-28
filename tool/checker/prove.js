@@ -436,11 +436,19 @@ const SKC = new WeakMap();   // a facade mon (engine) -> its part of skey at a v
 // condition is no answer once the plan has one (the warm editor checker, cristin.line, 2026-12-23)
 // (nothing for a plan without one: the key also seeds the thinning of HP points, so its numbers stay what they were)
 const ppSig = () => (PLAN && (PLAN.foePP || ppKeep().size) ? ['pp:' + (PLAN.foePP ? 'foe' : '') + '/' + [...ppKeep()].sort().join()] : []);
+// what else a later step reads of a mon ('' for an ordinary one): Eject Pack set off, Neutralizing Gas ending, Disguise / Ice Face broken, Trace still
+// looking, held berries, Moxie done, Battle Bond used, a Thrash ending, Emergency Exit, Transform, an Intimidate / Download that waits, Gorilla Tactics'
+// move, an ability or types that are not its own. The engine's facade has the bits (checker.cpp M_XFLAGS)
+const xmon = p => { let x = p.__xb, mv = p.__xm; if (x === undefined) { const i = p.itemState || {}, a = p.abilityState || {}, t = p.battle.turn;
+    x = (i.eject ? 1 : 0) | (a.ending ? 2 : 0) | (a.busted ? 4 : 0) | (a.seek ? 8 : 0) | (p.__rnbHoldEOT ? 16 : 0) | (p.__rnbStoleBlock ? 32 : 0) | (p.__rnbMoxieDone ? 64 : 0) | (p.bondTriggered ? 128 : 0) | (p.__rnbFatigue === t ? 256 : 0) | (p.__rnbEEPend ? 512 : 0) |
+      (p.__rnbEEOutTurn === t ? 1024 : 0) | (i.eject && p.__rnbEPOwnDrop ? 2048 : 0) | (p.transformed ? 4096 : 0) | (p.__rnbIntimPending ? 8192 : 0) | (p.__rnbDLPending ? 16384 : 0) | (toID(p.ability) !== toID(p.baseAbility) ? 32768 : 0); mv = p.ability === 'gorillatactics' && a.choiceLock || ''; }
+  const ty = p.types, st = p.species.types; let own = ty.length === st.length; for (let k = 0; own && k < st.length; k++) own = ty[k] === st[k];
+  return !x && !mv && own ? '' : '|x' + x + '.' + mv + (x & 32768 ? '.' + p.ability : '') + (own ? '' : '.' + ty.join('/')) + (x & 4096 ? '.' + p.moveSlots.map(m => m.id).join('/') : ''); };
 function skey(b) {
   const km = keyMode(b), ppOf = (m, foe) => ((foe && PLAN && PLAN.foePP ? m.pp >= HORIZON : km.ppNear ? m.pp > 2 : m.pp >= HORIZON / 2 - 2) && (foe || !ppKeep().has(m.id)) ? 'ok' : m.pp);
   const mon = p => { if (p.__ver === undefined) return mon0(p); const e = SKC.get(p); if (e !== undefined && e.v === p.__ver && e.P === PLAN && e.M === MODE) return e.s; const s = mon0(p); SKC.set(p, {v: p.__ver, P: PLAN, M: MODE, s}); return s; };
   const mon0 = p => p.hp <= 0 ? p.species.name + '|fnt' + (DBL && p.isActive ? p.position : '') : [p.species.name, 'alive', p.status, prim(p.statusState), JSON.stringify(p.boosts), effs(p.volatiles), p.moveSlots.map(m => ppOf(m, p.side === b.p2) + (m.disabled ? 'd' : '') + (km.ppNear && p.side === b.p1 && m.used ? 'u' : '')).join('/'),
-    p.item, p.isActive ? 'A' + (DBL ? p.position : '') : '', p.activeTurns > 1 ? 'T' : 't', p.activeMoveActions > 0 ? 1 : 0, MODE === 'model' && km.lastMove && p.lastMove ? p.lastMove.id : '', p.lastItem || '', p.ateBerry ? 1 : 0, p.usedItemThisTurn ? 1 : 0, p.__rnbLMF ? 1 : 0, p.__rnbProtUses || 0].join('|');
+    p.item, p.isActive ? 'A' + (DBL ? p.position : '') : '', p.activeTurns > 1 ? 'T' : 't', p.activeMoveActions > 0 ? 1 : 0, MODE === 'model' && km.lastMove && p.lastMove ? p.lastMove.id : '', p.lastItem || '', p.ateBerry ? 1 : 0, p.usedItemThisTurn ? 1 : 0, p.__rnbLMF ? 1 : 0, p.__rnbProtUses || 0].join('|') + xmon(p);
   const side = s => effs(s.sideConditions) + '#' + s.team.map(t => mon(s.pokemon.find(p => p.set === t))).join(';');
   const rq = r => (!r ? '' : r.wait ? 'w' : r.forceSwitch ? 'f' : 'm'); const qs = () => (b.queue && b.queue.list || []).map(a => [a.choice, a.move ? a.move.id : '', a.pokemon ? a.pokemon.species.id : '', DBL ? a.targetLoc : ''].join('.')).join(',');
   const k = [rq(b.p1.activeRequest), rq(b.p2.activeRequest), b.requestState === 'switch' ? qs() : '', b.field.weather, prim(b.field.weatherState), b.field.terrain && b.field.terrainState.duration > 0 ? b.field.terrain + '=' + b.field.terrainState.duration : b.field.terrain, effs(b.field.pseudoWeather), side(b.p1), side(b.p2)].join('\n');
