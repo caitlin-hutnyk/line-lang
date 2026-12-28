@@ -1500,7 +1500,7 @@ if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; sta
   LOCK.nice(); LOCK.register(); POOL = INIT_OK ? makePool(4) : null; let busy = Promise.resolve(), idle; if (SN.setTplMax) SN.setTplMax(Math.max(300, Math.min(2500, Math.round(MEMCAP / 3e6))));   /* the main thread keeps a template per --tree node (~150 KB each) */ const arm = () => { clearTimeout(idle); idle = setTimeout(() => process.exit(0), 18e5); }; arm();
   const RESP = new LogMap(), T00 = () => Date.now(), ENVTAG = Object.keys(process.env).filter(k => k.startsWith('RNB_')).sort().map(k => k + '=' + process.env[k]).join('\n'); let CURC = null;   // --tree answers by request (last 4)
   // the player's part (pop.js): which plans it could not play and why, by what the fight is, not the cases
-  const BIGTREE = new Set(), NOPOP = new Map(), popFam = p => sha(JSON.stringify([p.trainer, p.party, p.start, p.live, p.box, p.edits, (p.fights || []).map(f => f.trainer)]));
+  const BIGTREE = new Set(), NOPOP = new Map(), PLAYED = new Map(), popFam = p => sha(JSON.stringify([p.trainer, p.party, p.start, p.live, p.box, p.edits, (p.fights || []).map(f => f.trainer)]));
   const out = async (plan, opts, w) => { const pj = JSON.stringify(plan), plan0 = () => JSON.parse(pj);
     // --eps-fallback E (the editor): a budgeted check that runs out of time is asked again at the coarser cut E before it is sampled. This
     // server's records make that a short run; its report starts with a line that says which cut it has
@@ -1511,7 +1511,9 @@ if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; sta
     PKEY = sha(JSON.stringify(plan)); const rk = opts.tree && !opts.try ? JSON.stringify([plan, opts]) : null, t0 = T00(); setOpts(opts); const mode = MODE; try { setPlan(plan, mode); } catch (e) { return w('PLAN ERROR ' + e.message + '\n'); } if (TAG && mode === 'any' && !opts.tree) return w('PLAN ERROR ' + TAG_SAMPLED + '\n'); if (TAG && !opts.tree && !ENG && mode !== 'any') return w('RESAMPLE\n');
     // the fight player answers every plan it can play (popRun says why it cannot: that plan goes the old way, by branches). --prove and --ai any ask for the branches
     const fam = popFam(plan), many = DBL || (plan.fights || []).length > 1, auto = !!ENG && !NOPOP.has(fam) && mode === 'model' && !!plan.cases && !opts.tree && (opts.pop || !opts.prove);
-    const player = async say => { ABORT = false; const why = await popRun(w, PLAN, Object.assign({}, opts, {gone: () => ABORT}), say); if (!why) return true; if (process.env.RNB_PROVE_POPSTAT || opts.pop === 'only') w('(the fight player: ' + why + ')\n'); NOPOP.set(fam, why); return false; };
+    // (the same text asked again has the same answer: the last few are kept)
+    const player = async say => { ABORT = false; const ak = JSON.stringify([pj, opts]), a0 = PLAYED.get(ak); if (a0) { w(a0); return true; } let buf = ''; const why = await popRun(z => { buf += z; }, PLAN, Object.assign({}, opts, {gone: () => ABORT}), say);
+      if (!why) { if (!ABORT) { if (buf) w(buf); PLAYED.set(ak, buf); if (PLAYED.size > 12) PLAYED.delete(PLAYED.keys().next().value); } return true; } if (process.env.RNB_PROVE_POPSTAT || opts.pop === 'only') w('(the fight player: ' + why + ')\n'); NOPOP.set(fam, why); return false; };
     if (auto) { if (await player('')) return; if (opts.pop) return w(opts.pop === 'only' ? '' : 'RESAMPLE\n'); return out(plan0(), Object.assign({}, opts), w); }
     if (opts.pop) { if (opts.pop === 'only') w('(the fight player: ' + (NOPOP.get(fam) || ENGERR || 'not for this kind of plan') + ')\n'); return w('RESAMPLE\n'); }
     if (many && (!opts.prove || plan.fights) && !opts.tree && mode !== 'any') return w('RESAMPLE\n');
