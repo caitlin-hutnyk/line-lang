@@ -12,6 +12,8 @@ int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int 
   for (int i = 0; i < m.nvol; i++) roost |= m.vol[i].id == (Vid)(VMOVE | M_ROOST);
   for (int i = 0; i < m.ntypes; i++) if (!(roost && m.types[i] == T_FLYING)) out[n++] = m.types[i];
   if (!n) out[n++] = T_NORMAL; return n; }
+bool setType(Battle& b, int r, const uint8_t* types, int n) { Mon& m = b.M(r); const std::string& bs = DEX.species[m.species].baseSpecies; if (bs == "Arceus" || bs == "Silvally") return false;
+  m.ntypes = (uint8_t)std::min(n, 2); for (int i = 0; i < 2; i++) m.types[i] = i < n ? types[i] : 0; return true; }
 bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(b, r, t); for (int i = 0; i < n; i++) if (t[i] == type) return true; return false; }
 bool ignoringAbility(const Battle& b, int r) { return !b.M(r).isActive; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
@@ -406,6 +408,7 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.nvol = 0;
   if (includeSwitchFlags) { m.switchFlag = 0; m.switchFlagMove = M_NONE; m.forceSwitchFlag = false; }
   m.lastMove = M_NONE; m.moveThisTurn = M_NONE; m.moveLastTurnResult = TR_UNDEF; m.moveThisTurnResult = TR_UNDEF;
+  m.atkBy[0] = m.atkBy[1] = Mon::AtkBy();
   m.lastDamage = 0; m.hurtThisTurn = -1; m.newlySwitched = true; m.beingCalledBack = false;
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
@@ -534,6 +537,7 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
         Relay r = battleBoost(b, one, target, source, eff, isSecondary, isSelf, true, true, true); if (!has || r.truthy()) { r0 = r; has = true; }
         whiteHerbCheck(b, target); }
       b.rnbWHSplit = false; return r0; } }
+  if (target >= 0) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
   if (!foePokemonLeft(b, target / 6)) return Relay::f();
@@ -608,6 +612,7 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
   if (b.ended) return Relay::f();   // rnbmod S124
   Relay out; spreadDamage1(b, Relay::num(dmg), target, source, eff, instafaint, &out);
+  if (instafaint && target >= 0 && out.truthy() && b.M(target).hp <= 0) faintMessages(b, true);   // Steel Beam's recoil: that faint first
   // rnbmod R4 S192: a battler's HP berry is checked right after each of its own end-of-turn damage ticks
   if (out.truthy() && b.rnbDeferFaint && target >= 0 && b.M(target).hp > 0) {
     bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE)));
@@ -627,6 +632,8 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
     const MoveData& md = DEX.moves[eff.id]; double mx = b.M(target).baseMaxhp;
     if (effGiven && md.hasHeal) dmg = std::max(1.0, std::floor(mx * md.healN / md.healD));   // ROM Cmd_tryhealhalfhealth (move heal data)
     else if (eff.id == M_SYNTHESIS || eff.id == M_MOONLIGHT || eff.id == M_MORNINGSUN) dmg = std::max(1.0, std::floor(!b.weather ? mx / 2 : b.weather == C_SUNNYDAY ? 20 * mx / 30 : mx / 4));   // Cmd_recoverbasedonsunlight
+    else if (eff.id == M_SHOREUP) dmg = std::max(1.0, std::floor(b.weather == C_SANDSTORM ? 20 * mx / 30 : mx / 2));
+    else if ((eff.id == M_HEALPULSE || eff.id == M_FLORALHEALING || eff.id == M_PURIFY) && std::fabs(dmg - mx / 2) <= 1) dmg = std::max(1.0, std::floor(mx / 2));
   }
   if (b.ended) return Relay::f();   // rnbmod S124 (prototype wrapper)
   if (dmg && dmg <= 1) dmg = 1;

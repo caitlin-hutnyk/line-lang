@@ -390,6 +390,8 @@ void endTurn(Battle& b) {
     p.maybeDisabled = false; p.maybeLocked = false;
     for (int i = 0; i < p.nmoves; i++) p.moves[i].disabled = false;
     runEvent(b, E_DisableMove, r, -1, EffRef(), Relay::undef());
+    for (int i = 0; i < p.nmoves; i++) if (hasHandler(effMove(p.moves[i].id), E_DisableMove, PRE_ON)) singleEvent(b, E_DisableMove, effMove(p.moves[i].id), nullptr, r, -1, EffRef(), Relay::undef());
+    p.atkBy[0] = p.atkBy[1] = Mon::AtkBy();   // attackedBy: thisTurn = false
     p.trapped = 0; p.maybeTrapped = 0;
     runEvent(b, E_TrapPokemon, r, -1, EffRef(), Relay::undef());
     if (!statusTypeImmune(b, r, "trapped")) runEvent(b, E_MaybeTrapPokemon, r, -1, EffRef(), Relay::undef());
@@ -402,6 +404,8 @@ void endTurn(Battle& b) {
   makeRequest(b, RQ_MOVE);
 }
 bool runAction(Battle& b, Action action) {
+  struct CurAct { Battle& b; Choice c; int8_t p, l; CurAct(Battle& x, const Action& a) : b(x), c(x.curActChoice), p(x.curActPk), l(x.curActLoc) { b.curActChoice = a.choice; b.curActPk = a.pokemon; b.curActLoc = a.targetLoc; }
+    ~CurAct() { b.curActChoice = c; b.curActPk = p; b.curActLoc = l; } } curAct(b, action);   // __rnbAction
   b.rnbHooks = true;   // rnbmod: installActionHooks on the first runAction
   // ---- rnbmod prototype runAction wrapper (prologue)
   if (action.choice == CH_MOVE && action.pokemon >= 0) {

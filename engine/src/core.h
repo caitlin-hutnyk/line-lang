@@ -180,6 +180,8 @@ ActiveMove makeActiveMove(MoveId id);
 int getRandomTarget(Battle& b, int pokemon, Tgt t);
 int getTarget(Battle& b, int pokemon, MoveId move, int targetLoc, int originalTarget);
 bool sheerForceEligible(const ActiveMove& m);
+void mindBlown(Battle& b, int pokemon, MoveId id);   // half of max HP as recoil (Steel Beam)
+bool setType(Battle& b, int r, const uint8_t* types, int n);   // Pokemon.setType (0 = '???'); false for Arceus / Silvally
 
 // ---------------- flow (flow.cpp)
 void addToQueue(Battle& b, Action a);   // queue.addChoice (resolveAction)

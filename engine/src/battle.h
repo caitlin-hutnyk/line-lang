@@ -73,6 +73,8 @@ struct MoveData {
   bool hasHeal = false; int healN = 0, healD = 0;
   uint16_t sideCondition = 0;   // move.sideCondition (a Vid)
   CondId weather = C_NONE;      // move.weather
+  Boosts selfBoost; bool hasSelfBoost = false;   // move.selfBoost.boosts (Scale Shot, Clanging Scales): once, after the move
+  bool mindBlownRecoil = false; // move.mindBlownRecoil (Mind Blown, Steel Beam)
   uint16_t pseudoWeather = 0;   // move.pseudoWeather (a MoveId): the move's own condition (Trick Room, Gravity ...); Plasma Fists: iondeluge
   int conditionDuration = 0; int condResidualOrder = 0;   // move.condition.onResidualOrder (0 = none)
   int condSideOrder = 0, condSideSub = 0;   // move.condition.onSideResidualOrder / SubOrder
@@ -187,6 +189,10 @@ struct Mon {
   bool rnbIntimPending = false, rnbDLPending = false, rnbSwIn = false, rnbHoldBerry = false;
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
+  int32_t rnbLoweredTurn = -1;             // __rnbLoweredTurn: the last turn one of its stats fell (Lash Out)
+  // attackedBy, as far as anything reads it (Revenge, Avalanche, Metal Burst): the last physical / special move that did damage to it this
+  // turn: the attacker (mon ref, -1 none), its battler id then, the damage
+  struct AtkBy { int8_t src = -1, slot = -1; int32_t dmg = 0; } atkBy[2];
   int16_t rnbHpBefore = -1, rnbHpAfterHit = -1;   // rnbmod S105 (Berserk): HP at the move action's start / right after this move's hit (-1 = undefined; transient within an action)
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
   CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
@@ -239,6 +245,10 @@ struct ActiveMove {
   uint8_t type = 0; Cat category = PHYSICAL; int basePower = 0; int accuracy = 0; int priority = 0, critRatio = 1; Tgt target = TG_NORMAL; uint64_t flags = 0;
   int8_t hit = 0; bool lastHit = false; int32_t totalDamage = 0; bool spreadHit = false, hasSheerForce = false, selfDropped = false, curseSelf = false, pranksterBoosted = false;   // curseSelf: a non-Ghost Curse (its onTryHit: no volatile / onHit, self boosts)
   bool secondariesDeleted = false, selfDeleted = false;
+  int8_t boostMul = 1;           // move.boosts x this (Growth in the sun: 2)
+  bool infiltrates = false;      // move.infiltrates
+  bool rnbTargetsKO = false, rnbSubHit = false;   // __rnbTargetsKO / __rnbSubHit (Burn Up)
+  bool rnbFirstHit1 = false;     // a spreadMoveHit reached rnbFirstTgt (__rnbHitTargets): move.selfBoost stays
   uint8_t krFlinch = 0;          // King's Rock / Razor Fang: an added flinch secondary (chance, before chanceMul)
   uint8_t chanceMul = 1;         // Serene Grace: secondary (and self) chances x2
   int8_t ignoreImmunity = -1; bool ignoreAbility = false, ignoreAccuracy = false, ignoreEvasion = false, isExternal = false;
@@ -280,6 +290,9 @@ struct Battle {
   uint8_t rnbDying = 0;            // __rnbSpreadDying: battler ids this spread move has KO'd so far (one bit each)
   int32_t rnbTgt = -1;             // __rnbTgt (gBattlerTarget), battler id or -1 (undefined)
   bool rnbPursuitIntercept = false;   // __rnbPursuitIntercept: an intercepting Pursuit is running (pursuit's onBeforeSwitchOut; no Life Orb recoil)
+  MoveId rnbLastUsedMove = M_NONE, rnbLastUsedNext = M_NONE;   // __rnbLastUsedMove (Fusion Bolt / Flare), and the running runMove's
+  bool rnbSwapCat = false;         // __rnbSwapCat (Shell Side Arm, Photon Geyser): reset by every runMove
+  Choice curActChoice = CH_NONE; int8_t curActPk = -1, curActLoc = 0;   // the running action (__rnbAction): Fell Stinger
   bool rnbHooks = false;           // __rnbHooks: rnbmod's per-battle action hooks are in (installActionHooks, at the battle's first runAction;
                                    // a snapshot restore drops them: snap.js). S203's instaswitch order is one of them (queueSort)
   int32_t rnbLastDealt = 0; bool rnbHasLastDealt = false;   // __rnbLastDealt

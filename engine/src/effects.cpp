@@ -1065,7 +1065,7 @@ static Relay substituteTryPrimaryHit(Battle& b, HCtx& c) {
   const int target = c.target, source = c.source;
   if (target == source || !b.hasActiveMove || source < 0) return U();
   ActiveMove& move = b.activeMove; const MoveData& d = DEX.moves[move.id];
-  if (move.flags & F_BYPASSSUB) return U();   // (move.infiltrates: Infiltrator is refused)
+  if ((move.flags & F_BYPASSSUB) || move.infiltrates) return U();
   bool undef = false; int dmg = getDamage(b, source, target, move, false, &undef);
   if (dmg < 0 || undef) { lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); return Relay::nul(); }
   EffState* sub = getVol(b, target, V_SUBSTITUTE); if (!sub) return U();
@@ -1355,7 +1355,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // a volatile that is another move's condition (Thousand Arrows -> Smack Down's): that condition's callbacks must be implemented
     auto vol = [&](Vid v) { if (!v) return; if (v & VMOVE) { if ((v & ~VMOVE) != m) checkEffect(effCond(v), DEX.moves[v & ~VMOVE].condCbNames, out); } else conds.push_back(v); };
     vol(d.volatileStatus); vol(d.selfVolatile); if (d.pseudoWeather) vol((Vid)(VMOVE | d.pseudoWeather)); if (d.status) conds.push_back(d.status);
-    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
+    for (auto& sc : d.subCbNames) if (!((m == M_TRIATTACK || m == M_SPIRITSHACKLE || m == M_ANCHORSHOT || m == M_THROATCHOP) && sc == "secondary.onHit") && !(m == M_BURNUP && sc == "self.onHit")) out.push_back(effKey(effMove(m)) + " " + sc);   // (Tri Attack: moves.cpp runMoveEffects)   // a secondary's / self's own callback (Tri Attack's onHit...): none is ported
     if (d.flags & F_CANTUSETWICE) out.push_back(effKey(effMove(m)) + " cantusetwice flag");   // Gigaton Hammer / Blood Moon: runMove's hint + endTurn's disable
     for (auto& s : d.secondaries) { vol(s.volatileStatus); if (s.status) conds.push_back(s.status); }
     // a multi-hit range is ported (hitStepMoveHitLoop's hit-count die); Skill Link and Loaded Dice stay refused (capcore.js CORE)
@@ -1367,9 +1367,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     if (d.forceSwitch || d.selfSwitchCopy || d.ohko || (d.flags & (F_RECHARGE | F_FUTUREMOVE))) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
-    if (d.willCrit >= 0 || d.ignoreAbility) out.push_back(effKey(effMove(m)) + " willCrit/ignoreAbility data");
-    if (d.selfdestruct == 2) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
-    if (d.hasHeal && d.target != TG_SELF) out.push_back(effKey(effMove(m)) + " heal data on another target");
+    if (d.selfdestruct == 2 && m != M_FINALGAMBIT) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)
     { // several secondaries: the checker's PRNG patch has one 2-outcome die per random(100) only while they share one chance in (0, 100)
       int cs[8], nc = 0; auto add = [&](int ch) { if (ch <= 0 || ch >= 100) return; for (int i = 0; i < nc; i++) if (cs[i] == ch) return; if (nc < 8) cs[nc++] = ch; };
       for (auto& s : d.secondaries) add(s.chance); if (d.hasSelf) add(d.selfChance);

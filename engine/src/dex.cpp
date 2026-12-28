@@ -90,7 +90,9 @@ bool loadDex(const std::string& path, std::string* err) {
     if (m["overrideOffensiveStat"].kind == json::Value::Str) { const std::string& os = m["overrideOffensiveStat"].s;
       md.atkStatOverride = os == "atk" ? ATK : os == "def" ? DEF : os == "spa" ? SPA : os == "spd" ? SPD : os == "spe" ? SPE : -1; }
     if (m["overrideOffensiveStat"].truthy() && md.atkStatOverride < 0) md.unmodelledData = true;
-    for (const char* f : {"selfBoost", "overrideDefensivePokemon",
+    if (m["selfBoost"].kind == json::Value::Obj) { md.hasSelfBoost = true; md.selfBoost = boostsOf(m["selfBoost"]["boosts"]); }
+    md.mindBlownRecoil = id == "steelbeam" || id == "mindblown";
+    for (const char* f : {"overrideDefensivePokemon",
                           "slotCondition", "smartTarget"}) if (m[f].truthy()) md.unmodelledData = true;
     if (!m["pseudoWeather"].str_or("").empty()) { md.pseudoWeather = (uint16_t)indexIn(DEX.moveIds, m["pseudoWeather"].str_or("")); if (!md.pseudoWeather) md.unmodelledData = true; }
     md.multiaccuracy = m["multiaccuracy"].truthy(); if (md.multiaccuracy && id != "triplekick" && id != "tripleaxel") md.unmodelledData = true;   // (moves.cpp hitStepMoveHitLoop)
