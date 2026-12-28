@@ -57,7 +57,7 @@ enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3, LA_RETARGET = 4, LA
 enum : int32_t { LC_SLP = 1, LC_PAR = 2, LC_FRZ = 3, LC_NOPP = 4, LC_DISABLE = 5, LC_THROATCHOP = 6, LC_QUEENLY = 7, LC_TRUANT = 8, LC_DAZZLING = 9,
                  LC_GRAVITY = 20, LC_TAUNT, LC_IMPRISON, LC_RECHARGE, LC_ATTRACT, LC_FOCUSPUNCH };   // 20 up: eff_moves.cpp
 enum : int32_t { LF_TRAPPED = 1, LF_SILENT = 2, LF_CONFUSION = 4, LF_DRAIN = 8 };   // [partiallytrapped] suffix, [silent], [from] confusion, [from] drain
-enum : int32_t { LE_GEM = 1, LE_KNOCKOFF, LE_INCINERATE, LE_STEALEAT, LE_WEAKEN };
+enum : int32_t { LE_GEM = 1, LE_KNOCKOFF, LE_INCINERATE, LE_STEALEAT, LE_WEAKEN, LE_TRICK, LE_SWITCHEROO, LE_FLING };
 enum : int32_t { LF2_PLAIN = 0, LF2_HEAL, LF2_STATUS, LF2_UNBOOST_ATK, LF2_ABILITY, LF2_UNBOOST_ACC, LF2_SUB, LF2_SUBWEAK, LF2_UNBOOST };   // -fail|who, |heal, |<status>, |unboost|Attack|[from] ability: X|[of] who, |[from] ability: X|[of] who, |unboost|accuracy|[from] ability: X|[of] who
 
 

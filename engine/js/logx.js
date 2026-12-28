@@ -68,7 +68,7 @@ function renderX(k, p, ctx) {
     case LX.CURE: return `|-curestatus|${who}|${st(p[2])}|${p[3] ? '[from] ' + fe(p[3]) : p[4] ? '[silent]' : '[msg]'}`;
     case LX.BOOST: if (p[5] && ['Belly Drum', 'Anger Point'].includes(effX(p[5], ctx).name)) return `|-setboost|${who}|atk|${p[3]}|[from] ${fe(p[5])}`;   // battle.js boost(): the stage it is set to
       return `|${p[4] ? '-unboost' : '-boost'}|${who}|${BOOSTS[p[2]]}|${p[3]}${p[5] ? '|[from] ' + fe(p[5]) : ''}`;
-    case LX.ENDITEM: return `|-enditem|${who}|${N.item[p[2] - 1]}` + ['', '|[from] gem', `|[from] move: Knock Off|[of] ${monX(p[4], ctx)}`, '|[from] move: Incinerate', `|[from] stealeat|[move] Bug Bite|[of] ${monX(p[4], ctx)}`, '|[weaken]'][p[3]];
+    case LX.ENDITEM: return `|-enditem|${who}|${N.item[p[2] - 1]}` + ['', '|[from] gem', `|[from] move: Knock Off|[of] ${monX(p[4], ctx)}`, '|[from] move: Incinerate', `|[from] stealeat|[move] Bug Bite|[of] ${monX(p[4], ctx)}`, '|[weaken]', '|[silent]|[from] move: Trick', '|[silent]|[from] move: Switcheroo', '|[from] move: Fling'][p[3]];
     case LX.START: return p[4] === 2 ? `|-start|${who}|Substitute` : `|-start|${who}|confusion${p[4] ? '|[fatigue]' : p[2] ? `|[from] ${fe(p[2])}|[of] ${monX(p[3], ctx)}` : ''}`;
     case LX.FAIL: switch (p[2]) {
       case 1: return `|-fail|${who}|heal`; case 2: return `|-fail|${who}|${st(p[3])}`;

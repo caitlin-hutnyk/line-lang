@@ -29,7 +29,7 @@ int Battle::random(int from, int to) {
     EffRef e = curEffect(*this);
     if (e.k == EK_ABILITY && e.id == A_EFFECTSPORE) { static const int V[4] = {0, 11, 21, 50}; int v = draw(DK_SEC, 4, -1, 0); return V[v]; }
     const ActiveMove* m = hasActiveMove ? &activeMove : nullptr;
-    if (krRoll) { krRoll = false; const int c = m->krFlinch * m->chanceMul; return draw(DK_SEC, 2, c, 0) ? 99 : 0; }   // its own roll, beside the move's own secondaries
+    if (krRoll) { krRoll = false; const int c = m->krFlinch * m->chanceMul >> m->krMul; return draw(DK_SEC, 2, c, 0) ? 99 : 0; }   // its own roll, beside the move's own secondaries
     const MoveData* md = m ? &DEX.moves[m->id] : nullptr;
     bool hasSec = md && m && !m->isBideRelease && ((md->hasSecondaries && !m->secondariesDeleted) || (md->hasSelf && !m->selfDeleted) || m->curseSelf);   // (Curse: move.self, no chance: no die)
     if (!hasSec) { errors++; unsupported = "unmodelled die: random(100) outside a move with secondaries"; return 0; }

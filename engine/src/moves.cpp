@@ -59,7 +59,7 @@ bool sheerForceEligible(const ActiveMove& m) { return m.hasSheerForce; }
 static bool hasSec(const ActiveMove& m) { return m.krFlinch || (DEX.moves[m.id].hasSecondaries && !m.secondariesDeleted); }
 static int soloFlinch(const ActiveMove& m) {   // its chance, 0 = there are other effects
   const MoveData& d = DEX.moves[m.id]; const bool own = d.hasSecondaries && !m.secondariesDeleted;
-  if (m.krFlinch) return own && !d.secondaries.empty() ? 0 : m.krFlinch * m.chanceMul;
+  if (m.krFlinch) return own && !d.secondaries.empty() ? 0 : m.krFlinch * m.chanceMul >> m.krMul;
   if (!own || d.secondaries.size() != 1) return 0; const SecData& s = d.secondaries[0];
   return s.volatileStatus == C_FLINCH && !s.status && !s.hasBoosts && !s.hasSelf && s.chance > 0 ? s.chance * m.chanceMul : 0; }
 static bool deferSec(const ActiveMove& m) { if (!hasSec(m)) return true; const int c = soloFlinch(m); return c > 0 && c < 100; }
@@ -140,7 +140,7 @@ int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove&
   { int roll; if (forceRoll >= 0) roll = forceRoll; else { b.rolling = true; roll = b.random(16); b.rolling = false; }
     baseDamage = (int)Battle::trunc(Battle::trunc((double)baseDamage * (100 - roll)) / 100.0); }
   if (type != 0) {
-    double stab = 1; if (hasType(b, pokemon, type)) stab = 1.5;
+    double stab = 1; if (move.forceSTAB || hasType(b, pokemon, type)) stab = 1.5;
     Relay r = runEvent(b, E_ModifySTAB, pokemon, target, effMove(move.id), Relay::num(stab)); if (r.k == Relay::NUM) stab = r.n;
     baseDamage = b.modifyF(baseDamage, stab);
   }
@@ -174,6 +174,8 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     case M_ERUPTION: case M_WATERSPOUT: {   // move.basePower * hp / maxhp (rnbmod's spread HP cut is doubles only); getDamage's clampIntRange(bp, 1) floors it
       double bp = (double)move.basePower * b.M(source).hp / b.M(source).maxhp; return bp > 0 ? std::max(1, (int)std::floor(bp)) : 0; }
     case M_RETURN: case M_FRUSTRATION: return 102;
+    case M_ROUND: return move.sourceEffect.k == EK_MOVE && move.sourceEffect.id == M_ROUND ? move.basePower * 2 : move.basePower;
+    case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: { const EffRef o = move.sourceEffect; return o.k == EK_MOVE && o.id != move.id && (o.id == M_GRASSPLEDGE || o.id == M_WATERPLEDGE || o.id == M_FIREPLEDGE) ? 150 : move.basePower; }
     case M_RISINGVOLTAGE: return isTerrain(b, M_ELECTRICTERRAIN) && isGrounded(b, target) > 0 ? move.basePower * 2 : move.basePower;
     case M_GYROBALL: { const int ps = getStatSpe(b, source); const double p = ps ? std::floor(25.0 * getStatSpe(b, target) / ps) + 1 : 1; return p > 150 ? 150 : (int)p; }
     case M_ELECTROBALL: { const int ts = getStatSpe(b, target); const int q = ts ? getStatSpe(b, source) / ts : 0; static const int BP[5] = {40, 60, 80, 120, 150}; return BP[std::min(q, 4)]; }
@@ -197,7 +199,7 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     default: (void)source; return move.basePower;
   }
 }
-bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
+bool hasBasePowerCallback(MoveId id) { return id == M_ROUND || id == M_GRASSPLEDGE || id == M_WATERPLEDGE || id == M_FIREPLEDGE || id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
   id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND || id == M_FLAIL || id == M_REVERSAL ||
   id == M_RETURN || id == M_FRUSTRATION || id == M_GYROBALL || id == M_ELECTROBALL || id == M_REVENGE || id == M_AVALANCHE || id == M_WRINGOUT || id == M_CRUSHGRIP || id == M_SMELLINGSALTS || id == M_WATERSHURIKEN || id == M_POWERTRIP || id == M_RISINGVOLTAGE; }
 // rnbmod's Metal Burst pick: the last physical, else the last special hit of this turn whose battler slot now holds a live foe (index in atkBy, -1)
@@ -484,7 +486,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   if (!isSecondary && !isSelf && !sideMove) {
     for (int i = 0; i < n; i++) if (targets[i] >= 0) damage[i] = runEvent(b, E_TryPrimaryHit, targets[i], pokemon, effMove(move.id), Relay::undef());
   }
-  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);
+  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf || move.selfSideCond)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);
   for (int i = 0; i < n; i++) {
     if (damage[i].k == Relay::NUM && damage[i].n == 0) { damage[i] = Relay::t(); targets[i] = -2; }   // HIT_SUBSTITUTE
     if (targets[i] >= 0 && isSecondary && !mdSelf) damage[i] = Relay::t();
@@ -600,8 +602,11 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
       if (vol) { hitResult = addVolatile(b, target, vol, source, effMove(move.id), true, true); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 1 && (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) && b.M(source).isActive) addVolatileLinked(b, target, C_TRAPPED, source, effMove(move.id), C_TRAPPER);   // secondary.onHit
       if (md.kind == 1 && move.id == M_THROATCHOP) { addVolatile(b, target, (Vid)(VMOVE | M_THROATCHOP), source, effMove(move.id), true, true); if (EffState* ts = getVol(b, target, (Vid)(VMOVE | M_THROATCHOP))) ts->sourceEffect = EffRef(); }   // secondary.onHit: target.addVolatile('throatchop'): the effect is the secondary object (no id)
+      if (md.kind == 1 && move.id == M_BURNINGJEALOUSY && b.turn > 0 && t.rnbRaisedTurn == b.turn) trySetStatus(b, target, C_BRN, source, effMove(move.id));   // rnbmod S90
       if (md.kind == 1 && move.id == M_TRIATTACK) {   // its secondary's onHit: this.sample(['brn', 'par', 'frz']) -> target.trySetStatus(status, source)
         static const CondId TRI[3] = {C_BRN, C_PAR, C_FRZ}; trySetStatus(b, target, TRI[b.random(3)], source, effMove(move.id)); }
+      if (md.kind == 2 && move.selfSideCond) { hitResult = addSideCondition(b, target / 6, (Vid)(VMOVE | move.selfSideCond), source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && move.sideCondOver) { hitResult = addSideCondition(b, target / 6, (Vid)(VMOVE | move.sideCondOver), source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.sideCondition) {   // rnbmod S144: with no foe left standing a hazard goes to the user's own side
         int s = target / 6; const bool hz = move.id == M_STEALTHROCK || move.id == M_SPIKES || move.id == M_TOXICSPIKES || move.id == M_STICKYWEB;
         if (hz && b.rnbHazardOwn) s = source / 6;
@@ -612,6 +617,8 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
       if (md.kind == 0 && d.terrain) { hitResult = Relay::b(setTerrain(b, (Vid)(VMOVE | d.terrain), source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 2 && d.hasSelf && !move.curseSelf) { hitResult = selfOnHit(b, target, move); didSomething = combineResults(didSomething, hitResult); }   // move.self.onHit
       if (md.kind == 0 && d.forceSwitch) didSomething = combineResults(didSomething, Relay::b(canSwitch(b, target / 6) != 0));
+      if (md.kind == 0 && sideMove && hasHandler(effMove(move.id), move.target == TG_ALL ? E_HitField : E_HitSide, PRE_ON)) {
+        hitResult = singleEvent(b, move.target == TG_ALL ? E_HitField : E_HitSide, effMove(move.id), nullptr, target, source, effMove(move.id), Relay::undef()); didSomething = combineResults(didSomething, hitResult); }
       if (onHit && md.kind == 0 && !sideMove) {
         auto* hs = handlersOf(effMove(move.id)); bool has = false; if (hs) for (auto& h : *hs) has |= h.ev == E_Hit && h.pre == PRE_ON;
         if (has) { hitResult = singleEvent(b, E_Hit, effMove(move.id), nullptr, target, source, effMove(move.id), Relay::undef()); didSomething = combineResults(didSomething, hitResult); }
@@ -626,7 +633,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
     damage[i] = combineResults(damage[i], didSomething.k == Relay::NUL ? Relay::f() : didSomething);
     didAnything = combineResults(didAnything, didSomething);
   }
-  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);   // moveData.self
+  bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf || move.selfSideCond)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);   // moveData.self
   if (!didAnything.truthy() && !(didAnything.k == Relay::NUM && didAnything.n == 0) && !mdSelf && !(md.kind == 0 && d.selfdestruct)) {
     if (!isSelf && !isSecondary && didAnything.k == Relay::FALSE_) { b.trace1("-fail " + monName(b, source)); lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
   } else if (d.selfSwitch && b.M(source).hp) { Mon& u = b.M(source); u.switchFlag = 2; u.switchFlagMove = move.id; }   // move.selfSwitch: source.switchFlag = move.id
@@ -766,6 +773,7 @@ static void stepBreakProtect(Battle& b, ActiveMove& move, int* tg, int n) {
   static const MoveId PV[] = {M_BANEFULBUNKER, M_BURNINGBULWARK, M_KINGSSHIELD, M_OBSTRUCT, M_PROTECT, M_SILKTRAP, M_SPIKYSHIELD};
   for (int i = 0; i < n; i++) { int t = tg[i]; bool broke = false;
     for (MoveId v : PV) if (removeVolatile(b, t, (Vid)(VMOVE | v))) broke = true;
+    for (MoveId v : {M_CRAFTYSHIELD, M_MATBLOCK, M_QUICKGUARD, M_WIDEGUARD}) if (removeSideCondition(b, t / 6, (Vid)(VMOVE | v))) broke = true;
     if (broke) { b.trace1("-activate " + monName(b, t) + " move: " + DEX.moves[move.id].name + (move.id == M_FEINT ? "" : " [broken]")); deleteVol(b, t, C_STALL); } }
 }
 static bool trySpreadMoveHit0(Battle& b, int* targetsIn, int nIn, int pokemon, ActiveMove& move);

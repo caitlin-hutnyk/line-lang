@@ -175,12 +175,15 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
   switch (mv) {
     case M_REFLECT: case M_LIGHTSCREEN: case M_AURORAVEIL: st.duration = source >= 0 && hasItem(b, source, I_LIGHTCLAY) ? 8 : 5; break;
     case M_TAILWIND: st.duration = 4; break;
+    case M_SAFEGUARD: st.duration = 5; break;
+    case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: st.duration = 4; break;
+    case M_QUICKGUARD: case M_MATBLOCK: st.duration = 1; break;
     default: break; }
   return Relay::t();
 }
 bool removeSideCondition(Battle& b, int s, Vid v) {
   Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--;
-    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
+    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND || mv == M_SAFEGUARD || mv == M_MIST || mv == M_GRASSPLEDGE || mv == M_WATERPLEDGE || mv == M_FIREPLEDGE) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
     return true; }
   return false;
 }
@@ -461,7 +464,8 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
   if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
-    for (int k = 0; k < 5; k++) m.stats[k] = set ? m.setStats[k] : m.megaStats[k]; }
+    for (int k = 0; k < 5; k++) m.baseStats[k] = set ? m.setStats[k] : m.megaStats[k]; }
+  for (int k = 0; k < 5; k++) m.stats[k] = m.baseStats[k];
   const SpeciesData& sp = DEX.species[m.baseSpecies];
   m.ntypes = sp.ntypes; m.types[0] = sp.types[0]; m.types[1] = sp.types[1]; m.weighthg = (int16_t)sp.weighthg;
   m.speed = m.stats[SPE];
@@ -589,6 +593,7 @@ int boostBy(Battle& b, int r, const Boosts& bo) {
 }
 bool foePokemonLeft(const Battle& b, int s) { return b.side[1 - s].pokemonLeft > 0; }
 Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven) {
+  const bool noSt = b.eventDepth > 0 && (!tgtGiven || target < 0) && b.effect.k == EK_MOVE;   // this.boost({...}) in a move's own callback: rnbmod's marks look at effectState.target (a move's state is {})
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
   // rnbmod S84: a status move's multi-stat change on a White Herb holder runs stat by stat, the herb checked after each one
   if (!b.rnbWHSplit && target >= 0 && hasItem(b, target, I_WHITEHERB) && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
@@ -598,7 +603,8 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
         Relay r = battleBoost(b, one, target, source, eff, isSecondary, isSelf, true, true, true); if (!has || r.truthy()) { r0 = r; has = true; }
         whiteHerbCheck(b, target); }
       b.rnbWHSplit = false; return r0; } }
-  if (target >= 0) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
+  if (target >= 0 && !noSt) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
+  if (target >= 0 && !noSt) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] < 6) b.M(target).rnbRaisedTurn = b.turn;
   // rnbmod D028: an ability's stat change at the cap ends a multi-hit move (Triple Kick / Axel excepted)
   if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && multihitOf(b.activeMove) && !DEX.moves[b.activeMove.id].multiaccuracy)
     for (int i = 0; i < boost0.n; i++) if ((boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] >= 6) || (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] <= -6)) b.activeMove.rnbStop = true;

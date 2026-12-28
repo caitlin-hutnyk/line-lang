@@ -136,7 +136,7 @@ struct Tape {
 };
 
 // ---------------------------------------------------------------- state (plain data)
-constexpr int MAXSC = 8;    // side conditions per side
+constexpr int MAXSC = 10;    // side conditions per side
 constexpr int MAXPW = 6;    // field.pseudoWeather (Trick Room, Gravity ...) at once
 constexpr int MAXV = 10;    // volatiles per mon
 constexpr int MAXQ = 24;    // queued actions
@@ -195,6 +195,8 @@ struct Mon {
   int32_t rnbSelfHurtAct = -1, rnbFaintAct = -1, rnbFaintTurn = -1; bool rnbMoxieDone = false;   // rnbmod: the action of its own recoil / Life Orb, of its faint; the faint's turn
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
+  int32_t rnbRaisedTurn = -1;              // __rnbRaisedTurn: the last turn one of its stats rose (Burning Jealousy)
+  int16_t baseStats[5] = {0, 0, 0, 0, 0};  // baseStoredStats: what clearVolatile gives back after Power Split / Transform
   int32_t rnbLoweredTurn = -1;             // __rnbLoweredTurn: the last turn one of its stats fell (Lash Out)
   // attackedBy, as far as anything reads it (Revenge, Avalanche, Metal Burst): the last physical / special move that did damage to it this
   // turn: the attacker (mon ref, -1 none), its battler id then, the damage
@@ -260,6 +262,7 @@ struct ActiveMove {
   bool rnbTargetsKO = false, rnbSubHit = false;   // __rnbTargetsKO / __rnbSubHit (Burn Up)
   bool rnbFirstHit1 = false;     // a spreadMoveHit reached rnbFirstTgt (__rnbHitTargets): move.selfBoost stays
   uint8_t krFlinch = 0;          // King's Rock / Razor Fang: an added flinch secondary (chance, before chanceMul)
+  uint8_t krMul = 0;             // 1: a rainbow's doubling is in chanceMul and does not count for krFlinch
   uint8_t chanceMul = 1;         // Serene Grace: secondary (and self) chances x2
   int8_t ignoreImmunity = -1; bool ignoreAbility = false, ignoreAccuracy = false, ignoreEvasion = false, isExternal = false;
   EffRef sourceEffect; bool hasSourceEffect = false;
@@ -286,6 +289,7 @@ struct ActiveMove {
   int8_t multiOver = -1;         // move.multihit replaced (0: undefined, a called multi-hit move hits once; 1: one Dragon Dart)
   bool smartTarget = false;      // move.smartTarget still true during rnbmod2 DD1's silent accuracy roll
   bool smartOff = false;         // move.smartTarget = false after a redirection (Follow Me, Lightning Rod)
+  bool forceSTAB = false; uint16_t sideCondOver = 0, selfSideCond = 0;   // a combined pledge: move.forceSTAB, .sideCondition, .self.sideCondition (move ids)
   bool futureHit = false;        // the hit of Future Sight / Doom Desire: a move object without callbacks
   bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
   bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)
