@@ -82,7 +82,7 @@ struct MoveData {
   bool breaksProtect = false;            // move.breaksProtect (Feint, Hyperspace Hole): hitStepBreakProtect
 };
 struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
-enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1 };
+enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6 };
 struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
@@ -149,6 +149,8 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   Vid linkStatus = 0; uint8_t nLinked = 0; int8_t linked[4] = {-1, -1, -1, -1};      // effectState.linkedStatus / linkedPokemon (trapped <-> trapper); 0 = none
   int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
+  bool seek = false;                                                                 // Trace: abilityState.seek
+  bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
   double multiplier = 0;                                                             // Helping Hand: effectState.multiplier
@@ -181,7 +183,8 @@ struct Mon {
   int32_t lastDamage = 0, hurtThisTurn = -1, timesAttacked = 0;
   // R&B layer state (tool/sim/rnbmod.js, sim.js)
   bool rnbLMF = false;                     // __rnbLMF: last move failed (Stomping Tantrum, AI); read by the checker's structure key
-  bool rnbIntimPending = false, rnbDLPending = false, rnbSwIn = false, rnbHoldBerry = false;
+  bool rnbIntimPending = false, rnbDLPending = false, rnbSwIn = false, rnbHoldBerry = false, rnbHoldEOT = false, rnbStoleBlock = false;   // __rnbHoldEOT: Bad Dreams (S121)
+  int32_t rnbSelfHurtAct = -1, rnbFaintAct = -1, rnbFaintTurn = -1; bool rnbMoxieDone = false;   // rnbmod: the action of its own recoil / Life Orb, of its faint; the faint's turn
   int32_t rnbEotTurn = -1; double rnbEotPrio = 0, rnbEotFrac = 0;   // __rnbEotTurn/__rnbEotPrio/__rnbEotFrac (end-of-turn order)
   int32_t rnbMoveHitTurn = -1;
   int16_t rnbHpBefore = -1, rnbHpAfterHit = -1;   // rnbmod S105 (Berserk): HP at the move action's start / right after this move's hit (-1 = undefined; transient within an action)
@@ -255,12 +258,21 @@ struct ActiveMove {
   int32_t rnbSavedDmg = 0; bool rnbHasSavedDmg = false;
   int32_t rnbFirstHit[4] = {0, 0, 0, 0};   // __rnbHits (first nonzero damage per battler id)
   bool rnbHitsAny = false;
+  int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
+  uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
+  bool infiltrates = false, tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
+  int soulSaved = 0;             // move.__rnbSoulSaved (S260)
+  int8_t auraBooster = -1;       // move.auraBooster (Dark Aura / Fairy Aura)
   bool scrappy = false;          // Scrappy: move.ignoreImmunity.Fighting / .Normal
   bool rnbStop = false;          // __rnbStop: a multi-hit move ends after a hit-triggered ability's stat change at the cap (D028)
 };
 
 struct Battle {
   Side side[2];
+  int8_t wsT = -1, wsS = -1; AbilityId wsTA = (AbilityId)0; int8_t symb[4][2], nSymb = 0;   // __rnbWSPend, __rnbSymbPend
+  uint16_t rnbSoulDone = 0, rnbSoulBy = 0; bool rnbNoRipen = false;   // __rnbSoulDone (targets; who already reacted), a pinch berry's redirected raise skips the receiver's Ripen
+  bool rnbSB0 = false; int32_t rnbActSeq = 0, rnbP1InstaTurn = -1; uint8_t rnbDeferMask = 0;   // __rnbActSeq, __rnbP1InstaTurn, __rnbDeferEat (battler ids)
+  Action rnbAction;   // __rnbAction: the action being run
   int32_t turn = 0; bool midTurn = false, ended = false; int8_t winner = -1;   // winner: -1 none, 0 p1, 1 p2, 2 tie
   ReqState requestState = RQ_NONE;
   Action queue[MAXQ]; uint8_t nq = 0;
