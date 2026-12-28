@@ -57,7 +57,7 @@ module.exports = x => {
     const maxT = x.horizon();
     for (let isl = 0; isl < (gz && gz.K || o.islands || 4000); isl++) {
       if (isl >= CH0 && Date.now() > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
-      const I = {win: 0, any: 0, loss: 0}, L = []; LIN.push(L); E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0)); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
+      const I = {win: 0, any: 0, loss: 0}, L = []; LIN.push(L); E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0), st.ivs); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
       let G = 1, hp = Int16Array.from({length: 12}, (_, i) => st.hp[i] || 0), sit = null, ev = Int32Array.of(-1), w = Float64Array.of(1), hurt = new Uint8Array(1), sc = new Int32Array(1), pv = new Int32Array(1), path = new Int32Array(1), alive = [0];
       let S0 = null; if (gz && gz.from) { S0 = gz.from[isl]; const n = S0.w.length; G = n; hp = new Int16Array(12 * n); sit = new Int32Array(n); ev = new Int32Array(n).fill(-1); E.popStart(S0.reg, S0.hp, S0.pp, sit, hp); w = S0.w; hurt = S0.hurt; sc = new Int32Array(n); pv = new Int32Array(n); path = new Int32Array(n); alive = [...Array(n).keys()]; L.S0 = S0; }
       const CR = {w: [], hurt: [], v: []}; CARRY.push(CR);

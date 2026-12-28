@@ -2,7 +2,7 @@
 // (docs/design/fast_engine.md, "The fight player"). A step = restore the fight, our choice, the AI's choices (its real odds), every die at its
 // real odds, until we are asked again or the fight ends. The plan's logic stays in JS: it runs once per distinct situation (popSit) and per
 // distinct course of events (popEvents), never per fight.
-//   popBegin(regId, flags)                    a fresh population of one fight, the registered start state; flags: 1 exact PP in the situation, 2 the fights set aside stay
+//   popBegin(regId, flags, ivs: Int8Array 72) a fresh population of one fight, the registered start state; flags: 1 exact PP in the situation, 2 the fights set aside stay
 //   popKeep(runs) / popFrom(ids)              (--try) fights of this generation set aside; a generation made of them
 //   popStep(runs: Int32Array [state, choice, k, n] x R, choices: string[], seed, out: {hp: Int16Array R x 12, sit, ev: Int32Array R, end: Uint8Array R}, threads)
 //                                             run r continues state `state` with choices[choice]; k of n in its group (the first dice are
@@ -177,7 +177,7 @@ void seedRun(Ctx& c, uint64_t seed, int run, int k, int n, int group) { c.rng.s 
 uint64_t seedOf(napi_env env, napi_value v) { double d = 0; napi_get_value_double(env, v, &d); return mix((uint64_t)(int64_t)d); }
 
 napi_value PopBegin(napi_env env, napi_callback_info info) {
-  size_t argc = 2; napi_value a[2]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t id = -1, fl = 0; napi_get_value_int32(env, a[0], &id); napi_get_value_int32(env, a[1], &fl);
+  size_t argc = 3; napi_value a[3]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t id = -1, fl = 0; { int8_t* iv; size_t m; if (argc < 3 || !typed(env, a[2], &iv, &m) || m < 72) return fail(env, "popBegin: IVs"); if (const char* w = popAiInit()) return fail(env, std::string("popBegin: ") + w); popIvs(iv); } napi_get_value_int32(env, a[0], &id); napi_get_value_int32(env, a[1], &fl);
   const Battle* r = popReg(env, id); if (!r) return fail(env, "popBegin: bad state id");
   static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(words(f), words(f) + FW);
   if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); }   // another start: the situations' texts belong to it
