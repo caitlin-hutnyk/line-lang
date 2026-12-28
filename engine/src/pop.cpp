@@ -45,7 +45,7 @@ napi_value prop(napi_env env, napi_value o, const char* k) { napi_value v; napi_
 bool strings(napi_env env, napi_value a, std::vector<std::string>& out) { uint32_t n = 0; if (napi_get_array_length(env, a, &n) != napi_ok) return false; out.resize(n); for (uint32_t i = 0; i < n; i++) { napi_value v; napi_get_element(env, a, i, &v); out[i] = argStr(env, v); } return true; }
 
 inline uint64_t mix(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; return x ^ (x >> 31); }
-inline uint64_t hcomb(uint64_t h, uint64_t v) { return mix(h ^ (v + 0x632BE59BD9B4E019ull)); }
+inline uint64_t hcomb(uint64_t h, uint64_t v) { return mix((h * 0xD6E8FEB86659FD93ull) ^ (v + 0x632BE59BD9B4E019ull)); }   // (h may be a small number: times an odd constant, or h ^ v pairs meet)
 
 // ---------------- a fight at rest: its difference to the start state, in 8-byte words (a Battle is ~15 KB, a fight changes ~1 KB of it)
 struct alignas(16) Full { Battle b; AiMem mem; };
@@ -72,7 +72,7 @@ void unpack(const uint64_t* base, const uint64_t* p, Full& f) {
 // ---------------- the population (one per process: the checker's server plays one plan at a time)
 struct SitE { const uint64_t* st; }; struct EvE { std::vector<int32_t> rec; };
 struct Pop {
-  std::vector<const uint64_t*> kept; Slab keptSlab; bool on = false; int flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
+  std::vector<const uint64_t*> kept; Slab keptSlab; bool on = false; int era = 0, flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
   std::unordered_map<uint64_t, int> sitIx, evIx; std::vector<SitE> sits; std::vector<EvE> evs; std::mutex mu;
 } P;
 
@@ -181,7 +181,7 @@ int step(Full& f, const std::string& choice0, Ctx& c) {   // 0 goes on, 1 won, 2
     char ai[64]; if (r2) { const char* w = popAiChoose(b, f.mem, r1 ? choice : nullptr, c.u(), ai, sizeof ai, h); if (w) { c.bad = w; break; } }
     if (b.errors || b.unsupported) continue;
     if (r2 && !b.choose(1, ai)) { if (!b.unsupported) c.bad = "the AI's choice was refused"; else c.bad = b.unsupported; break; }
-    if (r1) { acted = true; if (!b.choose(0, choice)) { c.bad = b.unsupported ? b.unsupported : "our choice was refused"; break; } }
+    if (r1) { acted = true; if (!b.choose(0, choice)) { static thread_local char why[160]; if (!b.unsupported) { const int me = b.activeRef(0, 0); snprintf(why, sizeof why, "our choice was refused: %s (team %d, species %d, hp %d, %d moves, force %d, trapped %d)", choice, me, me >= 0 ? b.M(me).species : -1, me >= 0 ? b.M(me).hp : 0, b.side[0].req[0].nMoves, b.side[0].reqForceSwitch, b.side[0].req[0].trapped); } c.bad = b.unsupported ? b.unsupported : why; break; } }
   }
   if (h.overflow) { c.bad = "output overflow"; r = 3; }
   b.hooks = nullptr; b.tape = nullptr; b.effectState = nullptr; return r;
@@ -194,9 +194,9 @@ napi_value PopBegin(napi_env env, napi_callback_info info) {
   size_t argc = 3; napi_value a[3]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t id = -1, fl = 0; { int8_t* iv; size_t m; if (argc < 3 || !typed(env, a[2], &iv, &m) || m < 72) return fail(env, "popBegin: IVs"); if (const char* w = popAiInit()) return fail(env, std::string("popBegin: ") + w); popIvs(iv); popAiForget(); } napi_get_value_int32(env, a[0], &id); napi_get_value_int32(env, a[1], &fl);
   const Battle* r = popReg(env, id); if (!r) return fail(env, "popBegin: bad state id");
   static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(words(f), words(f) + FW);
-  if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); }   // another start: the situations' texts belong to it
+  if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); P.era++; }   // another start: the situations' texts belong to it
   P.on = true; P.gen = Gen(); if (!(fl & 2)) { P.kept.clear(); P.keptSlab = Slab(); } P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), f));
-  napi_value u; napi_get_undefined(env, &u); return u;
+  napi_value u; napi_create_int32(env, P.era, &u); return u;   // (the numbering of the situations and courses: another one when this changes)
 }
 // the player's threads, kept between turns (never joined: they sleep when there is nothing to play)
 struct Crew { std::mutex mu; std::condition_variable go, done; const std::function<void(int)>* job = nullptr; int gen = 0, want = 0, left = 0, n = 0; };
@@ -215,7 +215,7 @@ void playRuns(napi_env env, int R, const int32_t* from, const int32_t* cho, cons
       unpack(P.base.data(), P.gen.at[from[r]], *f); seedRun(c, seed, r, kk[r], nn[r], r - kk[r]); c.bad = nullptr;
       const int e = step(*f, ch[cho[r]], c); end[r] = (uint8_t)e; Battle& b = f->b;
       for (int s = 0, k = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++, k++) hp[12 * r + k] = b.side[s].team[i].hp;
-      if (e == 3) { std::lock_guard<std::mutex> g(P.mu); if (bad.empty()) bad = c.bad ? c.bad : "?"; sit[r] = ev[r] = -1; next.at[r] = P.gen.at[from[r]]; continue; }
+      if (e == 3) { std::lock_guard<std::mutex> g(P.mu); if (bad.empty()) { bad = c.bad ? c.bad : "?"; if (bad.compare(0, 10, "our choice") == 0) bad += " #" + std::to_string(r); } sit[r] = ev[r] = -1; next.at[r] = P.gen.at[from[r]]; continue; }
       const uint64_t eh = evHash(c.hk, rec); auto ie = le.find(eh); if (ie != le.end()) ev[r] = ie->second;
       else { std::lock_guard<std::mutex> g(P.mu); auto x = P.evIx.find(eh); int id; if (x != P.evIx.end()) id = x->second; else { id = (int)P.evs.size(); P.evs.push_back({rec}); P.evIx.emplace(eh, id); } le.emplace(eh, id); ev[r] = id; }
       next.at[r] = pack(sl, P.base.data(), *f); if (e) { sit[r] = -1; continue; }
@@ -373,7 +373,7 @@ napi_value PopGo(napi_env env, napi_callback_info info) {
     for (int i = 0; i < m; i++) { const int16_t* h = &Q.hp[12 * Q.alive[e.j[i]]]; double v = 0; for (int k = 0; k < NM; k++) v = v * 1.7 + h[k]; ord[i] = {v, e.j[i]}; } std::sort(ord.begin(), ord.end());
     double u = each * Q.rng.u(), acc = 0; int c = 0; for (int i = 0; i < m; i++) { const int j = ord[i].second, r = Q.alive[j]; acc += Q.w[r]; while ((u < acc || i == m - 1) && c < n) { L.from.push_back(r); L.pid.push_back(pid[j]); L.cho.push_back(Q.pc[pid[j]].choice); L.k.push_back(c); L.n.push_back(n); nw.push_back(each); T.kg.push_back(kg[r]); T.k2.push_back(k2[r]); T.gs.push_back(e.key); c++; u += each; } } }
   const int R = (int)L.from.size(); Q.runs += R; std::vector<int16_t> hp(12 * R, 0); std::vector<int32_t> sit(R), ev(R); std::vector<uint64_t> gh(R); std::vector<uint8_t> end(R), hu(R); std::vector<int32_t> al, sc(R), pv(R), line(R), wonR; std::vector<uint64_t> path(R);
-  if (R && bad.empty()) { L.seed = Q.rng.s = mix(Q.rng.s); playRuns(env, R, L.from.data(), L.cho.data(), L.k.data(), L.n.data(), Q.cho, L.seed, nt, hp.data(), sit.data(), gh.data(), ev.data(), end.data(), bad); }
+  if (R && bad.empty()) { L.seed = Q.rng.s = mix(Q.rng.s); playRuns(env, R, L.from.data(), L.cho.data(), L.k.data(), L.n.data(), Q.cho, L.seed, nt, hp.data(), sit.data(), gh.data(), ev.data(), end.data(), bad); const size_t at = bad.find(" #"); if (at != std::string::npos) { const int r = atoi(bad.c_str() + at + 2), f = L.from[r]; bad += " t " + std::to_string(t) + " sit " + std::to_string(Q.sit[f]) + " ev " + std::to_string(Q.ev[f]) + " sc " + std::to_string(Q.sc[f]) + " pv " + std::to_string(Q.pv[f]) + " piece " + std::to_string(L.pid[r]) + " hp"; for (int i = 0; i < NM; i++) bad += " " + std::to_string(Q.hp[12 * f + i]); } }
   if ((int)Q.tn.size() < t) { Q.tn.resize(t, 0); Q.tg.resize(t, 0); } Q.tn[t - 1] += R; Q.tg[t - 1] = std::max(Q.tg[t - 1], (int32_t)use.size());
   T.w = nw; T.flag.assign(R, 0);
   if (bad.empty()) for (int r = 0; r < R; r++) { const int f = L.from[r], p = L.pid[r]; const double W = nw[r]; const int16_t *h = &hp[12 * r], *h0 = &Q.hp[12 * f]; const PieceN& z = Q.pc[p]; Q.pn[p] += 1; Q.pword[p] += W; double* H = &Q.ph[24 * p]; int died = 0;

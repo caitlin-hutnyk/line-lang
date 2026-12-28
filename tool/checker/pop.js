@@ -38,8 +38,7 @@ module.exports = x => {
     const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, NG = (gz && gz.N) || o.popn || 0, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
     const st = gz && gz.from ? gz.st : x.startState(); START = st; REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx);
     const op = gz && gz.from ? {id: gz.reg} : ENG.popOpen(st.snap); if (op.why) return {why: op.why};
-    const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = String(st.id);
-    if (key !== KEY) { KEY = key; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); }
+    const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length;
     // plan-side interning: scopes, the line before, group classes; PIECE: what each native piece is
     const SCOPES = [[]], SCIX = new Map([['', 0]]), scopeId = a => { const k = a.join(); let i = SCIX.get(k); if (i === undefined) { SCIX.set(k, i = SCOPES.length); SCOPES.push(a); } return i; };
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
@@ -62,10 +61,10 @@ module.exports = x => {
     const T1 = T0 + (o.ms || 6000), threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)), maxT = x.horizon(), ISL = [], CARRY = [], S0S = []; let N = NG || 1000, W0 = 0;
     for (let isl = 0; isl < (gz && gz.K || o.islands || 4000); isl++) {
       const TP = Date.now(); if (isl >= CH0 && TP > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
-      E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0) | (PLAN.ready ? 4 : 0), st.ivs); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
+      const era = E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0) | (PLAN.ready ? 4 : 0), st.ivs); if (era !== KEY) { KEY = era; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); } if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
       const S0 = gz && gz.from ? gz.from[isl] : null, rs = Math.floor(x.rng() * 2 ** 48); S0S.push(S0); if (S0) { const n = S0.w.length; E.popStart(S0.reg, S0.hp, S0.pp, new Int32Array(n), new Int16Array(12 * n)); E.popPass(rs, S0.wt, S0.w, S0.hurt); } else E.popPass(rs, N / 1000);
       let runs = 0; for (let t = 1; t <= maxT; t++) { x.setTURN(t); const L = E.popAsk(t); for (let k = 0; k < L.length; k += 30) { const box = []; for (let i = 0; i < NM; i++) box.push([L[k + 6 + i], L[k + 18 + i]]); decide(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], box); }
-        const r = E.popGo(t, N, threads); if (r[2]) return {why: r[2]}; evInfo(r[1]); runs += r[3]; if (!r[4]) break; }
+        const r = E.popGo(t, N, threads); if (r[2]) { const y = / sit (\d+) .* piece (\d+)/.exec(r[2]); if (y) { const z = PIECE[+y[2]], d = sitX(+y[1]).d; r[2] += ` | sit: ${d.me} vs ${d.foe} forced ${d.forced} | piece: ${z.p.act} line ${z.p.c && z.p.c.line} sit ${z.q.s.d.me} vs ${z.q.s.d.foe} id ${z.q.s.id}`; } return {why: r[2]}; } evInfo(r[1]); runs += r[3]; if (!r[4]) break; }
       const R = E.popPassEnd(), wt = S0 ? S0.wt : N / 1000; W0 += wt;
       ISL.push({w: wt, any: R[0], win: R[1], loss: R[2]}); if (gz && gz.more) { const q = E.popWon(); CARRY.push({wt, w: q.w, hurt: q.hurt, v: [q.v]}); }
       if (isl + 1 >= 12 && isl % 2 && !(gz && gz.K)) { const se = seOf(ISL, 'any'), sw = seOf(ISL, 'win'); if (o.tick) o.tick(ISL.length, se); if (se <= (o.se || 0.0005) && sw <= 1.5 * (o.se || 0.0005)) break; }
