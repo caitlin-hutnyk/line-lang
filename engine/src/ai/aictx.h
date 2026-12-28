@@ -79,7 +79,7 @@ struct MvT {   // what ai.js looks up by a move's name
   int cat() const { return info ? info->cat : 0; }
   bool isHP = false;                                                  // /^hiddenpower/
 };
-const MvT& mvT(int calcMove);            // calcMove 0: MOVE_NONE (a 0-power physical Normal HIT)
+const MvT& mvT(int calcMove);            // calcMove 0: MOVE_NONE (a 0-power physical Normal HIT); -1: a name ai.js finds nothing for ('Recharge' as the partner's chosen move)
 const std::vector<uint8_t>& mvSetOf(const char* n); const std::vector<uint8_t>& efSetOf(const char* n);   // an ai.js constant set of move ids (by calc id) / effect names (by Eff)
 #define IDSET(s, v) ([](int x_) { static const std::vector<uint8_t>& set_ = ::ai::mvSetOf(s); return x_ > 0 && set_[x_]; }(v))
 #define EFSET(s, v) ([](int x_) { static const std::vector<uint8_t>& set_ = ::ai::efSetOf(s); return set_[x_] != 0; }(v))

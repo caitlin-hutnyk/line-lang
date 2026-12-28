@@ -102,7 +102,8 @@ static void asideFrom(const double* a, ASide& s) { s.sr = a[0] != 0; s.spikes = 
   s.auroraVeil = a[6] != 0; s.tailwind = a[7] != 0; }
 const char* afieldFromPack(const double* a, AField& f) {
   f = AField{}; f.doubles = a[0] != 0; f.weather = (int)a[1]; f.terrain = (int)a[2]; f.trickRoom = a[3] != 0; f.gravity = a[4] != 0; f.magicRoom = a[5] != 0; f.wonderRoom = a[6] != 0;
-  f.afterExplosion = a[7] != 0; asideFrom(a + 8, f.player); asideFrom(a + 28, f.ai); return nullptr;
+  f.afterExplosion = a[7] != 0; asideFrom(a + 8, f.player); asideFrom(a + 28, f.ai);
+  f.spread = a[40] != 0; f.spreadAI = (int)a[41]; f.spreadPl = (int)a[42]; f.spreadAlive = a[43] != 0; for (int i = 0; i < 4; i++) f.alive[i] = a[44 + i] != 0; return nullptr;
 }
 // state layout (engine/js/aipack.js packState): [0..47] the field, 48 flags, then the move-name lists (calc move ids)
 const char* stateFromPack(const double* a, SState& s) {

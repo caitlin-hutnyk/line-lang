@@ -333,9 +333,10 @@ the answer is the JS AI's, field for field (probs, detail[].move, detail[].score
   Pokemon / Move / Field constructors; `aidmg.cpp` = engine.js `damage` + ai.js `viewDamage`; `aiscore.cpp` = `scoreMoves` exact with the
   aiexact.js enumeration order, and `switchIn` exact; `pack.cpp` + `engine/js/aipack.js` = the closed-world marshalling of the AI's calc
   views; `ai_addon.cpp` = the N-API entries). Compiled with `-ffp-contract=off`; sums and products in the JS order, so odds are bit-identical.
-- Refusals: per call, anything not ported refuses (an unknown key or value in the views or the state, an ability, item or move effect
-  the port does not cover, doubles, weather, terrain, guaranteed crits in the switch-in picker...): `RNB_ENGINE_STATS=1` + `node
-  engine/js/aistats.js` list the reasons. The whole native AI turns itself off when `engine/data/aidex.json` is stale or when any JS file it
+- Refusals: per call, anything not ported refuses. Since eng-dai (2026-12) nothing a legal R&B fight reaches does: what is left is Dynamax,
+  tera, Z and Max moves, the `stress` / `pairwise` doubles options, two doubles targets of the same name (the JS keys its odds by name) and,
+  in the raw calc only, Parental Bond. `RNB_ENGINE_STATS=1` + `node engine/js/aistats.js` list any reasons. Where the JS enumeration passes
+  its limit of 2e6 outcomes (a foe with a guaranteed-crit move) the native answer comes from a lazy threat draw: the same odds up to rounding. The whole native AI turns itself off when `engine/data/aidex.json` is stale or when any JS file it
   mirrors changed (`engine/src/ai/PORTED_FROM`, the hash of `ai.js`, `aiexact.js`, `engine.js`, `data.js`, `mons.js`, the calc files,
   `export_ai.js`, `aipack.js`). After such a change: port it, then `node engine/js/aidiff.js all <corpus> --stamp` (every differential below
   against the JS AI as it is now; it writes the stamp only if all pass).
@@ -367,10 +368,16 @@ the answer is the JS AI's, field for field (probs, detail[].move, detail[].score
   `RNB_ENGINE_AIBOXVERIFY=1` recomputes every reuse and compares (answers, and the turn-start reuse's inputs), throwing on a difference.
   `aidiff.js box` checks HP points inside every corpus box against the native point compute and the JS AI; `aifuzz.js --box K` does the same
   on random inputs.
+- Doubles: `scoreMovesDoubles` (aiscore.cpp `scoreMovesDoublesExact`), its send-in (field spread, partner) and the Perish Song switch, with HP
+  boxes (sources: the mon, its partner, the two targets); prove.js asks it on a `model('D')` miss.
+- `engine/src/ai/fromBattle.{h,cpp}`: every AI decision straight from an engine battle, no JS: singles `aiMoveDecision` / `aiSendDecision`;
+  doubles `aiSlotDecision` per slot in the order the game asks, `aiSlotSend`; the tag partner `aiPartnerDecision` / `aiPartnerSend`,
+  `oursLeft`. Each gives the whole distribution over final choices (coins and switch targets multiplied in) and its HP box; the header lists
+  every battle field read. AI memory a battle does not hold: `AiExtra` (IVs, a pending Wish) and `AiMem` (doubles). Checked by
+  `engine/js/aibattle.js` (views and state field by field, distributions against sim.js / sim2.js) on random walks.
 - prove.js's cache hits (every `model()` call) derive the lowest-score view, the sorted labels, the weights and the one-pick answers once per
   cached answer (a WeakMap), instead of on every call; the answers handed back are shared (the callers only read them).
-- Left: the native side's copies (AMon with strings, one calc per viewDamage); status-move viability, more CheckBadMove effects, weather,
-  terrain and doubles are refused (they run on JS).
+- Left: the native side's copies (AMon with strings, one calc per viewDamage).
 
 ### 5c. Phase 5 (started): whole runs on the engine
 prove.js's search (pop, its corners and probes) stays in JS; what moved is the run under it. A run of a `.line` case is the case's fixed act,
@@ -444,4 +451,4 @@ the AI's turn-start move pick and native steps; at a plain turn start (both side
   Levitate Flygon, an Insomnia Shuppet and a Defiant Pawniard, for the coverage walks).
 - `engine/NOTES.md`: working notes with every measurement.
 - Phase 3 (the AI): `engine/gen/export_ai.js` -> `engine/data/aidex.json` (generated); `engine/src/ai/*` (+ `PORTED_FROM`, `FASTPACK_FROM`);
-  `engine/js/ainative.js` (the checker's entry), `aifast.js`, `aipack.js`, `aicorpus.js`, `aidiff.js`, `aifuzz.js`, `aistats.js` (section 5b).
+  `engine/js/ainative.js` (the checker's entry), `aifast.js`, `aipack.js`, `aicorpus.js`, `aidiff.js`, `aifuzz.js`, `aibattle.js`, `aistats.js` (section 5b).
