@@ -39,7 +39,7 @@ static void stateIn(EffState& s, const Value& v) {
   if (v.has("subHp")) s.subHp = (int16_t)v["subHp"].int_or(0);
   if (v.has("move")) s.move = (MoveId)std::max(0, idx(DEX.moveIds, v["move"].str_or("")));
   if (v.has("targetLoc")) { s.targetLoc = (int8_t)v["targetLoc"].int_or(0); s.hasTargetLoc = true; }
-  s.layers = (int16_t)v["layers"].int_or(0); s.trueDuration = (int16_t)v["trueDuration"].int_or(0);
+  s.layers = (int16_t)v["layers"].int_or(0); s.trueDuration = (int16_t)v["trueDuration"].int_or(0); s.num = (int16_t)v["num"].int_or(0); s.lastTurn = (int16_t)v["lastTurn"].int_or(-1);
   if (v.has("multiplier")) s.multiplier = v["multiplier"].num_or(0);
   if (v.has("linkedStatus")) { s.linkStatus = vidOf(v["linkedStatus"].str_or("")); for (size_t i = 0; i < v["linkedPokemon"].size() && i < 4; i++) s.linked[s.nLinked++] = (int8_t)v["linkedPokemon"][i].int_or(-1); }
   if (v.has("ctrSlot")) s.ctrSlot = (int8_t)v["ctrSlot"].int_or(-1);
@@ -66,6 +66,7 @@ static Value stateOut(const EffState& s, bool withOrder) {
   if (s.id == (Vid)(VMOVE | M_COUNTER) || s.id == (Vid)(VMOVE | M_MIRRORCOAT)) { o.set("ctrSlot", Value::num(s.ctrSlot)); o.set("totalDamage", Value::num(s.totalDamage)); }
   if (s.move) o.set("move", Value::str(nameOf(DEX.moveIds, s.move)));
   if (s.hasTargetLoc) o.set("targetLoc", Value::num(s.targetLoc));
+  if (s.id == C_METRONOME) { o.set("num", Value::num(s.num)); o.set("lastTurn", Value::num(s.lastTurn)); }
   if (s.id == C_LOCKEDMOVE) o.set("trueDuration", Value::num(s.trueDuration));
   if (s.layers) o.set("layers", Value::num(s.layers));
   if (s.multiplier) o.set("multiplier", Value::num(s.multiplier));

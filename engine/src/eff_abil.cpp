@@ -273,6 +273,16 @@ static Relay moxieSourceAfterFaint(Battle& b, HCtx& c) {   // Moxie, Chilling / 
   int st = b.effect.id == A_GRIMNEIGH || b.effect.id == A_ASONESPECTRIER ? SPA : ATK;
   if (b.effect.id == A_BEASTBOOST) { st = ATK; for (int k : {DEF, SPA, SPD, SPE}) if (b.M(s).stats[k] > b.M(s).stats[st]) st = k; }
   Boosts bo; bo.add(st, (int)c.relay.n); battleBoost(b, bo, s, -1, EffRef(), false, false, true, false, false); return U(); }
+static Relay eelevateSourceAfterFaint(Battle& b, HCtx& c) { const int s = c.source; if (s < 0 || c.srcEff.k != EK_MOVE) return U(); int st = ATK; for (int k : {DEF, SPA, SPD, SPE}) if (b.M(s).stats[k] > b.M(s).stats[st]) st = k;
+  Boosts bo; bo.add(st, (int)c.relay.n); battleBoost(b, bo, s, -1, EffRef(), false, false, true, false, false); return U(); }
+static Relay klutzStart(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.item) singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, c.target, -1, EffRef(), Relay::undef()); return U(); }
+static Relay liquidOozeSourceTryHeal(Battle& b, HCtx& c) { const EffRef e = c.srcEff;
+  if (!((e.k == EK_PSEUDO && e.id == PS_DRAIN) || (e.k == EK_COND && e.id == (VMOVE | M_LEECHSEED)) || (e.k == EK_MOVE && e.id == M_LEECHSEED))) return U();
+  const Relay r = battleDamage(b, c.relay.n, -1, -1, EffRef(), false, false, false, false); if (r.k == Relay::NUM && r.n > 0 && c.target == b.activePokemon) T(b, c).rnbOozeHit = true; return Relay::num(0); }
+static Relay parentalBondPrepareHit(Battle& b, HCtx& c) { (void)c; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove;
+  if (m.category == STATUS || mhOf(m) || (m.flags & (F_NOPARENTALBOND | F_CHARGE | F_FUTUREMOVE)) || m.spreadHit) return U();
+  if (m.id == M_SECRETPOWER) { b.errors++; b.unsupported = "Secret Power with Parental Bond"; return U(); }
+  m.mh = 2; m.pbond = true; return U(); }
 static Relay soulHeartAnyFaint(Battle& b, HCtx& c) {   // + rnbmod S107 (done), S162 / S260
   const int h = c.holder, t = c.target; if (h < 0) return U(); if (t >= 0 && (b.rnbSoulDone >> t & 1) && (b.rnbSoulBy >> h & 1)) return U();
   const int spa0 = b.M(h).boosts[SPA]; Boosts bo; bo.add(SPA, 1); const Relay r = battleBoost(b, bo, h, -1, EffRef(), false, false, true, false, false);
@@ -594,6 +604,9 @@ void registerAbilities2() {
   auto V = [&](Vid v, Ev e, HFn f) { reg(EK_COND, v, e, PRE_ON, f); };
   V(C_LOCKEDMOVE, E_Start, lockedStart); V(C_LOCKEDMOVE, E_Restart, lockedRestart); V(C_LOCKEDMOVE, E_Residual, lockedResidual); V(C_LOCKEDMOVE, E_AfterMove, lockedAfterMove); V(C_LOCKEDMOVE, E_End, lockedEnd); V(C_LOCKEDMOVE, E_LockMove, lockedLockMove);
   V(C_MUSTRECHARGE, E_BeforeMove, rechargeBeforeMove); V(C_MUSTRECHARGE, E_Start, logOnly); regConst(EK_COND, C_MUSTRECHARGE, E_LockMove, PRE_ON, Relay::obj(M_RECHARGE));
+  X(A_EELEVATE, E_AfterFaint, PRE_SOURCE, eelevateSourceAfterFaint); A(A_KLUTZ, E_Start, klutzStart); X(A_LIQUIDOOZE, E_TryHeal, PRE_SOURCE, liquidOozeSourceTryHeal);
+  A(A_PARENTALBOND, E_PrepareHit, parentalBondPrepareHit); X(A_PARENTALBOND, E_ModifySecondaries, PRE_SOURCE, logOnly);   // (Secret Power: refused above)
+  regUnreached(EK_ABILITY, A_HEATPROOF, "onSourceModifyAtkPriority"); regUnreached(EK_ABILITY, A_HEATPROOF, "onSourceModifySpAPriority");   // rnbmod drops the handlers, the priorities stay
   A(A_FORECAST, E_Start, forecastWeather); A(A_FORECAST, E_WeatherChange, forecastWeather); A(A_HUNGERSWITCH, E_Residual, hungerSwitchResidual);
   A(A_SHIELDSDOWN, E_Start, shieldsDown); A(A_SHIELDSDOWN, E_Residual, shieldsDown); A(A_SHIELDSDOWN, E_SetStatus, shieldsDownSetStatus); A(A_SHIELDSDOWN, E_TryAddVolatile, shieldsDownTryAddVolatile);
   A(A_STANCECHANGE, E_ModifyMove, stanceChangeModifyMove); X(A_BATTLEBOND, E_AfterFaint, PRE_SOURCE, battleBondSourceAfterFaint); A(A_BATTLEBOND, E_ModifyMove, battleBondModifyMove); A(A_POWERCONSTRUCT, E_Residual, powerConstructResidual);

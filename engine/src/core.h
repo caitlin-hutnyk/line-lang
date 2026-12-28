@@ -32,7 +32,7 @@ enum Ev : uint8_t {
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
   E_TryImmunity, E_SetAbility, E_StallMove, E_AfterMega,
-  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_ChargeMove, E_HitField, E_HitSide, E_Swap, E_Attract, E_SetWeather, E_COUNT };
+  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_ChargeMove, E_HitField, E_HitSide, E_Swap, E_Attract, E_SetWeather, E_PseudoWeatherChange, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
 constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
@@ -112,7 +112,8 @@ CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w
 int plateType(int item);   // item.onPlate (eff_items.cpp)
 inline int mhOf(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
 void fatigueConfusion(Battle& b);   // the end of the residual action (eff_abil.cpp)
-bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
+inline void recordHit(ActiveMove& m, int bid, int d) { const uint8_t k = (uint8_t)(1u << bid); if (!(m.hitKeys & k) || !m.rnbFirstHit[bid]) m.rnbFirstHit[bid] = d; m.hitKeys |= k; }   // rnbmod rnbRecHit
+int pinchTarget(Battle& b, int hold, bool roomService); bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser);

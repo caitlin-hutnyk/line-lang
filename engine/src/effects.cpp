@@ -1092,6 +1092,7 @@ static Relay substituteTryPrimaryHit(Battle& b, HCtx& c) {
   runEvent(b, E_AfterSubDamage, target, source, effMove(move.id), Relay::num(dmg));
   if (broke && d.recoilN && b.M(target).hp > 0) for (const SecData& s : d.secondaries) if (s.status) { if (b.random(100) < s.chance) trySetStatus(b, target, s.status, source, effMove(move.id)); break; }   // S226
   if (dmg > 0) move.rnbHitsAny = true;   // __rnbHits
+  recordHit(move, b.bid(target), dmg);
   b.rnbHpDealt = 0; b.rnbHitReset = true;   // S187
   return Relay::num(0); }   // HIT_SUBSTITUTE
 // two-turn moves (Bounce, Fly, Dig; conditions.js twoturnmove)
@@ -1099,7 +1100,7 @@ static Relay chargeTryMove(Battle& b, HCtx& c) {
   if (!b.hasActiveMove) return U();
   if (removeVolatile(b, c.target, (Vid)(VMOVE | b.activeMove.id))) return U();
   const MoveId id = b.activeMove.id;   // '-prepare'
-  if ((id == M_SOLARBEAM || id == M_SOLARBLADE) && b.weather == C_SUNNYDAY) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), id, hkRef(b, c.source)); return U(); }
+  if ((id == M_SOLARBEAM || id == M_SOLARBLADE) && sunnyW(effWeather(b, c.target))) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), id, hkRef(b, c.source)); return U(); }
   if (id == M_METEORBEAM || id == M_SKULLBASH) { Boosts up; up.add(id == M_METEORBEAM ? SPA : DEF, 1); battleBoost(b, up, c.target, c.target, effMove(id), false, false, true, true, true); }
   if (!runEvent(b, E_ChargeMove, c.target, c.source, effMove(id), U()).truthy()) return U();   // Power Herb
   addVolatile(b, c.target, C_TWOTURNMOVE, c.source);
@@ -1118,7 +1119,7 @@ static Relay twoTurnStart(Battle& b, HCtx& c) {
   runEvent(b, E_PrepareHit, r, c.source, effMove(mv), U());
   return U(); }
 static Relay powerHerbChargeMove(Battle& b, HCtx& c) { if (useItem(b, c.target)) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), b.activeMove.id, hkRef(b, c.source)); return Relay::f(); } return U(); }
-static Relay solarBasePower(Battle& b, HCtx& c) { (void)c; if (b.weather == C_RAINDANCE || b.weather == C_SANDSTORM || b.weather == C_HAIL) b.chainModifyF(0.5); return U(); }
+static Relay solarBasePower(Battle& b, HCtx& c) { const CondId w = effWeather(b, c.target); if (rainy(w) || w == C_SANDSTORM || w == C_HAIL) b.chainModifyF(0.5); return U(); }
 static Relay underwaterInvulnerability(Battle& b, HCtx& c) { (void)c; return b.hasActiveMove && (b.activeMove.id == M_SURF || b.activeMove.id == M_WHIRLPOOL) ? U() : Relay::f(); }
 static Relay underwaterSource2x(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.id == M_SURF || b.activeMove.id == M_WHIRLPOOL)) b.chainModifyF(2); return U(); }
 static Relay twoTurnEnd(Battle& b, HCtx& c) { if (c.st && c.st->move) removeVolatile(b, c.target, (Vid)(VMOVE | c.st->move)); return U(); }

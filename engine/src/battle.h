@@ -90,7 +90,7 @@ enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1,
 struct FormData { uint16_t species = 0, ability = 0; int16_t hp = 0, stats[5] = {0, 0, 0, 0, 0}; };
 struct FormSet { std::vector<FormData> f; };
 const FormSet* internForms(const FormSet& s);   // eff_abil.cpp
-struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
+struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false, ignoreKlutz = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -162,6 +162,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
+  int16_t num = 0, lastTurn = -1;                                                    // Metronome (item): numConsecutive, lastTurn (.move = lastMove)
   int16_t trueDuration = 0;                                                          // Thrash / Outrage: lockedmove's effectState.trueDuration
   double multiplier = 0;                                                             // Helping Hand: effectState.multiplier
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
@@ -217,6 +218,7 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  bool rnbOozeHit = false;      // __rnbOozeHit: Liquid Ooze hurt this mover (an Eject Button then goes off)
   bool rnbFatigue = false;      // __rnbFatigue === turn: the confusion a Thrash / Outrage ends in, given at the end of the turn
   bool bondTriggered = false;   // Battle Bond
   const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
@@ -283,6 +285,7 @@ struct ActiveMove {
   uint8_t disg = 0, iceFaceT = 0; bool iceFace = false, ifOff = false, ifUsed = false; int8_t ifEarly = -1; int32_t savedDmg = 0;   // __rnbDisg / __rnbIceFaceT (battler ids), __rnbIceFace, __rnbIFOff, __rnbIFUsed, __rnbIFEarly, __rnbSavedDmg
   int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
   uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
+  bool noMultiAcc = false, pbond = false; uint8_t hitKeys = 0;   // Loaded Dice deleted move.multiaccuracy; multihitType parentalbond; which keys __rnbHits has
   int8_t mh = 0;   // move.multihit set by an ability (Battle Bond's Water Shuriken, Parental Bond), 0: the move's own
   bool tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
   int soulSaved = 0;             // move.__rnbSoulSaved (S260)

@@ -19,7 +19,8 @@ bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(
 bool ignoringAbility(const Battle& b, int r) { return !b.M(r).isActive; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
   const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
-bool ignoringItem(const Battle& b, int r) { return !b.M(r).isActive || (b.npseudo && hasPseudo(b, M_MAGICROOM)); }
+bool ignoringItem(const Battle& b, int r) { const Mon& m = b.M(r); if (m.item == I_BLUEORB || m.item == I_REDORB) return false;
+  return !m.isActive || (b.npseudo && hasPseudo(b, M_MAGICROOM)) || (m.ability == A_KLUTZ && !DEX.items[m.item].ignoreKlutz && hasAbility(b, r, A_KLUTZ)); }
 bool hasAbility(const Battle& b, int r, AbilityId a) { if (ignoringAbility(b, r)) return false; return b.M(r).ability == a; }
 bool hasItem(const Battle& b, int r, ItemId it) { if (b.M(r).item != it) return false; return !ignoringItem(b, r); }
 
@@ -174,7 +175,7 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
   st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); (void)srcEff; if (maxLayers) st.layers = 1;
   switch (mv) {
     case M_REFLECT: case M_LIGHTSCREEN: case M_AURORAVEIL: st.duration = source >= 0 && hasItem(b, source, I_LIGHTCLAY) ? 8 : 5; break;
-    case M_TAILWIND: st.duration = 4; break;
+    case M_TAILWIND: st.duration = source >= 0 && hasAbility(b, source, A_PERSISTENT) ? 6 : 4; break;
     default: break; }
   return Relay::t();
 }
@@ -193,7 +194,7 @@ Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
     return Relay::f(); }
   if (b.npseudo >= MAXPW) { b.errors++; b.unsupported = "too many field conditions"; return Relay::f(); }
   EffState& st = b.pseudo[b.npseudo++]; st = EffState(); st.id = VMOVE | m; st.instance = b.instanceCounter++; st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
-  st.duration = m == M_FAIRYLOCK ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
+  st.duration = m == M_FAIRYLOCK ? 2 : m == M_IONDELUGE ? 1 : source >= 0 && hasAbility(b, source, A_PERSISTENT) ? 7 : 5;   // (the rooms' and Gravity's durationCallback)
   if (m == M_GRAVITY) {   // onFieldStart
     int act[4]; const int n = b.allActive(act);
     for (int i = 0; i < n; i++) { const int r = act[i]; const bool a = removeVolatile(b, r, (Vid)(VMOVE | M_BOUNCE)), f = a || removeVolatile(b, r, (Vid)(VMOVE | M_FLY));
@@ -203,6 +204,7 @@ Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
     int act[4]; const int n = b.allActive(act);
     for (int i = 0; i < n; i++) if (b.M(act[i]).item) singleEvent(b, E_End, {EK_ITEM, b.M(act[i]).item}, &b.M(act[i]).itemState, act[i], -1, EffRef(), Relay::undef());
   }
+  if (source >= 0) runEvent(b, E_PseudoWeatherChange, source, source, effCond((Vid)(VMOVE | m)), Relay::undef());
   return Relay::t();
 }
 bool removePseudoWeather(Battle& b, MoveId m) {
@@ -499,7 +501,8 @@ bool useItem(Battle& b, int r, int source, EffRef srcEff) {
   Relay u = runEvent(b, E_UseItem, r, -1, EffRef(), Relay::obj(it));
   if (!u.truthy()) return false;
   b.trace1("-enditem " + monName(b, r) + " " + DEX.items[it].name); if (!DEX.items[it].isGem) hkLog(b, LG_ENDITEM, r, it); else lxEndItem(b, r, it, LE_GEM, -1);
-  if (DEX.items[it].hasBoosts) battleBoost(b, DEX.items[it].boosts, r, source, {EK_ITEM, it}, false, false, true, source >= 0, true);   // item.boosts (Weakness Policy)
+  int bt = r; if (it == I_ROOMSERVICE) { const int q = pinchTarget(b, r, true); if (q >= 0) bt = q; }   // S248
+  if (DEX.items[it].hasBoosts) battleBoost(b, DEX.items[it].boosts, bt, source, {EK_ITEM, it}, false, false, true, source >= 0, true);   // item.boosts (Weakness Policy)
   singleEvent(b, E_Use, {EK_ITEM, it}, &m.itemState, r, source, srcEff, Relay::undef());
   if (it == I_EJECTBUTTON && b.hasActiveMove) b.side[r / 6].rnbEjectPend = true;   // rnbmod S221
   m.lastItem = it; m.item = I_NONE; m.itemState = EffState(); m.usedItemThisTurn = true;

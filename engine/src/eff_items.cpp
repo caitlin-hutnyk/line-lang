@@ -59,6 +59,26 @@ static int itemType(int it) { const std::string& s = DEX.itemIds[it - 1]; static
   return 0; }
 static Relay plateBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == itemType(b.effect.id)) b.chainModify(4915, 4096); return U(); }
 static bool ofBase(Battle& b, int r, const char* n) { return r >= 0 && DEX.species[b.M(r).baseSpecies].baseSpecies == n; }
+static Relay throatSpraySelf(Battle& b, HCtx& c) { if (b.hasActiveMove && (b.activeMove.flags & F_SOUND)) useItem(b, c.target); return U(); }
+static Relay roomServiceStart(Battle& b, HCtx& c) { if (!ignoringItem(b, c.target) && hasPseudo(b, M_TRICKROOM)) useItem(b, c.target); return U(); }
+static Relay roomServiceChange(Battle& b, HCtx& c) { if (hasPseudo(b, M_TRICKROOM)) useItem(b, c.holder, c.holder); return U(); }
+static Relay loadedDiceModifyMove(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].multiaccuracy) b.activeMove.noMultiAcc = true; return U(); }
+static Relay bigRootTryHeal(Battle& b, HCtx& c) { (void)b; const EffRef e = c.srcEff;   // (Leech Seed: its own code reads the seeded mon's)
+  if ((e.k == EK_PSEUDO && e.id == PS_DRAIN) || (e.k == EK_COND && (e.id == (VMOVE | M_INGRAIN) || e.id == (VMOVE | M_AQUARING))) || (e.k == EK_MOVE && (e.id == M_INGRAIN || e.id == M_AQUARING || e.id == M_STRENGTHSAP))) return Relay::num(std::max(1.0, std::floor(c.relay.n * 1300 / 1000)));
+  return U(); }
+static Relay shellBellSelf(Battle& b, HCtx& c) {   // the last target in the ROM's order: the highest battler id's first damage
+  const int r = c.target; if (b.M(r).forceSwitchFlag || !b.hasActiveMove) return U(); const ActiveMove& m = b.activeMove;
+  switch (m.id) { case M_SUPERFANG: case M_NATURESMADNESS: case M_RUINATION: case M_GUILLOTINE: case M_HORNDRILL: case M_FISSURE: case M_SHEERCOLD: return U(); default: break; }
+  int d = m.totalDamage; bool any = d != 0;
+  if (m.hitKeys) { int t = 3; while (!(m.hitKeys >> t & 1)) t--; d = m.rnbFirstHit[t]; any = d > 0 || (m.disg >> t & 1); }
+  if (any) battleHeal(b, std::max(1.0, std::floor(d / 8.0)), r, -1, EffRef(), true, false, false); return U(); }
+static Relay metronomeStart(Battle& b, HCtx& c) { addVolatile(b, c.target, C_METRONOME, -1, EffRef(), false, false); return U(); }
+static bool callsMove(MoveId id) { for (MoveId x : {M_ASSIST, M_COPYCAT, M_MEFIRST, M_METRONOME, M_MIRRORMOVE, M_NATUREPOWER, M_SLEEPTALK}) if (id == x) return true; return false; }
+static Relay metronomeTryMove(Battle& b, HCtx& c) { const int r = c.target; if (!hasItem(b, r, I_METRONOME)) { removeVolatile(b, r, C_METRONOME); return U(); }
+  if (!b.hasActiveMove || callsMove(b.activeMove.id)) return U(); EffState* s = getVol(b, r, C_METRONOME); if (!s) return U(); const MoveId id = b.activeMove.id; const bool two = hasVol(b, r, C_TWOTURNMOVE);
+  if (s->move == id && (s->lastTurn == b.turn - 1 || two)) s->num++; else s->num = two && s->move != id ? 1 : 0;
+  s->move = id; s->lastTurn = (int16_t)b.turn; return U(); }
+static Relay metronomeModifyDamage(Battle& b, HCtx& c) { static const int D[6] = {4096, 4915, 5734, 6553, 7372, 8192}; const EffState* s = getVol(b, c.target, C_METRONOME); if (s) b.chainModify(D[std::min<int>(s->num, 5)], 4096); return U(); }
 static Relay umbrellaEnd(Battle& b, HCtx& c) {   // the weather reaches the holder again (Forecast); onStart / onUpdate only act on an ignored item (Klutz, Embargo...)
   if (rainy(b.weather) || sunnyW(b.weather)) runEvent(b, E_WeatherChange, c.target, c.target, b.effect, Relay::undef()); return U(); }
 static Relay primalSwitchIn(Battle& b, HCtx& c) { const int r = c.target; const Mon& p = b.M(r); const bool blue = b.effect.id == I_BLUEORB;
@@ -86,6 +106,9 @@ void registerItems2() {
   auto I = [](ItemId i, Ev e, HFn f) { reg(EK_ITEM, i, e, PRE_ON, f); };
   for (ItemId i : {I_ELECTRICSEED, I_GRASSYSEED, I_MISTYSEED, I_PSYCHICSEED}) { I(i, E_Start, seedStart); I(i, E_TerrainChange, seedTerrainChange); }
   for (ItemId i : {I_LIECHIBERRY, I_GANLONBERRY, I_SALACBERRY, I_PETAYABERRY, I_APICOTBERRY, I_STARFBERRY}) { I(i, E_Update, pinchUpdate); I(i, E_TryEatItem, pinchTryEatItem); I(i, E_Eat, pinchEat); }
+  I(I_THROATSPRAY, E_AfterMoveSecondarySelf, throatSpraySelf); I(I_ROOMSERVICE, E_Start, roomServiceStart); reg(EK_ITEM, I_ROOMSERVICE, E_PseudoWeatherChange, PRE_ANY, roomServiceChange); I(I_LOADEDDICE, E_ModifyMove, loadedDiceModifyMove);
+  I(I_BIGROOT, E_TryHeal, bigRootTryHeal); I(I_SHELLBELL, E_AfterMoveSecondarySelf, shellBellSelf); I(I_METRONOME, E_Start, metronomeStart);
+  reg(EK_COND, C_METRONOME, E_Start, PRE_ON, [](Battle&, HCtx&) { return Relay::undef(); }); reg(EK_COND, C_METRONOME, E_TryMove, PRE_ON, metronomeTryMove); reg(EK_COND, C_METRONOME, E_ModifyDamage, PRE_ON, metronomeModifyDamage);
   I(I_UTILITYUMBRELLA, E_End, umbrellaEnd); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onStart"); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onUpdate");
   for (ItemId o : {I_BLUEORB, I_REDORB}) { I(o, E_SwitchIn, primalSwitchIn); I(o, E_TakeItem, primalTakeItem); }
   for (int i = 1; i < I_COUNT; i++) if (DEX.items[i].exists && itemType(i)) { if (DEX.itemIds[i - 1].find("plate") != std::string::npos) I((ItemId)i, E_BasePower, plateBasePower); I((ItemId)i, E_TakeItem, formeItemTakeItem); }

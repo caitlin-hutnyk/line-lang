@@ -53,6 +53,7 @@ function extras(s, o) {
   if (s.layers) o.layers = s.layers;
   if (s.id === 'substitute') o.subHp = s.hp;
   if (['disable', 'twoturnmove', 'encore', 'choicelock', 'lockedmove'].includes(s.id) && s.move) o.move = s.move;
+  if (s.id === 'metronome') { if (s.lastMove) o.move = s.lastMove; o.num = s.numConsecutive || 0; o.lastTurn = typeof s.lastTurn === 'number' ? s.lastTurn : -1; }
   if (s.id === 'lockedmove') o.trueDuration = s.trueDuration;
   if (typeof s.targetLoc === 'number') o.targetLoc = s.targetLoc;
   if (s.multiplier) o.multiplier = s.multiplier;   // Helping Hand

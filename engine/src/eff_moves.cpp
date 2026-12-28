@@ -50,7 +50,7 @@ static Relay fellStingerSelf(Battle& b, HCtx& c) {   // rnbmod S292: a hit redir
 static Relay lastResortTry(Battle& b, HCtx& c) { const Mon& p = b.M(c.target); if (p.nmoves < 2) return Relay::f(); bool has = false;
   for (int i = 0; i < p.nmoves; i++) { if (p.moves[i].id == M_LASTRESORT) { has = true; continue; } if (!p.moves[i].used) return Relay::f(); }
   return Relay::b(has); }
-static Relay growthModifyMove(Battle& b, HCtx& c) { (void)c; if (b.weather == C_SUNNYDAY) b.activeMove.boostMul = 2; return U(); }
+static Relay growthModifyMove(Battle& b, HCtx& c) { if (sunnyW(effWeather(b, c.target))) b.activeMove.boostMul = 2; return U(); }
 static Relay howlHit(Battle& b, HCtx& c) {   // rnbmod: the user first, then a live ally
   Boosts bo; bo.add(ATK, 1); const Relay r = battleBoost(b, bo, c.target, c.target, effMove(M_HOWL), false, false, true, true, true);
   int al[2]; const int n = b.alliesAndSelf(c.target / 6, al); for (int i = 0; i < n; i++) if (al[i] != c.target && !b.M(al[i]).fainted && b.M(al[i]).hp) battleBoost(b, bo, al[i], c.target, effMove(M_HOWL), false, false, true, true, true);
