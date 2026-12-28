@@ -212,7 +212,8 @@ function all(file) {
   const steps = [[me, 'calc', file], [me, 'vdmg', file], [me, 'score', file, '--live'], [me, 'switch', file, '--live'], [me, 'box', file, '--points', '2', '--js', '--every', '3'],
     [fz, 'calc', '--n', String(4 * +n)], [fz, 'score', file, '--n', n, '--box', '2'], [fz, 'switch', file, '--n', n, '--box', '2'],
     [fz, 'dscore', file, '--n', String(Math.ceil(+n / 2)), '--box', '1'], [fz, 'dswitch', file, '--n', n, '--box', '1'],   // doubles; then the decisions from an engine battle
-    [ab, '--seeds', '20', '--steps', '15'], [ab, '--seeds', '15', '--steps', '12', '--box', '1', {RNB_FIX_DOUBLES: '1'}], [ab, '--seeds', '15', '--steps', '12', '--box', '1', {RNB_FIX_DOUBLES: '1', RNB_FIX_SPLIT: '1', RNB_FIX_TAG: 'score'}]];
+    [ab, '--seeds', '20', '--steps', '15'], [ab, '--seeds', '15', '--steps', '12', '--box', '1', {RNB_FIX_DOUBLES: '1'}], [ab, '--seeds', '15', '--steps', '12', '--box', '1', {RNB_FIX_DOUBLES: '1', RNB_FIX_SPLIT: '1', RNB_FIX_TAG: 'score'}],
+    [ab, '--seeds', '15', '--steps', '16', '--box', '1', '--any', {RNB_FIX_DOUBLES: '1', RNB_FIX_SPLIT: '1', RNB_FIX_FOCUS: 'm:perishsong,m:hyperbeam,m:magnetrise'}]];   // (Perish Song's switch)
   let bad = 0;
   for (const st0 of steps) { const fx = typeof st0[st0.length - 1] === 'object' ? st0[st0.length - 1] : {}, st = st0.filter(x => typeof x === 'string'), env = st[0] === ab ? Object.assign({}, process.env, {RNB_FIX_RANDOM: '1', RNB_FIX_AIDEX: '1'}, fx) : process.env;
     const r = cp.spawnSync(node, st, {encoding: 'utf8', maxBuffer: 1e8, env}); const out = (r.stdout || '') + (r.stderr || '');

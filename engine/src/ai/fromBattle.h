@@ -91,6 +91,12 @@ void aiBeforePartner(rnb::Battle& b);          // sim.js romProtectUses on the p
 bool partnerInputs(const rnb::Battle& b, const AiExtra& x, SlotInputs& in, const char** why);
 bool aiPartnerDecision(const rnb::Battle& b, const AiExtra& x, SlotDecision& out, const char** why, HPTrack* box = nullptr);
 bool aiPartnerSend(const rnb::Battle& b, const AiExtra& x, bool byScore, uint8_t used, SlotSend& out, const char** why, HPTrack* box = nullptr);   // byScore: sim2.js TAG_PARTNER_SEND 'score' (else party order)
-// READ besides the singles list and every HP (own key material): turn == 1, weatherState.source (its species is a mega), both actives of both sides, AiMem, prev, req[slot],
-// Side.split / Mon.slotOwn, position, fainted; the send-in: pend, used, req[1 - slot].force
+// WHAT IS READ of the battle, besides every HP (the lists of the singles decisions hold here too, for every mon named as a view):
+//  slot move decision  views: the slot's mon, its partner (alive), your two actives (alive); side[1].req[slot]; side[1 - slot]'s mon alive; turn == 1 and weatherState.source (is its
+//                      species a mega); AiMem.lastTypes[1 - slot] (partner down), the megaSeen bit of the slot's mon (a mega), prev; hidden seals (disabled == 2: slot 1 with
+//                      its partner alive); at Perish count 0 also: the living bench as views, Side.split / Mon.slotOwn, your active across even at 0 HP
+//  slot send-in        views: the living benched mons the slot may take (split / slotOwn), the mon looked at, the AI's partner if it stays (req[1 - slot].force); used, pend,
+//                      who of your two is alive, the looked-at mon's position; the leaving mon as in the singles send-in
+//  the partner         move: as a slot move decision with the sides swapped (side[0].req[1]), rnbProtTry, which of side 0's mons are the partner's; send-in: side[0].pokemon
+//                      (the order), used; byScore: the views of its living bench and the AI's mon across
 }  // namespace ai
