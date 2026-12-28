@@ -312,6 +312,15 @@ function refresh() {
     sd.sideConditions = sc;
     sd.activeRequest = requestOf(sd, o);
   }
+  { const x = v[L.H_XTRA], lu = x >> 2; FB.__rnbLastUsedMove = lu ? IDS.moves[lu - 1] : '';   // what the structure key also reads (prove.js xtra) and the AI (Wish pending)
+    if ((x & 1) || FB.__xm) { FB.__xm = !!(x & 1); FB.monsByIdx.forEach((p, i) => { const q = L.XM_OFF + p.side.s * 6 * L.XM_SZ + p.ti * L.XM_SZ; p.__rnbLoweredTurn = v[q] ? FB.turn : -1; p.__atk = [1, 3].map(k => (v[q + k] || v[q + k + 1] ? [v[q + k] - 1, v[q + k + 1]] : null));
+      p.__rnbInherit = v[q + 5] ? {idx: v[q + 5] - 2} : undefined; }); }
+    if ((x & 2) || FB.__xs) { FB.__xs = !!(x & 2); const pend = []; for (const sd of FB.sides) sd.slotConditions = [{}, {}];
+      for (let i = 0, q = L.XS_OFF + 1; i < v[L.XS_OFF]; i++, q += L.XS_SZ) { const id = volName(v[q]).id, bid = v[q + 1], c = {id, effectOrder: v[q + 19], source: FB.sides[(v[q + 3] / 6) | 0].mons[v[q + 3] % 6]};
+        if (id === 'futuremove') c.endingTurn = v[q + 4]; if (id === 'wish') { c.startingTurn = v[q + 4]; c.hp = v[q + 5] / 2; } if (v[q + 6]) c.move = IDS.moves[v[q + 6] - 1];
+        if (v[q + 7]) c.__rnbSnap = {boosts: Object.fromEntries(BOOSTS.map((k, j) => [k, v[q + 8 + j]])), types: [15, 16].filter(j => v[q + j]).map(j => NAMES.type[v[q + j] - 1]), status: idOf(IDS.conditions, v[q + 17]), item: idOf(IDS.items, v[q + 18])};
+        if (v[q + 2]) pend.push({side: FB.sides[bid & 1], pos: bid >> 1, state: c}); else FB.sides[bid & 1].slotConditions[bid >> 1][id] = c; }
+      FB.__rnbFSPending = pend; } }
 }
 function requestOf(sd, o) {
   const v = VIEW, k = v[o + L.S_REQ]; if (!k) return null; if (k === 3) return {wait: true};
