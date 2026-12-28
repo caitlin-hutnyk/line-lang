@@ -199,7 +199,7 @@ module.exports = x => {
     for (const [n, p] of Object.entries(A.deaths).sort((a, b) => b[1] - a[1])) print(`  ${n.padEnd(14)} ${pct(p)}${x.isSack(n) ? '  (planned)' : ''}`);
     Object.entries(A.causes).filter(e => !e[1].sack).sort((a, b) => b[1].p - a[1].p).slice(0, o.v ? 99 : 6).forEach(([k, v]) => { print(`  ${pct(v.p).padStart(7)}  ${k}${v.c.line ? `  [line ${v.c.line}]` : ''}`); (v.ways || []).forEach(l => print(l)); });
     for (const l of trustText(PLAN, pct)) print(l);
-    print(A.islands ? `${A.runs} turns played, ${A.islands} passes, ${sec.toFixed(2)} s` : `${runs} turns played, ${reused} reused, ${sec.toFixed(2)} s`); }
+    print(`${A.runs === undefined ? runs : A.runs} turns played, ${reused} reused, ${sec.toFixed(2)} s`); }
   const printTry = (print, list, o) => { const NAMES = x.NAMES;
     for (const op of list.slice(0, o.v ? 99 : 12)) { print(`  ${op.s.padEnd(52)} death ${(Object.entries(op.dead).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '0').padEnd(20)} KO ${Object.entries(op.ko).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '-'}`); for (const e of [...op.next.values()].sort((a, b) => b.p - a.p).slice(0, o.v ? 3 : 1)) print(`        ${pct(e.p).padStart(6)} -> ${e.end !== 'turn' ? e.end : pairs(e.d, e.box, NAMES) + (e.d.forced ? ' (send in)' : '')}`); } };
   // every option at a spot (--try): [{a: the act, s: its text}]
