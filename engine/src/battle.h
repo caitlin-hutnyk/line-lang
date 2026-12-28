@@ -83,6 +83,9 @@ struct MoveData {
 };
 struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
 enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6 };
+struct FormData { uint16_t species = 0, ability = 0; int16_t hp = 0, stats[5] = {0, 0, 0, 0, 0}; };
+struct FormSet { std::vector<FormData> f; };
+const FormSet* internForms(const FormSet& s);   // eff_abil.cpp
 struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
@@ -149,6 +152,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   Vid linkStatus = 0; uint8_t nLinked = 0; int8_t linked[4] = {-1, -1, -1, -1};      // effectState.linkedStatus / linkedPokemon (trapped <-> trapper); 0 = none
   int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
+  bool busted = false;                                                               // Disguise, Ice Face: abilityState.busted
   bool seek = false;                                                                 // Trace: abilityState.seek
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
@@ -202,6 +206,7 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
   SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme
 };
 struct Side {
@@ -258,6 +263,7 @@ struct ActiveMove {
   int32_t rnbSavedDmg = 0; bool rnbHasSavedDmg = false;
   int32_t rnbFirstHit[4] = {0, 0, 0, 0};   // __rnbHits (first nonzero damage per battler id)
   bool rnbHitsAny = false;
+  uint8_t disg = 0, iceFaceT = 0; bool iceFace = false, ifOff = false, ifUsed = false; int8_t ifEarly = -1; int32_t savedDmg = 0;   // __rnbDisg / __rnbIceFaceT (battler ids), __rnbIceFace, __rnbIFOff, __rnbIFUsed, __rnbIFEarly, __rnbSavedDmg
   int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
   uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
   bool infiltrates = false, tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
@@ -269,6 +275,7 @@ struct ActiveMove {
 
 struct Battle {
   Side side[2];
+  bool rnbIgnDisg = false; int32_t rnbIgnDisgEOT = -1;   // HITMARKER_IGNORE_DISGUISE (S82)
   int8_t wsT = -1, wsS = -1; AbilityId wsTA = (AbilityId)0; int8_t symb[4][2], nSymb = 0;   // __rnbWSPend, __rnbSymbPend
   uint16_t rnbSoulDone = 0, rnbSoulBy = 0; bool rnbNoRipen = false;   // __rnbSoulDone (targets; who already reacted), a pinch berry's redirected raise skips the receiver's Ripen
   bool rnbSB0 = false; int32_t rnbActSeq = 0, rnbP1InstaTurn = -1; uint8_t rnbDeferMask = 0;   // __rnbActSeq, __rnbP1InstaTurn, __rnbDeferEat (battler ids)

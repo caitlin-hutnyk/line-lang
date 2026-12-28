@@ -35,7 +35,7 @@ static void stateIn(EffState& s, const Value& v) {
   if (v.has("counter")) { s.counter = (int16_t)v["counter"].int_or(0); s.hasCounter = true; }
   s.boundDivisor = (int16_t)v["boundDivisor"].int_or(0); s.totalDamage = v["totalDamage"].int_or(0);
   if (v["hitCount"].kind == Value::Num) { s.hasHitCount = true; s.hitCount = (int16_t)v["hitCount"].int_or(0); s.contactHitCount = (int16_t)v["contactHitCount"].int_or(0); }
-  s.gluttony = v["gluttony"].truthy(); s.seek = v["seek"].truthy(); s.berryWeaken = v["berryWeaken"].truthy(); s.unnerved = v["unnerved"].truthy();
+  s.gluttony = v["gluttony"].truthy(); s.seek = v["seek"].truthy(); s.busted = v["busted"].truthy(); s.berryWeaken = v["berryWeaken"].truthy(); s.unnerved = v["unnerved"].truthy();
   if (v.has("subHp")) s.subHp = (int16_t)v["subHp"].int_or(0);
   if (v.has("move")) s.move = (MoveId)std::max(0, idx(DEX.moveIds, v["move"].str_or("")));
   if (v.has("targetLoc")) { s.targetLoc = (int8_t)v["targetLoc"].int_or(0); s.hasTargetLoc = true; }
@@ -119,6 +119,8 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
         const Value& f = m["setForm"]; p.setForm = (SpeciesId)need(idx(DEX.speciesIds, f["species"].str_or("")), "species", f["species"].str_or(""));
         p.setHp = (int16_t)f["hp"].int_or(0); for (int k = 0; k < 5; k++) p.setStats[k] = (int16_t)f["stats"][k].int_or(0);
         p.setAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, f["ability"].str_or(""))); p.formeRegression = m["formeRegression"].truthy(); }
+      if (m["forms"].size()) { FormSet fs; for (size_t i = 0; i < m["forms"].size(); i++) { const Value& f = m["forms"][i]; FormData d; d.species = (uint16_t)need(idx(DEX.speciesIds, f["species"].str_or("")), "species", f["species"].str_or(""));
+          d.ability = (uint16_t)std::max(0, idx(DEX.abilityIds, f["ability"].str_or(""))); d.hp = (int16_t)f["hp"].int_or(0); for (int k = 0; k < 5; k++) d.stats[k] = (int16_t)f["stats"][k].int_or(0); fs.f.push_back(d); } p.forms = internForms(fs); }
       p.ability = (AbilityId)need(idx(DEX.abilityIds, m["ability"].str_or("")), "ability", m["ability"].str_or(""));
       p.baseAbility = (AbilityId)std::max(0, idx(DEX.abilityIds, m["baseAbility"].str_or(m["ability"].str_or(""))));
       p.item = (ItemId)need(idx(DEX.itemIds, m["item"].str_or("")), "item", m["item"].str_or("")); p.lastItem = (ItemId)std::max(0, idx(DEX.itemIds, m["lastItem"].str_or("")));
@@ -166,7 +168,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
     x.targetLoc = (int8_t)a["targetLoc"].int_or(0); x.originalTarget = (int8_t)a["originalTarget"].int_or(-1); x.sourceEffect = effFromKey(a["sourceEffect"].str_or(""));
     x.rnbRequeued = a["rnbRequeued"].truthy(); x.pranksterBoosted = a["pranksterBoosted"].truthy(); }
   const Value& rb = v["rnb"];
-  b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1; b.rnbP1InstaTurn = rb["p1Insta"].truthy() ? b.turn : -1; b.rnbSB0 = rb["sb0"].truthy();
+  b.rnbTgt = rb["tgt"].kind == Value::Num ? (int32_t)rb["tgt"].n : -1; b.rnbP1InstaTurn = rb["p1Insta"].truthy() ? b.turn : -1; b.rnbSB0 = rb["sb0"].truthy(); b.rnbIgnDisg = rb["ignDisg"].truthy(); b.rnbIgnDisgEOT = rb["ignDisgEOT"].truthy() ? b.turn : -1;
   b.rnbHooks = rb["hooks"].truthy();
   b.rnbResidualTurn = rb["residualTurn"].kind == Value::Num ? (int32_t)rb["residualTurn"].n : -1;
   b.rnbHpDealt = rb["hpDealt"].int_or(0);
@@ -206,7 +208,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
       m.set("usedItemThisTurn", Value::boolean(p.usedItemThisTurn)); m.set("ateBerry", Value::boolean(p.ateBerry));
       m.set("status", Value::str(p.statusFnt ? "fnt" : nameOf(DEX.condIds, p.status)));
       m.set("abilityOrder", Value::num(p.abilityState.effectOrder)); m.set("itemOrder", Value::num(p.itemState.effectOrder));
-      m.set("abilityGluttony", Value::boolean(p.abilityState.gluttony)); m.set("abilityUnnerved", Value::boolean(p.abilityState.unnerved)); m.set("abilitySeek", Value::boolean(p.abilityState.seek)); m.set("abilityWeaken", Value::boolean(p.abilityState.berryWeaken)); m.set("abilityLock", Value::str(p.abilityState.move ? DEX.moveIds[p.abilityState.move - 1] : std::string()));
+      m.set("abilityGluttony", Value::boolean(p.abilityState.gluttony)); m.set("abilityUnnerved", Value::boolean(p.abilityState.unnerved)); m.set("abilityBusted", Value::boolean(p.abilityState.busted)); m.set("abilitySeek", Value::boolean(p.abilityState.seek)); m.set("abilityWeaken", Value::boolean(p.abilityState.berryWeaken)); m.set("abilityLock", Value::str(p.abilityState.move ? DEX.moveIds[p.abilityState.move - 1] : std::string()));
       if (p.status) m.set("statusState", stateOut(p.statusState, withOrder));
       Value bo = Value::arr(); for (int k = 0; k < 7; k++) bo.push(Value::num(p.boosts[k])); m.set("boosts", bo);
       Value mv = Value::arr(); for (int k = 0; k < p.nmoves; k++) { Value x = Value::obj(); x.set("id", Value::str(nameOf(DEX.moveIds, p.moves[k].id))); x.set("pp", Value::num(p.moves[k].pp));
@@ -234,7 +236,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
     x.set("target", Value::num(a.target)); x.set("move", Value::str(nameOf(DEX.moveIds, a.move))); x.set("priority", a.hasPriority ? Value::num(a.priority) : Value::null());
     x.set("speed", Value::num(a.speed)); x.set("pranksterBoosted", Value::boolean(a.pranksterBoosted)); q.push(x); }
   o.set("queue", q);
-  Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); rb.set("p1Insta", Value::boolean(b.rnbP1InstaTurn == b.turn)); rb.set("sb0", Value::boolean(b.rnbSB0)); o.set("rnb", rb);
+  Value rb = Value::obj(); rb.set("tgt", b.rnbTgt < 0 ? Value::null() : Value::num(b.rnbTgt)); rb.set("p1Insta", Value::boolean(b.rnbP1InstaTurn == b.turn)); rb.set("sb0", Value::boolean(b.rnbSB0)); rb.set("ignDisg", Value::boolean(b.rnbIgnDisg)); rb.set("ignDisgEOT", Value::boolean(b.rnbIgnDisgEOT == b.turn)); o.set("rnb", rb);
   return o;
 }
 }  // namespace rnb

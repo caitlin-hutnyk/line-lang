@@ -6,7 +6,7 @@
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
 const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14,
   END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21, FIELD: 22};   // hooks.h LogX
-const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw'];   // hooks.h LV_*
+const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw', 'ability: Disguise', 'ability: Ice Face'];   // hooks.h LV_*
 const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow'};
 const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop', 'ability: Queenly Majesty', 'ability: Truant', 'ability: Dazzling'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 // the records in order; an attribute record goes on the last |move| line rendered so far (battle.attrLastMove; [still] also blanks its target)

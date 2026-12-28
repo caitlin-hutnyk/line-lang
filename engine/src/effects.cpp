@@ -556,6 +556,7 @@ static Relay lumAfterSetStatus(Battle& b, HCtx& c) { eatItem(b, c.target); retur
 static Relay lumUpdate(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.status || hasVol(b, c.target, C_CONFUSION)) eatItem(b, c.target); return U(); }
 static Relay lumEat(Battle& b, HCtx& c) { cureStatus(b, c.target); removeVolatile(b, c.target, C_CONFUSION); return U(); }
 static Relay ejectButtonAMS(Battle& b, HCtx& c) {
+  if (b.hasActiveMove && (b.activeMove.disg >> b.bid(c.target) & 1)) return U();   // S289
   int target = c.target, source = c.source;
   if (source >= 0 && (b.M(source).hp <= 0 || b.M(source).fainted)) return U();   // rnbmod R6 S254
   if (!b.hasActiveMove) return U();
@@ -596,7 +597,8 @@ static Relay lifeOrbAfterMoveSecondarySelf(Battle& b, HCtx& c) {
   if (b.rnbPursuitIntercept || !b.hasActiveMove) return U();
   const ActiveMove& m = b.activeMove;
   switch (m.id) { case M_SUPERFANG: case M_NATURESMADNESS: case M_RUINATION: case M_GUILLOTINE: case M_HORNDRILL: case M_FISSURE: case M_SHEERCOLD: return U(); default: break; }
-  if (!m.totalDamage && !m.rnbHitsAny) return U();   // (a Substitute took it: __rnbHits has the damage, totalDamage does not)
+  if (!m.totalDamage && m.iceFace) return U();   // S184
+  if (!m.totalDamage && !m.rnbHitsAny && !m.disg) return U();   // (a Substitute took it: __rnbHits has the damage, totalDamage does not)
   if (user < 0 || user == target || m.category == STATUS || b.M(user).forceSwitchFlag) return U();
   battleDamage(b, b.M(user).baseMaxhp / 10.0, user, user, {EK_ITEM, (uint16_t)I_LIFEORB});
   return U(); }

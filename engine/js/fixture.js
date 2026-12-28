@@ -40,7 +40,7 @@ function randomSets(seed, n = 6) {
   const P = pool(), r = S.mulberry32(seed * 2654435761 + 99), at = a => a[Math.floor(r() * a.length)];
   return [0, 1].map(side => Array.from({length: n}, (_, i) => { const f = P.focus.filter(() => r() < 0.34), of = k => f.filter(x => x.startsWith(k + ':')).map(x => x.slice(2));
     const moves = new Set(of('m').slice(0, 4)); for (let t = 0; moves.size < 4 && t < 60; t++) { const m = at(P.m); if (m && (P.dex.moves.get(m).category !== 'Status' || r() < 0.5)) moves.add(m); }
-    const mg = P.mega.length && r() < 0.34 ? at(P.mega) : null, sp = P.dex.species.get(mg ? mg[0] : at(P.species));
+    const mg = P.mega.length && r() < 0.34 ? at(P.mega) : null, sp = P.dex.species.get(mg ? mg[0] : of('s')[0] || at(P.species));
     return {name: (side ? 'F' : 'P') + i + sp.name.slice(0, 10), species: sp.name, ability: P.dex.abilities.get(of('a')[0] || at(P.a) || 'blaze').name, item: mg ? mg[1] : r() < 0.2 && !of('i').length ? '' : P.dex.items.get(of('i')[0] || at(P.i) || '').name, moves: [...moves].map(m => P.dex.moves.get(m).name),
       nature: at(['Hardy', 'Adamant', 'Modest', 'Jolly', 'Timid', 'Bold', 'Calm']), level: 40 + Math.floor(r() * 12), gender: sp.gender || at(['M', 'F']), evs: {hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0}, ivs: {hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: Math.floor(r() * 32)}}; }));
 }

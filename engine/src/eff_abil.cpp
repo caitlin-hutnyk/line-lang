@@ -1,5 +1,8 @@
 // Ability handlers, part 2 (and the four terrains): one C++ function per Showdown callback, as patched by rnbmod.js. effects.cpp has the first part
 // and the capability check; registerAbilities2 is called at the end of its registerHandlers.
+#include <deque>
+#include <mutex>
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -403,6 +406,79 @@ static Relay stenchModifyMove(Battle& b, HCtx& c) {   // as King's Rock
   if (d.hasSecondaries && !m.secondariesDeleted) for (auto& s : d.secondaries) if (s.volatileStatus == C_FLINCH) return U();
   m.krFlinch = 10; return U(); }
 static Relay swordShieldStart(Battle& b, HCtx& c) { Boosts bo; bo.add(b.effect.id == A_INTREPIDSWORD ? ATK : DEF, 1); battleBoost(b, bo, c.target, -1, EffRef(), false, false, true, false, false); return U(); }
+// ---------------------------------------------------------------- formes (Pokemon.setSpecies / formeChange; convert.js formsOf gives each forme's stats)
+const FormSet* internForms(const FormSet& s) { static std::deque<FormSet> all; static std::mutex mu; std::lock_guard<std::mutex> g(mu);
+  for (auto& x : all) if (x.f.size() == s.f.size() && !memcmp(x.f.data(), s.f.data(), s.f.size() * sizeof(FormData))) return &x;
+  all.push_back(s); return &all.back(); }
+const FormData* formOf(const Mon& m, int sp) { if (m.forms) for (auto& f : m.forms->f) if (f.species == sp) return &f; return nullptr; }
+bool setSpecies(Battle& b, int r, int sp) {
+  Mon& m = b.M(r); const FormData* f = formOf(m, sp); if (!f) { b.errors++; b.unsupported = "a forme the engine has no stats for"; return false; }
+  const SpeciesData& d = DEX.species[sp]; m.species = (SpeciesId)sp; m.ntypes = d.ntypes; m.types[0] = d.types[0]; m.types[1] = d.types[1]; m.weighthg = (int16_t)d.weighthg;
+  for (int k = 0; k < 5; k++) m.stats[k] = f->stats[k];
+  m.speed = m.stats[SPE]; return true; }
+bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent) {
+  Mon& m = b.M(r); if (!setSpecies(b, r, sp)) return false; if (b.trace) b.trace1("-formechange " + monName(b, r) + " " + DEX.species[sp].name);
+  if (!permanent) return true;
+  m.baseSpecies = (SpeciesId)sp; const int nm = formOf(m, sp)->hp;
+  if (nm != m.baseMaxhp) { m.hp = m.hp <= 0 ? 0 : (int16_t)std::max(1, nm - (m.maxhp - m.hp)); m.baseMaxhp = m.maxhp = (int16_t)nm; if (m.hp) lxHP(b, LX_HEAL, r, EffRef(), -1, LF_SILENT); }
+  if (src.none() || src.k == EK_ITEM) m.formeRegression = true;
+  if (src.k == EK_ABILITY && (src.id == A_DISGUISE || src.id == A_ICEFACE)) return true;
+  const int ab = formOf(m, sp)->ability;
+  if (!src.none() || !(DEX.abilities[m.ability].flags & AF_CANTSUPPRESS)) setAbility(b, r, (AbilityId)ab, -1, EffRef(), true);
+  m.baseAbility = (AbilityId)ab; return true; }
+static EffRef self(Battle& b) { return b.effect; }
+static bool isMimikyu(int s) { return s == S_MIMIKYU || s == S_MIMIKYUTOTEM; }
+static bool blocksMods(Battle& b, int t) {   // no Substitute in the way, and the move can touch it
+  ActiveMove& m = b.activeMove; if (hasVol(b, t, V_SUBSTITUTE) && !(m.flags & F_BYPASSSUB) && !m.infiltrates) return false;
+  return runImmunityType(b, t, m.type, false, m.ignoreImmunity, DEX.moves[m.id].ignoreImmunityTypes | (m.scrappy ? 1u << T_FIGHTING | 1u << T_NORMAL : 0)); }
+static bool disgPierce(EffRef e) {   // HITMARKER_IGNORE_DISGUISE scripts
+  if (e.k == EK_PSEUDO) return e.id == PS_RECOIL || e.id == PS_DRAIN;
+  if (e.k == EK_ITEM) return e.id == I_LIFEORB || e.id == I_BLACKSLUDGE || e.id == I_STICKYBARB;
+  if (e.k == EK_COND) for (MoveId x : {M_HIGHJUMPKICK, M_JUMPKICK, M_CLANGOROUSSOUL, M_MINDBLOWN, M_STEELBEAM}) if (e.id == (VMOVE | x)) return true;
+  return false; }
+static Relay disguiseDamage(Battle& b, HCtx& c) {
+  Mon& t = T(b, c); if (!isMimikyu(t.species)) return U(); const EffRef e = c.srcEff; const bool mv = e.k == EK_MOVE || (e.k == EK_PSEUDO && e.id == PS_CONFUSED);
+  if (!e.none() && !mv) { if (disgPierce(e) || t.abilityState.busted || b.rnbIgnDisg) return U(); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_DISGUISE); t.abilityState.busted = true; return Relay::num(0); }
+  if (!mv) return U(); if (b.rnbIgnDisg) return Relay::num(c.relay.n);
+  hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_DISGUISE); t.abilityState.busted = true;
+  if (e.k == EK_MOVE && b.hasActiveMove && b.activeMove.id == e.id) b.activeMove.disg |= (uint8_t)(1u << b.bid(c.target));
+  return Relay::num(0); }
+static Relay disguiseCrit(Battle& b, HCtx& c) { if (!isMimikyu(T(b, c).species) || !b.hasActiveMove || !blocksMods(b, c.target)) return U(); return Relay::f(); }
+static Relay disguiseEffectiveness(Battle& b, HCtx& c) { if (b.rnbIgnDisg || !b.hasActiveMove || b.activeMove.category == STATUS || !isMimikyu(T(b, c).species) || !blocksMods(b, c.target)) return U(); return Relay::num(0); }
+static Relay disguiseUpdate(Battle& b, HCtx& c) { Mon& p = T(b, c); if (isMimikyu(p.species) && p.abilityState.busted) formeChange(b, c.target, p.species == S_MIMIKYUTOTEM ? S_MIMIKYUBUSTEDTOTEM : S_MIMIKYUBUSTED, self(b), true); return U(); }
+bool disguiseHeal(Battle& b, int t, EffRef e) {   // S232: an HP berry's or a Leech Seed drain's heal busts it instead
+  if (t < 0 || !isMimikyu(b.M(t).species) || !hasAbility(b, t, A_DISGUISE) || b.M(t).abilityState.busted) return false;
+  if (!(e.k == EK_ITEM && DEX.items[e.id].isBerry) && !((e.k == EK_MOVE && e.id == M_LEECHSEED) || (e.k == EK_COND && e.id == (VMOVE | M_LEECHSEED)))) return false;
+  hkLogX(b, LX_ACTIVATE, hkRef(b, t), LV_DISGUISE); b.M(t).abilityState.busted = true; singleEvent(b, E_Update, {EK_ABILITY, (uint16_t)A_DISGUISE}, &b.M(t).abilityState, t, -1, EffRef(), U()); return true; }
+// Ice Face (+ rnbmod S51, S145, S217, S244)
+static bool ifEarly(Battle& b, int t) { return b.hasActiveMove && b.activeMove.ifEarly >= 0 && b.activeMove.ifEarly == b.bid(t) && b.M(t).species == S_EISCUENOICE && b.activeMove.category == PHYSICAL; }
+static Relay iceFaceDamage(Battle& b, HCtx& c) {
+  if (c.srcEff.k != EK_MOVE || !b.hasActiveMove || b.activeMove.id != c.srcEff.id) return U(); ActiveMove& m = b.activeMove; if (m.ifOff) return U(); const int t = c.target;
+  if (ifEarly(b, t) && !m.ifUsed) { m.ifUsed = true; m.iceFace = true; m.iceFaceT |= (uint8_t)(1u << b.bid(t)); return Relay::num(0); }
+  if (m.category != PHYSICAL || b.M(t).species != S_EISCUE) return U();
+  hkLogX(b, LX_ACTIVATE, hkRef(b, t), LV_ICEFACE); b.M(t).abilityState.busted = true; m.iceFace = true; m.iceFaceT |= (uint8_t)(1u << b.bid(t)); return Relay::num(0); }
+static Relay iceFaceCrit(Battle& b, HCtx& c) { if (!b.hasActiveMove || b.activeMove.ifOff) return U(); if (ifEarly(b, c.target) && !b.activeMove.ifUsed) return Relay::f();
+  if (b.activeMove.category != PHYSICAL || T(b, c).species != S_EISCUE || !blocksMods(b, c.target)) return U(); return Relay::f(); }
+static Relay iceFaceEffectiveness(Battle& b, HCtx& c) { if (!b.hasActiveMove || b.activeMove.ifOff) return U(); ActiveMove& m = b.activeMove; const int t = c.target;
+  if (ifEarly(b, t) && !m.ifUsed && !(hasVol(b, t, V_SUBSTITUTE) && !(m.flags & F_BYPASSSUB)) && runImmunityType(b, t, m.type, false, m.ignoreImmunity, DEX.moves[m.id].ignoreImmunityTypes)) return Relay::num(0);
+  if (m.category != PHYSICAL || b.M(t).species != S_EISCUE || !blocksMods(b, t)) return U(); return Relay::num(0); }
+static Relay iceFaceUpdate(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.species == S_EISCUE && p.abilityState.busted) formeChange(b, c.target, S_EISCUENOICE, self(b), true); return U(); }
+static Relay iceFaceWeather(Battle& b, HCtx& c) { Mon& p = T(b, c); if ((c.ev == E_WeatherChange && !p.hp) || b.weather != C_HAIL || p.species != S_EISCUENOICE) return U();
+  hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_ICEFACE); p.abilityState.busted = false; formeChange(b, c.target, S_EISCUE, self(b), true); return U(); }
+static bool moldy(Battle& b, int r) { return hasAbility(b, r, A_MOLDBREAKER) || hasAbility(b, r, A_TERAVOLT) || hasAbility(b, r, A_TURBOBLAZE); }
+static void iceFaceBust(Battle& b, int t, bool line) { if (line) hkLogX(b, LX_ACTIVATE, hkRef(b, t), LV_ICEFACE); formeChange(b, t, S_EISCUENOICE, {EK_ABILITY, (uint16_t)A_ICEFACE}, true); }
+void iceFaceStart(Battle& b, int pokemon, int t) {   // useMove start (S244)
+  if (t < 0 || !b.hasActiveMove) return; ActiveMove& m = b.activeMove; const MoveData& d = DEX.moves[m.id];
+  if (m.category != PHYSICAL || m.id == M_EXPLOSION || m.id == M_SELFDESTRUCT || (d.target != TG_NORMAL && d.target != TG_ANY && d.target != TG_ADJFOE && d.target != TG_RANDOMNORMAL)) return;
+  if (t == pokemon || b.M(t).hp <= 0 || b.M(t).species != S_EISCUE || !hasAbility(b, t, A_ICEFACE) || hasVol(b, t, V_SUBSTITUTE) || moldy(b, pokemon)) return;
+  b.M(t).abilityState.busted = true; iceFaceBust(b, t, true); m.ifEarly = (int8_t)b.bid(t); }
+bool iceFaceExplode(Battle& b, int pokemon) {   // Explosion / Self-Destruct onTryMove (S145, S217): true = blocked
+  ActiveMove& m = b.activeMove; auto ice = [&](int f) { return b.M(f).species == S_EISCUE && hasAbility(b, f, A_ICEFACE) && !moldy(b, pokemon); };
+  int fs[4]; int n = b.foes(pokemon, fs);
+  if (b.dbl()) { const int p = b.partner(pokemon); if (p >= 0 && b.M(p).hp > 0 && !b.M(p).fainted) fs[n++] = p; int f = -1; for (int i = 0; i < n; i++) if (f < 0 || b.bid(fs[i]) < b.bid(f)) f = fs[i];
+    if (f >= 0 && ice(f)) { iceFaceBust(b, f, true); if (n == 1) { lxAttr(b, LA_STILL); return true; } } m.ifOff = true; return false; }
+  if (!n) return false; for (int i = 0; i < n; i++) if (!ice(fs[i])) return false;
+  iceFaceBust(b, fs[0], true); lxAttr(b, LA_STILL); return true; }
 static Relay logOnly(Battle& b, HCtx& c) { (void)b; (void)c; return U(); }
 
 bool inlineAbil2(EffRef e, const std::string& cb) {
@@ -464,6 +540,8 @@ void registerAbilities2() {
   for (AbilityId a : {A_MOXIE, A_CHILLINGNEIGH, A_GRIMNEIGH, A_ASONEGLASTRIER, A_ASONESPECTRIER, A_BEASTBOOST}) X(a, E_AfterFaint, PRE_SOURCE, moxieSourceAfterFaint);
   X(A_SOULHEART, E_Faint, PRE_ANY, soulHeartAnyFaint);
   A(A_RIPEN, E_TryHeal, ripenTryHeal); A(A_RIPEN, E_ChangeBoost, ripenChangeBoost); X(A_RIPEN, E_ModifyDamage, PRE_SOURCE, ripenSourceModifyDamage); A(A_RIPEN, E_TryEatItem, logOnly); A(A_RIPEN, E_EatItem, ripenEatItem);
+  A(A_DISGUISE, E_Damage, disguiseDamage); A(A_DISGUISE, E_CriticalHit, disguiseCrit); A(A_DISGUISE, E_Effectiveness, disguiseEffectiveness); A(A_DISGUISE, E_Update, disguiseUpdate);
+  A(A_ICEFACE, E_Damage, iceFaceDamage); A(A_ICEFACE, E_CriticalHit, iceFaceCrit); A(A_ICEFACE, E_Effectiveness, iceFaceEffectiveness); A(A_ICEFACE, E_Update, iceFaceUpdate); A(A_ICEFACE, E_Start, iceFaceWeather); A(A_ICEFACE, E_WeatherChange, iceFaceWeather);
   A(A_INTREPIDSWORD, E_Start, swordShieldStart); A(A_DAUNTLESSSHIELD, E_Start, swordShieldStart);
   A(A_WANDERINGSPIRIT, E_DamagingHit, wanderingSpiritDamagingHit); A(A_MUMMY, E_DamagingHit, mummyDamagingHit);
   X(A_RECEIVER, E_Faint, PRE_ALLY, receiverAllyFaint); X(A_POWEROFALCHEMY, E_Faint, PRE_ALLY, receiverAllyFaint); A(A_TRACE, E_Start, traceStart); A(A_TRACE, E_Update, traceUpdate);

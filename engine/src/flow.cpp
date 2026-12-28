@@ -231,6 +231,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
       int idx = -1; for (int k = 0; k < b.M(old).nmoves; k++) if (b.M(old).moves[k].id == b.queue[i].move) { idx = k; break; }
       np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[s + 2 * pos] = b.queue[i]; break; }
   }
+  if (b.M(pokemon).species == S_EISCUENOICE && b.M(pokemon).forms) { formeChange(b, pokemon, S_EISCUE, EffRef(), true); b.M(pokemon).abilityState.busted = false; }   // S76
   b.M(pokemon).rnbSwIn = true;
   Relay result;
   {
@@ -402,7 +403,12 @@ void endTurn(Battle& b) {
   hkLog(b, LG_TURN, -1, b.turn);   // |turn| line
   makeRequest(b, RQ_MOVE);
 }
+static bool runAction0(Battle& b, Action action);
 bool runAction(Battle& b, Action action) {
+  const bool r = runAction0(b, action);
+  if ((action.choice == CH_MOVE || action.choice == CH_SWITCH || action.choice == CH_INSTASWITCH) && !(action.choice != CH_MOVE && b.rnbIgnDisgEOT == b.turn)) b.rnbIgnDisg = false;   // S82
+  return r; }
+static bool runAction0(Battle& b, Action action) {
   b.rnbHooks = true;   // rnbmod: installActionHooks on the first runAction
   // ---- rnbmod prototype runAction wrapper (prologue)
   if (action.choice == CH_MOVE && action.pokemon >= 0) {

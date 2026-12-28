@@ -414,16 +414,18 @@ static void spreadMoveHit(Battle& b, int* targets, int n, int pokemon, ActiveMov
       if (!move.rnbWSShown) { move.rnbWSShown = true; lxMove(b, h, move.id, h, EffRef()); lxAttr(b, LA_STILL); }
       const int8_t ap = b.activePokemon; move.rnbWSIn = true; b.activePokemon = (int8_t)h; targets[0] = h; spreadMoveHit(b, targets, 1, h, move, md, isSecondary, isSelf, out); move.rnbWSIn = false; b.activePokemon = ap; return; } }
   spreadMoveHit0(b, targets, n, pokemon, move, md, isSecondary, isSelf, out);
+  if (move.iceFace && DEX.moves[move.id].selfSwitch) { Mon& u = b.M(pokemon); if (u.switchFlag == 2 && u.switchFlagMove == move.id) { u.switchFlag = 0; u.switchFlagMove = M_NONE; } }
   if (move.nKnockPend) {   // (the pending list fills in the main hit's spreadDamage, so a nested secondary / self call would take it first)
     int8_t list[4]; int nl = move.nKnockPend; for (int i = 0; i < nl; i++) list[i] = move.knockPend[i]; move.nKnockPend = 0;
     // (Kee / Maranga first: not in the supported set)
     for (int i = 0; i < nl; i++) rnbKnock(b, list[i], pokemon);
   }
 }
-// rnbmod getDamage's S199 list: what keeps a target standing through a hit of its HP or more (Disguise / Ice Face: not ported)
+// rnbmod getDamage's S199 list: what keeps a target standing through a hit of its HP or more
 static bool survivesHit(Battle& b, int t, int source, const ActiveMove& move) {
   const Mon& m = b.M(t);
   if (m.hp == m.maxhp && ((hasAbility(b, t, A_STURDY) && !(DEX.moves[move.id].ignoreAbility || hasAbility(b, source, A_MOLDBREAKER) || hasAbility(b, source, A_TERAVOLT) || hasAbility(b, source, A_TURBOBLAZE))) || hasItem(b, t, I_FOCUSSASH))) return true;
+  if ((m.species == S_MIMIKYU && hasAbility(b, t, A_DISGUISE)) || (m.species == S_EISCUE && move.category == PHYSICAL && hasAbility(b, t, A_ICEFACE))) return true;
   return hasVol(b, t, (Vid)(VMOVE | M_ENDURE)) || (hasVol(b, t, V_SUBSTITUTE) && !(move.flags & F_BYPASSSUB) && !move.infiltrates);
 }
 static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, MD md, bool isSecondary, bool isSelf, Relay* out) {
@@ -479,7 +481,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
     spreadDamage1(b, damage[i], t, pokemon, effMove(move.id), false, &o);
     damage[i] = o;
     // rnbmod spreadDamage hook: a Knock Off hit that dealt a number (0 too) to another mon removes its item after the hit (spreadMoveHit wrapper)
-    if (move.id == M_KNOCKOFF && o.k == Relay::NUM && t != pokemon && move.nKnockPend < 4) move.knockPend[move.nKnockPend++] = (int8_t)t;
+    if (move.id == M_KNOCKOFF && o.k == Relay::NUM && t != pokemon && !(move.iceFaceT >> b.bid(t) & 1) && move.nKnockPend < 4) move.knockPend[move.nKnockPend++] = (int8_t)t;
     if (spread && !d.multihit && o.k == Relay::NUM && o.n > 0 && b.M(t).ability == A_COTTONDOWN && !(move.cdDone >> b.bid(t) & 1)) cottonDownNow(b, t, pokemon);   // S133
     if (spread && !d.multihit && oi < n - 1 && b.M(t).hp && o.k == Relay::NUM && o.n > 0) {
       Mon& tm = b.M(t);
@@ -490,9 +492,11 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   // rnbmod's outer spreadDamage hook (S105): __rnbHpAfterHit once the whole call is done (a doubles spread: after the per-target berry steps)
   for (int i = 0; i < n; i++) { const int t = targets[i]; if (t >= 0 && t != pokemon && damage[i].k == Relay::NUM) b.M(t).rnbHpAfterHit = (int16_t)b.M(t).hp; }
   { // rnbmod drain wrapper: a drain move that removed 0 HP still heals 1
-    if (d.drainN && md.kind == 0 && pokemon >= 0 && b.M(pokemon).hp) for (int i = 0; i < n; i++) if (damage[i].k == Relay::NUM && damage[i].n == 0 && targets[i] >= 0 && targets[i] != pokemon)
-      battleHeal(b, 1, pokemon, targets[i], {EK_PSEUDO, PS_DRAIN}, true, true, true, true);
+    if (d.drainN && md.kind == 0 && pokemon >= 0 && b.M(pokemon).hp) for (int i = 0; i < n; i++) if (damage[i].k == Relay::NUM && damage[i].n == 0 && targets[i] >= 0 && targets[i] != pokemon && !(move.iceFaceT >> b.bid(targets[i]) & 1)) {
+      double amt = 1; if ((move.disg >> b.bid(targets[i]) & 1) && b.rnbHpDealt > 0) { const int dd = b.rnbHpDealt; b.rnbLastDealt = dd; b.rnbHasLastDealt = true; amt = std::max(1.0, std::floor((double)dd * d.drainN / d.drainD)); }   // S149: a Disguise hit drains from the stale gHpDealt
+      battleHeal(b, amt, pokemon, targets[i], {EK_PSEUDO, PS_DRAIN}, true, true, true, true); }
     bool anyOther = false; for (int i = 0; i < n; i++) anyOther |= targets[i] >= 0 && targets[i] != pokemon;
+    if (md.kind == 0) for (int i = 0; i < n; i++) if (targets[i] >= 0 && targets[i] != pokemon && damage[i].k == Relay::NUM) move.savedDmg += damage[i].n > 0 ? (int)damage[i].n : (move.disg >> b.bid(targets[i]) & 1) ? b.rnbHpDealt : 0;   // S183
     if (anyOther) { b.rnbHpDealt = 0; b.rnbHitReset = true; }
   }
   for (int i = 0; i < n; i++) if (damage[i].k == Relay::FALSE_) targets[i] = -1;
@@ -500,8 +504,8 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   runMoveEffects(b, da, targets, n, pokemon, move, md, isSecondary, isSelf);
   for (int i = 0; i < n; i++) { damage[i] = da[i]; if (!damage[i].truthy() && !(damage[i].k == Relay::NUM && damage[i].n == 0)) targets[i] = -1; }
   int8_t activeTarget = b.activeTarget;
-  if (mdSelf && !move.selfDropped) selfDrops(b, targets, n, pokemon, move, md.kind, md.sec, isSecondary);
-  if (md.kind == 0 && hasSec(move)) secondaries(b, targets, n, pokemon, move, isSelf);
+  if (mdSelf && !move.selfDropped && !move.iceFace) selfDrops(b, targets, n, pokemon, move, md.kind, md.sec, isSecondary);
+  if (md.kind == 0 && hasSec(move) && !move.iceFace) secondaries(b, targets, n, pokemon, move, isSelf);
   b.activeTarget = activeTarget;
   for (int i = 0; i < n; i++) if (!damage[i].truthy() && !(damage[i].k == Relay::NUM && damage[i].n == 0)) targets[i] = -1;
   int dt[4], nd = 0; Relay dd[4];
@@ -593,6 +597,7 @@ static void secondaries(Battle& b, int* targets, int n, int source, ActiveMove& 
   for (int i = 0; i < n; i++) {
     int target = targets[i];
     if (target == -1) continue;
+    if (target >= 0 && (move.id == M_FLAREBLITZ || move.id == M_VOLTTACKLE) && (move.disg >> b.bid(target) & 1)) continue;   // S106
     // R2 S135: Flare Blitz thaws a frozen target before its burn roll (EFFECT_RECOIL_33_STATUS sets the status in MOVEEND_RECOIL, after MOVEEND_DEFROST)
     if (target >= 0 && move.id == M_FLAREBLITZ && b.M(target).status == C_FRZ && b.M(target).hp) cureStatus(b, target);
     // runEvent('ModifySecondaries'): Shield Dust / Covert Cloak (n: 1 = only the secondaries with a self part are kept). rnbmod S69: those
@@ -620,7 +625,7 @@ static void afterMoveSecondaryEvent(Battle& b, int* targets, int n, int pokemon,
     Relay rel[4]; runEventArr(b, E_AfterMoveSecondary, targets, n, pokemon, effMove(move.id), rel, false);
   }
 }
-static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, Relay* outDamage) {
+static void hitStepMoveHitLoop0(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, Relay* outDamage) {
   const MoveData& d = DEX.moves[move.id];
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::num(0);
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
@@ -679,6 +684,11 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
   int at[4], na = 0; for (int i = 0; i < n; i++) if (tc[i] >= 0) at[na++] = tc[i];
   afterMoveSecondaryEvent(b, at, na, pokemon, move);
   for (int i = 0; i < n; i++) outDamage[i] = damage[i];
+}
+static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, Relay* outDamage) {
+  hitStepMoveHitLoop0(b, targets, n, pokemon, move, outDamage);
+  if (DEX.moves[move.id].recoilN && !move.totalDamage && move.disg && move.savedDmg > 0 && b.M(pokemon).hp)   // S154: recoil of a hit into Disguise: the stale gHpDealt
+    battleDamage(b, calcRecoilDamage(b, move.savedDmg, move, pokemon), pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
 }
 // rnbmod calcRecoilDamage (ROM-DIFF C07): max(1, floor(dealt * n / d)), Showdown's [33, 100] = 1/3; Chloro Blast keeps Showdown's round(maxhp / 2).
 // R3 S160: the recoil script skips this move's item step for everyone: every active mon's berries wait (Rock Head: no skip). (S260's Soul-Heart
@@ -775,6 +785,7 @@ static int moveTargets(Battle& b, int pokemon, ActiveMove& move, int target, int
 }
 bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEffect) {
   Mon& u = b.M(pokemon);
+  iceFaceStart(b, pokemon, target);   // S244
   u.moveThisTurnResult = TR_UNDEF;
   int8_t old = u.moveThisTurnResult;
   // ---- useMoveInner
@@ -816,7 +827,7 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
   {
     int tg[4]; int n = moveTargets(b, pokemon, move, target, tg);
     if (n) target = tg[n - 1];
-    if ((sourceEffect.none() || sourceEffect.k == EK_MOVE) && (move.target != TG_FOESIDE || (move.flags & F_MUSTPRESSURE))) {   // DeductPP event (Pressure); a called move costs its caller PP
+    if ((sourceEffect.none() || sourceEffect.k == EK_MOVE || (sourceEffect.k == EK_COND && sourceEffect.id == (VMOVE | M_PURSUIT))) && (move.target != TG_FOESIDE || (move.flags & F_MUSTPRESSURE))) {   // DeductPP event (Pressure); a called move costs its caller PP
       int pt[4], np = n; if (move.flags & F_MUSTPRESSURE) np = b.foes(pokemon, pt); else for (int i = 0; i < n; i++) pt[i] = tg[i];
       int extra = 0; for (int i = 0; i < np; i++) if (pt[i] >= 0 && b.M(pt[i]).ability == A_PRESSURE) { const Relay r = runEvent(b, E_DeductPP, pt[i], pokemon, effMove(move.id), Relay::undef()); if (r.k == Relay::NUM) extra += (int)r.n; }
       const MoveId pm = sourceEffect.k == EK_MOVE ? (MoveId)sourceEffect.id : move.id;
@@ -825,6 +836,7 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     // rnbmod's onTryMove for Explosion and Self-Destruct (inline; Misty Explosion is refused): with no target the move fails before the user
     // faints (attrLastMove('[notarget]'), -fail, null), where Showdown gen 5+ faints it first. (Its Ice Face wrapper: Ice Face is refused.)
     if ((move.id == M_EXPLOSION || move.id == M_SELFDESTRUCT) && !n) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); tr = Relay::nul(); }
+    else if ((move.id == M_EXPLOSION || move.id == M_SELFDESTRUCT) && iceFaceExplode(b, pokemon)) tr = Relay::f();
     else tr = singleEvent(b, E_TryMove, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::undef());
     if (tr.truthy()) tr = runEvent(b, E_TryMove, pokemon, target, effMove(move.id), Relay::undef());
     if (!tr.truthy()) { ok = false; b.M(pokemon).moveThisTurnResult = tr.k == Relay::NUL ? TR_NULL : TR_FALSE; goto done_tr; }

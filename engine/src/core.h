@@ -103,6 +103,8 @@ void initAbilityState(Battle& b, int r);   // abilityState = initEffectState({id
 bool skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
 bool setType(Battle& b, int r, int type);            // Pokemon.setType(type) (eff_abil.cpp)
 void wanderingSpiritKO(Battle& b); void cottonDownNow(Battle& b, int t, int source); void magicianEarly(Battle& b, const int* tg, int n, int pokemon); void symbiosisPending(Battle& b);
+const FormData* formOf(const Mon& m, int sp); bool setSpecies(Battle& b, int r, int sp); bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent);   // eff_abil.cpp
+bool disguiseHeal(Battle& b, int t, EffRef e); void iceFaceStart(Battle& b, int pokemon, int t); bool iceFaceExplode(Battle& b, int pokemon);
 bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')

@@ -235,7 +235,8 @@ Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ign
   Mon& m = b.M(r);
   EffRef argEff = effGiven ? srcEff : EffRef();
   if (!m.hp) return Relay::f();
-  if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || srcEff.none()) srcEff = b.effect; }
+  if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; }
+  if (!effGiven || srcEff.none()) srcEff = b.effect;
   // rnbmod (galecorr): Corrosion poisons a Poison / Steel type only with a status move; a damaging move's secondary fails silently
   if ((st == C_PSN || st == C_TOX) && source >= 0 && source != r && hasAbility(b, source, A_CORROSION) && srcEff.k == EK_MOVE && DEX.moves[srcEff.id].category != STATUS &&
       (hasType(b, r, T_POISON) || hasType(b, r, T_STEEL))) return Relay::f();
@@ -306,7 +307,8 @@ Relay addVolatile(Battle& b, int r, Vid v, int source, EffRef srcEff, bool srcGi
 static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bool srcGiven, bool effGiven) {
   Mon& m = b.M(r);
   if (!m.hp && v != C_GEM) return Relay::f();   // (the gem condition: affectsFainted)
-  if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || srcEff.none()) srcEff = b.effect; }
+  if (b.eventDepth > 0) { if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; }
+  if (!effGiven || srcEff.none()) srcEff = b.effect;
   if (source < 0) source = r;
   if (hasVol(b, r, v)) {
     if (!hasHandler(effCond(v), E_Restart, PRE_ON)) return Relay::f();   // status.onRestart
@@ -409,7 +411,8 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.lastDamage = 0; m.hurtThisTurn = -1; m.newlySwitched = true; m.beingCalledBack = false;
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
-  if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
+  if (m.forms && m.species != m.baseSpecies && formOf(m, m.baseSpecies)) setSpecies(b, r, m.baseSpecies);
+  else if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
     for (int k = 0; k < 5; k++) m.stats[k] = set ? m.setStats[k] : m.megaStats[k]; }
   const SpeciesData& sp = DEX.species[m.baseSpecies];
   m.ntypes = sp.ntypes; m.types[0] = sp.types[0]; m.types[1] = sp.types[1]; m.weighthg = (int16_t)sp.weighthg;
@@ -538,7 +541,8 @@ int boostBy(Battle& b, int r, const Boosts& bo) {
 }
 bool foePokemonLeft(const Battle& b, int s) { return b.side[1 - s].pokemonLeft > 0; }
 Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven) {
-  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
+  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; }
+  if (!effGiven || eff.none()) eff = b.effect;   // (battle.event is never null: {id: ''} between events)
   // rnbmod S84: a status move's multi-stat change on a White Herb holder runs stat by stat, the herb checked after each one
   if (!b.rnbWHSplit && target >= 0 && b.M(target).item == I_WHITEHERB && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
     int nk = 0; bool neg = false; for (int i = 0; i < boost0.n; i++) if (boost0.val[i]) { nk++; neg |= boost0.val[i] < 0; }
@@ -621,11 +625,16 @@ static int spreadDamage1_(Battle& b, Relay dmg, int target, int source, EffRef e
   *out = Relay::num(d);
   return d;
 }
+static void ignDisg(Battle& b);
 Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bool instafaint, bool tgtGiven, bool srcGiven, bool effGiven) {
-  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
+  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; }
+  if (!effGiven || eff.none()) eff = b.effect;
   if (b.ended) return Relay::f();   // rnbmod S124
   Relay out; spreadDamage1(b, Relay::num(dmg), target, source, eff, instafaint, &out);
   if (out.truthy() && target >= 0 && ((eff.k == EK_ITEM && eff.id == I_LIFEORB) || (eff.k == EK_PSEUDO && eff.id == PS_RECOIL))) b.M(target).rnbSelfHurtAct = b.rnbActSeq;   // S95
+  if (out.truthy()) { bool ig = (eff.k == EK_ITEM && (eff.id == I_LIFEORB || eff.id == I_BLACKSLUDGE || eff.id == I_STICKYBARB)) || (eff.k == EK_PSEUDO && eff.id == PS_RECOIL);
+    if (eff.k == EK_COND) for (MoveId x : {M_HIGHJUMPKICK, M_JUMPKICK, M_CLANGOROUSSOUL, M_MINDBLOWN, M_STEELBEAM}) ig |= eff.id == (VMOVE | x);
+    if (ig) ignDisg(b); }
   // rnbmod R4 S192: a battler's HP berry is checked right after each of its own end-of-turn damage ticks
   if (out.truthy() && b.rnbDeferFaint && target >= 0 && b.M(target).hp > 0) {
     bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE)));
@@ -635,8 +644,10 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
   }
   return out;
 }
-Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven, bool srcGiven, bool effGiven, bool drainStr) {
-  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
+static Relay battleHeal1(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven, bool srcGiven, bool effGiven, bool drainStr) {
+  if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; }
+  if (!effGiven || eff.none()) eff = b.effect;
+  if (target >= 0 && b.M(target).forms && disguiseHeal(b, target, eff)) return Relay::num(0);
   // rnbmod heal wrapper (instance): drain = max(1, floor(lastDealt * n / d))
   if (drainStr && b.hasActiveMove && DEX.moves[b.activeMove.id].drainN && !b.activeMove.isBideRelease && b.rnbHasLastDealt && b.rnbLastDealt > 0) {
     const MoveData& md = DEX.moves[b.activeMove.id]; dmg = std::max(1.0, std::floor((double)b.rnbLastDealt * md.drainN / md.drainD));
@@ -673,6 +684,12 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
   runEvent(b, E_Heal, target, source, eff, Relay::num(fin));
   return fin < 0 ? Relay::f() : Relay::num(fin);
 }
+static void ignDisg(Battle& b) { b.rnbIgnDisg = true; if (b.rnbDeferFaint) b.rnbIgnDisgEOT = b.turn; }   // rnbmod S82: HITMARKER_IGNORE_DISGUISE
+Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven, bool srcGiven, bool effGiven, bool drainStr) {
+  const Relay r = battleHeal1(b, dmg, target, source, eff, tgtGiven, srcGiven, effGiven, drainStr);
+  const EffRef e = !effGiven || eff.none() ? b.effect : eff; const bool drain = e.k == EK_PSEUDO && e.id == PS_DRAIN;
+  if (!b.ended && ((r.truthy() && (drain || (e.k == EK_ITEM && (e.id == I_LEFTOVERS || e.id == I_BLACKSLUDGE || e.id == I_SHELLBELL)))) || (drain && target >= 0 && b.M(target).hp))) ignDisg(b);
+  return r; }
 bool checkMoveMakesContact(Battle& b, uint64_t flags, int attacker, int defender) {
   (void)defender;
   if ((flags & F_CONTACT) && hasItem(b, attacker, I_PROTECTIVEPADS)) return false;

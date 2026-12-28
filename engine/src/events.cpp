@@ -333,6 +333,7 @@ Relay runEvent(Battle& b, Ev ev, int target, int source, EffRef srcEff, Relay re
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
+    if (ev == E_DamagingHit && h.eff.k == EK_ITEM && h.he->pre == PRE_ON && b.hasActiveMove && b.activeMove.disg && (b.activeMove.disg >> b.bid(h.holder) & 1)) continue;   // rnbmod S189: no "when hit" item on a Disguise-absorbed hit
     HCtx c; c.relay = relay; c.hasRelay = hasRelay; c.target = target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev; c.typeArg = typeArg;
     EffRef pe = b.effect; EffState* ps = b.effectState;
     b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st;
@@ -358,6 +359,7 @@ void runEventArr(Battle& b, Ev ev, const int* targets, int n, int source, EffRef
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
+    if (ev == E_DamagingHit && h.eff.k == EK_ITEM && h.he->pre == PRE_ON && b.hasActiveMove && b.activeMove.disg && (b.activeMove.disg >> b.bid(h.holder) & 1)) continue;   // rnbmod S189: no "when hit" item on a Disguise-absorbed hit
     HCtx c; c.relay = hasRelay ? relays[h.index] : Relay::t(); c.hasRelay = hasRelay; c.target = h.target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev;
     b.frames[b.eventDepth - 1].target = h.target;
     EffRef pe = b.effect; EffState* ps = b.effectState;
