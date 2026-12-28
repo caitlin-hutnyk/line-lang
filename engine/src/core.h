@@ -175,7 +175,7 @@ inline bool hasPseudo(const Battle& b, MoveId m) { for (int i = 0; i < b.npseudo
 Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff);
 bool removePseudoWeather(Battle& b, MoveId m);
 int isGrounded(Battle& b, int r, bool negateImmunity = false);   // 1 true, 0 false, -1 null (Levitate)
-int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false);
+int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false, bool transform = false); bool transformInto(Battle& b, int r, int target, EffRef eff);
 bool runMegaEvo(Battle& b, int r);   // BattleActions.runMegaEvo (mons.cpp)   // Pokemon.setAbility: -1 false, else the old ability id
 int getLocOf(const Battle& b, int user, int target);
 int getAtLoc(const Battle& b, int user, int loc);

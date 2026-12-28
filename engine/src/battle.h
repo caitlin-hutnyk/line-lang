@@ -86,7 +86,7 @@ struct MoveData {
   bool breaksProtect = false;            // move.breaksProtect (Feint, Hyperspace Hole): hitStepBreakProtect
 };
 struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; };
-enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6 };
+enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6, AF_NOTRANSFORM = 1u << 7 };
 struct FormData { uint16_t species = 0, ability = 0; int16_t hp = 0, stats[5] = {0, 0, 0, 0, 0}; };
 struct FormSet { std::vector<FormData> f; };
 const FormSet* internForms(const FormSet& s);   // eff_abil.cpp
@@ -227,6 +227,7 @@ struct Mon {
   bool rnbOozeHit = false;      // __rnbOozeHit: Liquid Ooze hurt this mover (an Eject Button then goes off)
   bool rnbFatigue = false;      // __rnbFatigue === turn: the confusion a Thrash / Outrage ends in, given at the end of the turn
   bool bondTriggered = false;   // Battle Bond
+  bool transformed = false; uint8_t nbase = 0;   // Pokemon.transformed; baseMoves = baseMoveSlots while it is
   const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
   SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme
 };

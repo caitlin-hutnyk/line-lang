@@ -69,8 +69,13 @@ function formOf(p, name) { const b = p.battle, sp = b.dex.species.get(name), st 
 const FORMES = {Mimikyu: ['mimikyu', 'mimikyubusted'], Eiscue: ['eiscue', 'eiscuenoice'], Kyogre: ['kyogre', 'kyogreprimal'], Groudon: ['groudon', 'groudonprimal'], Minior: ['minior', 'miniormeteor'], Aegislash: ['aegislash', 'aegislashblade'],
   Greninja: ['greninjabond', 'greninjaash'], Zygarde: ['zygardecomplete'], Cramorant: ['cramorant', 'cramorantgulping', 'cramorantgorging'], Morpeko: ['morpeko', 'morpekohangry'], Cherrim: ['cherrim', 'cherrimsunshine'],
   Wishiwashi: ['wishiwashi', 'wishiwashischool']};
-function formNames(p) { const dex = p.battle.dex, base = dex.species.get(p.set.species || p.set.name), L = FORMES[base.baseSpecies];
+function formNames0(p) { const dex = p.battle.dex, base = dex.species.get(p.set.species || p.set.name), L = FORMES[base.baseSpecies];
   return !L ? null : [...new Set([base.id, p.species.id, p.baseSpecies.id, ...(base.id === 'mimikyutotem' || base.id === 'mimikyubustedtotem' ? ['mimikyutotem', 'mimikyubustedtotem'] : L)])]; }
+// Imposter / Transform: every species a mon of this battle has or can take (transformInto's setSpecies gives it that species' stats on its own set)
+const canTransform = p => p.baseAbility === 'imposter' || p.baseMoveSlots.some(s => s.id === 'transform');
+function formNames(p) { const L = formNames0(p); if (!canTransform(p)) return L; const out = new Set(L || [p.battle.dex.species.get(p.set.species || p.set.name).id, p.species.id, p.baseSpecies.id]);
+  for (const side of p.battle.sides) for (const q of side.pokemon) if (q !== p) { for (const x of [q.species.id, q.baseSpecies.id, ...(formNames0(q) || [])]) out.add(x); if (q.canMegaEvo) out.add(toID(q.canMegaEvo)); }
+  return [...out]; }
 function formsOf(p) { const L = formNames(p); return L ? {forms: L.map(id => formOf(p, id))} : {}; }
 function megaOf(p) {
   if (!p.canMegaEvo && !p.formeRegression && !formNames(p)) return {};
@@ -88,7 +93,7 @@ function monFull(p, dex) {
     hp: p.hp, maxhp: p.maxhp, baseMaxhp: p.baseMaxhp, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID), hpType: toID(p.hpType || ''), weighthg: p.weighthg,
     ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry,
     status: p.status || '', statusState: stateIn(p.statusState || {}, dex, true), abilityState: stateIn(p.abilityState || {}, dex, true), itemState: stateIn(p.itemState || {}, dex, true),
-    boosts: BOOSTS.map(k => p.boosts[k] || 0), ...megaOf(p), ...formsOf(p),
+    boosts: BOOSTS.map(k => p.boosts[k] || 0), ...megaOf(p), ...formsOf(p), ...(p.transformed ? {transformed: true, baseMoves: p.baseMoveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, used: !!s.used}))} : {}),
     moves: p.moveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, hidden: s.disabled === 'hidden' ? true : undefined, used: !!s.used})),
     volatiles: Object.keys(p.volatiles).map(id => Object.assign({id}, stateIn(p.volatiles[id], dex, true))),
     isActive: !!p.isActive, fainted: !!p.fainted, faintQueued: !!p.faintQueued, isStarted: !!p.isStarted, beingCalledBack: !!p.beingCalledBack,
@@ -184,7 +189,7 @@ function toCompare(b) {
           switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
           lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
-          rnb: {lmf: !!p.__rnbLMF, eePend: !!p.__rnbEEPend, eeOut: p.__rnbEEOutTurn === p.battle.turn, epOwn: !!p.__rnbEPOwnDrop, epOut: !!p.__rnbEPOut, eject: !!(p.itemState && p.itemState.eject), ending: !!(p.abilityState && p.abilityState.ending), fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
+          rnb: {lmf: !!p.__rnbLMF, eePend: !!p.__rnbEEPend, eeOut: p.__rnbEEOutTurn === p.battle.turn, epOwn: !!p.__rnbEPOwnDrop, epOut: !!p.__rnbEPOut, transformed: !!p.transformed, eject: !!(p.itemState && p.itemState.eject), ending: !!(p.abilityState && p.abilityState.ending), fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
             knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, lowered: p.__rnbLoweredTurn === b.turn && b.turn > 0, atkBy: atkBy(p), inherit: p.__rnbInherit ? p.__rnbInherit.idx : null}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,

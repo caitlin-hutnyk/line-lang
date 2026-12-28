@@ -312,6 +312,7 @@ static Relay magicBounceAllyTryHitSide(Battle& b, HCtx& c) { const int t = c.tar
     if (ch >= 0 && ch / 6 == h / 6 && ch != h) return U(); }
   const ActiveMove& m = b.activeMove; if (t < 0 || t / 6 == s / 6 || m.hasBounced || !(m.flags & F_REFLECTABLE) || semiInvulnerable(b, t)) return U();
   useMoveNested(b, m.id, h, s, EffRef(), true); b.activeMove.hasBounced = true; return Relay::nul(); }
+static Relay imposterSwitchIn(Battle& b, HCtx& c) { const int r = c.target, t = b.activeRef(1 - r / 6, b.nAct - 1 - b.M(r).position); if (t >= 0) transformInto(b, r, t, {EK_ABILITY, (uint16_t)A_IMPOSTER}); return U(); }
 static Relay klutzStart(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.item) singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, c.target, -1, EffRef(), Relay::undef()); return U(); }
 static Relay liquidOozeSourceTryHeal(Battle& b, HCtx& c) { const EffRef e = c.srcEff;
   if (!((e.k == EK_PSEUDO && e.id == PS_DRAIN) || (e.k == EK_COND && e.id == (VMOVE | M_LEECHSEED)) || (e.k == EK_MOVE && e.id == M_LEECHSEED))) return U();
@@ -542,14 +543,14 @@ static Relay forecastWeather(Battle& b, HCtx& c) {   // rnbmod: only the type ch
 static Relay hungerSwitchResidual(Battle& b, HCtx& c) { Mon& p = T(b, c); if (baseSp(p.species) != "Morpeko") return U(); formeChange(b, c.target, p.species == S_MORPEKO ? S_MORPEKOHANGRY : S_MORPEKO, b.effect, false); return U(); }
 static Relay shieldsDown(Battle& b, HCtx& c) { Mon& p = T(b, c); if (baseSp(p.baseSpecies) != "Minior" || !p.hp) return U(); const bool met = p.species == S_MINIORMETEOR;
   if (p.hp * 2 > p.maxhp) { if (!met) formeChange(b, c.target, S_MINIORMETEOR, b.effect, false); } else if (met) formeChange(b, c.target, p.setForm == S_MINIORMETEOR ? S_MINIOR : p.setForm, b.effect, false); return U(); }
-static Relay shieldsDownSetStatus(Battle& b, HCtx& c) { if (T(b, c).species != S_MINIORMETEOR) return U(); immuneIfStatus(b, c); return Relay::f(); }
-static Relay shieldsDownTryAddVolatile(Battle& b, HCtx& c) { if (T(b, c).species != S_MINIORMETEOR || !yawnOf(c)) return U(); immuneFrom(b, c.target); return Relay::nul(); }
-static Relay stanceChangeModifyMove(Battle& b, HCtx& c) { Mon& p = T(b, c); if (!b.hasActiveMove || baseSp(p.species) != "Aegislash") return U(); const ActiveMove& m = b.activeMove;
+static Relay shieldsDownSetStatus(Battle& b, HCtx& c) { if (T(b, c).species != S_MINIORMETEOR || T(b, c).transformed) return U(); immuneIfStatus(b, c); return Relay::f(); }
+static Relay shieldsDownTryAddVolatile(Battle& b, HCtx& c) { if (T(b, c).species != S_MINIORMETEOR || T(b, c).transformed || !yawnOf(c)) return U(); immuneFrom(b, c.target); return Relay::nul(); }
+static Relay stanceChangeModifyMove(Battle& b, HCtx& c) { Mon& p = T(b, c); if (!b.hasActiveMove || baseSp(p.species) != "Aegislash" || p.transformed) return U(); const ActiveMove& m = b.activeMove;
   if (m.category == STATUS && m.id != M_KINGSSHIELD) return U(); const int f = m.id == M_KINGSSHIELD ? S_AEGISLASH : S_AEGISLASHBLADE; if (p.species != f) formeChange(b, c.target, f, b.effect, false); return U(); }
 static Relay battleBondModifyMove(Battle& b, HCtx& c) { if (b.hasActiveMove && b.activeMove.id == M_WATERSHURIKEN && T(b, c).species == S_GRENINJAASH) b.activeMove.mh = 3; return U(); }
 static Relay battleBondSourceAfterFaint(Battle& b, HCtx& c) {
   const int s = c.source; if (s < 0 || b.side[1].n <= 1 || b.M(s).bondTriggered || c.srcEff.k != EK_MOVE) return U(); Mon& p = b.M(s);
-  if (p.species == S_GRENINJABOND && p.hp && b.side[1 - s / 6].pokemonLeft) { formeChange(b, s, S_GRENINJAASH, b.effect, true); p.formeRegression = true; p.bondTriggered = true; } return U(); }
+  if (p.species == S_GRENINJABOND && p.hp && !p.transformed && b.side[1 - s / 6].pokemonLeft) { formeChange(b, s, S_GRENINJAASH, b.effect, true); p.formeRegression = true; p.bondTriggered = true; } return U(); }
 static Relay powerConstructResidual(Battle& b, HCtx& c) { Mon& p = T(b, c); if (baseSp(p.baseSpecies) != "Zygarde" || !p.hp || p.species == S_ZYGARDECOMPLETE || p.hp * 2 > p.maxhp) return U();
   formeChange(b, c.target, S_ZYGARDECOMPLETE, b.effect, true); p.formeRegression = true; return U(); }
 static bool sdIgnored(Battle& b, int source) { return b.hasActiveMove && ((source >= 0 && !ignoringAbility(b, source) && moldy(b, source)) || b.activeMove.id == M_SUNSTEELSTRIKE || b.activeMove.id == M_MOONGEISTBEAM || b.activeMove.id == M_PHOTONGEYSER); }   // rnbSDIgnored
@@ -643,6 +644,7 @@ void registerAbilities2() {
   V(C_MUSTRECHARGE, E_BeforeMove, rechargeBeforeMove); V(C_MUSTRECHARGE, E_Start, logOnly); regConst(EK_COND, C_MUSTRECHARGE, E_LockMove, PRE_ON, Relay::obj(M_RECHARGE));
   A(A_EMERGENCYEXIT, E_DamagingHit, emergencyExitHit); A(A_WIMPOUT, E_DamagingHit, emergencyExitHit);
   for (AbilityId a : {A_EMERGENCYEXIT, A_WIMPOUT}) regUnreached(EK_ABILITY, a, "onEmergencyExit");   // (rnbmod: an empty function)
+  A(A_IMPOSTER, E_SwitchIn, imposterSwitchIn);
   A(A_MAGICBOUNCE, E_TryHit, magicBounceTryHit); X(A_MAGICBOUNCE, E_TryHitSide, PRE_ALLY, magicBounceAllyTryHitSide);
   A(A_NEUTRALIZINGGAS, E_SwitchIn, gasSwitchIn); A(A_NEUTRALIZINGGAS, E_End, gasEnd);
   X(A_EELEVATE, E_AfterFaint, PRE_SOURCE, eelevateSourceAfterFaint); A(A_KLUTZ, E_Start, klutzStart); X(A_LIQUIDOOZE, E_TryHeal, PRE_SOURCE, liquidOozeSourceTryHeal);

@@ -16,9 +16,9 @@ int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int 
 bool setType(Battle& b, int r, const uint8_t* types, int n) { Mon& m = b.M(r); const std::string& bs = DEX.species[m.species].baseSpecies; if (bs == "Arceus" || bs == "Silvally") return false;
   m.ntypes = (uint8_t)std::min(n, 2); for (int i = 0; i < 2; i++) m.types[i] = i < n ? types[i] : 0; return true; }
 bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(b, r, t); for (int i = 0; i < n; i++) if (t[i] == type) return true; return false; }
-bool ignoringAbility(const Battle& b, int r) { const Mon& m = b.M(r); if (!m.isActive) return true; if (!b.gas) return false;   // Neutralizing Gas
+bool ignoringAbility(const Battle& b, int r) { const Mon& m = b.M(r); if (!m.isActive) return true; if (m.transformed && (DEX.abilities[m.ability].flags & AF_NOTRANSFORM)) return true; if (!b.gas) return false;   // Neutralizing Gas
   if ((DEX.abilities[m.ability].flags & AF_CANTSUPPRESS) || m.ability == A_NEUTRALIZINGGAS || (m.item == I_ABILITYSHIELD && hasItem(b, r, I_ABILITYSHIELD))) return false;
-  int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { const Mon& q = b.M(act[i]); if (q.ability == A_NEUTRALIZINGGAS && !q.abilityState.ending) return true; } return false; }
+  int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { const Mon& q = b.M(act[i]); if (q.ability == A_NEUTRALIZINGGAS && !q.transformed && !q.abilityState.ending) return true; } return false; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
   const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
 bool ignoringItem(const Battle& b, int r) { const Mon& m = b.M(r); if (m.item == I_BLUEORB || m.item == I_REDORB) return false;
@@ -444,7 +444,7 @@ bool romAiDecision(Battle& b, const uint8_t* romEff) {
 void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   Mon& m = b.M(r);
   for (int i = 0; i < 7; i++) m.boosts[i] = 0;
-  m.ability = m.baseAbility;
+  m.ability = m.baseAbility; const bool tf = m.transformed; if (tf) { m.transformed = false; m.nmoves = m.nbase; for (int i = 0; i < 4; i++) m.moves[i] = m.baseMoves[i]; }
   { EffState vs[MAXV]; const int nv = m.nvol; for (int i = 0; i < nv; i++) vs[i] = m.vol[i];   // linked volatiles (trapped / trapper)
     for (int i = 0; i < nv; i++) if (vs[i].linkStatus) { const EffState* cur = getVol(b, r, vs[i].id); const EffState& e = cur ? *cur : vs[i]; removeLinkedVolatiles(b, r, e.linkStatus, e.linked, e.nLinked); } }
   m.nvol = 0;
@@ -454,7 +454,7 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.lastDamage = 0; m.hurtThisTurn = -1; m.newlySwitched = true; m.beingCalledBack = false;
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
-  if (m.forms && m.species != m.baseSpecies && formOf(m, m.baseSpecies)) setSpecies(b, r, m.baseSpecies);
+  if (m.forms && (tf || m.species != m.baseSpecies) && formOf(m, m.baseSpecies)) setSpecies(b, r, m.baseSpecies);
   else if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
     for (int k = 0; k < 5; k++) m.stats[k] = set ? m.setStats[k] : m.megaStats[k]; }
   const SpeciesData& sp = DEX.species[m.baseSpecies];
@@ -536,7 +536,23 @@ ItemId takeItem(Battle& b, int r, int source) {
 }
 void initAbilityState(Battle& b, int r) { Mon& m = b.M(r); m.abilityState = EffState(); m.abilityState.id = m.ability; m.abilityState.effectOrder = newEffectOrder(b, r, m.ability != 0); m.abilityState.instance = b.instanceCounter++; }
 // Pokemon.setAbility(ability, source, sourceEffect) (not from a forme change or Transform)
-int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool fromForme) {
+// Pokemon.transformInto (Imposter, Transform): the target's species, types, stats, moves (5 PP), stages, crit volatiles and ability. Its forms table
+// holds what each species' stats are on this mon's own set (convert.js formNames): the raw speed until the next updateSpeed
+bool transformInto(Battle& b, int r, int target, EffRef eff) {
+  Mon& m = b.M(r); const Mon& t = b.M(target); (void)eff;
+  if (t.fainted || hasVol(b, target, V_SUBSTITUTE) || t.transformed || m.transformed) return false;
+  if (hasVol(b, target, (Vid)(VMOVE | M_ROOST)) || hasVol(b, target, (Vid)(VMOVE | M_DRAGONCHEER)) || hasVol(b, r, (Vid)(VMOVE | M_DRAGONCHEER))) { b.errors++; b.unsupported = "Transform with Roost or Dragon Cheer"; return false; }
+  if (!setSpecies(b, r, t.species)) return false;
+  m.transformed = true; m.weighthg = t.weighthg; uint8_t ty[3]; const int n = getTypes(b, target, ty); m.ntypes = (uint8_t)std::min(n, 2); for (int i = 0; i < 2; i++) m.types[i] = i < n ? ty[i] : 0;
+  for (int k = 0; k < 5; k++) m.stats[k] = t.stats[k];
+  m.nbase = m.nmoves; for (int i = 0; i < 4; i++) m.baseMoves[i] = m.moves[i];
+  m.timesAttacked = t.timesAttacked; m.nmoves = t.nmoves;
+  for (int i = 0; i < 4; i++) { m.moves[i] = MoveSlot(); if (i < t.nmoves) { m.moves[i].id = t.moves[i].id; m.moves[i].pp = m.moves[i].maxpp = (int8_t)std::min(5, (int)DEX.moves[t.moves[i].id].pp); } }
+  for (int k = 0; k < 7; k++) m.boosts[k] = t.boosts[k];
+  const Vid fe = (Vid)(VMOVE | M_FOCUSENERGY), lf = (Vid)(VMOVE | M_LASERFOCUS); removeVolatile(b, r, fe); removeVolatile(b, r, lf); if (hasVol(b, target, fe)) addVolatile(b, r, fe); if (hasVol(b, target, lf)) addVolatile(b, r, lf);
+  if (b.trace) b.trace1("-transform " + monName(b, r) + " " + monName(b, target));
+  setAbility(b, r, t.ability, r, EffRef(), true, true); return true; }
+int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool fromForme, bool transform) {
   if (ab == A_NEUTRALIZINGGAS) b.gas = true;
   Mon& m = b.M(r);
   if (!m.hp) return -1;
@@ -552,7 +568,7 @@ int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool f
   m.abilityState = EffState(); m.abilityState.id = ab; m.abilityState.effectOrder = newEffectOrder(b, r, ab != 0); m.abilityState.instance = b.instanceCounter++;
   b.trace1("-ability " + monName(b, r) + " " + DEX.abilities[ab].name);
   if (ab == A_STURDY && !fromForme && !srcEff.none()) hkLogX(b, LX_ABILITY, hkRef(b, r), A_STURDY);   // (the one ability name readLog reads; Mummy, Lingering Aroma write -activate)
-  if (ab) singleEvent(b, E_Start, {EK_ABILITY, ab}, &m.abilityState, r, source, EffRef(), Relay::undef());
+  if (ab && !(transform && old == ab)) singleEvent(b, E_Start, {EK_ABILITY, ab}, &m.abilityState, r, source, EffRef(), Relay::undef());
   return old;
 }
 // BattleActions.runMegaEvo: Pokemon.formeChange(mega, the stone, permanent) = setSpecies (types, weight, stats from the set: convert.js megaOf),
