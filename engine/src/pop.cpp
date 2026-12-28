@@ -2,7 +2,8 @@
 // (docs/design/fast_engine.md, "The fight player"). A step = restore the fight, our choice, the AI's choices (its real odds), every die at its
 // real odds, until we are asked again or the fight ends. The plan's logic stays in JS: it runs once per distinct situation (popSit) and per
 // distinct course of events (popEvents), never per fight.
-//   popBegin(regId, flags)                    a fresh population of one fight, the registered start state; flags: 1 exact PP in the situation
+//   popBegin(regId, flags)                    a fresh population of one fight, the registered start state; flags: 1 exact PP in the situation, 2 the fights set aside stay
+//   popKeep(runs) / popFrom(ids)              (--try) fights of this generation set aside; a generation made of them
 //   popStep(runs: Int32Array [state, choice, k, n] x R, choices: string[], seed, out: {hp: Int16Array R x 12, sit, ev: Int32Array R, end: Uint8Array R}, threads)
 //                                             run r continues state `state` with choices[choice]; k of n in its group (the first dice are
 //                                             spread evenly over a group); -> [situations known, event courses known, '' | why a run could not be played]
@@ -68,7 +69,7 @@ void unpack(const uint64_t* base, const uint64_t* p, Full& f) {
 // ---------------- the population (one per process: the checker's server plays one plan at a time)
 struct SitE { const uint64_t* st; }; struct EvE { std::vector<int32_t> rec; };
 struct Pop {
-  bool on = false; int flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
+  std::vector<const uint64_t*> kept; Slab keptSlab; bool on = false; int flags = 0, n1 = 6; std::vector<uint64_t> base; Gen gen; Slab sitSlab;
   std::unordered_map<uint64_t, int> sitIx, evIx; std::vector<SitE> sits; std::vector<EvE> evs; std::mutex mu;
 } P;
 
@@ -180,7 +181,7 @@ napi_value PopBegin(napi_env env, napi_callback_info info) {
   const Battle* r = popReg(env, id); if (!r) return fail(env, "popBegin: bad state id");
   static Full f; f = Full(); f.b = *r; P.n1 = r->side[0].n; P.flags = fl; std::vector<uint64_t> w(words(f), words(f) + FW);
   if (w != P.base || !P.on) { P.base = w; P.sitIx.clear(); P.evIx.clear(); P.sits.clear(); P.evs.clear(); P.sitSlab = Slab(); }   // another start: the situations' texts belong to it
-  P.on = true; P.gen = Gen(); P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), f));
+  P.on = true; P.gen = Gen(); if (!(fl & 2)) { P.kept.clear(); P.keptSlab = Slab(); } P.gen.slabs.resize(1); P.gen.at.assign(1, pack(P.gen.slabs[0], P.base.data(), f));
   napi_value u; napi_get_undefined(env, &u); return u;
 }
 napi_value PopStep(napi_env env, napi_callback_info info) {
@@ -228,6 +229,15 @@ napi_value PopReplay(napi_env env, napi_callback_info info) {
     napi_set_element(env, res, s, i32(env, rec)); }
   f->b.hooks = nullptr; popSetCur(env, f->b, P.n1); return res;
 }
+// --try: fights set aside (popKeep: indexes of the current generation -> the first of their ids), and a generation of them (popFrom: ids)
+napi_value PopKeep(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n)) return fail(env, "popKeep"); napi_value v; napi_create_int32(env, (int)P.kept.size(), &v); auto f = std::make_unique<Full>();
+  for (size_t i = 0; i < n; i++) { if (q[i] < 0 || q[i] >= (int)P.gen.at.size()) return fail(env, "popKeep: bad index"); unpack(P.base.data(), P.gen.at[q[i]], *f); P.kept.push_back(pack(P.keptSlab, P.base.data(), *f)); } return v;
+}
+napi_value PopFrom(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n)) return fail(env, "popFrom"); Gen g; g.slabs.resize(1);
+  for (size_t i = 0; i < n; i++) { if (q[i] < 0 || q[i] >= (int)P.kept.size()) return fail(env, "popFrom: bad id"); g.at.push_back(P.kept[q[i]]); } P.gen = std::move(g); napi_value u; napi_get_undefined(env, &u); return u;
+}
 // a gauntlet: our side after a won fight, and the next fight's starts (one registered state per lead / items / statuses; HP and PP per fight)
 napi_value PopCarry(napi_env env, napi_callback_info info) {
   size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n)) return fail(env, "popCarry");
@@ -249,5 +259,5 @@ napi_value PopStart(napi_env env, napi_callback_info info) {
 }  // namespace
 void registerPop(napi_env env, napi_value exports) {
   auto D = [&](const char* n, napi_callback f) { napi_property_descriptor d = {n, nullptr, f, nullptr, nullptr, nullptr, napi_default, nullptr}; napi_define_properties(env, exports, 1, &d); };
-  D("popBegin", PopBegin); D("popStep", PopStep); D("popSit", PopSit); D("popState", PopState); D("popEvents", PopEvents); D("popReplay", PopReplay); D("popCarry", PopCarry); D("popStart", PopStart);
+  D("popBegin", PopBegin); D("popStep", PopStep); D("popSit", PopSit); D("popState", PopState); D("popEvents", PopEvents); D("popReplay", PopReplay); D("popKeep", PopKeep); D("popFrom", PopFrom); D("popCarry", PopCarry); D("popStart", PopStart);
 }

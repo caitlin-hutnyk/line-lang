@@ -200,6 +200,17 @@ module.exports = x => {
     Object.entries(A.causes).filter(e => !e[1].sack).sort((a, b) => b[1].p - a[1].p).slice(0, o.v ? 99 : 6).forEach(([k, v]) => { print(`  ${pct(v.p).padStart(7)}  ${k}${v.c.line ? `  [line ${v.c.line}]` : ''}`); (v.ways || []).forEach(l => print(l)); });
     for (const l of trustText(PLAN, pct)) print(l);
     print(A.islands ? `${A.runs} turns played, ${A.islands} passes, ${sec.toFixed(2)} s` : `${runs} turns played, ${reused} reused, ${sec.toFixed(2)} s`); }
+  const printTry = (print, list, o) => { const NAMES = x.NAMES;
+    for (const op of list.slice(0, o.v ? 99 : 12)) { print(`  ${op.s.padEnd(52)} death ${(Object.entries(op.dead).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '0').padEnd(20)} KO ${Object.entries(op.ko).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '-'}`); for (const e of [...op.next.values()].sort((a, b) => b.p - a.p).slice(0, o.v ? 3 : 1)) print(`        ${pct(e.p).padStart(6)} -> ${e.end !== 'turn' ? e.end : pairs(e.d, e.box, NAMES) + (e.d.forced ? ' (send in)' : '')}`); } };
+  // every option at a spot (--try): [{a: the act, s: its text}]
+  function optionsOf(d, box) { const {NAMES, N1} = x, g = {box};
+    const bench = NAMES.slice(0, N1).map((_, i) => i).filter(i => !x.npc(i) && !(d.mes || [d.me]).includes(i) && g.box[i][1] > 0), foes = (d.foes || [d.foe]).filter(i => i >= 0 && g.box[i][1] > 0);
+    let opts; const mname = (i, m) => line._p1[i].moves.find(q => LID(q) === m) || m;
+    if (!x.DBL) opts = [...(d.forced ? [] : d.moves.map(m => ({a: 'move ' + mname(d.me, m), s: mname(d.me, m)}))), ...(d.trapped && !d.forced ? [] : bench.map(i => ({a: 'switch ' + NAMES[i], s: (d.forced ? 'send ' : 'switch ') + NAMES[i]})))];
+    else { const per = d.mes.map((i, s) => { if (!d.need[s]) return [{a: null, s: '-'}]; const L = bench.map(b => ({a: {switch: NAMES[b]}, s: (d.forced ? 'send ' : 'switch ') + NAMES[b], sw: b})); if (d.forced) return L.length ? L : [{a: null, s: '-'}]; if (d.trap[s]) L.length = 0;
+        for (const m of d.movesOf[s]) { const mi = x.moveTarget(m); if (mi === 'one') for (const f of foes) L.push({a: {move: mname(i, m), target: NAMES[f]}, s: mname(i, m) + ' > ' + NAMES[f]}); else L.push({a: {move: mname(i, m)}, s: mname(i, m)}); } return L; });
+      opts = []; for (const p of per[0]) for (const q of per[1] || [{a: null, s: '-'}]) if (p.sw === undefined || p.sw !== q.sw) opts.push({a: 'D:' + JSON.stringify(d.mes.length > 1 ? [x.fixT(p.a, d), x.fixT(q.a, d)] : [x.fixT(p.a, d)]), s: x.TAG ? p.s : p.s + ' | ' + q.s}); }
+    return opts; }
   // --try: at the likeliest steer situation, every option, a few turns of dice each
   async function tryAll(print, o) {
     const T0 = Date.now(), pickN = /\s*#(\d+)$/.exec(o.try) || [0, 1], tq = o.try.replace(/\s*#\d+$/, '') || 'top', want = tq === 'top' ? null : /^(.+?)\s+vs\s+(.+)$/.exec(tq);
@@ -212,20 +223,15 @@ module.exports = x => {
     else { await begin(); const chk = x.checkPlan(START.mx); if (chk.bad.length) { print(chk.bad.map(y => 'PLAN ERROR ' + y).join('\n')); return; } T = await advance(o.n, true); }
     const {NAMES, N1} = x, SG = pick(T); if (!SG.length) { print('nothing uncovered there'); return; }
     const g = SG[Math.min(SG.length, +pickN[1]) - 1], d = g.d; print(`${pairs(d, g.box, NAMES)}${g.st ? '  [' + g.st + ']' : ''}, turn ${g.t[0]}: ${pct(g.p)} of fights${SG.length > 1 ? `   [version ${SG.indexOf(g) + 1} of ${SG.length}; others: --try "A vs X #2"]` : ''}`);
-    const bench = NAMES.slice(0, N1).map((_, i) => i).filter(i => !x.npc(i) && !(d.mes || [d.me]).includes(i) && g.box[i][1] > 0), foes = (d.foes || [d.foe]).filter(i => i >= 0 && g.box[i][1] > 0);
-    let opts; const mname = (i, m) => line._p1[i].moves.find(q => LID(q) === m) || m;
-    if (!x.DBL) opts = [...(d.forced ? [] : d.moves.map(m => ({a: 'move ' + mname(d.me, m), s: mname(d.me, m)}))), ...(d.trapped && !d.forced ? [] : bench.map(i => ({a: 'switch ' + NAMES[i], s: (d.forced ? 'send ' : 'switch ') + NAMES[i]})))];
-    else { const per = d.mes.map((i, s) => { if (!d.need[s]) return [{a: null, s: '-'}]; const L = bench.map(b => ({a: {switch: NAMES[b]}, s: (d.forced ? 'send ' : 'switch ') + NAMES[b], sw: b})); if (d.forced) return L.length ? L : [{a: null, s: '-'}]; if (d.trap[s]) L.length = 0;
-        for (const m of d.movesOf[s]) { const mi = x.moveTarget(m); if (mi === 'one') for (const f of foes) L.push({a: {move: mname(i, m), target: NAMES[f]}, s: mname(i, m) + ' > ' + NAMES[f]}); else L.push({a: {move: mname(i, m)}, s: mname(i, m)}); } return L; });
-      opts = []; for (const p of per[0]) for (const q of per[1] || [{a: null, s: '-'}]) if (p.sw === undefined || p.sw !== q.sw) opts.push({a: 'D:' + JSON.stringify(d.mes.length > 1 ? [x.fixT(p.a, d), x.fixT(q.a, d)] : [x.fixT(p.a, d)]), s: x.TAG ? p.s : p.s + ' | ' + q.s}); }
+    const opts = optionsOf(d, g.box);
     const ps = g.ps.map(s => s.p).filter(p => JSON.stringify([p.d.mes, p.d.need, p.d.movesOf]) === JSON.stringify([d.mes, d.need, d.movesOf])).sort((a, b) => b.w - a.w), K = 4; // two rounds: a quick look at everything, then the best ones properly
     const measure = async (list, n) => { const jobs = []; for (const op of list) { op.jobs = []; const per = Math.max(1, Math.ceil(n / Math.min(ps.length, 12))); for (const p of ps.slice(0, 12)) { const j = {snap: p.snap, act: op.a, n: per, p}; op.jobs.push(j); jobs.push(j); } }
       await play(jobs, true); for (const op of list) { let w = 0; op.dead = {}; op.ko = {}; op.next = new Map(); op.risk = 0; for (const j of op.jobs) for (let i = 0; i < j.n; i++) { const r = j.out[i], v = j.p.w * r.w; w += v; let any = 0; r.hp.forEach((h, q) => { if (j.p.hp[q] > 0 && h <= 0) { if (q < N1 && x.npc(q)) return; if (q < N1) { op.dead[NAMES[q]] = (op.dead[NAMES[q]] || 0) + v; if (!x.isSack(NAMES[q])) any = 1; } else op.ko[NAMES[q]] = (op.ko[NAMES[q]] || 0) + v; } }); op.risk += any * v; const k = r.end !== 'turn' ? r.end : x.pairKey(r.d) + r.d.forced; let e = op.next.get(k); if (!e) op.next.set(k, e = {d: r.d, end: r.end, p: 0, box: NAMES.map(() => null)}); e.p += v; e.box = e.box.map((b, q) => hull(b, r.hp[q])); }
         op.risk /= w; for (const D of [op.dead, op.ko]) for (const k of Object.keys(D)) D[k] /= w; for (const e of op.next.values()) e.p /= w; op.kos = Object.values(op.ko).reduce((a, b) => a + b, 0); } list.sort((a, b) => a.risk - b.risk || b.kos - a.kos); };
     let list = opts.slice(); await measure(list, 12); list = list.slice(0, 24); await measure(list, 96);
     { const A = {}; let w = 0; for (const op of list) for (const j of op.jobs) for (let i = 0; i < j.n; i++) { const r = j.out[i], k = r.ai.join('+') || '-', v = j.p.w * r.w; A[k] = (A[k] || 0) + v; w += v; } const st = {w, ai: A}; print('  ' + aiText(st).trim()); }
-    for (const op of list.slice(0, o.v ? 99 : 12)) { print(`  ${op.s.padEnd(52)} death ${(Object.entries(op.dead).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '0').padEnd(20)} KO ${Object.entries(op.ko).map(([n, v]) => n + ' ' + pct(v)).join(', ') || '-'}`); for (const e of [...op.next.values()].sort((a, b) => b.p - a.p).slice(0, o.v ? 3 : 1)) print(`        ${pct(e.p).padStart(6)} -> ${e.end !== 'turn' ? e.end : pairs(e.d, e.box, NAMES) + (e.d.forced ? ' (send in)' : '')}`); }
+    printTry(print, list, o);
     print(`${opts.length} options, ${runs} turns played, ${((Date.now() - T0) / 1000).toFixed(2)} s`); }
-  if (LIB) return {report, turnEvents, sayLines: (lines, hp0) => sayBeats(readLog({log: lines, bat: B}, hp0).beats, false), setB: b => { B = b; }, setStart: v => { START = v; }, stText, pairs, rgs, monText, hull, printWays};
+  if (LIB) return {report, turnEvents, sayLines: (lines, hp0) => sayBeats(readLog({log: lines, bat: B}, hp0).beats, false), setB: b => { B = b; }, setStart: v => { START = v; }, stText, pairs, rgs, monText, hull, printWays, pct, optionsOf, printTry, aiText};
   return {check, tryAll, kill: () => { if (POOL) POOL.kill(); POOL = null; CORE = ''; PHASE = ''; }};
 };

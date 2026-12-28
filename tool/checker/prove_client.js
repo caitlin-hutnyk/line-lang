@@ -23,7 +23,7 @@ if (!process.env.RNB_ENGINE) { try { const EB = require(path.join(root, 'engine'
 const ENG = process.env.RNB_ENGINE && process.env.RNB_ENGINE !== '0' ? 'e' + String(process.env.RNB_ENGINE).replace(/[^a-z0-9]/gi, '') + '-' : '', ed = path.join(root, 'engine');
 // sampled fights are played on the engine by the same server (pop.js); a plan it cannot play answers RESAMPLE and goes to the JS sampler's own
 // server. RNB_PROVE_JSSAMPLE=1 (tests): the JS sampler at once
-if (SAMPLE && ENG && !A.includes('--try') && process.env.RNB_PROVE_JSSAMPLE !== '1') { opts.pop = 1; SAMPLE = false; }
+if (SAMPLE && ENG && process.env.RNB_PROVE_JSSAMPLE !== '1') { opts.pop = 1; SAMPLE = false; }
 // Windows pipe names are machine-wide, while a Unix socket lives in its temp folder (with the registry and the locks, lock.js): on
 // Windows the temp folder goes into the name, so servers pair up with their folder the same way on both (and private TMP folders stay private)
 const scope = process.platform !== 'win32' ? [] : [(() => { try { return fs.realpathSync.native(os.tmpdir()); } catch (e) { return os.tmpdir(); } })().toLowerCase()];
