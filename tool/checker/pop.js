@@ -13,7 +13,7 @@ module.exports = x => {
   const hull = (z, v) => (z ? [Math.min(z[0], v), Math.max(z[1], v)] : [v, v]);
   // ---------- what is known of a situation (its description d and the choice strings of our actions) and of a course of events; both are the start
   // position's, so an edit of the plan keeps them
-  let KEY = '', SITS = [], EVS = [], START = null, EVKEY = new Map(), IOKEY = new Map();
+  let SEQ = 0; let KEY = '', SITS = [], EVS = [], START = null, EVKEY = new Map(), IOKEY = new Map();
   const sitX = id => { let s = SITS[id]; if (s) return s; E.popSit(id); const b = ENG.popFacade(); x.setBAT(b); const d = x.descOf(b); s = SITS[id] = {id, d, act: new Map(), pk: x.pairKey(d)}; return s; };
   // a trust block where it is called, as pop.cpp trustEnd reads it (trust.js apply says the same on the JS battle)
   const trustOf = (T, b) => { const up = q => q.active.filter(p => p && p.hp > 0 && !p.fainted), mes = up(b.p1), foes = up(b.p2), all = mons(b), ix = p => { const i = all.indexOf(p), n = x.N1; return i < n ? i : 6 + i - n; }, bad = m => { throw new Error(`trust ${T.name}: ${m}`); };
@@ -44,7 +44,7 @@ module.exports = x => {
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
     const GIX = new Map(), grpId = k => { let i = GIX.get(k); if (i === undefined) GIX.set(k, i = GIX.size); return i; }, CHOS = [], choId = s => { const i = E.popChoice(s); CHOS[i] = s; return i; };
     const EVON = !!PLAN.events, PIECE = [], bits = f => NAMES.slice(0, N1).reduce((a, _, i) => a | (f(i) ? 1 << i : 0), 0); let evN = 0;
-    E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1 : 0);
+    SEQ++; E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1 : 0);
     // what the cases' conditions ask about: whose status and marks (item, confusion ...), which stat stages; the rest makes no new decision
     { let sm = 0, mm = 0, bm = 0; const who = n => (n === 'me' ? 1 << 12 : n === 'foe' ? 1 << 13 : NAMES.reduce((a, _, i) => a | (x.nameIs(n, i) ? 1 << (i < N1 ? i : 6 + i - N1) : 0), 0) || ~0);
       for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); }
@@ -54,7 +54,7 @@ module.exports = x => {
       E.popSee(sm, mm, bm, Int32Array.from([...pps.values()].flatMap(e => [e.side, e.mv, e.exact, e.at.size, ...e.at]))); }
     const evInfo = n => { if (n <= evN) return; const v = new Int32Array(2 * (n - evN)); for (let i = evN; i < n; i++) { const e = evX(i); v[2 * (i - evN)] = EVON ? e.kid + 1 : 0; v[2 * (i - evN) + 1] = e.io; } E.popEvInfo(evN, v); evN = n; };
     // a decision: its pieces over the HP range seen there so far
-    const decide = (id, sit, ev, sc, pv, box) => { const q = {s: sitX(sit), box}, evt = EVON && ev >= 0 ? evX(ev).evt : []; q.ps = x.pieces(q.s.d, box, SCOPES[sc], evt, CASES[pv]).map(p => ({p, q})); const v = [q.ps.length];
+    const decide = (id, sit, ev, sc, pv, box) => { const evt = EVON && ev >= 0 ? evX(ev).evt : [], q = {s: sitX(sit), box, sc, evt}; q.ps = x.pieces(q.s.d, box, SCOPES[sc], evt, CASES[pv]).map(p => ({p, q})); const v = [q.ps.length];
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.scope = p.act ? scopeId(nextScope(SCOPES[sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) z.err = c.err; else z.ch = c.s; } const ci = caseId(p.c), dims = []; let nd = 0; p.box.forEach((b, i) => { if (b[0] > box[i][0] || b[1] < box[i][1]) { nd++; dims.push(i, b[0], b[1]); } });
         v.push(z.ch === undefined ? -1 : choId(z.ch), z.scope, ci, grpId([ci, p.act, sc].join('|')), grpId('~' + [q.s.pk, q.s.d.forced, ci, sc].join('|')), nd, ...dims); }
       const at = E.popPieces(id, Int32Array.from(v)); q.ps.forEach((z, i) => { PIECE[at + i] = z; }); };
@@ -104,8 +104,9 @@ module.exports = x => {
       const tags = [...sts.slice(0, 1).filter(Boolean), ...fd].join(', ') + (sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''), tag = tags ? `  [${tags.trim()}]` : '';
       return {p: g.p * sc1, hurt: g.hurt, planned: g.planned, err: g.err, bl: g.bl, send: !!g.d.forced, head: REP.pairs(g.d, g.box, NAMES), tail: `${g.hurt ? '  (after a death)' : ''}${tag}   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`, blText: g.bl ? blockedText(PLAN, g.bl) : '', ai: () => '', party: NAMES.slice(0, N1).map((n, k) => (npc(k) ? '' : n + ' ' + REP.rgs(g.box[k], k))).filter(Boolean).join(', '), ways: waysText(g.ways)}; });
     const deaths = {}; for (const [k, v] of Object.entries(A.deaths)) deaths[k] = v * sc1;
-    const causes = {}; { let i = 0; for (const [k, v] of [...A.causes].sort((a, b) => b[1].p - a[1].p)) causes[k] = {p: v.p * sc1, n: v.n, sack: v.sack, c: v.c, ways: v.sack || i++ >= (o.v ? 99 : 6) ? [] : waysText(v.ways)}; }
-    return {win: mean(q => q.win), loss: mean(q => q.loss), any: mean(q => q.any), any2: se * se, anyN: A.anyN, deaths, causes, open: A.open * sc1, turns: A.turns, carry: CARRY, steer: A.steer, isl: A.isl, rows, fights: null, names: NAMES, islands: K, W0, se, runs: A.runs, N, ms: Date.now() - T0, sits: SITS.length, evs: EVS.length};
+    const causes = {}; { let i = 0; for (const [k, v] of [...A.causes].sort((a, b) => b[1].p - a[1].p)) causes[k] = {p: v.p * sc1, n: v.n, sack: v.sack, c: v.c, at: ([...v.ways.values()].sort((a, b) => b.w - a.w)[0] || {}).at || null, ways: v.sack || i++ >= (o.v ? 99 : 6) ? [] : waysText(v.ways)}; }
+    return {win: mean(q => q.win), loss: mean(q => q.loss), any: mean(q => q.any), any2: se * se, anyN: A.anyN, deaths, causes, open: A.open * sc1, turns: A.turns, carry: CARRY, steer: A.steer, isl: A.isl, rows, fights: null, names: NAMES, islands: K, W0, se, runs: A.runs, N, ms: Date.now() - T0, sits: SITS.length, evs: EVS.length,
+      lin: {seq: SEQ, PIECE, SCOPES, W0, S0S: gz && gz.from ? S0S : null, st}};   // what the branch tree reads (poptree.js), good until the next popNew
   }
   // a gauntlet (several trainer: headers): its fights one after another, the same passes through all of them, each fight from the ways that pass
   // won the one before. One start is played out in JS per lead, items and statuses (and the lead's berry thresholds); HP and PP are set per fight
@@ -155,5 +156,5 @@ module.exports = x => {
     measure(opts, 3000); const ok = opts.filter(q => !q.err).sort((a, b) => a.risk - b.risk || b.kos - a.kos); if (!ok.length) return {why: opts.length ? opts[0].err : 'no option there'};
     print('  ' + REP.aiText(aiW).trim()); REP.printTry(print, ok, o); print(`${opts.length} options, ${runs} turns played, ${((Date.now() - T0) / 1000).toFixed(2)} s`); return {}; }
   const choiceAt = act => { try { const b = ENG.popFacade(); x.setBAT(b); const p = x.actOf(act, b); return {s: teamed(b, x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p))}; } catch (e) { return {err: e.message}; } };
-  return {play, tryAll};
+  return {play, tryAll, sitX, evX, seq: () => SEQ};
 };

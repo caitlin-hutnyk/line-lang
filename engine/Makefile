@@ -5,7 +5,7 @@ CXX ?= clang++
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wno-unused-function -Wno-sign-compare
 SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/eff_abil.cpp src/eff_items.cpp src/eff_moves.cpp src/io.cpp src/hooks.cpp
 POP := src/pop.cpp src/popai.cpp
-HDR := src/pop.h src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
+HDR := src/pop.h src/poptree.inc src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
 NODE := ../tools/node/bin/node
 # the native AI (docs/design/fast_engine.md phase 3): its own sources and data; -ffp-contract=off keeps the doubles bit-identical to JS
 AI_SRC := src/ai/aidex.cpp src/ai/calc.cpp src/ai/pack.cpp src/ai/aiview.cpp src/ai/aidmg.cpp src/ai/aicbm.cpp src/ai/aistatic.cpp src/ai/aiscore.cpp src/ai/aiswitch.cpp src/ai/fromBattle.cpp src/ai/ai_addon.cpp
