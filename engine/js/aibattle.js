@@ -110,6 +110,7 @@ const same2 = (a, b) => { for (const k of new Set([...a.keys(), ...b.keys()])) i
 const picksOf = b => { const o = []; for (let i = 0; i < O2[0]; i++) { const q = O2.slice(4 + 6 * i, 10 + 6 * i), pos = t => b.p2.pokemon.findIndex(p => p.set === b.p2.team[t]) + 1;
   o.push({c: q[0] === 0 ? 'pass' : q[0] === 2 ? 'switch ' + pos(q[3]) : `move ${q[1] + 1}${q[2] ? ' ' + q[2] : ''}${O2[1] ? ' mega' : ''}`, p: q[4], move: q[5], team: q[0] === 2 ? q[3] : -1}); } return o; };
 const pack2 = c => { try { return P.packDoubles(c.ai, c.partner, c.targets, c.st, V4, S3, D1); } catch (e) { if (!(e instanceof P.Refuse)) throw e; cnt(T.packRefused, e.message); return -1; } };
+const twins = c => c.targets[0] && c.targets[1] && c.targets[0].name === c.targets[1].name;
 const names2 = b => b.p2.active.map(p => p && p.species.name).join('+') + ' vs ' + b.p1.active.map(p => p && p.species.name).join('+');
 const rnd2 = f => { const rr = Math.random; Math.random = () => (CHO([0.5, 0.5]) ? 0.75 : 0.25); try { return f(); } finally { Math.random = rr; } };
 function boxSlots(st0, iv, b, M00, tag) {
@@ -129,6 +130,7 @@ function moveDecision2(b, mem, NM, line, tag) {
     [df, why] = E.aiBattleSlot(st0, iv, M1, 1, PV, 0, V4, m1, S3, D1, O2, 1); if (df) return bad('slot 2 inputs ' + tag, df + ' ' + names2(b) + ' after ' + q.c); if (why) return cnt(T.refused, 'move: ' + why); last = M1; T.pairs = (T.pairs || 0) + !!c1;
     for (const z of picksOf(b)) { const k = q.c + ', ' + z.c; got.set(k, (got.get(k) || 0) + q.p * z.p); if (z.team >= 0 || q.team >= 0) T.hard++; } }
   NM.set(last); T.viewsOk++; if (BOX) boxSlots(st0, iv, b, M00, tag); if (!dist) return; const want = new Map(); for (const [c, w] of dist) want.set(c, (want.get(c) || 0) + w);
+  if ([...CALLS.values()].some(twins)) return cnt(T.skipped, 'two targets of the same name (the JS keys merge them)');
   if (!same2(want, got)) return bad('move ' + tag, names2(b) + ' JS ' + JSON.stringify([...want]) + ' native ' + JSON.stringify([...got])); T.moveOk++;
   const ms = b.p2.team.map((set, t) => (mem.megaSeen.has(b.p2.pokemon.find(p => p.set === set)) ? 2 ** (6 + t) : 0)).reduce((a, x) => a + x, 0); if (ms !== NM[8]) bad('megaSeen ' + tag, ms + ' ' + NM[8]);
 }
@@ -156,6 +158,7 @@ function partnerDecision(b, act, tag) {
   if (q1.forceSwitch) { if (!q1.forceSwitch[1]) return; T.pSend = (T.pSend || 0) + 1; const o = new Float64Array(32); const [, why] = E.aiBattleSlotSend(st0, iv, 1, 0, PEND, process.env.RNB_FIX_TAG === 'score' ? 2 : 1, o); if (why) return cnt(T.refused, 'partner send: ' + why);
     if (o[0]) got.set('pass', 1); else for (let t = 0; t < 6; t++) if (o[1 + t] > 0) got.set('switch ' + (b.p1.pokemon.findIndex(p => p.set === b.p1.team[t]) + 1), o[1 + t]); }
   else { T.pMove = (T.pMove || 0) + 1; const c = CALLS.get('tag'), m = c ? pack2(c) : -1; PV[0] = 0; PV[1] = -1; const [df, why] = E.aiBattleSlot(st0, iv, new Float64Array(9), 1, PV, 1, V4, m, S3, D1, O2, 1); if (df) return bad('partner inputs ' + tag, df + ' ' + names2(b)); if (why) return cnt(T.refused, 'partner: ' + why); for (const z of picksOf(b)) got.set(z.c, (got.get(z.c) || 0) + z.p); }
+  if ([...CALLS.values()].some(twins)) return cnt(T.skipped, 'two targets of the same name (the JS keys merge them)');
   if (!same2(want, got)) return bad('partner ' + tag, names2(b) + ' JS ' + JSON.stringify([...want]) + ' native ' + JSON.stringify([...got])); T.pOk = (T.pOk || 0) + 1;
 }
 const MVID = F.DBL ? new Map(Object.keys(require('../data/dex.json').moves).sort().map((id, i) => [id, i + 1])) : null;
