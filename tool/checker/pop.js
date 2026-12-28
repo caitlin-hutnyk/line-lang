@@ -22,7 +22,7 @@ module.exports = x => {
     return EVS[id] = {evt, kid, why: faintCauses(lines, all), ai: lines.filter(l => /^\|move\|p2/.test(l)).map(l => LID(l.split('|')[3])).join('+') || '-', ev, inout}; };
 
   async function play(o) {
-    const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, N = o.n || 6000, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
+    const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, N = o.popn || 4000, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
     const st = x.startState(); START = st; REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx);
     const op = ENG.popOpen(st.snap); if (op.why) return {why: op.why};
     const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = st.id + '|' + (usesPP ? 1 : 0) + '|' + (PLAN.ready ? 1 : 0);
@@ -44,7 +44,7 @@ module.exports = x => {
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.ci = caseId(p.c); z.scope = p.act ? scopeId(nextScope(SCOPES[q.sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) { z.err = c.err; z.bad = true; } else z.ch = c.s; } } };
     const T1 = o.ms ? T0 + o.ms : Infinity, threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)); let bad = '';
     const maxT = x.horizon();
-    for (let isl = 0; isl < (o.islands || 64); isl++) {
+    for (let isl = 0; isl < (o.islands || 4000); isl++) {
       if (isl >= CH0 && Date.now() > T1) break; if (o.gone && o.gone()) return {gone: true};
       const I = {win: 0, any: 0, loss: 0}, L = []; LIN.push(L); E.popBegin(op.id, usesPP ? 1 : 0); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
       let G = 1, hp = Int16Array.from({length: 12}, (_, i) => st.hp[i] || 0), sit = null, ev = Int32Array.of(-1), w = Float64Array.of(1), hurt = new Uint8Array(1), sc = new Int32Array(1), pv = new Int32Array(1), path = new Int32Array(1), alive = [0];
@@ -89,7 +89,7 @@ module.exports = x => {
         hp = out.hp; sit = out.sit; ev = out.ev; w = nw; hurt = nh; sc = ns; pv = np; path = npa; alive = al;
       }
       for (const r of alive) A.open += w[r];
-      A.isl.push(I); if (isl + 1 >= CH0 && isl % 2) { const se = seOf(A.isl.map(q => q.any)), sw = seOf(A.isl.map(q => q.win)); if (o.tick) o.tick(A.isl.length, se); if (se <= (o.se || 0.0008) && sw <= 1.5 * (o.se || 0.0008)) break; }
+      A.isl.push(I); if (isl + 1 >= 12 && isl % 2) { const se = seOf(A.isl.map(q => q.any)), sw = seOf(A.isl.map(q => q.win)); if (o.tick) o.tick(A.isl.length, se); if (se <= (o.se || 0.0005) && sw <= 1.5 * (o.se || 0.0005)) break; }
       if (o.breathe) await new Promise(r => setImmediate(r));
     }
     function way(M, id, W, isl, t, r) { const e = M.get(id); if (!e) M.set(id, {w: W, top: W, at: [isl, t, r]}); else { e.w += W; if (W > e.top) { e.top = W; e.at = [isl, t, r]; } } }
@@ -112,8 +112,8 @@ module.exports = x => {
     const PD = new Map(); for (const q of DK.values()) for (const z of q.ps || []) PD.set(z, q.s.d); const dOf = z => PD.get(z) || START.d;
     const waysOf = M => { const L = [...M.values()].sort((a, b) => b.w - a.w), tot = L.reduce((a, e) => a + e.w, 0) || 1; return L.filter((e, i) => i === 0 || e.w / tot >= 0.01).slice(0, 2).map(e => ({share: e.w / tot, steps: stepsOf(e.at)})); };
     const waysText = M => { const out = []; if (o.ways) REP.printWays(l => out.push(l), waysOf(M)); return out; };
-    const rows = [...A.steer.values()].sort((a, b) => b.p - a.p).map(g => { const D = [...g.ds].map(([s, W]) => ({d: s.d, w: W})), sts = [...new Set(D.sort((a, b) => b.w - a.w).map(q => REP.stText(q.d, NAMES)))].filter(Boolean), fd = fieldTags(D, i => NAMES[i]);
-      const tag = sts.length || fd.length ? `  [${[...sts.slice(0, 1), ...fd].join(', ')}${sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''}]` : '';
+    const rows = [...A.steer.values()].sort((a, b) => b.p - a.p).map(g => { const D = [...g.ds].map(([s, W]) => ({d: s.d, w: W})), sts = [...D.reduce((m, q) => { const k = REP.stText(q.d, NAMES); return m.set(k, (m.get(k) || 0) + q.w); }, new Map())].sort((a, b) => b[1] - a[1]).map(q => q[0]), fd = fieldTags(D, i => NAMES[i]);
+      const tags = [...sts.slice(0, 1).filter(Boolean), ...fd].join(', ') + (sts.length > 1 ? ` or ${sts.length - 1} other version${sts.length > 2 ? 's' : ''}` : ''), tag = tags ? `  [${tags.trim()}]` : '';
       return {p: g.p * sc1, hurt: g.hurt, planned: g.planned, err: g.err, bl: g.bl, send: !!g.d.forced, head: REP.pairs(g.d, g.box, NAMES), tail: `${g.hurt ? '  (after a death)' : ''}${tag}   turn ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}`, blText: g.bl ? blockedText(PLAN, g.bl) : '', ai: () => '', party: NAMES.slice(0, N1).map((n, k) => (npc(k) ? '' : n + ' ' + REP.rgs(g.box[k], k))).filter(Boolean).join(', '), ways: waysText(g.ways)}; });
     const deaths = {}; for (const [k, v] of Object.entries(A.deaths)) deaths[k] = v * sc1;
     const causes = {}; { let i = 0; for (const [k, v] of [...A.causes].sort((a, b) => b[1].p - a[1].p)) causes[k] = {p: v.p * sc1, n: v.n, sack: v.sack, c: v.c, ways: v.sack || i++ >= (o.v ? 99 : 6) ? [] : waysText(v.ways)}; }

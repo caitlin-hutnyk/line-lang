@@ -328,10 +328,12 @@ function diceRandom() { if (global.__rnbPick) return 0.5;   /* sim.js / sim2.js 
 
 // ---------- AI: an adversarial (any) or model-weighted choice ----------
 const fixed = f => { const k = Math.random; Math.random = S.mulberry32(12345); try { return f(); } finally { Math.random = k; } };
+// RNB_PROVE_UNIFORM_AI=1 (tests): every usable move and every send-in equally likely, no hard switches: the fight player against the exact check without the AI
+const UNIAI = process.env.RNB_PROVE_UNIFORM_AI === '1'; if (UNIAI) { AI.scoreMoves = a => ({probs: Object.fromEntries(a.moves.map(m => [m.name, 1 / a.moves.length])), detail: a.moves.map(m => ({move: m.name, scoreRange: [100, 100]})), notes: []}); AI.switchIn = c => ({probsByIndex: c.map(() => 1 / c.length)}); AI.hardSwitchPossible = () => ({possible: false}); AI.perishSwitch = () => ({possible: false}); }
 const sm = AI.scoreMoves, swi = AI.switchIn; let CKEY = '';
 // the AI's exact scoring in C++ (engine/js/ainative.js; on with RNB_ENGINE, RNB_ENGINE_AI=0 = off): asked first on every exact compute below,
 // it answers what the JS AI would (the fields kept here), or null and the JS AI runs
-const NAI = (() => { try { return require(path.join(ROOT, '..', 'engine', 'js', 'ainative.js')).init({AI, scoreMoves: sm, switchIn: swi, fixed}); } catch (e) { return null; } })();
+const NAI = UNIAI ? null : (() => { try { return require(path.join(ROOT, '..', 'engine', 'js', 'ainative.js')).init({AI, scoreMoves: sm, switchIn: swi, fixed}); } catch (e) { return null; } })();
 // the AI's answers keyed by its inputs too (aimemo.js): a miss of the snapshot+HP+dice key below often hands the AI views it has scored before
 const AIMS = {get: k => { let v = AIMEMO.get(k); if (v === undefined && SHT) { v = SHT.get(k); if (v !== undefined) AIMEMO.set(k, v); } return v; }, set: (k, v) => AIMEMO.set(k, v)};   // this thread's answers, then the shared table
 const AIM = require('./aimemo'), memoAI = (tag, args, f) => { if (AIMEMO.size > 40000) AIMEMO.clear(); return AIM.memo(AIMS, tag, args, f, aiFields, (k, v) => { if (SHT && SHT.put(k, v)) return; if (WORKER) FRESH.push([k, v]); }); };
@@ -1463,7 +1465,7 @@ let POPX = null; const popApi = () => POPX || (POPX = (() => { const STG = new S
 async function popRun(w, plan, o) {   // -> false: not a plan the player can play here (why on stderr with RNB_DEBUG)
   if (!ENG) return ENGERR || 'the engine is off'; if (TAG) return 'a tag battle'; if (!plan.cases) return 'not a .line plan'; const T0 = Date.now(), P = popApi(), x = P.x; x.seed(12345);
   const st = x.startState(); USED.clear(); const chk = checkPlan(st.mx); if (chk.bad.length) { w(chk.bad.map(y => 'PLAN ERROR ' + y).join('\n') + '\n'); return ''; }
-  const r = await P.play(o); if (r.why) return r.why; if (r.gone) return ''; x.report.report(y => w(y + '\n'), Object.assign({n: r.runs}, o), r, plan, chk.warn, T0); if (process.env.RNB_PROVE_POPSTAT) console.error(JSON.stringify({ms: r.ms, runs: r.runs, islands: r.islands, se: r.se, any: r.any, win: r.win, sits: r.sits, evs: r.evs})); return ''; }
+  const r = await P.play(o); if (r.why) return r.why; if (r.gone) return ''; x.report.report(y => w(y + '\n'), Object.assign({n: r.runs}, o), r, plan, chk.warn, T0); if (process.env.RNB_PROVE_POPSTAT) w('STAT ' + JSON.stringify({ms: r.ms, runs: r.runs, islands: r.islands, se: r.se, any: r.any, win: r.win, sits: r.sits, evs: r.evs}) + '\n'); return ''; }
 const GAUNTLET_TREE = '--tree is for one trainer for now: a gauntlet (several trainer: lines) gets the sampled report';
 async function treeRun(print, plan) { if (TAG) return require('./tree')({DBL: true}, print, TREE);   // as every double
   if (plan.fights && plan.fights.length > 1) return print(JSONOUT ? JSON.stringify({schema: 'line-tree/1', error: 'GAUNTLET', errors: [GAUNTLET_TREE]}) : GAUNTLET_TREE);
