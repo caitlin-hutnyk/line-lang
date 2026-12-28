@@ -73,7 +73,7 @@ runs each instead of being dropped (no lost probability), AI crits are drawn 3x 
   the AI's exact odds per AI mon over every sampled battle that reached the spot, weighted. Doubles: `sim2.aiMoveOdds` (slot 1, then slot 2 for each of
   slot 1's picks, since slot 2 reads its partner's move this turn). Sampled singles, so gauntlets too: `sim.js` `aiMoveOdds`, which also counts the AI
   switching out (`AI: Bewear: switches to Mienshao 50%, Body Slam 13%, ...`). A send-in spot has none (the AI has no move to choose). `RNB_NO_STEER_AI=1` turns it off.
-- `--ways`: under each open spot and each listed cause of death, its likeliest two ways in, turn by turn (there is no `--tree` for doubles, and in singles it can drop most of
+- `--ways`: under each open spot and each listed cause of death, its likeliest two ways in, turn by turn (the enumerating checker has no `--tree` for doubles, and in singles it can drop most of
   a spot: Moody). Singles tell a turn in the tree's words (`beats.js`), with the mons' status and stat stages: `T16  Salazzle 88 vs Glalie full (atk -1, spa +2)  [line 19] Flamethrower`. Each sampled fight carries the steps it took;
   ways are told apart by their plan lines and who fainted or came in, and each prints its heaviest fight:
   `way 70.5%:` / `T2  Grotle 73 + Hariyama full vs Simipour full + Sneasel full  [line 9] switch Togedemaru | Vital Throw > Sneasel` /
@@ -205,7 +205,7 @@ trainer: Winstrate Victoria
 Arcanine-Hisui vs Abomasnow -> Flamethrower
 ...
 ```
-- Sampled fights only (the client sends a gauntlet to the sampled server; no 30 s exact attempt). Singles only. `--tree` says it has no tree for a gauntlet yet.
+- Sampled fights only (the client sends a gauntlet to the sampled server; no 30 s exact attempt). Singles only. `--tree`: one tree through all its fights (from the fight player).
 - Each fight starts from every way the one before was won, weighted: our HP, status (sleep keeps up to 3 turns left), held items, PP. A consumed
   item (a berry eaten, a Focus Sash used) is gone; an item the foe took (Knock Off, Thief, Trick) comes back, as it does after a battle. Stat
   stages and volatiles end with each battle. EXP and level-ups are not modelled.
@@ -241,7 +241,8 @@ trust kingdra_grind:
   an ends: the block can't set (our mon fainting: put it in risk:), an unknown or unused block.
 
 ## Branch tree: `tool/checker/prove x.line --tree` (`--json`: docs/design/line_tree_schema.md, schema line-tree/1)
-Always enumerated (like `--json`). One node per decision point, by step: HP ranges, status and stages, who moves first and why (Speed, Trick Room,
+From the fight player's own fights when it can play the plan (the report's fights: no second run; singles, doubles, gauntlets), else, or with
+`--prove`, enumerated (like `--json`; that one is singles only). One node per decision point, by step: HP ranges, status and stages, who moves first and why (Speed, Trick Room,
 priority), the case line that acts, the AI's odds there, damage per hit with hits to KO, and every outcome: its share of the node, what happened
 (the likeliest way, replayed on the sim: order, damage ranges over the path's rolls, flinches, crits, berries, faints, send-ins), deaths with
 what killed, the AI's picks that lead there, and the node it leads to (`GOAL gN` when no case covers it). Branches that reconverge share a node.
@@ -250,5 +251,5 @@ Each outcome also says which line decides the next step: `[if 7]`, `[line 5 agai
 Then the goals, planned steers and unplanned steers apart (the report's two lists: state, party, the AI's odds there, and a case line
 to paste), the likeliest concrete path to each top death (replayed with real dice, turn by turn, with the events that made it), and the cases.
 A `!!` line on a node = probability the checker's bookkeeping lost there (a checker bug; `lost` in the JSON).
-`tool/checker/tree_schema.js tree.json` checks a JSON tree against the schema and its invariants. Singles `.line` plans with the AI model only
-(it says so for doubles, rules plans and `--ai any`). Each death trace starts with one line on how it happened (hits taken and landed, turns lost).
+`tool/checker/tree_schema.js tree.json` checks a JSON tree against the schema and its invariants. The enumerated tree: singles `.line` plans
+with the AI model only (it says so for doubles, rules plans and `--ai any`). Each death trace starts with one line on how it happened (hits taken and landed, turns lost).
