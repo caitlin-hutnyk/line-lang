@@ -14,7 +14,7 @@ function idx() {
 }
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const WEATHER = ['', 'Sun', 'Rain', 'Sand', 'Hail', 'Snow', 'Harsh Sunshine', 'Heavy Rain', 'Strong Winds'], TERRAIN = ['', 'Electric', 'Grassy', 'Misty', 'Psychic'];
-const STATUS = {'': 0, brn: 1, par: 2, psn: 3, tox: 4, slp: 5, frz: 6};
+const STATUS = {'': 0, brn: 1, par: 2, psn: 3, tox: 4, slp: 5, frz: 6, fnt: 7};
 const CATS = {Physical: 1, Special: 2, Status: 3};
 const TARGETS = ['any', 'normal', 'self', 'adjacentAlly', 'adjacentAllyOrSelf', 'adjacentFoe', 'allAdjacent', 'allAdjacentFoes', 'allies', 'allySide', 'allyTeam', 'foeSide', 'all', 'randomNormal', 'scripted'];
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -114,8 +114,6 @@ function packView(p, out, o = 0) {
   STATS.forEach((s, i) => { out[o + 64 + i] = num(p.rawStats[s], 'raw stat'); if (p.stats[s] !== p.rawStats[s]) no('stats differ from rawStats'); });
   const X = idx(), ms = p.moves || []; if (!Array.isArray(ms) || ms.length > 4) no('moves');
   out[o + 70] = ms.length;
-  // the AI keys its answers by move name (probs; the JS sums a repeated move's odds as it goes): a repeated move is refused
-  for (let i = 1; i < ms.length; i++) for (let j = 0; j < i; j++) if (ms[i].name === ms[j].name) no('repeated move ' + ms[i].name);
   ms.forEach((m, i) => { for (const k of Object.keys(m)) if (!MOVE_VIEW_KEYS.has(k)) no('view move key ' + k); if (m.overrides) no('view move overrides'); if (m.useZ || m.useMax) no('Z / Max move');
     const id = X.mvId.get(toID(m.originalName)); if (id === undefined || J.moves[id - 1].name !== m.name) no('view move ' + m.name);
     out[o + 71 + 2 * i] = id; out[o + 72 + 2 * i] = CATS[m.category] || no('move category ' + m.category); });
@@ -146,18 +144,23 @@ const STATE_N = 96;
 const ST_KEYS = new Set(['f', 'trials', 'exact', 'exactPass', 'aiFirstTurn', 'aiLastMove', 'playerLastMove', 'playerRevealed', 'aiAteBerry', 'aiUsedMoves', 'aiAlive', 'playerAlive',
   'aiVolatiles', 'playerVolatiles', 'aiPerishCount', 'aiLastMoveFailed', 'aiProtectCount', 'playerLockedMove', 'playerEncoredMove', 'playerDisabledMove', 'playerMovePP',
   'playerAteBerry', 'playerRecharging', 'playerTruantLoafing', 'aiStockpile', 'aiUsedItem', 'aiWish', 'aiChoiceLocked', 'aiBench']);
-const UNDEF_KEYS = ['aiPerishCount', 'playerLockedMove', 'playerEncoredMove', 'playerDisabledMove', 'aiChoiceLocked', 'exactPass'];
 const mvIx = (n, what) => { if (n === undefined || n === null) return 0; const i = idx().mvId.get(toID(n)); if (i === undefined) no('unknown ' + what + ' ' + n); return i; };
-// volatiles the JS AI (ai.js, aiexact.js) never reads: its answer is the same with and without them (aifuzz.js adds them at random)
+// the volatiles ai.js reads, one bit each (engine/src/ai/aivol.h AI_VOL_LIST, same names, same order: ainative.js compares the two at load); any
+// other name is one ai.js never mentions, so its answer is the same with and without it (aifuzz.js adds them at random)
+const AI_VOLN = ('focusenergy laserfocus powertrick gastroacid charge imprison foresight miracleeye fly bounce skydrop dig dive phantomforce shadowforce embargo ingrain smackdown telekinesis magnetrise ' +
+  'throatchop healblock perishsong leechseed nightmare curse partiallytrapped trapped confusion attract taunt torment lockon yawn encore substitute aquaring disable defensecurl minimize ' +
+  'lockedmove multipleturns destinybond transform wrapped').split(' ');
+const VOLBIT = new Map(AI_VOLN.map((n, i) => [n, 2 ** i]));
+const volMask = (v, what) => { if (v === undefined) return 0; if (!Array.isArray(v)) no(what); let m = 0; const seen = new Set(); for (const x of v) { const b = VOLBIT.get(x); if (b && !seen.has(x)) { seen.add(x); m += b; } } return m; };
 const INERT_VOLS = new Set(['twoturnmove', 'stall', 'unburden', 'choicelock', 'flinch', 'mustrecharge', 'roost', 'furycutter', 'truant']);
-const AI_VOLS = {substitute: 1}, PL_VOLS = {substitute: 1, bounce: 2, fly: 2};   // the ones the port reads (pack.cpp stateFromPack)
 function packState(st, out, o = 0) {
   for (const k of Object.keys(st)) if (!ST_KEYS.has(k)) no('state key ' + k);
   if (st.exact !== true) no('not exact');
-  for (const k of UNDEF_KEYS) if (st[k] !== undefined && st[k] !== false) no('state ' + k);
-  for (const k of ['aiVolatiles', 'playerVolatiles']) if (st[k] !== undefined) { if (!Array.isArray(st[k])) no('volatiles');
-    let m = 0; for (const v of st[k]) if (!INERT_VOLS.has(v)) m |= (k === 'aiVolatiles' ? AI_VOLS : PL_VOLS)[v] || no('volatile ' + v); out[o + (k === 'aiVolatiles' ? 73 : 74)] = m; }
-  if (st.aiStockpile) no('stockpile');
+  if (st.exactPass) no('state exactPass');
+  out[o + 73] = volMask(st.aiVolatiles, 'aiVolatiles'); out[o + 74] = volMask(st.playerVolatiles, 'playerVolatiles');
+  out[o + 75] = st.aiPerishCount === undefined ? -1000 : num(st.aiPerishCount, 'perish count');
+  out[o + 76] = mvIx(st.playerLockedMove, 'locked move'); out[o + 77] = mvIx(st.playerEncoredMove, 'encored move'); out[o + 78] = mvIx(st.playerDisabledMove, 'disabled move'); out[o + 79] = mvIx(st.aiChoiceLocked, 'choice lock');
+  out[o + 80] = num(st.aiStockpile || 0, 'stockpile'); out[o + 81] = st.aiUsedItem ? idx().it.get(st.aiUsedItem) || -1 : 0; out[o + 82] = bool(st.aiWish);
   packAField(st.f || {}, out, o);
   const fl = (st.aiFirstTurn ? 1 : 0) | (st.aiAteBerry ? 2 : 0) | (st.aiLastMoveFailed ? 4 : 0) | (st.aiLastMoveFailed !== undefined ? 8 : 0) | (st.playerAteBerry ? 16 : 0) |
     (st.playerRecharging ? 32 : 0) | (st.playerTruantLoafing ? 64 : 0) | (Array.isArray(st.aiBench) ? 128 : 0) | (st.aiAlive !== undefined ? 256 : 0) | (st.playerAlive !== undefined ? 512 : 0);
@@ -174,14 +177,10 @@ function packState(st, out, o = 0) {
 // out = [movedFirst, faintedAbility, moldBreaker] (engine/src/ai/ai_addon.cpp aiSwitchIn), the field into F (packAField)
 const SWOPT_N = 8;
 const SW_KEYS = new Set(['f', 'trials', 'exact', 'movedFirst', 'faintedAbility', 'playerVolatiles', 'slotVolatiles', 'moldBreaker']);
-// ai.js slotInherit's SLOT_STATUS3: the only slot volatiles the picker reads (any other one is inert there)
-const SLOT_STATUS3 = new Set(['leechseed', 'minimize', 'charge', 'ingrain', 'yawn', 'imprison', 'gastroacid', 'embargo', 'smackdown', 'telekinesis',
-  'magnetrise', 'healblock', 'aquaring', 'laserfocus', 'powertrick']);
 function packSwOpts(so, out, F) {
   for (const k of Object.keys(so)) if (!SW_KEYS.has(k)) no('switch option ' + k);
   if (so.exact !== true) no('not exact');
-  if (so.playerVolatiles !== undefined && !(Array.isArray(so.playerVolatiles) && so.playerVolatiles.every(v => INERT_VOLS.has(v)))) no('player volatiles');
-  if (so.slotVolatiles !== undefined) { if (!Array.isArray(so.slotVolatiles)) no('slot volatiles'); for (const v of so.slotVolatiles) if (SLOT_STATUS3.has(v)) no('slot volatile ' + v); }
+  out[3] = volMask(so.playerVolatiles, 'player volatiles'); out[4] = volMask(so.slotVolatiles, 'slot volatiles');
   packAField(so.f || {}, F);
   const mf = so.movedFirst;
   out[0] = mf === undefined || mf === null || mf === '' ? 0 : mf === 'you' ? 1 : mf === 'ai' ? 2 : mf === 'none' ? 3 : no('movedFirst ' + mf);
@@ -190,4 +189,4 @@ function packSwOpts(so, out, F) {
   out[2] = mb === undefined || mb === null || mb === false ? 0 : mb === 'player' ? 1 : mb === 'candidate' ? 2 : mb === true || mb === 'move' ? 3 : no('moldBreaker ' + mb);
   return out;
 }
-module.exports = {INERT_VOLS, AI_VOLS, PL_VOLS, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};
+module.exports = {INERT_VOLS, AI_VOLN, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};

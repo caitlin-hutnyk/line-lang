@@ -10,6 +10,9 @@
 #include <vector>
 
 namespace ai {
+#define X(n) #n,
+const char* const AI_VOL_NAMES[VB_COUNT] = {AI_VOL_LIST(X)};
+#undef X
 thread_local HPTrack* HPT = nullptr;   // hptrack.h: the HP box of the computation running on this thread (null: none)
 namespace {
 // ---------------------------------------------------------------- the explorer (aiexact.js explore): depth first, a trial replayed per leaf
@@ -111,7 +114,7 @@ Entry aiMoveEntry(Ctx& c, const std::string& label) {
   if (toID(label) == "naturepower") { c.b->set("Nature Power"); return m; }
   m.info = infoOf(toID(m.name)); m.id = toID(m.name);
   if (m.info) m.priority = fieldPriority(m.info, c.ai, *c.f);
-  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; x.air = c.st->plAir; m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
+  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; x.air = 0 != (c.st->plVol & (vbit(VB_fly) | vbit(VB_bounce))); m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
   if (m.id == "stompingtantrum" && !c.st->lmfDefined && c.st->aiLastMove) { c.b->set("Stomping Tantrum without the LMF flag"); return m; }
   m.rm = romMove(m.name);
   if (m.info && m.info->cat != CAT_STATUS && m.hasDmg) { m.hasSim = true; for (int i = 0; i < 16; i++) m.sim[i] = m.rm && m.rm->power == 0 ? 0 : std::max(1.0, m.dmg.rolls[i]); }
@@ -186,7 +189,7 @@ std::vector<Row> healRows(const Ctx& c, int pct = 85, int pen = -6) {
   const bool full = hpEQ(c.ai.c, c.ai.maxHP()); const int mx = c.ai.maxHP();
   return {{full, -20, true}, {!full && hpMono(c.ai.c, [mx, pct](int h) { return (int)std::floor(100.0 * h / mx) >= pct; }), pen, false}};
 }
-bool subBlocks(const Ctx& c, const Entry& m) { return c.st->plSub && !(m.rm && (m.rm->flags & MF_SOUND)) && !hasAb(c.ai, {AB("Infiltrator")}); }   // DoesSubstituteBlockMove
+bool subBlocks(const Ctx& c, const Entry& m) { return vhas(c.st->plVol, VB_substitute) && !(m.rm && (m.rm->flags & MF_SOUND)) && !hasAb(c.ai, {AB("Infiltrator")}); }   // DoesSubstituteBlockMove
 bool cbmEffect(Ctx& c, const Entry& m, const RomAI& rm, Bad& r) {   // false = an effect case the port does not have
   const int e = rm.effect;
   if (e == EF("SLEEP")) { r = one(!aiCanSleepP(c.player, *c.f, c.f->player) || subBlocks(c, m), -20); return true; }
@@ -200,7 +203,7 @@ bool cbmEffect(Ctx& c, const Entry& m, const RomAI& rm, Bad& r) {   // false = a
   if (e == EF("REST")) { std::vector<Row> rows = {{!aiCanSleepP(c.ai, *c.f, c.f->ai), -20, false}}; for (auto& x : healRows(c)) rows.push_back(x); r = accRows(rows); return true; }
   if (e == EF("MORNING_SUN") || e == EF("SYNTHESIS") || e == EF("MOONLIGHT") || e == EF("RESTORE_HP") || e == EF("SOFTBOILED") || e == EF("ROOST")) { r = accRows(healRows(c)); return true; }
   if (e == EF("SUBSTITUTE")) {
-    if (c.st->aiSub || hasAb(c.player, {AB("Infiltrator")})) { r = one(true, -20); return true; }
+    if (vhas(c.st->aiVol, VB_substitute) || hasAb(c.player, {AB("Infiltrator")})) { r = one(true, -20); return true; }
     const int mx = c.ai.maxHP(); if (hpMono(c.ai.c, [mx](int h) { return (int)std::floor(100.0 * h / mx) <= 50; })) { r = one(true, -20); return true; }
     bool snd = false; for (int i = 0; i < c.player.nmoves; i++) { const RomAI* x = romMove(c.player.moves[i].name); if (x && (x->flags & MF_SOUND)) snd = true; }
     r = one(snd, -8); return true; }
@@ -229,7 +232,7 @@ Bad checkBadMove(Ctx& c, const Entry& m) {
   if (!(tgt & 0x10)) {
     if ((fl & MF_POWDER) && (hasTy(pl, TY("Grass")) || hasAb(pl, {AB("Overcoat")}))) return one(true, -20);
     if (type == TY("Ground") && !engineGrounded(pl, *c.f) && (hasAb(pl, {AB("Levitate")}) && ignoreAb) && m.id != "thousandarrows") return one(true, -20);
-    if (c.st->plAir && !(fl & MF_INAIR) && eff != EF("SEMI_INVULNERABLE") && c.aiFaster) return one(true, -20);   // romSemiInvulnerable
+    if ((c.st->plVol & (vbit(VB_fly) | vbit(VB_bounce))) && !(fl & MF_INAIR) && eff != EF("SEMI_INVULNERABLE") && c.aiFaster) return one(true, -20);   // romSemiInvulnerable
     if (!status && aiEffZero(m, c)) return one(true, -20);
     if (!ignoreAb) {
       const int ab = pl.c.ability; int pen = 0;   // 0 none, 1 = -20, 2 = -40, 3 = zero
@@ -418,6 +421,9 @@ bool scoreMovesExact(Bail& b, AMon ai, AMon player, const SState& st, ScoreOut& 
   if (st.f.doubles) { b.set("doubles"); return false; }
   if (st.f.weather > W_HAIL || st.f.terrain || st.f.trickRoom || st.f.gravity || st.f.magicRoom || st.f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
   if (!ai.nmoves) { b.set("no moves"); return false; }
+  if ((st.aiVol & ~vbit(VB_substitute)) || (st.plVol & ~(vbit(VB_substitute) | vbit(VB_fly) | vbit(VB_bounce)))) { b.set("volatiles"); return false; }
+  if (st.perishCount != NOPERISH || st.playerLocked || st.playerEncored || st.playerDisabled || st.aiChoiceLocked || st.aiStockpile) { b.set("locked / encored / disabled moves, stockpile"); return false; }
+  for (int i = 0; i < ai.nmoves; i++) for (int j = 0; j < i; j++) if (ai.moves[i].name == ai.moves[j].name) { b.set("repeated move"); return false; }
   if ((hasAb(ai, {AB("Forecast")}) && ai.c.name == SP("Castform")) || (hasAb(player, {AB("Forecast")}) && player.c.name == SP("Castform"))) { b.set("Forecast"); return false; }
   c.ai = ai; c.player = player;
   c.aiFaster = aiIsFaster(c); c.wsf = aiStrikesFirst(c); c.threat = playerThreat(c); if (b.why) return false;
@@ -532,6 +538,7 @@ bool switchInExact(Bail& b, std::vector<AMon> cands, AMon player, const SwOpts& 
   if (f.doubles) { b.set("doubles"); return false; }
   if (f.weather > W_HAIL || f.terrain || f.trickRoom || f.gravity || f.magicRoom || f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
   if (cands.size() > 6) { b.set("candidates"); return false; }
+  if (o.playerVol || (o.slotVol & V_SLOT3)) { b.set("volatiles (picker)"); return false; }
   for (AMon& c : cands) fixMoveCats(c); fixMoveCats(player);
   const int pSpe = aiSpeed(b, player, f);
   const bool mbPlayer = o.moldBreaker == 1 && moldBreaker(player);
@@ -581,5 +588,51 @@ bool switchInExact(Bail& b, std::vector<AMon> cands, AMon player, const SwOpts& 
     out.byIndex[i] = pr;
   }
   return true;
+}
+// ---------------------------------------------------------------- the hard-switch target (ai.js hardSwitchTarget, exact) and gates
+bool hardSwitchTargetExact(Bail& b, std::vector<AMon> bench, AMon player, const AField& f, int movedFirst, Vols playerVol, Vols slotVol, HsOut& out) {
+  if (f.doubles) { b.set("doubles"); return false; }
+  if (f.weather > W_HAIL || f.terrain || f.trickRoom || f.gravity || f.magicRoom || f.wonderRoom) { b.set("weather / terrain / rooms"); return false; }
+  if (playerVol || (slotVol & V_SLOT3)) { b.set("volatiles (picker)"); return false; }
+  for (AMon& c : bench) fixMoveCats(c); fixMoveCats(player);
+  auto withMF = [&](const AMon& p) { if (!movedFirst) return p; AMon q = withState(p, WS{}); q.meta = p.meta; q.meta.movedFirst = movedFirst; return q; };
+  const AMon pl = withMF(player); const int pSpe = aiSpeed(b, player, f); bool faster = false; double none = 1;
+  std::vector<std::vector<std::pair<int, double>>> dists(bench.size());
+  for (size_t i = 0; i < bench.size(); i++) {
+    if (hpLE(bench[i].c, 0)) continue;
+    AMon c = withMF(bench[i]);
+    { const std::string& n = dex().it[c.c.item].name; if (c.c.item && n.size() > 5 && n.compare(n.size() - 5, 5, " Seed") == 0) { b.set("terrain seed candidate"); return false; } }
+    if (hasAb(c, {AB("Neutralizing Gas")}) || hasAb(pl, {AB("Neutralizing Gas")})) { b.set("Neutralizing Gas"); return false; }
+    const bool own = pSpe <= aiSpeed(b, c, f); if (own) faster = true;
+    std::vector<DView> taken, dealt;
+    for (int k = 0; k < player.nmoves; k++) if (player.moves[k].cat != CAT_STATUS) { taken.push_back(viewDamage(b, pl, c, player.moves[k].name, f, MODE_SWITCH_PLAYER, VExtra{})); if (b.why) return false; }
+    for (int k = 0; k < c.nmoves; k++) if (c.moves[k].cat != CAT_STATUS) { dealt.push_back(viewDamage(b, c, pl, c.moves[k].name, f, MODE_SWITCH, VExtra{})); if (b.why) return false; }
+    for (const DView& d : taken) if (d.crit) { b.set("guaranteed crit (switch-in)"); return false; } for (const DView& d : dealt) if (d.crit) { b.set("guaranteed crit (switch-in)"); return false; }
+    // scoreH
+    int s = own ? 51 : 50; double maxTaken = 0, maxDealt = 0;
+    for (const DView& d : taken) { const double t = d.ok ? d.max : 0; maxTaken = std::max(maxTaken, t);
+      if (hpLE(c.c, t) || (!faster && hpMono(c.c, [t](int h) { return t >= (h >> 1); }))) { s -= 20; break; } }
+    for (const DView& d : dealt) { const double t = d.ok ? d.max : 0; maxDealt = std::max(maxDealt, t); if (hpLE(player.c, t)) { s += 4; break; } }
+    if (hpMono(c.c, [maxTaken](int h) { return std::floor(maxTaken * 100 / h); }) < hpMono(player.c, [maxDealt](int h) { return std::floor(maxDealt * 100 / h); })) s += 2;
+    dists[i].push_back({s, 1.0});
+  }
+  // pickDistribution(dists, 49)
+  for (size_t i = 0; i < bench.size(); i++) { double tot = 0;
+    for (auto& vq : dists[i]) { if (!(vq.first > 49)) continue; double pr = vq.second;
+      for (size_t j = 0; j < bench.size(); j++) { if (j == i || dists[j].empty()) continue; double a = 0; for (auto& xq : dists[j]) if (j < i ? xq.first < vq.first : xq.first <= vq.first) a += xq.second; pr *= a; }
+      tot += pr; }
+    out.dist[i] = tot; }
+  for (auto& d : dists) { if (d.empty()) continue; double q = 0; for (auto& vq : d) if (!(vq.first > 49)) q += vq.second; none = none * q; }
+  out.distNone = none; return true;
+}
+bool abilityTrapsAI(const AMon& ai, const AMon& player, const AField& f) {
+  if (hasTy(ai, TY("Ghost")) || hasAb(ai, {AB("Neutralizing Gas")})) return false;
+  if (!hpGT(player.c, 0)) return false;
+  return (hasAb(player, {AB("Shadow Tag")}) && !hasAb(ai, {AB("Shadow Tag")})) || (hasAb(player, {AB("Arena Trap")}) && [&]() { CField cf; cf.isGravity = f.gravity; return isGrounded(ai.c, cf); }()) || (hasAb(player, {AB("Magnet Pull")}) && hasTy(ai, TY("Steel")));
+}
+bool hardSwitchGates(const AMon& ai, const AMon& player, const AField& f, Vols aiVol, Vols playerVol) {
+  int bst = 0; for (int s = 0; s < 6; s++) bst += ai.c.bs[s]; if (bst && bst <= 309) return false;
+  if (aiVol & V_TRAP) return false; if (abilityTrapsAI(ai, player, f)) return false; if (playerVol & V_SEMI) return false;
+  return !hpLT(ai.c, std::floor(ai.maxHP() / 2.0));
 }
 }  // namespace ai

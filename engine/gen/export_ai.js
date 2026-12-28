@@ -14,6 +14,9 @@ const ITEMS = require(path.join(REPO, 'calc/dist/calc/items'));
 const all = it => { const o = []; for (const x of it) o.push(x); return o.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); };
 const species = all(gen.species).map(s => ({id: s.id, name: s.name, types: s.types, bs: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => s.baseStats[k]), w: s.weightkg,
   ab: s.abilities ? Object.values(s.abilities) : [], gender: s.gender || '', nfe: !!s.nfe, base: s.baseSpecies || '', formes: s.otherFormes || []}));
+// the form the AI scores a mega / primal as before it changes (mons.js baseFormOf with no trainer entry): [base species, its ability]
+const MB = require(path.join(REPO, 'tool/lib/mons')).baseFormOf;
+for (const s of species) { const b = MB({name: s.name}); if (b) s.preMega = [b.species, b.abilities[0] || '']; }
 const SKIP = new Set(['kind', 'id', 'name', 'flags', 'type', 'category', 'basePower', 'zMove', 'maxMove']);
 const moves = all(gen.moves).map(m => {
   const o = {id: m.id, name: m.name, type: m.type, cat: m.category || '', bp: m.basePower, flags: Object.keys(m.flags || {}).filter(f => m.flags[f]), zbp: m.zMove ? m.zMove.basePower || 0 : 0,
@@ -41,7 +44,7 @@ for (const m of moves) addInfo(m.name);
 const romD = {}; for (const [id, r] of Object.entries(D.ROM_MOVES)) romD[id] = Object.assign({}, r, {flags: [...(r.flags || [])]});
 const romAI = {}; for (const [n, r] of Object.entries(require(path.join(REPO, 'tool/lib/rom_moves.json')))) if (!n.includes('#')) romAI[toID(n)] = r;
 // the files this export reads (engine/js/ainative.js refuses an aidex.json whose hash no longer matches: run `make` in engine/)
-const SOURCES = ['engine/gen/export_ai.js', 'tool/lib/data.js', 'tool/lib/rom_moves.json', 'calc/dist/calc/items.js', ...['species', 'moves', 'items', 'abilities', 'types', 'natures'].map(f => `calc/dist/calc/data/${f}.js`)];
+const SOURCES = ['engine/gen/export_ai.js', 'tool/lib/data.js', 'tool/lib/mons.js', 'tool/lib/rom_moves.json', 'calc/dist/calc/items.js', ...['species', 'moves', 'items', 'abilities', 'types', 'natures'].map(f => `calc/dist/calc/data/${f}.js`)];
 const sources = (() => { const h = require('crypto').createHash('sha1'); for (const f of SOURCES) h.update(fs.readFileSync(path.join(REPO, f))); return h.digest('hex'); })();
 const out = {generated: new Date().toISOString(), note: 'the damage calc dex + AI move tables, via engine/gen/export_ai.js', sources, sourceFiles: SOURCES, species, moves, items, abilities, types, natures, info, romD, romAI};
 const ddir = path.join(__dirname, '..', 'data'); fs.mkdirSync(ddir, {recursive: true});

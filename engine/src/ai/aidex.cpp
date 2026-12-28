@@ -53,7 +53,8 @@ bool loadDex(const std::string& path, std::string* err) {
     d.w = s["w"].n; for (size_t k = 0; k < s["ab"].size(); k++) d.ab.push_back(abByName(s["ab"][k].s));
     d.gender = s["gender"].s.empty() ? 0 : s["gender"].s[0]; d.nfe = s["nfe"].truthy();
     D.sp.push_back(d); D.spName[d.name] = (int)D.sp.size() - 1; D.spId[d.id] = (int)D.sp.size() - 1; }
-  for (size_t i = 1; i < D.sp.size(); i++) { auto& s = j["species"][i - 1]; D.sp[i].base = s["base"].s.empty() ? 0 : spByName(s["base"].s); }
+  for (size_t i = 1; i < D.sp.size(); i++) { auto& s = j["species"][i - 1]; D.sp[i].base = s["base"].s.empty() ? 0 : spByName(s["base"].s);
+    if (s["preMega"].size() == 2) { D.sp[i].preMega = spByName(s["preMega"][0].s); D.sp[i].preMegaAb = s["preMega"][1].s.empty() ? 0 : abByName(s["preMega"][1].s); } }
   D.it.push_back(ItemD{});
   for (size_t i = 0; i < j["items"].size(); i++) { auto& t = j["items"][i]; ItemD d; d.id = t["id"].s; d.name = t["name"].s; d.berry = t["berry"].truthy();
     if (!t["ng"].isNull()) { d.hasNg = true; d.ngP = (int)t["ng"]["p"].n; d.ngT = tid(t["ng"]["t"]); }

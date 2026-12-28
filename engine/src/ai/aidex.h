@@ -11,7 +11,7 @@
 
 namespace ai {
 enum Stat : int { HP = 0, ATK, DEF, SPA, SPD, SPE };
-enum Status : int { ST_NONE = 0, ST_BRN, ST_PAR, ST_PSN, ST_TOX, ST_SLP, ST_FRZ };
+enum Status : int { ST_NONE = 0, ST_BRN, ST_PAR, ST_PSN, ST_TOX, ST_SLP, ST_FRZ, ST_FNT };
 enum Cat : int { CAT_NONE = 0, CAT_PHYS, CAT_SPEC, CAT_STATUS };
 // move flags (calc dex and moveInfo share Showdown's flag names)
 enum MFlag : uint64_t { F_CONTACT = 1ull << 0, F_PROTECT = 1ull << 1, F_MIRROR = 1ull << 2, F_PUNCH = 1ull << 3, F_BITE = 1ull << 4, F_SOUND = 1ull << 5,
@@ -19,7 +19,7 @@ enum MFlag : uint64_t { F_CONTACT = 1ull << 0, F_PROTECT = 1ull << 1, F_MIRROR =
   F_GRAVITY = 1ull << 13, F_CHARGE = 1ull << 14, F_RECHARGE = 1ull << 15, F_BYPASSSUB = 1ull << 16, F_DANCE = 1ull << 17, F_OTHER = 1ull << 63 };
 uint64_t flagBit(const std::string& f);
 
-struct SpeciesD { std::string id, name; int types[2] = {0, 0}; int ntypes = 0; int bs[6] = {0}; double w = 0; std::vector<int> ab; char gender = 0; bool nfe = false; int base = 0; };
+struct SpeciesD { std::string id, name; int types[2] = {0, 0}; int ntypes = 0; int bs[6] = {0}; double w = 0; std::vector<int> ab; char gender = 0; bool nfe = false; int base = 0; int preMega = 0, preMegaAb = 0; };
 struct MoveD {   // the calc dex move (calc/dist data): what new calc.Move() reads
   std::string id, name; int type = 0; int cat = 0; int bp = 0; uint64_t flags = 0; int zbp = 0, maxbp = 0; int priority = 0;
   bool hasSecondaries = false, willCrit = false, hasRecoil = false, hasDrain = false, hasCrashDamage = false, mindBlownRecoil = false, struggleRecoil = false;

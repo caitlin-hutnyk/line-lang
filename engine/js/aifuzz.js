@@ -104,7 +104,7 @@ function scoreFuzz(file) {
     if (chance(0.1)) st.aiAteBerry = !st.aiAteBerry;
     if (chance(0.1)) st.aiAlive = 1 + Math.floor(rnd() * 6);
     if (chance(0.1)) st.playerAlive = 1 + Math.floor(rnd() * 6);
-    fuzzField(st); for (const k of ['aiVolatiles', 'playerVolatiles']) if (chance(0.15)) st[k] = [pick([...P.INERT_VOLS, ...Object.keys(k === 'aiVolatiles' ? P.AI_VOLS : P.PL_VOLS)])];
+    fuzzField(st); for (const k of ['aiVolatiles', 'playerVolatiles']) if (chance(0.15)) st[k] = [pick([...P.INERT_VOLS, ...P.AI_VOLN])];
     try { A.fill(0); B.fill(0); St.fill(0); P.packView(ai, A); P.packView(pl, B); P.packState(st, St); }
     catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
     const rc = E.aiScoreMoves(A, B, St, O);
@@ -140,7 +140,7 @@ function switchFuzz(file) {
     const cands = c0.map(c => (chance(0.5) ? mutateView(c, moves) : c)), pl = mutateView(pl0, moves), so = Object.assign({}, so0);
     if (chance(0.3)) so.movedFirst = pick([undefined, 'you', 'ai', 'none']);
     if (chance(0.3)) so.faintedAbility = chance(0.5) ? 'Skill Link' : pick(ABILITIES);
-    fuzzField(so); if (chance(0.1)) so.playerVolatiles = [pick([...P.INERT_VOLS])];
+    fuzzField(so); if (chance(0.1)) so.playerVolatiles = [pick([...P.INERT_VOLS, ...P.AI_VOLN])];
     try { C6.fill(0); B.fill(0); F.fill(0); SO.fill(0); cands.forEach((c, i) => P.packView(c, C6, i * P.VIEW_N)); P.packView(pl, B); P.packSwOpts(so, SO, F); }
     catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
     const rc = E.aiSwitchIn(C6, cands.length, B, F, SO, O);

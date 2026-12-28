@@ -14,7 +14,10 @@
 #include "hptrack.h"
 #include "pack.h"
 #include "aiscore.h"
+#include "fromBattle.h"
+#include "../core.h"
 namespace ai { void initTables(); }
+namespace rnb { bool stateFromJson(Battle& b, const json::Value& v, std::string* err); }
 
 using namespace ai;
 namespace {
@@ -85,11 +88,11 @@ napi_value SwitchInE(napi_env env, napi_callback_info info) {
   size_t nc = 0, np = 0, nf = 0, no = 0, nout = 0; int32_t n = 0;
   double* C = f64(env, argv[0], &nc); napi_get_value_int32(env, argv[1], &n); double* P = f64(env, argv[2], &np); double* F = f64(env, argv[3], &nf);
   double* Op = f64(env, argv[4], &no); double* O = f64(env, argv[5], &nout);
-  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 3 || nout < 6) { napi_throw_type_error(env, nullptr, "aiSwitchIn: arguments"); return nullptr; }
+  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 5 || nout < 6) { napi_throw_type_error(env, nullptr, "aiSwitchIn: arguments"); return nullptr; }
   std::vector<AMon> cs(n); AMon p; SwOpts o; const char* e;
   for (int i = 0; i < n; i++) if ((e = viewFromPack(C + (size_t)i * VIEW_N, cs[i]))) { WHY = e; return retInt(env, 1); }
   if ((e = viewFromPack(P, p)) || (e = afieldFromPack(F, o.f))) { WHY = e; return retInt(env, 1); }
-  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2];
+  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2]; o.playerVol = (Vols)Op[3]; o.slotVol = (Vols)Op[4];
   Bail b; SwOut r; if (!switchInExact(b, cs, p, o, r)) { WHY = b.why ? b.why : "refused"; return retInt(env, 1); }
   for (int i = 0; i < 6; i++) O[i] = i < n ? r.byIndex[i] : 0;
   return retInt(env, 0);
@@ -154,14 +157,14 @@ napi_value SwitchInBoxE(napi_env env, napi_callback_info info) {
   size_t nc = 0, np = 0, nf = 0, no = 0, nout = 0; int32_t n = 0, flags = 0;
   double* C = f64(env, argv[0], &nc); napi_get_value_int32(env, argv[1], &n); double* P = f64(env, argv[2], &np); double* F = f64(env, argv[3], &nf);
   double* Op = f64(env, argv[4], &no); double* O = f64(env, argv[5], &nout); if (argc > 6) napi_get_value_int32(env, argv[6], &flags);
-  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 3 || nout < 24) { napi_throw_type_error(env, nullptr, "aiSwitchInBox: arguments"); return nullptr; }
+  if (!C || !P || !F || !Op || !O || n < 1 || n > 6 || nc < (size_t)n * VIEW_N || np < VIEW_N || nf < AFIELD_N || no < 5 || nout < 24) { napi_throw_type_error(env, nullptr, "aiSwitchInBox: arguments"); return nullptr; }
   std::vector<AMon> cs(n); AMon p; SwOpts o; const char* e;
   for (int i = 0; i < n; i++) if ((e = viewFromPack(C + (size_t)i * VIEW_N, cs[i], i))) { WHY = e; return retInt(env, 1); }
   if ((e = viewFromPack(P, p, n)) || (e = afieldFromPack(F, o.f))) { WHY = e; return retInt(env, 1); }
-  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2];
+  o.movedFirst = (int)Op[0]; o.faintedAbility = (int)Op[1]; o.moldBreaker = (int)Op[2]; o.playerVol = (Vols)Op[3]; o.slotVol = (Vols)Op[4];
   std::vector<double> key; int hp[HP_SOURCES]; for (int i = 0; i < n; i++) hp[i] = cs[i].c.hp_; hp[n] = p.c.hp_;
   if (flags & 1) { key.assign(C, C + (size_t)n * VIEW_N); for (int i = 0; i < n; i++) key[(size_t)i * VIEW_N + 30] = 0; key.insert(key.end(), P, P + VIEW_N); key[(size_t)n * VIEW_N + 30] = 0;
-    key.insert(key.end(), F, F + AFIELD_N); key.insert(key.end(), Op, Op + 3); key.push_back(n);
+    key.insert(key.end(), F, F + AFIELD_N); key.insert(key.end(), Op, Op + 5); key.push_back(n);
     int box[2 * HP_SOURCES]; double tmp[16]; if (boxGet(BOXS, key, hp, n + 1, tmp, 6, box)) { for (int i = 0; i < 6; i++) O[i] = tmp[i]; for (int s = 0; s <= n; s++) { O[8 + 2 * s] = box[2 * s]; O[9 + 2 * s] = box[2 * s + 1]; } return retInt(env, 3); } }
   HPTrack T; for (int i = 0; i < n; i++) trackInit(T, i, cs[i]); trackInit(T, n, p);
   Bail b; SwOut r; bool ok; { TrackScope ts(&T); ok = switchInExact(b, cs, p, o, r); }
@@ -171,6 +174,71 @@ napi_value SwitchInBoxE(napi_env env, napi_callback_info info) {
   if (flags & 1) boxPut(BOXS, key, T, n + 1, O, 6);
   return retInt(env, 0);
 }
+// ---------------------------------------------------------------- fromBattle.h's checks (engine/js/aibattle.js)
+// one view / state field against the other: "" when every field is the same, else the first one that differs
+std::string viewDiff(const AMon& a, const AMon& b) {
+  char t[200]; auto D = [&](const char* w, double x, double y) { snprintf(t, sizeof t, "%s: %g (from the battle) != %g (the JS view)", w, x, y); return std::string(t); };
+#define CK(f) if ((double)(a.f) != (double)(b.f)) return D(#f, (double)(a.f), (double)(b.f));
+  CK(c.name) CK(c.ntypes) CK(c.types[0]) CK(c.types[1]) CK(c.weightkg) CK(c.level) CK(c.gender) CK(c.ability) CK(c.abilityOn) CK(c.isDynamaxed) CK(c.isSaltCure) CK(c.alliesFainted) CK(c.teraType)
+  CK(c.item) CK(c.nature) CK(c.hp_) CK(c.status) CK(c.toxicCounter) CK(nsTypes) CK(sTypes[0]) CK(sTypes[1]) CK(sW) CK(sWdef) CK(sAb0) CK(sGender) CK(sGenderDef) CK(sBase) CK(wrapped) CK(nwTypes) CK(wTypes[0]) CK(wTypes[1])
+  CK(hasTy) CK(nty) CK(nmoves) CK(meta.side) CK(meta.realBoosts) CK(meta.focusEnergy) CK(meta.laserFocus) CK(meta.itemOff) CK(meta.gender) CK(meta.retaliateBoost) CK(meta.movedFirst) CK(meta.slot)
+  for (int i = 0; i < 6; i++) { CK(c.bs[i]) CK(c.ivs[i]) CK(c.evs[i]) CK(c.rawStats[i]) CK(c.stats[i]) CK(sBs[i]) } for (int i = 0; i < B_N; i++) CK(c.boosts[i])
+  for (int i = 0; i < a.nmoves; i++) { CK(moves[i].calc) CK(moves[i].cat) if (a.moves[i].name != b.moves[i].name) return "a move's name"; }
+  return "";
+}
+std::string fieldDiff(const AField& a, const AField& b) {
+  char t[200]; auto D = [&](const char* w, double x, double y) { snprintf(t, sizeof t, "field %s: %g (from the battle) != %g (the JS state)", w, x, y); return std::string(t); };
+  CK(doubles) CK(weather) CK(terrain) CK(trickRoom) CK(gravity) CK(magicRoom) CK(wonderRoom) CK(afterExplosion)
+#define CS(s) CK(s.sr) CK(s.spikes) CK(s.toxicSpikes) CK(s.stickyWeb) CK(s.reflect) CK(s.lightScreen) CK(s.auroraVeil) CK(s.tailwind)
+  CS(player) CS(ai) return "";
+}
+std::string stateDiff(const SState& a, const SState& b) {
+  { std::string e = fieldDiff(a.f, b.f); if (!e.empty()) return e; }
+  char t[200]; auto D = [&](const char* w, double x, double y) { snprintf(t, sizeof t, "state %s: %g (from the battle) != %g (the JS state)", w, x, y); return std::string(t); };
+  CK(aiFirstTurn) CK(aiAteBerry) CK(aiLastMoveFailed) CK(lmfDefined) CK(playerAteBerry) CK(playerRecharging) CK(playerTruantLoafing) CK(aiLastMove) CK(playerLastMove) CK(nRevealed) CK(nAiUsed) CK(aiAlive) CK(playerAlive)
+  CK(aiAliveDef) CK(playerAliveDef) CK(aiProtectCount) CK(aiVol) CK(plVol) CK(perishCount) CK(playerLocked) CK(playerEncored) CK(playerDisabled) CK(aiChoiceLocked) CK(nPlayerPP) CK(aiStockpile) CK(aiUsedItem) CK(aiWish) CK(benchIsArray)
+  for (int i = 0; i < 8; i++) CK(revealed[i]) for (int i = 0; i < 4; i++) { CK(aiUsed[i]) CK(playerPP[i]) }
+  return "";
+}
+#undef CK
+#undef CS
+bool battleArgs(napi_env env, napi_value st, napi_value iv, rnb::Battle& b, AiExtra& x, std::string& err) {   // (state JSON, Float64Array(72) IVs by mon ref)
+  if (!initFromBattle(&err)) return false; json::Value v; try { v = json::parse(argStr(env, st)); } catch (std::exception& e) { err = e.what(); return false; }
+  if (!rnb::stateFromJson(b, v, &err)) return false;
+  if (b.requestState == rnb::RQ_MOVE) for (int s = 0; s < 2; s++) if (b.side[s].reqMove) rnb::fillMoveRequest(b, s);   // (the request's moves are not in the JSON)
+  size_t n = 0; double* I = f64(env, iv, &n); if (!I || n < 72) { err = "IVs"; return false; }
+  for (int r = 0; r < 12; r++) for (int s = 0; s < 6; s++) x.ivs[r][s] = (int8_t)I[r * 6 + s]; return true;
+}
+// aiBattleMove(state, ivs, ai, player: VIEW_N, st: STATE_N, bench: n x VIEW_N, n, out: Float64Array(32)) -> [what differs ('' = nothing), what is refused ('' = nothing)]
+//   the inputs aiMoveDecision builds from the engine battle against the packed JS ones; out = [nMoves, mega, move x4, sw x6, box lo/hi...]
+napi_value two(napi_env env, const std::string& a, const std::string& b) { napi_value r; napi_create_array_with_length(env, 2, &r); napi_set_element(env, r, 0, str(env, a)); napi_set_element(env, r, 1, str(env, b)); return r; }
+napi_value BattleMoveE(napi_env env, napi_callback_info info) {
+  size_t argc = 8; napi_value argv[8]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  static thread_local rnb::Battle b; AiExtra x; std::string err; if (!battleArgs(env, argv[0], argv[1], b, x, err)) { napi_throw_error(env, nullptr, err.c_str()); return nullptr; }
+  double *A = f64(env, argv[2], nullptr), *B = f64(env, argv[3], nullptr), *S = f64(env, argv[4], nullptr), *C = f64(env, argv[5], nullptr), *O = f64(env, argv[7], nullptr); int32_t n = 0; napi_get_value_int32(env, argv[6], &n);
+  AMon a, p; SState st; std::vector<AMon> bench(n); const char* e;
+  if ((e = viewFromPack(A, a, 0)) || (e = viewFromPack(B, p, 1)) || (e = stateFromPack(S, st))) return two(env, std::string("pack: ") + e, "");
+  for (int i = 0; i < n; i++) if ((e = viewFromPack(C + (size_t)i * VIEW_N, bench[i], 2 + i))) return two(env, std::string("pack: ") + e, "");
+  MoveDecision d; const char* why = nullptr; HPTrack T; const bool ok = aiMoveDecision(b, x, d, &why, &T);
+  MoveInputs in; const char* w2 = nullptr; std::string df; if (!moveInputs(b, x, in, &w2)) df = std::string("inputs: ") + w2;
+  if (df.empty() && !(df = viewDiff(in.ai, a)).empty()) df = "AI view " + df;
+  if (df.empty() && !(df = viewDiff(in.player, p)).empty()) df = "player view " + df;
+  if (df.empty()) df = stateDiff(in.st, st);
+  if (df.empty() && (int)in.bench.size() != n) df = "bench size";
+  for (int i = 0; df.empty() && i < n; i++) if (!(df = viewDiff(in.bench[i], bench[i])).empty()) df = "bench view " + df;
+  O[0] = d.nMoves; O[1] = d.mega; for (int i = 0; i < 4; i++) O[2 + i] = d.move[i]; for (int i = 0; i < 6; i++) O[6 + i] = d.sw[i]; O[12] = T.lo[0]; O[13] = T.hi[0]; O[14] = T.lo[1]; O[15] = T.hi[1];
+  return two(env, df, ok ? "" : why);
+}
+// aiBattleSend(state, ivs, foe (mon ref, -1 = the active one), cands: n x VIEW_N, n, player: VIEW_N, field, opts, out: Float64Array(6)) -> [difference, refused]; out[t] = P(team index t)
+napi_value BattleSendE(napi_env env, napi_callback_info info) {
+  size_t argc = 9; napi_value argv[9]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  static thread_local rnb::Battle b; AiExtra x; std::string err; if (!battleArgs(env, argv[0], argv[1], b, x, err)) { napi_throw_error(env, nullptr, err.c_str()); return nullptr; }
+  int32_t foe = -1; napi_get_value_int32(env, argv[2], &foe); double* O = f64(env, argv[8], nullptr);
+  SendDecision d; const char* why = nullptr; const bool ok = aiSendDecision(b, x, foe, d, &why); for (int i = 0; i < 6; i++) O[i] = d.to[i];
+  return two(env, "", ok ? "" : why);
+}
+// aiVolNames() -> the names behind the volatile bits (aivol.h), for engine/js/aipack.js's check of its own list
+napi_value VolNamesE(napi_env env, napi_callback_info) { std::string s; for (int i = 0; i < VB_COUNT; i++) { if (i) s += ' '; s += AI_VOL_NAMES[i]; } return str(env, s); }
 // aiBoxInfo(out: Float64Array(10)) -> [M lookups, hits, stores, entries, clears, S lookups, hits, stores, entries, clears]; aiBoxClear()
 napi_value BoxInfoE(napi_env env, napi_callback_info info) {
   size_t argc = 1; napi_value argv[1]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr); size_t n = 0; double* O = f64(env, argv[0], &n);
@@ -188,6 +256,8 @@ void registerAI(napi_env env, napi_value exports) {
     {"aiScoreMoves", nullptr, ScoreMovesE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiSwitchIn", nullptr, SwitchInE, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"aiScoreMovesBox", nullptr, ScoreMovesBoxE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiSwitchInBox", nullptr, SwitchInBoxE, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"aiBoxInfo", nullptr, BoxInfoE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBoxClear", nullptr, BoxClearE, nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"aiBoxMem", nullptr, BoxMemE, nullptr, nullptr, nullptr, napi_default, nullptr}};
+    {"aiBoxMem", nullptr, BoxMemE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiBattleMove", nullptr, BattleMoveE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBattleSend", nullptr, BattleSendE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiVolNames", nullptr, VolNamesE, nullptr, nullptr, nullptr, napi_default, nullptr}};
   napi_define_properties(env, exports, sizeof d / sizeof d[0], d);
 }
