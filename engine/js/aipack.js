@@ -107,7 +107,7 @@ function packField(f, out, o = 0) {
 }
 // ---------------------------------------------------------------- an AI view (calc Pokemon + meta + its moves), as ai.js holds it
 const VIEW_N = 112;
-const META_KEYS = new Set(['side', 'realBoosts', 'focusEnergy', 'laserFocus', 'itemOff', 'gender', 'retaliateBoost', 'movedFirst', 'slot']);
+const META_KEYS = new Set(['side', 'realBoosts', 'focusEnergy', 'laserFocus', 'itemOff', 'gender', 'retaliateBoost', 'movedFirst', 'slot', 'battler', 'handle', 'partnerRound', 'stockpile']);
 const MOVE_VIEW_KEYS = MOVE_KEYS;
 function packView(p, out, o = 0) {
   packMon(p, out, o);
@@ -123,6 +123,7 @@ function packView(p, out, o = 0) {
   out[o + 86] = meta.retaliateBoost === undefined ? -1 : bool(meta.retaliateBoost);
   out[o + 87] = meta.movedFirst === undefined ? 0 : meta.movedFirst === 'you' ? 1 : meta.movedFirst === 'ai' ? 2 : meta.movedFirst === 'none' ? 3 : no('movedFirst ' + meta.movedFirst);
   out[o + 88] = meta.slot === undefined ? -1 : num(meta.slot, 'slot');
+  out[o + 89] = meta.battler === undefined ? 0 : num(meta.battler, 'battler') + 1; out[o + 90] = bool(meta.partnerRound); out[o + 91] = num(meta.stockpile || 0, 'stockpile');
   if (p.__ty) { const t = typeList(X.ty, p.__ty, '__ty'); out[o + 96] = 1; out[o + 97] = t.length; out[o + 98] = t[0] || 0; out[o + 99] = t[1] || 0; } else out[o + 96] = 0;
   return out;
 }
@@ -189,4 +190,4 @@ function packSwOpts(so, out, F) {
   out[2] = mb === undefined || mb === null || mb === false ? 0 : mb === 'player' ? 1 : mb === 'candidate' ? 2 : mb === true || mb === 'move' ? 3 : no('moldBreaker ' + mb);
   return out;
 }
-module.exports = {INERT_VOLS, AI_VOLN, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};
+module.exports = {volMask, INERT_VOLS, AI_VOLN, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};

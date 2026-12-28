@@ -21,8 +21,8 @@ struct CMon {   // a calc Pokemon (calc/dist/calc/pokemon.js) after construction
 };
 struct CMove {   // a calc Move (calc/dist/calc/move.js) after construction
   int id = 0;                      // the dex move of originalName
-  int name = 0;                    // data.name (an override may rename it; renamed to an unknown name: refused)
-  int bp = 0, type = 0, cat = 0, hits = 1, timesUsed = 1, dropsStats = 0, priority = 0, target = 0; double timesUsedWithMetronome = -1;
+  int name = 0;                    // data.name (an override may rename it: 0 = a name no test knows)
+  double bp = 0; int type = 0, cat = 0, hits = 1, timesUsed = 1, dropsStats = 0, priority = 0, target = 0; double timesUsedWithMetronome = -1;
   bool isCrit = false, secondaries = false, recoil = false, hasCrashDamage = false, mindBlownRecoil = false, struggleRecoil = false, drain = false;
   bool ignoreDefensive = false, breaksProtect = false, isZ = false, isMax = false; uint64_t flags = 0;
   bool ovOffStat = false, ovDefStatDef = false, ovOffPokemon = false;   // overrideOffensiveStat / overrideDefensiveStat === 'def' / overrideOffensivePokemon
@@ -37,7 +37,7 @@ struct CField { bool doubles = false; int weather = 0, terrain = 0; bool isMagic
   isDarkAura = false, isBeadsOfRuin = false, isSwordOfRuin = false, isTabletsOfRuin = false, isVesselOfRuin = false; CSide att, def; };
 
 struct CalcResult { int kind = 0; double damage[16] = {0}; double fixed = 0;   // kind 0: no damage (the calc's result.damage = 0), 1: a number, 2: 16 rolls
-  int moveType = 0; int hits = 1; int moveCat = 0; };
+  int moveType = 0; int hits = 1; int moveCat = 0; double moveBP = 0; };   // moveBP: rawDesc.moveBP of Electro Ball (ai.js Charge), else 0
 struct Calc { const char* bail = nullptr; };   // why the port refused (nullptr = ok)
 
 // calc.calculate(gen, attacker, defender, move, field): the inputs are the calc's own objects after their clone() (calculate() clones them first)

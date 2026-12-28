@@ -1,6 +1,7 @@
 // Randomized differential tests of the native AI (engine/src/ai) against the JS AI, beyond the corpus (engine/js/aicorpus.js): inputs the
 // corpus never had, each answered by both (the JS AI is the oracle). Any input the native side accepts must give the JS answer bit for bit.
 //   node engine/js/aifuzz.js calc [--n N] [--seed S]            random calc.calculate() battles (any species / ability / item / move / field)
+//   node engine/js/aifuzz.js view [--n N] [--seed S]            random ai.js viewDamage() calls (views, fields, volatiles, extras)
 //   node engine/js/aifuzz.js score <corpus> [--n N] [--seed S]   'M' records with random changes (moves, abilities, items, HP, boosts, status, state)
 //   node engine/js/aifuzz.js switch <corpus> [--n N] [--seed S]  'S' records with random changes (candidates, player, options)
 'use strict';
@@ -70,6 +71,51 @@ function calcFuzz() {
   }
   console.log(`calc fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}`);
   console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
+  return S.bad;
+}
+
+// ---------------------------------------------------------------- ai.js viewDamage on random views, fields, volatiles and extras (singles and doubles)
+const FOCUS = {m: ['Earthquake', 'Magnitude', 'Surf', 'Whirlpool', 'Gust', 'Twister', 'Thousand Arrows', 'Weather Ball', 'Terrain Pulse', 'Rollout', 'Retaliate', 'Stomping Tantrum', 'Poltergeist', 'Stored Power', 'Power Trip',
+  'Expanding Force', 'Natural Gift', 'Fling', 'Round', 'Spit Up', 'Counter', 'Mirror Coat', 'Metal Burst', 'Fissure', 'Beat Up', 'Spectral Thief', 'Shell Side Arm', 'Photon Geyser', 'Payback', 'Bolt Beak', 'Fishious Rend',
+  'Electro Ball', 'Triple Kick', 'Triple Axel', 'Psywave', 'Super Fang', 'Endeavor', 'Seismic Toss', 'Dragon Rage', 'Sonic Boom', 'Final Gambit', 'Present', 'Wring Out', 'Solar Beam', 'Knock Off', 'Acrobatics', 'Body Slam',
+  'Heavy Slam', 'Surging Strikes', 'Frost Breath', 'Dragon Rush', 'Thunderbolt', 'Flamethrower', 'Hydro Pump', 'Rock Slide', 'Avalanche', 'Discharge', 'Hidden Power Fire', 'Eruption', 'Icicle Spear', 'Bulldoze', 'Dragon Claw', 'Tackle', 'Psychic', 'Assurance'],
+  a: ['Mold Breaker', 'Teravolt', 'Protean', 'Libero', 'Parental Bond', 'Neutralizing Gas', 'Levitate', 'Normalize', 'Analytic', 'Download', 'Intrepid Sword', 'Dauntless Shield', 'Wonder Guard', 'Flash Fire', 'Water Absorb', 'Dry Skin', 'Storm Drain', 'Sap Sipper',
+    'Volt Absorb', 'Lightning Rod', 'Skill Link', 'Plus', 'Minus', 'Mega Launcher', 'Cloud Nine', 'Forecast', 'Multitype', 'Disguise', 'Sheer Force', 'Shell Armor', 'Super Luck', 'Merciless', 'Unaware', 'Klutz', 'Adaptability'],
+  i: ['Iron Ball', 'Air Balloon', 'Ring Target', 'Utility Umbrella', 'Eviolite', 'Flying Gem', 'Fire Gem', 'Normal Gem', 'Grassy Seed', 'Electric Seed', 'Oran Berry', 'Occa Berry', 'Scope Lens', 'Life Orb', 'Expert Belt', 'Big Root', 'White Herb']};
+const VOLS2 = ['powertrick', 'gastroacid', 'charge', 'embargo', 'ingrain', 'smackdown', 'telekinesis', 'magnetrise', 'minimize', 'leechseed'], SEMIS = ['dig', 'dive', 'fly', 'bounce', 'skydrop', 'phantomforce', 'shadowforce'];
+function viewFuzz() {
+  const n = arg('n', 20000), S = {tried: 0, jsThrew: 0, packRefused: {}, refused: {}, native: 0, same: 0, bad: 0}; let shown = 0; const names = J.moves.map(m => m.name).filter(x => D.moveInfo(x) && !/Max |G-Max/.test(x));
+  const A = new Float64Array(P.VIEW_N), B = new Float64Array(P.VIEW_N), F = new Float64Array(P.AFIELD_N), X = new Float64Array(24), O = new Float64Array(72);
+  for (let t = 0; t < n; t++) {
+    S.tried++; const dbl = chance(0.4), aiAtt = chance(0.5), mode = pick(['battle', 'battle', 'switch', 'switch_player']);
+    const mk = side => { let p = randMon(); if (chance(0.4)) { const a2 = pick(FOCUS.a); p = M.withState(Object.assign(p, {meta: {}, moves: []}), {ability: a2}); } if (chance(0.4)) p = M.withState(Object.assign(p, {meta: {}, moves: p.moves || []}), {item: pick(FOCUS.i)});
+      if (chance(0.1)) { p.boosts.accuracy = pick([1, 2, -1]); } if (chance(0.05)) p.boosts.evasion = 2; if (chance(0.03)) p.originalCurHP = 0; if (chance(0.06)) p.originalCurHP = p.maxHP();
+      if (chance(0.12)) { const ty = chance(0.6) ? [pick(J.types).name] : [pick(J.types).name, pick(J.types).name]; if (chance(0.5)) { p.moves = []; p.meta = {}; p = M.withState(p, {types: ty}); } else { const set = x => { x.species = Object.assign({}, x.species, {types: ty.slice()}); x.types = ty.slice(); const oc = x.clone; x.clone = function () { return set(oc.call(this)); }; return x; }; p = set(p); } }
+      p.moves = []; p.meta = {side}; if (chance(0.5)) p.meta.realBoosts = true; if (chance(0.1)) p.meta.focusEnergy = true; if (chance(0.05)) p.meta.laserFocus = true; if (chance(0.3)) p.meta.movedFirst = pick(['you', 'ai', 'none']); if (chance(0.1)) p.meta.retaliateBoost = true;
+      if (chance(0.05)) p.meta.stockpile = 1 + Math.floor(rnd() * 3); return p; };
+    const att = mk(aiAtt ? 'ai' : 'player'), def = mk(aiAtt ? 'player' : 'ai'), mn = chance(0.7) ? pick(FOCUS.m) : pick(names);
+    const f = {gameType: dbl ? 'Doubles' : 'Singles'}; if (chance(0.4)) f.weather = pick(['Sun', 'Rain', 'Sand', 'Hail', 'Harsh Sunshine', 'Heavy Rain']); if (chance(0.45)) f.terrain = pick(['Electric', 'Grassy', 'Misty', 'Psychic']); if (chance(0.1)) f.trickRoom = true;
+    for (const k of ['player', 'ai']) { f[k] = {}; if (chance(0.15)) f[k].reflect = true; if (chance(0.15)) f[k].lightScreen = true; if (chance(0.05)) f[k].auroraVeil = true; if (chance(0.1)) f[k].tailwind = true; }
+    if (chance(0.1)) f.afterExplosion = true;
+    F.fill(0); P.packAField(f, F); X.fill(0); X[5] = -1;
+    if (chance(0.08)) { f.mbBypass = true; X[9] = 1; }
+    if (dbl) { if (chance(0.1)) { f.neutralizingGas = true; X[10] = 1; } if (chance(0.1)) { f.airLock = true; X[11] = 1; }
+      if (chance(0.8)) { f.spread = {ai: pick([1, 2]), player: pick([1, 2])}; X[12] = 1; X[13] = f.spread.ai; X[14] = f.spread.player; if (chance(0.7)) { f.spread.alive = {}; X[15] = 1; for (let k = 0; k < 4; k++) { const al = chance(0.7); f.spread.alive[k] = al; X[16 + k] = al ? 1 : 0; } } }
+      if (chance(0.8)) { const a = pick([1, 3]), p = pick([0, 2]); att.meta.battler = aiAtt ? a : p; def.meta.battler = aiAtt ? p : a; } if (chance(0.1)) att.meta.partnerRound = true; }
+    const extra = {}, vs = () => { const v = []; if (chance(0.3)) for (const x of VOLS2) if (chance(0.15)) v.push(x); return v; };
+    extra.defVols = vs(); extra.attVols = vs(); if (chance(0.1)) { extra.semi = pick(SEMIS); X[5] = P.AI_VOLN.indexOf(extra.semi); } if (chance(0.1)) { extra.airborne = true; X[4] = 1; }
+    if (chance(0.15)) { extra.revealed = pick(['ghost', 'dark']); X[6] = extra.revealed === 'ghost' ? 1 : 2; } if (chance(0.3)) { extra.lmf = true; X[1] = 1; }
+    if (mode === 'switch') { if (chance(0.5)) { extra.postKO = true; X[3] = 1; } if (chance(0.2)) { extra.staleAbility = pick(['Skill Link', 'Parental Bond', 'Levitate']); X[2] = J.abilities.findIndex(a => a.name === extra.staleAbility) + 1; } }
+    X[0] = mode === 'battle' ? 0 : mode === 'switch' ? 1 : 2; X[7] = P.volMask(extra.defVols); X[8] = P.volMask(extra.attVols);
+    try { A.fill(0); B.fill(0); P.packView(att, A); P.packView(def, B); } catch (e) { if (!(e instanceof P.Refuse)) throw e; count(S.packRefused, e.message); continue; }
+    const rc = E.aiViewDamage(A, B, mn, F, X, O); if (rc === 1) { count(S.refused, E.aiWhy() + ' ' + (E.aiWhy() === 'special' ? mn : '')); continue; }
+    let d; try { d = AI.viewDamage(att, def, mn, f, mode, extra); } catch (e) { S.jsThrew++; count(S.packRefused, 'JS threw ' + mn + ' ' + e.message); continue; }
+    S.native++; let ok = (rc === 2) === !d;
+    if (ok && d) { const w = [d.min, d.max, d.crit ? 1 : 0, d.hitRolls ? 1 : 0]; ok = w.every((x, i) => Object.is(x, O[i])) && d.minPct === O[6] && d.maxPct === O[7] && d.rolls.length === 16 && d.rolls.every((x, i) => Object.is(x, O[8 + i])) &&
+      (!d.move || d.move.type === undefined || J.types[O[4] - 1] && J.types[O[4] - 1].name === d.move.type) && (!d.hitRolls || d.hitRolls.every((h, k) => h.every((x, i) => Object.is(x, O[24 + 16 * k + i])))); }
+    if (ok) S.same++; else { S.bad++; if (shown++ < 10) console.log('MISMATCH', desc(att), JSON.stringify(att.types), JSON.stringify(att.meta), '->', desc(def), JSON.stringify(def.types), JSON.stringify(def.meta), '|', mn, mode, JSON.stringify(f), JSON.stringify(extra), '\n   JS', d && [d.min, d.max, d.crit, d.minPct, d.maxPct, d.move && d.move.type, JSON.stringify(d.rolls), d.desc].join(' '), '\n   native', rc, O.slice(0, 24).join(' '), J.types[O[4] - 1] && J.types[O[4] - 1].name); }
+  }
+  console.log(`viewDamage fuzz: tried ${S.tried}, native ${S.native} (same ${S.same}, MISMATCH ${S.bad}), JS threw ${S.jsThrew}`); console.log('  pack refused:', top(S.packRefused) || '-'); console.log('  native refused:', top(S.refused) || '-');
   return S.bad;
 }
 
@@ -166,7 +212,8 @@ function switchFuzz(file) {
 if (require.main === module) {
   const [cmd, file] = process.argv.slice(2);
   if (cmd === 'calc') process.exitCode = calcFuzz() ? 1 : 0;
+  else if (cmd === 'view') process.exitCode = viewFuzz() ? 1 : 0;
   else if (cmd === 'score') process.exitCode = scoreFuzz(file) ? 1 : 0;
   else if (cmd === 'switch') process.exitCode = switchFuzz(file) ? 1 : 0;
-  else { console.error('usage: aifuzz.js calc|score|switch [corpus] [--n N] [--seed S]'); process.exitCode = 2; }
+  else { console.error('usage: aifuzz.js calc|view|score|switch [corpus] [--n N] [--seed S]'); process.exitCode = 2; }
 }

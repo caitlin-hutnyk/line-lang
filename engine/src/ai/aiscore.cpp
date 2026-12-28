@@ -114,7 +114,7 @@ Entry aiMoveEntry(Ctx& c, const std::string& label) {
   if (toID(label) == "naturepower") { c.b->set("Nature Power"); return m; }
   m.info = infoOf(toID(m.name)); m.id = toID(m.name);
   if (m.info) m.priority = fieldPriority(m.info, c.ai, *c.f);
-  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; x.air = 0 != (c.st->plVol & (vbit(VB_fly) | vbit(VB_bounce))); m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
+  if (m.info && m.info->cat != CAT_STATUS) { VExtra x; x.lmf = c.st->aiLastMoveFailed; if (vhas(c.st->plVol, VB_fly)) x.semi = VB_fly; else if (vhas(c.st->plVol, VB_bounce)) x.semi = VB_bounce; m.dmg = viewDamage(*c.b, c.ai, c.player, m.name, *c.f, MODE_BATTLE, x); m.hasDmg = m.dmg.ok; }
   if (m.id == "stompingtantrum" && !c.st->lmfDefined && c.st->aiLastMove) { c.b->set("Stomping Tantrum without the LMF flag"); return m; }
   m.rm = romMove(m.name);
   if (m.info && m.info->cat != CAT_STATUS && m.hasDmg) { m.hasSim = true; for (int i = 0; i < 16; i++) m.sim[i] = m.rm && m.rm->power == 0 ? 0 : std::max(1.0, m.dmg.rolls[i]); }

@@ -49,23 +49,24 @@ napi_value CalcE(napi_env env, napi_callback_info info) {
   for (int i = 0; i < 16; i++) o[8 + i] = r.damage[i];
   return retInt(env, 0);
 }
-// aiViewDamage(att, def: Float64Array(VIEW_N), moveName, field: Float64Array(AFIELD_N), mode, lmf, out: Float64Array(24)[, staleAbility, postKO]) -> 0 computed, 1 refused, 2 null
-//   out = [min, max, crit, realZero, moveType, hits, minPct, maxPct, rolls x16]: ai.js viewDamage on packed views (its differential test)
+// aiViewDamage(att, def: Float64Array(VIEW_N), moveName, field: Float64Array(AFIELD_N), x: Float64Array(24), out: Float64Array(72)) -> 0 computed, 1 refused, 2 null
+//   x = [mode, lmf, staleAbility, postKO, airborne, semi (a volatile bit, -1 none), revealed, defVols, attVols, mbBypass, neutralizingGas, airLock, spread, spreadAI, spreadPl,
+//   spreadAlive, alive x4]; out = [min, max, crit, hasHits, moveType, hits, minPct, maxPct, rolls x16, hitRolls x48]: ai.js viewDamage on packed views (aifuzz.js view)
 napi_value ViewDamageE(napi_env env, napi_callback_info info) {
-  size_t argc = 9; napi_value argv[9]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-  if (argc < 7) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
-  size_t n0, n1, n3, n6; double* A = f64(env, argv[0], &n0); double* B = f64(env, argv[1], &n1); double* F = f64(env, argv[3], &n3); double* O = f64(env, argv[6], &n6);
-  if (!A || !B || !F || !O || n0 < VIEW_N || n1 < VIEW_N || n3 < AFIELD_N || n6 < 24) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
-  std::string mv = argStr(env, argv[2]); int32_t mode = 0; napi_get_value_int32(env, argv[4], &mode); bool lmf = false; napi_get_value_bool(env, argv[5], &lmf);
+  size_t argc = 6; napi_value argv[6]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 6) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
+  size_t n0, n1, n3, n4, n6; double* A = f64(env, argv[0], &n0); double* B = f64(env, argv[1], &n1); double* F = f64(env, argv[3], &n3); double* X = f64(env, argv[4], &n4); double* O = f64(env, argv[5], &n6);
+  if (!A || !B || !F || !O || !X || n0 < VIEW_N || n1 < VIEW_N || n3 < AFIELD_N || n4 < 24 || n6 < 72) { napi_throw_type_error(env, nullptr, "aiViewDamage: arguments"); return nullptr; }
+  std::string mv = argStr(env, argv[2]);
   AMon a, d; AField f; const char* e;
   if ((e = viewFromPack(A, a)) || (e = viewFromPack(B, d)) || (e = afieldFromPack(F, f))) { WHY = e; return retInt(env, 1); }
-  Bail b; VExtra x; x.lmf = lmf;
-  if (argc > 7) { int32_t sa = 0; napi_get_value_int32(env, argv[7], &sa); x.staleAbility = sa; }
-  if (argc > 8) { bool pk = false; napi_get_value_bool(env, argv[8], &pk); x.postKO = pk; }
-  DView r = viewDamage(b, a, d, mv, f, mode, x);
+  Bail b; VExtra x; x.lmf = X[1]; x.staleAbility = (int)X[2]; x.postKO = X[3]; x.airborne = X[4]; x.semi = (int)X[5]; x.revealed = (int)X[6]; x.defVols = (Vols)X[7]; x.attVols = (Vols)X[8];
+  f.mbBypass = X[9]; f.neutralizingGas = X[10]; f.airLock = X[11]; f.spread = X[12]; f.spreadAI = (int)X[13]; f.spreadPl = (int)X[14]; f.spreadAlive = X[15]; for (int i = 0; i < 4; i++) f.alive[i] = X[16 + i];
+  DView r = viewDamage(b, a, d, mv, f, (int)X[0], x);
   if (b.why) { WHY = b.why; return retInt(env, 1); }
   if (!r.ok) return retInt(env, 2);
-  O[0] = r.min; O[1] = r.max; O[2] = r.crit; O[3] = r.realZero; O[4] = r.moveType; O[5] = r.hits; O[6] = r.minPct; O[7] = r.maxPct; for (int i = 0; i < 16; i++) O[8 + i] = r.rolls[i];
+  O[0] = r.min; O[1] = r.max; O[2] = r.crit; O[3] = r.hasHits; O[4] = r.moveType; O[5] = r.hits; O[6] = r.minPct; O[7] = r.maxPct; for (int i = 0; i < 16; i++) O[8 + i] = r.rolls[i];
+  for (int k = 0; k < 3; k++) for (int i = 0; i < 16; i++) O[24 + 16 * k + i] = r.hitRolls[k][i];
   return retInt(env, 0);
 }
 // aiScoreMoves(ai, player: Float64Array(VIEW_N), state: Float64Array(STATE_N), out: Float64Array(OUT_N)) -> 0 computed, 1 refused
