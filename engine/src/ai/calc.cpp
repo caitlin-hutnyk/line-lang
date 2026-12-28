@@ -128,7 +128,7 @@ static void computeFinalStats(Calc& cx, CMon& a, CMon& d, const CField& f, std::
 }
 
 // ---- base power
-static int basePowerMods(Calc& cx, const CMon& att, const CMon& def, CMove& move, const CField& f, int basePower, bool ateChange, bool turnFirst, int* mods) {
+static int basePowerMods(Calc& cx, const CMon& att, const CMon& def, CMove& move, const CField& f, double basePower, bool ateChange, bool turnFirst, int* mods) {
   int n = 0;
   bool resisted = !(def.item || def.rnbRawItem) || (named(def, {SP("Dialga-Origin")}) && hasIt(def, {IT("Adamant Crystal")})) || (named(def, {SP("Palkia-Origin")}) && hasIt(def, {IT("Lustrous Globe")})) ||
     (nameHas(def, "Giratina-Origin") && def.item && dex().it[def.item].isGriseous) || (nameHas(def, "Arceus") && def.item && dex().it[def.item].isPlate) ||
@@ -193,7 +193,7 @@ static int basePowerMods(Calc& cx, const CMon& att, const CMon& def, CMove& move
 }
 static int basePowerOf(Calc& cx, const CMon& att, const CMon& def, CMove& move, const CField& f, bool ateChange) {
   const bool turnFirst = att.stats[SPE] > def.stats[SPE];   // turnOrder === 'first'
-  int bp; const int nm = move.name;
+  double bp; const int nm = move.name;
   if (nm == MV("Payback")) bp = move.bp * (!turnFirst ? 2 : 1);
   else if (nm == MV("Bolt Beak") || nm == MV("Fishious Rend")) bp = move.bp * (turnFirst ? 2 : 1);
   else if (nm == MV("Pursuit")) bp = move.bp * (f.def.isSwitching == 1 ? 2 : 1);
@@ -224,7 +224,7 @@ static int basePowerOf(Calc& cx, const CMon& att, const CMon& def, CMove& move, 
   else bp = move.bp;
   if (bp == 0) return 0;
   int mods[40]; int n = basePowerMods(cx, att, def, move, f, bp, ateChange, turnFirst, mods);
-  return (int)OF16(std::max(1.0, pokeRound(((double)bp * chainMods(mods, n, 41, 2097152)) / 4096)));
+  return (int)OF16(std::max(1.0, pokeRound((bp * chainMods(mods, n, 41, 2097152)) / 4096)));
 }
 // ---- attack / defense / final modifiers
 static int attackMods(Calc& cx, const CMon& att, const CMon& def, const CMove& move, const CField& f, int* mods) {
@@ -427,6 +427,7 @@ CalcResult calculate(Calc& cx, CMon attacker, CMon defender, CMove move, CField 
   if (mNamed(move, {MV("Guardian of Alola")})) BAIL("Guardian of Alola");
   if (mNamed(move, {MV("Nature's Madness")})) { r.fixed = field.def.isProtected ? 0 : std::floor(hpRaw(defender) / 2.0); return r; }
   if (mNamed(move, {MV("Spectral Thief")})) BAIL("Spectral Thief");
+  if (nm == MV("Electro Ball")) { const double q = std::floor((double)attacker.stats[SPE] / defender.stats[SPE]); r.moveBP = defender.stats[SPE] == 0 ? 40 : q >= 4 ? 150 : q >= 3 ? 120 : q >= 2 ? 80 : q >= 1 ? 60 : 40; }
   const int basePower = basePowerOf(cx, attacker, defender, move, field, ateChange);
   if (cx.bail) return r;
   r.moveCat = move.cat;

@@ -55,6 +55,7 @@ function init(o) {
     else if (!fs.existsSync(STAMP) || fs.readFileSync(STAMP, 'utf8').trim() !== hashFiles(MIRRORED)) OFF = 'the JS AI changed since the native AI was checked (engine/src/ai/PORTED_FROM)';
     else if (process.env.RNB_AI_LAZY_ESCAPE === '0' || process.env.RNB_PUP_DAMAGE) OFF = 'an AI option is set';
     else { require('./build').ensureFresh(); E = require(path.join(ENGDIR, 'build', 'rnb_engine.node')); if (!E.aiLoad) OFF = 'the addon has no native AI (cd engine && make)'; else { E.aiLoad(dexf); P = require('./aipack');
+      if (E.aiVolNames() !== P.AI_VOLN.join(' ')) OFF = 'aipack.js and aivol.h name other volatiles';
       if (FAST) { if (FORCEFAST || (fs.existsSync(FSTAMP) && fs.readFileSync(FSTAMP, 'utf8').trim() === fastHash())) FA = require('./aifast'); else STAT.fastOff = 'the code the fast pack mirrors changed (engine/src/ai/FASTPACK_FROM)'; } } }
   } catch (e) { OFF = 'not available (' + String(e.message).split('\n')[0].slice(0, 120) + ')'; }
   if (OFF) STAT.off = OFF;
