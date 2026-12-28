@@ -5,10 +5,11 @@
 'use strict';
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
 const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14,
-  END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21};   // hooks.h LogX
+  END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21, FIELDEND: 30};   // hooks.h LogX
 const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw'];   // hooks.h LV_*
 const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow'};
 const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop', 'ability: Queenly Majesty', 'ability: Truant'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
+const CANT2 = {20: 'move: Gravity', 21: 'move: Taunt', 22: 'move: Imprison', 23: 'recharge', 24: 'Attract', 25: 'Focus Punch'};   // hooks.h LC_* from 20 (eff_moves.cpp)
 // the records in order; an attribute record goes on the last |move| line rendered so far (battle.attrLastMove; [still] also blanks its target)
 function renderLines(recs, ctx) {
   const out = []; let mv = -1;
@@ -52,11 +53,11 @@ function effX(code, ctx) {   // an effect code (EffKind << 16 | id) -> the dex e
 // a volatile's name from its condition effect (EffKind << 16 | Vid): a move's own volatile by the move's name, else the condition's
 function condName(code, ctx) { const id = code & 0xffff; return id & ctx.VMOVE ? ctx.names.move[(id & ~ctx.VMOVE) - 1] : (ctx.dex.conditions.getByID(ctx.ids.conditions[id - 1]) || {}).name || ctx.ids.conditions[id - 1]; }
 function renderX(k, p, ctx) {
-  const who = k === LX.SIDEEND || k === LX.WEATHER ? '' : monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
+  const who = k === LX.SIDEEND || k === LX.WEATHER || k === LX.FIELDEND ? '' : monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
   const fe = c => effX(c, ctx).fullname;
   switch (k) {
     case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}`;
-    case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 ? '|[of] ' + monX(p[4], ctx) : ''}`;
+    case LX.CANT: if (CANT2[p[2]]) return `|cant|${who}|${CANT2[p[2]]}${p[3] && p[2] !== 25 ? '|' + N.move[p[3] - 1] : p[2] === 25 ? '|Focus Punch' : ''}`; return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;
       if (f & 1) s += `|[from] ${from}|[partiallytrapped]`; else if (f & 2) s += '|[silent]'; else if (f & 4) s += '|[from] confusion'; else if (f & 8) s += `|[from] drain|[of] ${monX(p[6], ctx)}`;
@@ -85,6 +86,7 @@ function renderX(k, p, ctx) {
       return `|-sideend|${side}|${pre}${nm}${p[3] ? '|[from] move: ' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`; }
     case LX.WEATHER: { const w = p[1] ? WEATHERS[ctx.ids.conditions[p[1] - 1]] || ctx.ids.conditions[p[1] - 1] : 'none';
       return `|-weather|${w}${p[2] === 1 ? '|[upkeep]' : p[2] === 2 ? `|[from] ability: ${N.ability[p[3] - 1]}|[of] ${monX(p[4], ctx)}` : ''}`; }
+    case LX.FIELDEND: return `|-fieldend|move: ${N.move[p[1] - 1]}`;
     case LX.MEGA: return `|-mega|${who}`;
   }
   return '|';

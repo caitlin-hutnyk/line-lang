@@ -82,6 +82,8 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
   b.effectOrder = v["effectOrder"].int_or(0);
   if (v.has("weather")) { const std::string w = v["weather"].str_or(""); if (!w.empty()) { const int k = idx(DEX.condIds, w); if (k <= 0) { if (err) *err += "unknown weather " + w + "; "; } else b.weather = (CondId)k; }
     stateIn(b.weatherState, v["weatherState"]); b.weatherState.id = b.weather; b.wHasOrder = v["weatherState"]["hasOrder"].truthy(); b.wHasSlot = v["weatherState"]["hasSlot"].truthy(); }
+  for (size_t k = 0; k < v["pseudo"].size(); k++) { const Value& cv = v["pseudo"][k]; const Vid id = vidOf(cv["id"].str_or("")); if (!id || b.npseudo >= MAXPW) { if (err) *err += "field condition " + cv["id"].str_or("") + "; "; continue; }
+    EffState& es = b.pseudo[b.npseudo++]; stateIn(es, cv); es.id = id; es.fieldTgt = cv["fieldTgt"].truthy(); es.instance = b.instanceCounter++; }
   { const Value& f = v["mfl"]; if (f.size() == 4) { b.mflCur = (int8_t)f[0].int_or(0); b.mflCurAny = (int8_t)f[1].int_or(0); b.mflPrevAny = (int8_t)f[2].int_or(0); b.mflTurns = (uint8_t)f[3].int_or(0); } }
   for (int s = 0; s < 2; s++) {
     const Value& sv = v["sides"][s]; Side& sd = b.side[s];
@@ -180,6 +182,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
   o.set("effectOrder", Value::num(b.effectOrder));
   { Value f = Value::arr(); f.push(Value::num(b.mflCur)); f.push(Value::num(b.mflCurAny)); f.push(Value::num(b.mflPrevAny)); f.push(Value::num(b.mflTurns)); o.set("mfl", f); }
   o.set("weather", Value::str(b.weather ? nameOf(DEX.condIds, b.weather) : "")); o.set("weatherDur", b.weather && b.weatherState.duration >= 0 ? Value::num(b.weatherState.duration) : Value::null());
+  { Value cs = Value::arr(); for (int k = 0; k < b.npseudo; k++) { Value x = stateOut(b.pseudo[k], withOrder); x.set("id", Value::str(vidName(b.pseudo[k].id))); x.set("fieldTgt", Value::boolean(b.pseudo[k].fieldTgt)); cs.push(x); } o.set("pseudo", cs); }
   Value sides = Value::arr();
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; Value so = Value::obj();

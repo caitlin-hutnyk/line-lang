@@ -16,7 +16,7 @@ bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(
 bool ignoringAbility(const Battle& b, int r) { return !b.M(r).isActive; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
   const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
-bool ignoringItem(const Battle& b, int r) { return !b.M(r).isActive; }
+bool ignoringItem(const Battle& b, int r) { return !b.M(r).isActive || (b.npseudo && hasPseudo(b, M_MAGICROOM)); }
 bool hasAbility(const Battle& b, int r, AbilityId a) { if (ignoringAbility(b, r)) return false; return b.M(r).ability == a; }
 bool hasItem(const Battle& b, int r, ItemId it) { if (b.M(r).item != it) return false; return !ignoringItem(b, r); }
 
@@ -41,11 +41,12 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   if (m.status == C_PAR && m.ability != A_QUICKFEET) sp = sp / 4;
   return sp;
 }
-int getActionSpeed(Battle& b, int r) { int sp = getStatSpe(b, r); return (int)(((uint32_t)sp) % 8192); }
+int getActionSpeed(Battle& b, int r) { int sp = getStatSpe(b, r); if (b.npseudo && hasPseudo(b, M_TRICKROOM)) sp = 10000 - sp; return sp; }   // (battle.trunc drops the 13-bit wrap)
 void updateSpeed(Battle& b) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) b.M(act[i]).speed = getActionSpeed(b, act[i]); }
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser) {
   (void)statUser;
   static const double T[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4};
+  if (b.npseudo && (stat == DEF || stat == SPD) && hasPseudo(b, M_WONDERROOM)) stat = stat == DEF ? SPD : DEF;
   int v = b.M(r).stats[stat];
   boost = std::max(-6, std::min(6, boost));
   if (boost >= 0) v = (int)std::floor(v * T[boost]); else v = (int)std::floor(v / T[-boost]);
@@ -75,6 +76,7 @@ bool runStatusImmunity(Battle& b, int r, const char* type, bool message) {
 // Pokemon.isGrounded(negateImmunity): 1 true, 0 false, -1 null (Levitate). Gravity is a field condition (none in the supported set); Burn Up's
 // '???' type cannot occur (Burn Up is not supported)
 int isGrounded(Battle& b, int r, bool negateImmunity) {
+  if (b.npseudo && hasPseudo(b, M_GRAVITY)) return 1;
   if (hasVol(b, r, (Vid)(VMOVE | M_INGRAIN))) return 1;
   if (hasVol(b, r, (Vid)(VMOVE | M_SMACKDOWN))) return 1;
   ItemId item = ignoringItem(b, r) ? I_NONE : b.M(r).item;
@@ -168,6 +170,32 @@ bool removeSideCondition(Battle& b, int s, Vid v) {
   Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--;
     const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
     return true; }
+  return false;
+}
+// ---------------------------------------------------------------- field.pseudoWeather (field.js). Showdown's state has no target: effectOrder 0
+EffState* getPseudo(Battle& b, MoveId m) { for (int i = 0; i < b.npseudo; i++) if (b.pseudo[i].id == (Vid)(VMOVE | m)) return &b.pseudo[i]; return nullptr; }
+Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
+  (void)srcEff;
+  if (getPseudo(b, m)) {   // onFieldRestart: the rooms end
+    if (m == M_TRICKROOM || m == M_MAGICROOM || m == M_WONDERROOM) { removePseudoWeather(b, m); return Relay::t(); }
+    return Relay::f(); }
+  if (b.npseudo >= MAXPW) { b.errors++; b.unsupported = "too many field conditions"; return Relay::f(); }
+  EffState& st = b.pseudo[b.npseudo++]; st = EffState(); st.id = VMOVE | m; st.instance = b.instanceCounter++; st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
+  st.duration = m == M_FAIRYLOCK ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
+  if (m == M_GRAVITY) {   // onFieldStart
+    int act[4]; const int n = b.allActive(act);
+    for (int i = 0; i < n; i++) { const int r = act[i]; const bool a = removeVolatile(b, r, (Vid)(VMOVE | M_BOUNCE)), f = a || removeVolatile(b, r, (Vid)(VMOVE | M_FLY));
+      if (f) { cancelMove(b, r); removeVolatile(b, r, C_TWOTURNMOVE); }
+      deleteVol(b, r, (Vid)(VMOVE | M_MAGNETRISE)); deleteVol(b, r, (Vid)(VMOVE | M_TELEKINESIS)); }
+  } else if (m == M_MAGICROOM) {   // onFieldStart: singleEvent('End', item)
+    int act[4]; const int n = b.allActive(act);
+    for (int i = 0; i < n; i++) if (b.M(act[i]).item) singleEvent(b, E_End, {EK_ITEM, b.M(act[i]).item}, &b.M(act[i]).itemState, act[i], -1, EffRef(), Relay::undef());
+  }
+  return Relay::t();
+}
+bool removePseudoWeather(Battle& b, MoveId m) {
+  for (int i = 0; i < b.npseudo; i++) if (b.pseudo[i].id == (Vid)(VMOVE | m)) { for (int k = i; k + 1 < b.npseudo; k++) b.pseudo[k] = b.pseudo[k + 1]; b.npseudo--;
+    if (m != M_FAIRYLOCK && m != M_IONDELUGE) hkLogX(b, LX_FIELDEND, m); return true; }   // onFieldEnd's -fieldend
   return false;
 }
 bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
@@ -499,7 +527,7 @@ bool foePokemonLeft(const Battle& b, int s) { return b.side[1 - s].pokemonLeft >
 Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven) {
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
   // rnbmod S84: a status move's multi-stat change on a White Herb holder runs stat by stat, the herb checked after each one
-  if (!b.rnbWHSplit && target >= 0 && b.M(target).item == I_WHITEHERB && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
+  if (!b.rnbWHSplit && target >= 0 && hasItem(b, target, I_WHITEHERB) && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
     int nk = 0; bool neg = false; for (int i = 0; i < boost0.n; i++) if (boost0.val[i]) { nk++; neg |= boost0.val[i] < 0; }
     if (nk > 1 && neg) { b.rnbWHSplit = true; Relay r0; bool has = false;
       for (int i = 0; i < boost0.n; i++) { if (!boost0.val[i]) continue; Boosts one; one.add(boost0.stat[i], boost0.val[i]);

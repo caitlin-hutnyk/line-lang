@@ -115,7 +115,8 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 
 // ---------------- view layout (int32 slots; ckLayout exports these)
 enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_SIZE = 16 };
-constexpr int Q_OFF = H_SIZE, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
+constexpr int PW_OFF = H_SIZE, PW_SZ = 4;                              // field.pseudoWeather: the count, then id, effectOrder, duration (-1 none), sourceSlot each
+constexpr int Q_OFF = PW_OFF + 1 + MAXPW * PW_SZ, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
        S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_REQ_CANMEGA, S_NCOND, S_CONDS,
        C_SIZE = 5, S_ACTIVE2 = S_CONDS + MAXSC * C_SIZE, S_REQ_FORCE, S_REQ2_FORCE, S_REQ2,   // the second slot (doubles): its request, laid out as S_REQ .. S_REQ_CANMEGA (its own S_REQ is unused)
@@ -153,6 +154,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   v[H_TURN] = b.turn; v[H_MIDTURN] = b.midTurn; v[H_ENDED] = b.ended; v[H_WINNER] = b.winner; v[H_REQSTATE] = b.requestState; v[H_MFL] = mflCode(b);
   v[H_NQ] = b.nq; v[H_EFFORDER] = b.effectOrder;
   v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder;
+  v[PW_OFF] = b.npseudo; for (int i = 0; i < b.npseudo; i++) { int32_t* q = v + PW_OFF + 1 + i * PW_SZ; const EffState& e = b.pseudo[i]; q[0] = e.id; q[1] = e.effectOrder; q[2] = e.duration; q[3] = e.sourceSlot; }
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; int32_t* o = v + SIDE_OFF + s * S_SIZE;
@@ -225,7 +227,7 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   set("VIEW_SIZE", VIEW_SIZE); set("Q_OFF", Q_OFF); set("Q_SZ", Q_SZ); set("SIDE_OFF", SIDE_OFF); set("S_SIZE", S_SIZE); set("MON_OFF", MON_OFF); set("M_SIZE", M_SIZE); set("V_SIZE", V_SIZE);
   set("H_TURN", H_TURN); set("H_MIDTURN", H_MIDTURN); set("H_ENDED", H_ENDED); set("H_WINNER", H_WINNER); set("H_REQSTATE", H_REQSTATE); set("H_MFL", H_MFL); set("H_NQ", H_NQ);
   set("H_WEATHER", H_WEATHER); set("H_WORDER", H_WORDER); set("H_WDUR", H_WDUR); set("H_WSLOT", H_WSLOT); set("H_WFLAGS", H_WFLAGS); set("S_NCOND", S_NCOND); set("S_CONDS", S_CONDS); set("C_SIZE", C_SIZE);
-  set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC); set("V_LINK", V_LINK);
+  set("PW_OFF", PW_OFF); set("PW_SZ", PW_SZ); set("V_SUBHP", V_SUBHP); set("V_MOVE", V_MOVE); set("V_LOC", V_LOC); set("V_LINK", V_LINK);
   set("S_N", S_N); set("S_ACTIVE", S_ACTIVE); set("S_ACTIVE2", S_ACTIVE2); set("S_REQ2", S_REQ2); set("S_REQ_FORCE", S_REQ_FORCE); set("S_REQ2_FORCE", S_REQ2_FORCE); set("S_ORDER", S_ORDER); set("S_LEFT", S_LEFT); set("S_FAINTED_THIS", S_FAINTED_THIS); set("S_FAINTED_LAST", S_FAINTED_LAST);
   set("S_RETAL", S_RETAL); set("S_REQ", S_REQ); set("S_REQ_LOCKED", S_REQ_LOCKED); set("S_REQ_N", S_REQ_N); set("S_REQ_SLOT", S_REQ_SLOT); set("S_REQ_DIS", S_REQ_DIS);
   set("S_REQ_TRAPPED", S_REQ_TRAPPED); set("S_REQ_MAYBETRAPPED", S_REQ_MAYBETRAPPED); set("S_REQ_LOCKEDMOVE", S_REQ_LOCKEDMOVE); set("S_REQ_CANMEGA", S_REQ_CANMEGA);

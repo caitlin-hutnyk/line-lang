@@ -73,6 +73,7 @@ struct MoveData {
   bool hasHeal = false; int healN = 0, healD = 0;
   uint16_t sideCondition = 0;   // move.sideCondition (a Vid)
   CondId weather = C_NONE;      // move.weather
+  uint16_t pseudoWeather = 0;   // move.pseudoWeather (a MoveId): the move's own condition (Trick Room, Gravity ...); Plasma Fists: iondeluge
   int conditionDuration = 0; int condResidualOrder = 0;   // move.condition.onResidualOrder (0 = none)
   int condSideOrder = 0, condSideSub = 0;   // move.condition.onSideResidualOrder / SubOrder
   uint32_t cbMask = 0;   // which move callbacks exist (see MoveCb)
@@ -132,6 +133,7 @@ struct Tape {
 
 // ---------------------------------------------------------------- state (plain data)
 constexpr int MAXSC = 8;    // side conditions per side
+constexpr int MAXPW = 6;    // field.pseudoWeather (Trick Room, Gravity ...) at once
 constexpr int MAXV = 10;    // volatiles per mon
 constexpr int MAXQ = 24;    // queued actions
 enum Tri : int8_t { TR_UNDEF = -1, TR_NULL = 2, TR_FALSE = 0, TR_TRUE = 1 };
@@ -155,6 +157,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
   bool hasTime = false, hasStartTime = false, hasStage = false;
   bool hasCounter = false;                                                           // effectState.counter is set (the stall condition)
+  bool fieldTgt = false;                                                             // field.pseudoWeather: effectState.target is set (runEvent has run a handler of it): subOrder 5, else 2
 };
 struct MoveSlot { MoveId id = M_NONE; int8_t pp = 0, maxpp = 0; bool disabled = false, used = false; };
 struct Mon {
@@ -263,6 +266,7 @@ struct Battle {
   ReqState requestState = RQ_NONE;
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
+  EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;

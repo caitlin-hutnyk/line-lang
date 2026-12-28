@@ -3,7 +3,7 @@
 NODE_INC := ../tools/node/include/node
 CXX ?= clang++
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wno-unused-function -Wno-sign-compare
-SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/io.cpp src/hooks.cpp
+SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/eff_moves.cpp src/io.cpp src/hooks.cpp
 HDR := src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
 NODE := ../tools/node/bin/node
 # the native AI (docs/design/fast_engine.md phase 3): its own sources and data; -ffp-contract=off keeps the doubles bit-identical to JS

@@ -49,6 +49,8 @@ void registerHandlers();   // effects.cpp
 void reg(EffKind k, uint16_t id, Ev ev, Pre pre, HFn fn);
 void regConst(EffKind k, uint16_t id, Ev ev, Pre pre, Relay v);
 void regUnreached(EffKind k, uint16_t id, const char* cbName);   // callback exists in the dex but cannot be reached by this engine's paths
+void regInline(EffKind k, uint16_t id, const char* cbName);      // callback done by id in moves.cpp / flow.cpp / mons.cpp (also duration / basePower / beforeTurn callbacks)
+void registerMoveHandlers();   // eff_moves.cpp
 const std::vector<HEntry>* handlersOf(EffRef e);
 bool isImplemented(EffRef e, const std::string& cbName);   // capability check
 std::string effKey(EffRef e);
@@ -146,6 +148,10 @@ int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool
 Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bool instafaint = false, bool tgtGiven = true, bool srcGiven = true, bool effGiven = true);
 Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool tgtGiven = true, bool srcGiven = true, bool effGiven = true, bool drainStr = false);
 bool checkMoveMakesContact(Battle& b, uint64_t flags, int attacker, int defender);
+EffState* getPseudo(Battle& b, MoveId m);   // field.pseudoWeather[m], or null
+inline bool hasPseudo(const Battle& b, MoveId m) { for (int i = 0; i < b.npseudo; i++) if (b.pseudo[i].id == (Vid)(VMOVE | m)) return true; return false; }
+Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff);
+bool removePseudoWeather(Battle& b, MoveId m);
 int isGrounded(Battle& b, int r, bool negateImmunity = false);   // 1 true, 0 false, -1 null (Levitate)
 int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false);
 bool runMegaEvo(Battle& b, int r);   // BattleActions.runMegaEvo (mons.cpp)   // Pokemon.setAbility: -1 false, else the old ability id

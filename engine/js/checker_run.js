@@ -293,6 +293,8 @@ function refresh() {
   FB.winner = w === 0 ? FB.p1.name : w === 1 ? FB.p2.name : w === 2 ? '' : undefined;
   { const wi = v[L.H_WEATHER], w0 = wi ? IDS.conditions[wi - 1] : '', ws = {id: w0}; if (v[L.H_WFLAGS] & 1) ws.effectOrder = v[L.H_WORDER]; if (v[L.H_WSLOT] >= 0) ws.sourceSlot = slotName(v[L.H_WSLOT]);
     if (v[L.H_WDUR] >= 0) ws.duration = v[L.H_WDUR]; FB.field.weather = w0; FB.field.weatherState = ws; }
+  { const np = v[L.PW_OFF], pw = {}; for (let k = 0, q = L.PW_OFF + 1; k < np; k++, q += L.PW_SZ) { const id = volName(v[q]).id, c = {id, effectOrder: v[q + 1]}; if (v[q + 2] >= 0) c.duration = v[q + 2]; if (v[q + 3] >= 0) c.sourceSlot = slotName(v[q + 3]); pw[id] = c; }
+    FB.field.pseudoWeather = pw; }
   FB.requestState = ['', 'move', 'switch'][v[L.H_REQSTATE]]; FB.mfl = v[L.H_MFL];
   const nq = v[L.H_NQ], list = FB.queue.list; list.length = 0;
   for (let i = 0; i < nq; i++) { const q = L.Q_OFF + i * L.Q_SZ, r = v[q + 2]; list.push({choice: CHOICES[v[q]], move: v[q + 1] ? moveOf(v[q + 1]) : undefined, pokemon: r >= 0 ? FB.sides[(r / 6) | 0].mons[r % 6] : undefined, targetLoc: v[q + 3]}); }

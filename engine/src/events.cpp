@@ -203,7 +203,7 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   else if (ev == E_Residual && pre == PRE_ON && h.eff.k == EK_COND) { int o = (h.eff.id & VMOVE) ? DEX.moves[h.eff.id & ~VMOVE].condResidualOrder : DEX.conds[h.eff.id].residualOrder; if (o) h.order = o; }
   if (!h.subOrder) {
     switch (h.eff.k) {
-      case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 ? 5 : 2; break;     // Condition; a side condition; weather
+      case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 || (h.stKind == 7 && h.tmp.fieldTgt) ? 5 : 2; break;     // Condition; a side condition; weather / a field condition
       case EK_ABILITY: h.subOrder = 7; break;
       case EK_ITEM: h.subOrder = 8; break;
       default: h.subOrder = 0; break;           // Status, Move, Species: not in effectTypeOrder
@@ -263,6 +263,15 @@ static void findWeatherHandlers(Battle& b, Ev ev, Pre pre, bool dur, int custom,
   RH h; h.eff = e; h.he = he; h.hasCb = he != nullptr; h.holder = (int8_t)custom; h.stKind = 6; h.own = custom < 0; h.tmp = b.weatherState;
   resolvePriority(b, h, ev, pre, he, ev == E_SwitchIn || ev == E_RedirectTarget); out.push_back(h);
 }
+// field.pseudoWeather (Showdown's findFieldEventHandlers looks at them before the weather)
+static void findPseudoHandlers(Battle& b, Ev ev, Pre pre, bool dur, int custom, HList& out) {
+  for (int i = 0; i < b.npseudo; i++) { EffState& st = b.pseudo[i]; const EffRef e = effCond(st.id); const HEntry* he = findEntry(e, ev, pre);
+    if (!he && !(dur && st.duration > 0)) continue;
+    RH h; h.eff = e; h.he = he; h.hasCb = he != nullptr; h.holder = (int8_t)custom; h.stKind = 7; h.own = custom < 0; h.vid = st.id; h.inst = st.instance; h.tmp = st;
+    if (!he) { static const MoveId O[6] = {M_TRICKROOM, M_GRAVITY, M_WATERSPORT, M_MUDSPORT, M_WONDERROOM, M_MAGICROOM};   // onFieldResidualOrder 27, SubOrder 1..6
+      for (int k = 0; k < 6; k++) if (st.id == (Vid)(VMOVE | O[k])) { h.order = 27; h.subOrder = k + 1; } }
+    resolvePriority(b, h, ev, pre, he, ev == E_SwitchIn || ev == E_RedirectTarget); out.push_back(h); }
+}
 static bool prefixed(Ev e) { return !(e == E_BeforeTurn || e == E_Update || e == E_Weather || e == E_WeatherChange); }
 static void findEventHandlers(Battle& b, int target, Ev ev, int source, HList& out) {
   bool sides = false;   // the target bubbles up to its side
@@ -282,8 +291,9 @@ static void findEventHandlers(Battle& b, int target, Ev ev, int source, HList& o
   if (sides && (b.side[0].ncond || b.side[1].ncond)) for (int s = 0; s < 2; s++) {
     if (s == target / 6) findSideHandlers(b, s, ev, PRE_ON, false, -1, out); else if (prefixed(ev)) findSideHandlers(b, s, ev, PRE_FOE, false, -1, out);
     if (prefixed(ev)) findSideHandlers(b, s, ev, PRE_ANY, false, -1, out); }
+  if (b.npseudo) findPseudoHandlers(b, ev, PRE_ON, false, -1, out);
   findWeatherHandlers(b, ev, PRE_ON, false, -1, out);
-  // terrain / pseudo-weather / format: none exist in the supported state (capability check)
+  // terrain / format: none exist in the supported state (capability check)
 }
 
 // ---------------------------------------------------------------- calling
@@ -295,6 +305,7 @@ static EffState* liveState(Battle& b, RH& h) {
     case 2: { EffState* s = getVol(b, h.holder, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 5: { EffState* s = getSideCond(b, h.side, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 6: return b.weather == h.eff.id ? &b.weatherState : &h.tmp;
+    case 7: { EffState* s = getPseudo(b, (MoveId)(h.vid & ~VMOVE)); if (s && s->instance == h.inst) return s; return &h.tmp; }
     default: return &h.tmp;
   }
 }
@@ -327,7 +338,7 @@ Relay runEvent(Battle& b, Ev ev, int target, int source, EffRef srcEff, Relay re
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
     HCtx c; c.relay = relay; c.hasRelay = hasRelay; c.target = target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev; c.typeArg = typeArg;
     EffRef pe = b.effect; EffState* ps = b.effectState;
-    b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st;
+    b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st; if (h.stKind == 7) c.st->fieldTgt = true;
     Relay rv = callEntry(b, h.he, c);
     b.effect = pe; b.effectState = ps;
     if (!rv.isUndef()) { relay = rv; if (!relay.truthy() || fastExit) break; }
@@ -353,7 +364,7 @@ void runEventArr(Battle& b, Ev ev, const int* targets, int n, int source, EffRef
     HCtx c; c.relay = hasRelay ? relays[h.index] : Relay::t(); c.hasRelay = hasRelay; c.target = h.target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev;
     b.frames[b.eventDepth - 1].target = h.target;
     EffRef pe = b.effect; EffState* ps = b.effectState;
-    b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st;
+    b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st; if (h.stKind == 7) c.st->fieldTgt = true;
     Relay rv = callEntry(b, h.he, c);
     b.effect = pe; b.effectState = ps;
     if (!rv.isUndef()) {
@@ -438,7 +449,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     b.rnbDeferFaint = true;   // EOT faint deferral wrapper
   }
   HList hs;
-  if (residual) findWeatherHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs);
+  if (residual) { findPseudoHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs); findWeatherHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs); }
   for (int s = 0; s < 2; s++) {
     if (residual) findSideHandlers(b, s, E_SideResidual, PRE_ON, true, -1, hs);
     for (int pos = 0; pos < b.nAct; pos++) {
@@ -447,6 +458,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     if (targets) { bool in = false; for (int i = 0; i < nt; i++) in |= targets[i] == r; if (!in) continue; }
     findPokemonHandlers(b, r, ev, PRE_ON, residual, hs);
     findSideHandlers(b, s, ev, PRE_ON, false, r, hs);
+    if (b.npseudo) findPseudoHandlers(b, ev, PRE_ON, false, r, hs);
     findWeatherHandlers(b, ev, PRE_ON, false, r, hs);
     }
   }
@@ -483,7 +495,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
         if (!s->duration) {
           // handler.end: clearStatus / removeVolatile / clearAbility / clearItem
           if (h.stKind == 1) clearStatus(b, h.holder); else if (h.stKind == 2) removeVolatile(b, h.holder, h.vid);
-          else if (h.stKind == 5) removeSideCondition(b, h.side, h.vid); else if (h.stKind == 6) clearWeather(b);
+          else if (h.stKind == 5) removeSideCondition(b, h.side, h.vid); else if (h.stKind == 6) clearWeather(b); else if (h.stKind == 7) removePseudoWeather(b, (MoveId)(h.vid & ~VMOVE));
           if (b.ended) { b.rnbDeferFaint = false; return; }
           continue;
         }
@@ -493,6 +505,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     if (h.stKind == 1) { if (b.M(h.holder).status != h.eff.id) continue; }   // statusState replaced
     if (h.stKind == 2) { EffState* s = getVol(b, h.holder, h.vid); if (!s || s->instance != h.inst) continue; }
     if (h.stKind == 5) { EffState* s = getSideCond(b, h.side, h.vid); if (!s || s->instance != h.inst) continue; }
+    if (h.stKind == 7) { EffState* s = getPseudo(b, (MoveId)(h.vid & ~VMOVE)); if (!s || s->instance != h.inst) continue; }
     if (h.stKind == 3 && b.M(h.holder).ability != h.eff.id) continue;
     if (h.stKind == 4 && b.M(h.holder).item != h.eff.id) continue;
     if (h.hasCb) {

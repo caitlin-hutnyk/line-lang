@@ -216,6 +216,7 @@ int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress
   const MoveData& dm = DEX.moves[move.id];
   int attacker = dm.offenseFromTarget ? target : source;   // overrideOffensivePokemon 'target': the target's stat and boosts (statUser = the source)
   int atkStat = dm.atkStatOverride >= 0 ? dm.atkStatOverride : (phys ? ATK : SPA), defStat = dm.defStatOverride >= 0 ? dm.defStatOverride : (phys ? DEF : SPD);   // (Body Press: the attacker's Def and Def stages; the Modify event stays ModifyAtk, below)
+  if (dm.atkStatOverride >= 0 && b.npseudo && (atkStat == DEF || atkStat == SPD) && hasPseudo(b, M_WONDERROOM)) atkStat = atkStat == DEF ? SPD : DEF;   // Wonder Room's onModifyMove
   int atkB = b.M(attacker).boosts[atkStat], defB = b.M(target).boosts[defStat];
   if (crit) { if (atkB < 0) atkB = 0; if (defB > 0) defB = 0; }
   if (DEX.moves[move.id].ignoreDefensive) defB = 0;
@@ -258,6 +259,7 @@ static int romAccuracy(Battle& b, int pokemon, int target, const ActiveMove& mov
   if (hasItem(b, target, I_BRIGHTPOWDER) || hasItem(b, target, I_LAXINCENSE)) c = c * 90 / 100;
   if (hasItem(b, pokemon, I_WIDELENS)) c = c * 110 / 100;
   else if (hasItem(b, pokemon, I_ZOOMLENS) && willMove(b, target) < 0) c = c * 120 / 100;
+  if (b.npseudo && hasPseudo(b, M_GRAVITY)) c = c * 5 / 3;
   return c;
 }
 static bool accuracyOne(Battle& b, int pokemon, int target, ActiveMove& move) {
@@ -543,6 +545,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
         int s = target / 6; const bool hz = move.id == M_STEALTHROCK || move.id == M_SPIKES || move.id == M_TOXICSPIKES || move.id == M_STICKYWEB;
         if (hz && b.rnbHazardOwn) s = source / 6;
         hitResult = addSideCondition(b, s, d.sideCondition, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && d.pseudoWeather) { hitResult = addPseudoWeather(b, (MoveId)d.pseudoWeather, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.weather) { hitResult = Relay::b(setWeather(b, d.weather, source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
       if (onHit && md.kind == 0 && !sideMove) {
         auto* hs = handlersOf(effMove(move.id)); bool has = false; if (hs) for (auto& h : *hs) has |= h.ev == E_Hit && h.pre == PRE_ON;
@@ -727,7 +730,9 @@ static bool tryMoveHitSide(Battle& b, int target, int pokemon, ActiveMove& move)
   setActiveMove(b, &move, pokemon, target);
   auto fail = [&]() { lxFail(b, pokemon, LF2_PLAIN); lxAttr(b, LA_STILL); };
   if (move.id == M_AURORAVEIL && b.weather != C_HAIL) { fail(); return false; }
-  Relay h = runEvent(b, E_PrepareHit, pokemon, target, effMove(move.id), Relay::undef());
+  Relay h = singleEvent(b, E_Try, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::undef());
+  if (h.truthy()) h = singleEvent(b, E_PrepareHit, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef());
+  if (h.truthy()) h = runEvent(b, E_PrepareHit, pokemon, target, effMove(move.id), Relay::undef());
   if (h.truthy()) h = runEvent(b, move.target == TG_ALL ? E_TryHitField : E_TryHitSide, target, pokemon, effMove(move.id), Relay::undef());
   if (!h.truthy()) { if (h.k == Relay::FALSE_) fail(); return false; }
   int t[1] = {target}; Relay o[1]; spreadMoveHit(b, t, 1, pokemon, move, MD(), false, false, o);
