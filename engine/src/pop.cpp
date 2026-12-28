@@ -10,8 +10,10 @@
 //   popSit(id)                                the situation's representative becomes the checker's current state (ckView reads it)
 //   popEvents(id) -> Int32Array               a course of events as LOGX / LOG records (O_LOGX or O_LOG and their fields)
 //   popState(i)                               fight i of the current generation becomes the checker's current state
-//   popReplay(steps: Int32Array [run, k, n] x S, choices: string[], seeds: Float64Array) -> records of every step (Int32Array[]), from the start state
-//   popAdd(regIds: Int32Array)                (a gauntlet) the generation = these registered states
+//   popReplay(steps: Int32Array [run, k, n] x S, choices: string[], seeds: Float64Array, [reg, hp, pp: a gauntlet's start]) -> records of every step (Int32Array[]), from the start state
+//   popCarry(run: Int32Array n) -> Int32Array n x 6 x 8 (a gauntlet) our side after a fight: per mon hp, status, sleep turns, has an item, PP
+//   popStart(reg: Int32Array n, hp: Int16Array n x 6, pp: Int8Array n x 24, sit: Int32Array n, outhp: Int16Array n x 12)
+//                                             (a gauntlet) the generation = registered start states with that HP and PP; their situations
 #include <node_api.h>
 #include <algorithm>
 #include <atomic>
@@ -214,23 +216,38 @@ napi_value PopSit(napi_env env, napi_callback_info info) { size_t argc = 1; napi
 napi_value PopState(napi_env env, napi_callback_info info) { size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t i = -1; napi_get_value_int32(env, a[0], &i); if (i < 0 || i >= (int)P.gen.at.size()) return fail(env, "popState: bad index"); return toCur(env, P.gen.at[i]); }
 napi_value i32(napi_env env, const std::vector<int32_t>& v) { void* d; napi_value ab, r; napi_create_arraybuffer(env, v.size() * 4, &d, &ab); if (!v.empty()) std::memcpy(d, v.data(), v.size() * 4); napi_create_typedarray(env, napi_int32_array, v.size(), ab, 0, &r); return r; }
 napi_value PopEvents(napi_env env, napi_callback_info info) { size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t i = -1; napi_get_value_int32(env, a[0], &i); if (i < 0 || i >= (int)P.evs.size()) return fail(env, "popEvents: bad id"); return i32(env, P.evs[i].rec); }
+void setStart(Battle& b, const int16_t* hp, const int8_t* pp);
 napi_value PopReplay(napi_env env, napi_callback_info info) {
-  size_t argc = 3; napi_value a[3]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n) || n % 3) return fail(env, "popReplay: steps"); const int S = (int)(n / 3);
+  size_t argc = 6; napi_value a[6]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n) || n % 3) return fail(env, "popReplay: steps"); const int S = (int)(n / 3);
   std::vector<std::string> ch; double* sd; if (!strings(env, a[1], ch) || (int)ch.size() != S || !typed(env, a[2], &sd, &n) || (int)n != S) return fail(env, "popReplay: choices / seeds");
-  auto f = std::make_unique<Full>(); std::memcpy((void*)f.get(), P.base.data(), sizeof(Full)); Ctx c; initCtx(c, env); napi_value res; napi_create_array_with_length(env, S, &res);
+  auto f = std::make_unique<Full>(); std::memcpy((void*)f.get(), P.base.data(), sizeof(Full));
+  if (argc > 5) { int32_t id = -1; napi_get_value_int32(env, a[3], &id); const Battle* r = popReg(env, id); int16_t* hp; int8_t* pp; size_t m; if (!r || !typed(env, a[4], &hp, &m) || m < 6 || !typed(env, a[5], &pp, &m) || m < 24) return fail(env, "popReplay: start"); *f = Full(); f->b = *r; setStart(f->b, hp, pp); }   // a gauntlet's later fight
+  Ctx c; initCtx(c, env); napi_value res; napi_create_array_with_length(env, S, &res);
   for (int s = 0; s < S; s++) { seedRun(c, mix((uint64_t)(int64_t)sd[s]), q[3 * s], q[3 * s + 1], q[3 * s + 2], q[3 * s] - q[3 * s + 1]); step(*f, ch[s], c); std::vector<int32_t> rec;
     const int32_t* o = c.hk.out; for (int i = 0; i < c.hk.len;) { const int tag = o[i], l = tag == O_LOG ? 4 : tag == O_LOGX ? 2 + LX_N : tag == O_DIEW ? 3 + 2 * o[i + 1] : 0; if (!l) break; if (tag != O_DIEW) rec.insert(rec.end(), o + i, o + i + l); i += l; }
     napi_set_element(env, res, s, i32(env, rec)); }
   f->b.hooks = nullptr; popSetCur(env, f->b, P.n1); return res;
 }
-napi_value PopAdd(napi_env env, napi_callback_info info) {
-  size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n)) return fail(env, "popAdd");
+// a gauntlet: our side after a won fight, and the next fight's starts (one registered state per lead / items / statuses; HP and PP per fight)
+napi_value PopCarry(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value a[1]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t* q; size_t n; if (!P.on || !typed(env, a[0], &q, &n)) return fail(env, "popCarry");
+  std::vector<int32_t> o(n * 48, 0); auto f = std::make_unique<Full>();
+  for (size_t i = 0; i < n; i++) { if (q[i] < 0 || q[i] >= (int)P.gen.at.size()) return fail(env, "popCarry: bad index"); unpack(P.base.data(), P.gen.at[q[i]], *f); const Side& sd = f->b.side[0];
+    for (int k = 0; k < sd.n; k++) { const Mon& m = sd.team[k]; int32_t* p = &o[i * 48 + k * 8]; p[0] = m.hp; p[1] = m.hp > 0 && !m.statusFnt ? m.status : 0; p[2] = p[1] == C_SLP ? std::max(0, std::min<int>(3, (int)m.statusState.time)) : 0; p[3] = m.item != I_NONE; const MoveSlot* mv = m.baseMoves[0].id ? m.baseMoves : m.moves; for (int j = 0; j < 4; j++) p[4 + j] = j < m.nmoves ? mv[j].pp : 0; } }
+  return i32(env, o);
+}
+void setStart(Battle& b, const int16_t* hp, const int8_t* pp) { Side& sd = b.side[0]; for (int k = 0; k < sd.n; k++) { Mon& m = sd.team[k]; if (hp[k] >= 0 && m.hp > 0) m.hp = hp[k]; for (int j = 0; j < m.nmoves; j++) if (pp[4 * k + j] >= 0) m.moves[j].pp = pp[4 * k + j]; } }
+napi_value PopStart(napi_env env, napi_callback_info info) {
+  size_t argc = 5; napi_value a[5]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr); int32_t *q, *sit; int16_t *hp, *oh; int8_t* pp; size_t n, m;
+  if (!P.on || !typed(env, a[0], &q, &n) || !typed(env, a[1], &hp, &m) || m < n * 6 || !typed(env, a[2], &pp, &m) || m < n * 24 || !typed(env, a[3], &sit, &m) || m < n || !typed(env, a[4], &oh, &m) || m < n * 12) return fail(env, "popStart");
   Gen g; g.slabs.resize(1); auto f = std::make_unique<Full>(); auto w = std::make_unique<Words>();
-  for (size_t i = 0; i < n; i++) { const Battle* r = popReg(env, q[i]); if (!r) return fail(env, "popAdd: bad state id"); *f = Full(); f->b = *r; toWords(*f, w->w); g.at.push_back(pack(g.slabs[0], P.base.data(), w->w)); }
+  for (size_t i = 0; i < n; i++) { const Battle* r = popReg(env, q[i]); if (!r) return fail(env, "popStart: bad state id"); *f = Full(); f->b = *r; setStart(f->b, hp + 6 * i, pp + 24 * i); toWords(*f, w->w); g.at.push_back(pack(g.slabs[0], P.base.data(), w->w));
+    const uint64_t sh = sitHash(f->b, P.flags); auto x = P.sitIx.find(sh); if (x != P.sitIx.end()) sit[i] = x->second; else { sit[i] = (int)P.sits.size(); P.sits.push_back({pack(P.sitSlab, P.base.data(), w->w)}); P.sitIx.emplace(sh, sit[i]); }
+    for (int s = 0, k = 0; s < 2; s++) for (int j = 0; j < f->b.side[s].n; j++, k++) oh[12 * i + k] = f->b.side[s].team[j].hp; }
   P.gen = std::move(g); napi_value u; napi_get_undefined(env, &u); return u;
 }
 }  // namespace
 void registerPop(napi_env env, napi_value exports) {
   auto D = [&](const char* n, napi_callback f) { napi_property_descriptor d = {n, nullptr, f, nullptr, nullptr, nullptr, napi_default, nullptr}; napi_define_properties(env, exports, 1, &d); };
-  D("popBegin", PopBegin); D("popStep", PopStep); D("popSit", PopSit); D("popState", PopState); D("popEvents", PopEvents); D("popReplay", PopReplay); D("popAdd", PopAdd);
+  D("popBegin", PopBegin); D("popStep", PopStep); D("popSit", PopSit); D("popState", PopState); D("popEvents", PopEvents); D("popReplay", PopReplay); D("popCarry", PopCarry); D("popStart", PopStart);
 }

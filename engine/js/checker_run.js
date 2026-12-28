@@ -599,8 +599,8 @@ function shadow(run0, snap, hp, tape, rollv, wantSnap, setEng) {
 // ---------------------------------------------------------------- the native fight player (engine/src/pop.cpp, tool/checker/pop.js)
 // popOpen: the start snapshot's state id, or why the engine cannot start there; popFacade: the facade over the checker's current engine state
 // (after popSit / popState / popReplay); popLines: a record list (popEvents, popReplay) as battle.log lines
-function popOpen(snap) { if (!planOK()) return {why: PLANWHY}; if (!INIT && !DEX0) prep(snap, null); const e = prep(snap, null); if (!e) return {why: 'the start position has an effect the engine lacks'}; POPE = e; setup(e); return {id: e.id}; }
-let POPE = null;
+function popOpen(snap) { if (!planOK()) return {why: PLANWHY}; if (!INIT && !DEX0) prep(snap, null); const e = prep(snap, null); if (!e) { let y = ''; try { y = stateOf(P.SN.restoreFast(snap)).why || ''; } catch (e2) { y = e2.message; } return {why: 'the start position has an effect the engine lacks' + (y ? ' (' + y + ')' : '')}; } POPE = e; setup(e); return {id: e.id}; }
+let POPE = null; const vidOf = id => { const c = IDS.conditions.indexOf(id); return c >= 0 ? c + 1 : L.VMOVE | (IDS.moves.indexOf(id) + 1); };
 function popFacade() { setup(POPE); for (const p of FB.monsByIdx) p.__vb = undefined; refresh(); return FB; }
 function popLines(rec) { const L2 = []; for (let i = 0; i < rec.length;) { if (rec[i] === L.O_LOG) { L2.push([rec[i + 1], rec[i + 2], rec[i + 3]]); i += 4; } else { const q = Array.from(rec.subarray(i + 1, i + 2 + L.LX_N)); q[0] += LOGX.LXB; L2.push(q); i += 2 + L.LX_N; } } return renderLines(L2); }
 
@@ -818,5 +818,5 @@ function nativeCheck(run0, snap, hp, tape, rollv) {   // the native run, then th
 // preps and AI answer stores when shared), and the trims: 1 the states (and their ids' holders), 2 also the shared preps and the AI stores
 function memBytes(shared) { if (!E.ckMem) return 0; const m = E.ckMem(); return m[0] + (shared ? m[2] + (E.aiBoxMem ? E.aiBoxMem() : 0) : 0); }
 function trim(level) { if (!INIT) return; clearStates(); if (level > 1) { if (E.ckShareClear) E.ckShareClear(); if (E.aiBoxClear) E.aiBoxClear(); } }
-const API = {E, popOpen, popFacade, popLines, bind, eligible, open, run, replay, preload, turnOdds, turnPick, native, notice, Fallback, STAT, isFallback: e => e instanceof Fallback, readView, readLines, isTok, tokHead, tokSave, memBytes, trim};
+const API = {E, popOpen, popFacade, popLines, vidOf, ids: () => IDS, bind, eligible, open, run, replay, preload, turnOdds, turnPick, native, notice, Fallback, STAT, isFallback: e => e instanceof Fallback, readView, readLines, isTok, tokHead, tokSave, memBytes, trim};
 module.exports = API;
