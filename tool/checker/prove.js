@@ -336,7 +336,7 @@ const fixed = f => { const k = Math.random; Math.random = S.mulberry32(12345); t
 const sm = AI.scoreMoves, swi = AI.switchIn; let CKEY = '';
 // the AI's exact scoring in C++ (engine/js/ainative.js; on with RNB_ENGINE, RNB_ENGINE_AI=0 = off): asked first on every exact compute below,
 // it answers what the JS AI would (the fields kept here), or null and the JS AI runs
-const NAI = UNIAI ? null : (() => { try { return require(path.join(ROOT, '..', 'engine', 'js', 'ainative.js')).init({AI, scoreMoves: sm, switchIn: swi, fixed}); } catch (e) { return null; } })();
+const NAI = UNIAI ? null : (() => { try { return require(path.join(ROOT, '..', 'engine', 'js', 'ainative.js')).init({AI, scoreMoves: sm, switchIn: swi, scoreMovesDoubles: AI.scoreMovesDoubles, fixed}); } catch (e) { return null; } })();
 // the AI's answers keyed by its inputs too (aimemo.js): a miss of the snapshot+HP+dice key below often hands the AI views it has scored before
 const AIMS = {get: k => { let v = AIMEMO.get(k); if (v === undefined && SHT) { v = SHT.get(k); if (v !== undefined) AIMEMO.set(k, v); } return v; }, set: (k, v) => AIMEMO.set(k, v)};   // this thread's answers, then the shared table
 const AIM = require('./aimemo'), memoAI = (tag, args, f) => { if (AIMEMO.size > 40000) AIMEMO.clear(); return AIM.memo(AIMS, tag, args, f, aiFields, (k, v) => { if (SHT && SHT.put(k, v)) return; if (WORKER) FRESH.push([k, v]); }); };
@@ -386,7 +386,8 @@ const smd = AI.scoreMovesDoubles, ALLYM = new Set(['fling', 'shadowsneak', 'aqua
 AI.scoreMovesDoubles = function (a, partner, targets, st) {
   if (!st || st.trials !== 1) return smd.call(this, a, partner, targets, st);
   const opts = new Map(); for (const m of a.moves) { const info = D.moveInfo(m.name), un = info && (SELFT.has(info.target) || info.isSpread); if (un) opts.set(m.name, {move: m.name, target: null}); else targets.forEach((t, i) => { if (t && t.curHP() > 0) opts.set(m.name + ' -> ' + ((t.meta && t.meta.handle) || t.name), {move: m.name, target: i}); }); if (partner && ALLYM.has(toID(m.name))) opts.set(m.name + ' -> ally', {move: m.name, target: 'ally'}); }
-  let res = null; if (MODE === 'model') { res = model('D' + a.name, () => { const s2 = Object.assign({}, st, {trials: TRIALS, exact: true}); return memoAI('D', [a, partner, targets, s2], () => smd.call(AI, a, partner, targets, s2)); }); for (const k of Object.keys(res.probs)) if (!opts.has(k)) { const m = k.split(' -> '), q = targets.findIndex(t => t && ((t.meta && t.meta.handle) || t.name) === m[1]); opts.set(k, {move: m[0], target: m[1] === 'ally' ? 'ally' : q >= 0 ? q : null}); } }
+  let res = null; if (MODE === 'model') { res = model('D' + a.name, () => { const nat = NAI && NAI.scoreDoubles(a, partner, targets, st); if (nat) return nat;
+    const s2 = Object.assign({}, st, {trials: TRIALS, exact: true}), J = () => memoAI('D', [a, partner, targets, s2], () => smd.call(AI, a, partner, targets, s2)); return NAI ? NAI.js('D', J) : J(); }); for (const k of Object.keys(res.probs)) if (!opts.has(k)) { const m = k.split(' -> '), q = targets.findIndex(t => t && ((t.meta && t.meta.handle) || t.name) === m[1]); opts.set(k, {move: m[0], target: m[1] === 'ally' ? 'ally' : q >= 0 ? q : null}); } }
   const keys = [...opts.keys()].sort(), w = res ? keys.map(k => res.probs[k] || 0) : null, i = choose(keys.length, w, 'ai', v => `AI ${a.name} ${keys[v]}${w ? ' ' + (100 * w[v]).toFixed(1) + '%' : ''}`, {by: mons(BAT).indexOf(BAT.p2.active[(st.dbl && st.dbl.aiSlot) || 0]), m: keys.map(k => opts.get(k).move)});
   return {probs: {[keys[i]]: 1}, detail: [], notes: [], pick: Object.assign({key: keys[i], score: 0}, opts.get(keys[i]))};
 };
