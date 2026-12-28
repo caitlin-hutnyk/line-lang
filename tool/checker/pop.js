@@ -13,6 +13,7 @@ module.exports = x => {
   const hull = (z, v) => (z ? [Math.min(z[0], v), Math.max(z[1], v)] : [v, v]);
   // ---------- what is known of a situation (its description d and the choice strings of our actions) and of a course of events; both are the start
   // position's, so an edit of the plan keeps them
+  const WARM = new Map(), GIX = new Map(); let LASTN = null;   // the last check's: the plan family by context, the group classes, its size
   let KEY = '', SITS = [], EVS = [], START = null, EVKEY = new Map(), IOKEY = new Map();
   const sitX = id => { let s = SITS[id]; if (s) return s; E.popSit(id); const b = ENG.popFacade(); x.setBAT(b); const d = x.descOf(b); s = SITS[id] = {id, d, act: new Map(), pk: x.pairKey(d)}; return s; };
   // a trust block where it is called, as pop.cpp trustEnd reads it (trust.js apply says the same on the JS battle)
@@ -44,9 +45,11 @@ module.exports = x => {
     // plan-side interning: scopes, the line before, group classes; PIECE: what each native piece is
     const SCOPES = [[]], SCIX = new Map([['', 0]]), scopeId = a => { const k = a.join(); let i = SCIX.get(k); if (i === undefined) { SCIX.set(k, i = SCOPES.length); SCOPES.push(a); } return i; };
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
-    const GIX = new Map(), grpId = k => { let i = GIX.get(k); if (i === undefined) GIX.set(k, i = GIX.size); return i; }, CHOS = [], choId = s => { const i = E.popChoice(s); CHOS[i] = s; return i; }; let MEM = null;
+    // group classes keep their numbers over edits (a case is its text): what the last check of this fight learnt about them starts this one off
+    const fam = JSON.stringify([PLAN.trainer, x.line._p1.map(s => [s.species, s.item]), gz && gz.k]), warm = WARM.get(gz ? gz.k : 0) === fam; WARM.set(gz ? gz.k : 0, fam); if (!warm || GIX.size > 5e5) GIX.clear(); const TXC = new Map(), txt = c => { if (!c) return ''; let s = TXC.get(c); if (s === undefined) { let n = 0; for (const q of TXC.keys()) if (q.text === c.text) n++; TXC.set(c, s = c.text + '#' + n); } return s; }; for (const c of PLAN.cases || []) txt(c);
+    const BYL = new Map((PLAN.cases || []).map(c => [c.line, c])), scTxt = sc => SCOPES[sc].map(l => (BYL.has(l) ? txt(BYL.get(l)) : JSON.stringify(l))).join('&'), grpId = k => { let i = GIX.get(k); if (i === undefined) GIX.set(k, i = GIX.size); return i; }, CHOS = [], choId = s => { const i = E.popChoice(s); CHOS[i] = s; return i; }; let MEM = null;
     const EVON = !!PLAN.events, PIECE = [], bits = f => NAMES.slice(0, N1).reduce((a, _, i) => a | (f(i) ? 1 << i : 0), 0); let evN = 0;
-    E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1e9 : 300, gz ? 1 : 0);
+    E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1e9 : 300, gz ? 1 : 0, warm ? 1 : 0);
     // what the cases' conditions ask about: whose status and marks (item, confusion ...), which stat stages; the rest makes no new decision
     { let sm = 0, mm = 0, bm = 0; const who = n => (n === 'me' ? 1 << 12 : n === 'foe' ? 1 << 13 : NAMES.reduce((a, _, i) => a | (x.nameIs(n, i) ? 1 << (i < N1 ? i : 6 + i - N1) : 0), 0) || ~0);
       for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); }
@@ -58,7 +61,7 @@ module.exports = x => {
     // a decision: its pieces over the HP range seen there so far
     const decide = (id, sit, ev, sc, pv, box) => { const q = {s: sitX(sit), box}, evt = EVON && ev >= 0 ? evX(ev).evt : []; q.ps = x.pieces(q.s.d, box, SCOPES[sc], evt, CASES[pv]).map(p => ({p, q})); const v = [q.ps.length];
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.scope = p.act ? scopeId(nextScope(SCOPES[sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) z.err = c.err; else z.ch = c.s; } const ci = caseId(p.c), dims = []; let nd = 0; p.box.forEach((b, i) => { if (b[0] > box[i][0] || b[1] < box[i][1]) { nd++; dims.push(i, b[0], b[1]); } });
-        v.push(z.ch === undefined ? -1 : choId(z.ch), z.scope, ci, grpId([ci, p.act, sc].join('|')), grpId('~' + [q.s.pk, q.s.d.forced, ci, sc].join('|')), nd, ...dims); }
+        v.push(z.ch === undefined ? -1 : choId(z.ch), z.scope, ci, grpId([txt(p.c), p.act, scTxt(sc)].join('|')), grpId('~' + [q.s.pk, q.s.d.forced, txt(p.c), scTxt(sc)].join('|')), nd, ...dims); }
       const at = E.popPieces(id, Int32Array.from(v)); q.ps.forEach((z, i) => { PIECE[at + i] = z; }); };
     const threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)), maxT = x.horizon(), ISL = [], S0S = []; let W0 = 0, CARRY = null, lastN = 0;
     const enter = () => { if (!gz) return; E.popCtx(gz.k); x.planBack(gz.plan); START = st; op.id = ENG.popOpen(st.snap).id; E.popState(0); x.setBAT(ENG.popFacade()); REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx); [KEY, SITS, EVS, EVKEY, IOKEY] = MEM; }, leave = () => { MEM = [KEY, SITS, EVS, EVKEY, IOKEY]; }; leave();
@@ -111,15 +114,15 @@ module.exports = x => {
   }
   // the passes of a check, until the error bars are under the target or the time is up. one(N): one pass through the whole plan (a reason why not, or '')
   async function passes(o, ISL, one) {
-    const T0 = Date.now(), T1 = T0 + (o.ms || 6000); let N = o.popn || 1000;
-    const goal = o.se || 0.0005; for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; const why = one(N); if (why) return {why};
+    const T0 = Date.now(), T1 = T0 + (o.ms || 6000); const fk = JSON.stringify([x.PLAN.trainer, x.PLAN.party]), warm = !o.popn && LASTN && LASTN.k === fk; let N = o.popn || (warm ? Math.max(500, Math.min(60000, Math.round(LASTN.n / 12))) : 1000), tot = 0;
+    const goal = o.se || 0.0005; for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; tot += N; const why = one(N); if (why) return {why};
       const L = ISL(), se = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5), W = L.reduce((a, q) => a + q.w, 0); if (o.tick) o.tick(L.length, se); if (isl + 1 >= 12 && se <= goal) break;
       // big passes tell more per fight than many small ones: about 12 of them, as big as the error bar so far asks for. The first four are small
       // (their situations are new); a pass takes at most a sixth of the time that is left
-      if (!o.popn) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); let n = 2000; if (isl >= 3) n = 1000 * (W * (se / goal) ** 2 * 1.15 - W) / Math.max(isl < 12 ? 12 - isl - 1 : 4, 1);
+      if (!o.popn) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); let n = 2000; if (warm && isl < 3) n = N; else if (isl >= 3) n = 1000 * (W * (se / goal) ** 2 * 1.15 - W) / Math.max(isl < 12 ? 12 - isl - 1 : 4, 1);
         N = Math.round(Math.max(500, Math.min(60000, 4 * N, n, N * left / 6 / dt))); }
       if (o.breathe) await new Promise(r => setImmediate(r)); }
-    return null; }
+    if (!o.popn) { const L = ISL(), r = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5) / goal; LASTN = {k: fk, n: tot * Math.max(0.2, Math.min(1.5, 1.3 * r * r))}; } return null; }
   async function fight(o) { const T0 = Date.now(), F = setup(o, null); if (F.why) return F; const e = await passes(o, () => F.ISL, N => F.pass(N, null)); return e || Object.assign(F.report(), {ms: Date.now() - T0}); }
   // a gauntlet (several trainer: headers): its fights one after another, the same passes through all of them, each fight from the ways that pass
   // won the one before. One start is played out in JS per lead, items and statuses (and the lead's berry thresholds); HP and PP are set per fight
