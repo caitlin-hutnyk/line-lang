@@ -82,7 +82,7 @@ function legalChoices(b, s) {
   a.moves.forEach((m, i) => { if (!m.disabled && m.id !== 'struggle' && !(USED && s === 0 && !USED.has(m.id))) { mv.push('move ' + (i + 1)); if (a.canMegaEvo) mv.push('move ' + (i + 1) + ' mega'); } });
   if (a.moves.length === 1 && a.moves[0].id === 'struggle') return ['STRUGGLE'];
   if (USED && s === 0 && !mv.length && (a.trapped || !sw.length)) return ['NOPLAN'];
-  return {moves: mv, switches: a.trapped ? [] : sw};
+  return {moves: mv, switches: a.trapped || side.active[0].trapped ? [] : sw};
 }
 // doubles: one random choice string per side, each slot on its own (a random legal target; switches never to the same mon twice), or a stop word
 function choice2(b, s, r) {
@@ -98,7 +98,7 @@ function choice2(b, s, r) {
     const p = side.active[pos], a = req.active[pos]; if (!p || p.fainted) { out.push('pass'); continue; }
     if (a.moves.length === 1 && a.moves[0].id === 'struggle') return 'STRUGGLE';
     const mv = []; a.moves.forEach((m, i) => { if (!m.disabled && !(USED && s === 0 && !USED.has(m.id))) mv.push([i, m]); });
-    const can = !a.trapped && bench(pos).length;
+    const can = !a.trapped && !p.trapped && bench(pos).length;
     if (can && (!mv.length || r() < 0.15)) { out.push(go(pos)); continue; }
     if (!mv.length) return 'NOPLAN';
     const [i, m] = pick(mv, r); let loc = '';
@@ -121,6 +121,8 @@ function perturb(b, r) {
     if (p.item && r() < 0.05) { p.lastItem = p.item; p.item = ''; p.itemState = b.initEffectState({id: '', target: p}); }
     if (r() < 0.05) for (const ms of p.moveSlots) if (r() < 0.3) ms.pp = Math.max(1, Math.floor(r() * ms.maxpp));
   }
+  // RNB_FIX_TERRAIN=1: now and then another terrain with turns left (what a terrain move sets; live.js starts a board the same way)
+  if (process.env.RNB_FIX_TERRAIN && r() < 0.2) { const t = pick(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'], r); b.field.terrain = t; b.field.terrainState = b.initEffectState({id: t, duration: 1 + Math.floor(r() * 5)}); }
   b.makeRequest(b.requestState);
 }
 
@@ -174,6 +176,9 @@ function watchCallbacks() {
     for (const mid of p.set.moves) { const m = dex.moves.get(mid); add('m', m); if (m.condition) add('mc', dex.conditions.get(m.id));
       for (const v of [m.volatileStatus, ...(m.secondaries || []).map(x => x.volatileStatus)].filter(Boolean)) add(dex.data.Conditions[v] ? 'c' : 'mc', dex.conditions.get(v));
       if (m.id === 'worryseed') add('a', dex.abilities.get('insomnia')); } }
+  for (const x of (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean)) { const k = x[0], id = x.slice(2), g = {a: 'abilities', i: 'items', m: 'moves', c: 'conditions'}[k];   // the focus ids and their conditions
+    if (g) { add(k, dex[g].get(id)); if (k !== 'c' && dex[g].get(id).condition) add(k === 'm' ? 'mc' : k + 'c', dex.conditions.get(id)); } }
+  if (process.env.RNB_FIX_TERRAIN) for (const id of ['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']) add('mc', dex.conditions.get(id));
   for (const [key, o] of eff) for (const k of Object.keys(o)) {
     const f = o[k]; if (typeof f !== 'function' || !CB.test(k)) continue;
     o[k] = function (...a) {

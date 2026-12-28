@@ -11,7 +11,7 @@ void initTables();
 namespace {
 struct Maps { bool ok = false; std::string err; std::vector<int> sp, ab, it, ty, na, mv; std::vector<int> hp;   // engine id -> AI dex id (-1: the AI's dex has none); hp: type -> Hidden Power <type>
   std::vector<int8_t> cond, mvol;   // CondId / MoveId of a volatile -> VolBit (-1: ai.js never reads it)
-  std::vector<uint8_t> romEff, choice, selfSwitch; int terr[4] = {-1, -1, -1, -1}; } MAPS;
+  std::vector<uint8_t> romEff, choice, selfSwitch; } MAPS;
 int nameIx(const std::unordered_map<std::string, int>& m, const std::string& n) { auto it = m.find(n); return it == m.end() ? -1 : it->second; }
 void build() {
   Maps& M = MAPS; const Dex& D = dex(); const rnb::Dex& R = rnb::DEX;
@@ -24,7 +24,6 @@ void build() {
   for (size_t i = 1; i < R.types.size(); i++) { M.ty[i] = nameIx(D.tyName, R.types[i].name); M.hp[i] = nameIx(D.mvId, toID("Hidden Power " + R.types[i].name)); }
   M.na.assign(R.natures.size(), -1); for (size_t i = 1; i < R.natures.size(); i++) M.na[i] = nameIx(D.naName, R.natures[i].name);
   M.mv.assign(nM, -1); M.mv[0] = 0; M.romEff.assign(nM, 0); M.selfSwitch.assign(nM, 0);
-  { const char* T[4] = {"electricterrain", "grassyterrain", "mistyterrain", "psychicterrain"}; for (size_t i = 1; i < nM; i++) for (int k = 0; k < 4; k++) if (R.moveIds[i - 1] == T[k]) M.terr[k] = (int)i; }
   for (size_t i = 1; i < nM; i++) { const std::string& id = R.moveIds[i - 1]; M.mv[i] = nameIx(D.mvId, toID(R.moves[i].name.empty() ? id : R.moves[i].name)); M.selfSwitch[i] = R.moves[i].selfSwitch || R.moves[i].selfSwitchCopy;
     const RomD* r = romDOf(id); const int e = r ? r->effect : 0;   // rnbmod romAiProbe's effects (checker_run.js ckInit romEff)
     if (e > 0) M.romEff[i] = e == effectId("ENDURE") ? 1 : e == effectId("PROTECT") ? (id == "wideguard" || id == "quickguard" || id == "craftyshield" ? 0 : 2) : e == effectId("ATTRACT") ? 3 : 0; }
@@ -40,13 +39,11 @@ constexpr Vid mvVol(int m) { return (Vid)(rnb::VMOVE | m); }
 bool sideCond(const rnb::Side& s, int mv, int* layers = nullptr) { for (int i = 0; i < s.ncond; i++) if (s.cond[i].id == mvVol(mv)) { if (layers) *layers = s.cond[i].layers; return true; } return false; }
 ASide sideView(const rnb::Side& s) { ASide o; o.sr = sideCond(s, rnb::M_STEALTHROCK); sideCond(s, rnb::M_SPIKES, &o.spikes); sideCond(s, rnb::M_TOXICSPIKES, &o.toxicSpikes); o.stickyWeb = sideCond(s, rnb::M_STICKYWEB);
   o.reflect = sideCond(s, rnb::M_REFLECT); o.lightScreen = sideCond(s, rnb::M_LIGHTSCREEN); o.auroraVeil = sideCond(s, rnb::M_AURORAVEIL); o.tailwind = sideCond(s, rnb::M_TAILWIND); return o; }
-// Battle::terrain where the engine has it (VMOVE | the terrain move), else 0: written so that this file builds with either battle.h
-template <class B> auto terrainOf(const B& b, int) -> decltype((int)b.terrain) { const int m = (int)b.terrain ? ((int)b.terrain & ~(int)rnb::VMOVE) : 0; return !m ? 0 : m == MAPS.terr[0] ? TR_ELECTRIC : m == MAPS.terr[1] ? TR_GRASSY : m == MAPS.terr[2] ? TR_MISTY : m == MAPS.terr[3] ? TR_PSYCHIC : 0; }
-template <class B> int terrainOf(const B&, long) { return 0; }
-AField fieldView(const Battle& b, const AiExtra& x) {   // sim.js fieldOf
+AField fieldView(const Battle& b) {   // sim.js fieldOf
   AField f; const int w = b.weather;
-  f.weather = x.weather >= 0 ? x.weather : w == rnb::C_RAINDANCE ? W_RAIN : w == rnb::C_SUNNYDAY ? W_SUN : w == rnb::C_SANDSTORM ? W_SAND : w == rnb::C_HAIL ? W_HAIL : w == rnb::C_PRIMORDIALSEA ? W_HEAVYRAIN : w == rnb::C_DESOLATELAND ? W_HARSHSUN : WEATHER_NONE;
-  f.terrain = x.terrain ? x.terrain : terrainOf(b, 0); f.trickRoom = x.trickRoom; f.player = sideView(b.side[0]); f.ai = sideView(b.side[1]); return f; }
+  f.weather = w == rnb::C_RAINDANCE ? W_RAIN : w == rnb::C_SUNNYDAY ? W_SUN : w == rnb::C_SANDSTORM ? W_SAND : w == rnb::C_HAIL ? W_HAIL : w == rnb::C_PRIMORDIALSEA ? W_HEAVYRAIN : w == rnb::C_DESOLATELAND ? W_HARSHSUN : WEATHER_NONE;
+  const auto tr = [&](int m) { return b.terrain == mvVol(m); }; f.terrain = tr(rnb::M_ELECTRICTERRAIN) ? TR_ELECTRIC : tr(rnb::M_GRASSYTERRAIN) ? TR_GRASSY : tr(rnb::M_MISTYTERRAIN) ? TR_MISTY : tr(rnb::M_PSYCHICTERRAIN) ? TR_PSYCHIC : TERRAIN_NONE;
+  f.trickRoom = false; for (int i = 0; i < b.npseudo; i++) f.trickRoom |= b.pseudo[i].id == mvVol(rnb::M_TRICKROOM); f.player = sideView(b.side[0]); f.ai = sideView(b.side[1]); return f; }
 int movedFirst(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'you', 2 'ai', 3 'none'
   if (!b.mflTurns) return b.mflCur; if (b.mflCur) return b.mflCur; if (b.mflTurns == 1) return 3; return b.mflPrevAny; }
 int retaliate1(const Battle& b, const rnb::Side& s) {   // sim.js retaliateTimer1
@@ -106,7 +103,7 @@ bool moveInputs(const Battle& b, const AiExtra& x, MoveInputs& in, const char** 
   const int ra = b.activeRef(1), rp = b.activeRef(0); if (ra < 0 || rp < 0) NO("no active mon");
   const Mon &me = b.M(ra), &foe = b.M(rp); const rnb::Side &p1 = b.side[0], &p2 = b.side[1];
   if (!monView(b, ra, 1, x, in.ai, why, 0) || !monView(b, rp, 2, x, in.player, why, 1)) return false;
-  SState& st = in.st = SState(); st.f = fieldView(b, x);
+  SState& st = in.st = SState(); st.f = fieldView(b);
   auto mvN = [&](int id, int& out) { out = id ? M.mv[id] : 0; return out >= 0; };
   st.aiFirstTurn = me.activeTurns <= 1; if (!mvN(me.lastMove, st.aiLastMove) || !mvN(foe.lastMove, st.playerLastMove)) NO("a last move the AI's dex does not have");
   st.nRevealed = 0; for (int i = 0; i < foe.nmoves; i++) if (foe.moves[i].used) st.revealed[st.nRevealed++] = M.mv[foe.moves[i].id];
@@ -172,7 +169,7 @@ bool aiSendDecision(const Battle& b, const AiExtra& x, int foe, SendDecision& ou
   if (over && sideCond(b.side[0], rnb::M_STEALTHROCK)) {   // seen after its rock damage: max(1, hp - floor(maxhp * 2^eff / 8))
     uint8_t ty[3]; const int nt = rnb::getTypes(b, foe, ty); int eff = 0; for (int i = 0; i < nt; i++) { const uint8_t d = rnb::DEX.types[ty[i]].damageTaken[rnb::T_ROCK]; eff += d == 1 ? 1 : d == 2 ? -1 : 0; }
     const int dmg = (int)std::floor(pm.maxhp * std::pow(2.0, eff) / 8); const AMeta t = pl.meta; if (box) box->lo[n] = box->hi[n] = pm.hp; WS ch; ch.curHP = std::max(1, pm.hp - dmg); pl = withState(pl, ch); pl.meta = t; }
-  SwOpts o; o.f = fieldView(b, x); o.movedFirst = movedFirst(b); o.playerVol = volsOf(pm);
+  SwOpts o; o.f = fieldView(b); o.movedFirst = movedFirst(b); o.playerVol = volsOf(pm);
   const int ro = b.activeRef(1);
   if (ro >= 0) { const Mon& old = b.M(ro); o.faintedAbility = MAPS.ab[old.ability]; if (o.faintedAbility < 0) NO("an ability the AI's dex does not have");
     if (!old.fainted && old.hp > 0) { o.slotVol = volsOf(old); o.moldBreaker = old.moveThisTurn && old.lastMove && MAPS.selfSwitch[old.lastMove] ? 2 : 1; } }

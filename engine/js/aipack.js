@@ -129,7 +129,7 @@ function packView(p, out, o = 0) {
 }
 // ---------------------------------------------------------------- the AI's field (sim.js fieldOf, the state.f the AI reads)
 const AFIELD_N = 48;
-const AF_KEYS = new Set(['gameType', 'weather', 'terrain', 'trickRoom', 'player', 'ai', 'afterExplosion']);
+const AF_KEYS = new Set(['gameType', 'weather', 'terrain', 'trickRoom', 'player', 'ai', 'afterExplosion', 'spread']);
 const AS_KEYS = ['sr', 'spikes', 'toxicSpikes', 'stickyWeb', 'reflect', 'lightScreen', 'auroraVeil', 'tailwind'];
 function packAField(f, out, o = 0) {
   for (const k of Object.keys(f)) if (!AF_KEYS.has(k)) no('AI field key ' + k);
@@ -138,6 +138,8 @@ function packAField(f, out, o = 0) {
   out[o + 1] = w; out[o + 2] = t; out[o + 3] = bool(f.trickRoom); out[o + 4] = 0; out[o + 5] = 0; out[o + 6] = 0; out[o + 7] = bool(f.afterExplosion);
   [['player', 8], ['ai', 28]].forEach(([k, b]) => { const s = f[k] || {}; for (const x of Object.keys(s)) if (!AS_KEYS.includes(x)) no('AI side key ' + x);
     AS_KEYS.forEach((x, i) => { out[o + b + i] = x === 'spikes' || x === 'toxicSpikes' ? num(s[x] || 0, x) : bool(s[x]); }); });
+  if (f.spread) { for (const k of Object.keys(f.spread)) if (!['ai', 'player', 'alive'].includes(k)) no('spread key ' + k); out[o + 40] = 1; out[o + 41] = num(f.spread.ai, 'spread'); out[o + 42] = num(f.spread.player, 'spread');   // doubles send-ins (sim2.js)
+    if (f.spread.alive) { out[o + 43] = 1; for (let k = 0; k < 4; k++) out[o + 44 + k] = bool(f.spread.alive[k]); } }
   return out;
 }
 // ---------------------------------------------------------------- the AI's state object (scoreMoves: sim.js aiMoveChoice st + prove.js {trials, exact})
@@ -174,10 +176,27 @@ function packState(st, out, o = 0) {
   list(st.playerMovePP, 68, 4, x => num(x, 'pp'));
   return out;
 }
+// ---------------------------------------------------------------- the doubles AI's inputs (ai.js scoreMovesDoubles(ai, partner, targets, state))
+// V = the views of [ai, partner, target 0, target 1] (the returned mask: 1 partner, 2 target 0, 4 target 1 present); S = the state three times: without a
+// target, and as each target sees it (state.perTarget[i] merged in); D = state.dbl
+const DBL_N = 16, DBL_KEYS = new Set(['stress', 'pairwise', 'aiSlot', 'partnerMove', 'partnerMoveIsThisTurn', 'partnerDead', 'battlers']);
+const PT_KEYS = new Set(['playerVolatiles', 'playerLastMove', 'playerRevealed', 'playerLockedMove', 'playerEncoredMove', 'playerDisabledMove', 'playerMovePP', 'playerAteBerry', 'playerRecharging', 'playerTruantLoafing']);
+function packDoubles(ai, partner, targets, st, V, S, D) {
+  V.fill(0); S.fill(0); D.fill(0); let mask = 0; if (targets.length !== 2) no('targets'); if (process.env.RNB_DOUBLES_STRESS || process.env.RNB_DOUBLES_PAIRWISE) no('a doubles option is set');
+  packView(ai, V, 0); if (partner) { mask |= 1; packView(partner, V, VIEW_N); } targets.forEach((t, i) => { if (t) { mask |= 2 << i; packView(t, V, (2 + i) * VIEW_N); } });
+  const base = Object.assign({}, st, {exact: true}); delete base.perTarget; delete base.dbl; packState(base, S, 0);
+  const pt = st.perTarget || []; for (let i = 0; i < 2; i++) { const q = pt[i] || {}; for (const k of Object.keys(q)) if (!PT_KEYS.has(k)) no('per-target key ' + k); packState(Object.assign({}, base, q), S, (1 + i) * STATE_N); }
+  const d = st.dbl || {}; for (const k of Object.keys(d)) if (!DBL_KEYS.has(k)) no('dbl key ' + k); if (d.stress || d.pairwise) no('stress / pairwise');
+  D[0] = d.aiSlot === undefined ? -1 : num(d.aiSlot, 'aiSlot'); D[1] = d.partnerMove ? mvIx(d.partnerMove, 'partner move') : 0; D[2] = bool(d.partnerMoveIsThisTurn);
+  if (d.partnerDead) { const t = typeList(idx().ty, d.partnerDead.types, 'dead partner'); D[3] = 1; D[4] = t.length; D[5] = t[0] || 0; D[6] = t[1] || 0; }
+  if (d.battlers) { D[7] = 1; D[8] = num(d.battlers.me, 'battler'); D[9] = num(d.battlers.partner, 'battler'); D[10] = num(d.battlers.targets[0], 'battler'); D[11] = num(d.battlers.targets[1], 'battler'); }
+  return mask;
+}
+const moveName = id => J.moves[id - 1].name;
 // ---------------------------------------------------------------- the switch-in AI's options (ai.js switchIn opts: sim.js aiSwitchChoice so + prove.js {trials, exact})
 // out = [movedFirst, faintedAbility, moldBreaker] (engine/src/ai/ai_addon.cpp aiSwitchIn), the field into F (packAField)
 const SWOPT_N = 8;
-const SW_KEYS = new Set(['f', 'trials', 'exact', 'movedFirst', 'faintedAbility', 'playerVolatiles', 'slotVolatiles', 'moldBreaker']);
+const SW_KEYS = new Set(['f', 'trials', 'exact', 'movedFirst', 'faintedAbility', 'playerVolatiles', 'slotVolatiles', 'moldBreaker', 'partner']);   // (partner: a view, packed by the caller)
 function packSwOpts(so, out, F) {
   for (const k of Object.keys(so)) if (!SW_KEYS.has(k)) no('switch option ' + k);
   if (so.exact !== true) no('not exact');
@@ -190,4 +209,4 @@ function packSwOpts(so, out, F) {
   out[2] = mb === undefined || mb === null || mb === false ? 0 : mb === 'player' ? 1 : mb === 'candidate' ? 2 : mb === true || mb === 'move' ? 3 : no('moldBreaker ' + mb);
   return out;
 }
-module.exports = {volMask, INERT_VOLS, AI_VOLN, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};
+module.exports = {packDoubles, moveName, DBL_N, volMask, INERT_VOLS, AI_VOLN, idx, packMon, packMove, packField, packView, packAField, packState, packSwOpts, Refuse, MON_N, MOVE_N, FIELD_N, VIEW_N, AFIELD_N, STATE_N, SWOPT_N, toID, WEATHER, TERRAIN, STATUS, TARGETS};

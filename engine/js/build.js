@@ -35,7 +35,7 @@ const makeVariable = (makefile, name) => {
 const makefileBuild = () => {
   const makefile = fs.readFileSync(path.join(ENGINE, 'Makefile'), 'utf8');
   return {
-    compiled: [...makeVariable(makefile, 'SRC'), 'src/addon.cpp', 'src/checker.cpp', ...makeVariable(makefile, 'AI_SRC')],
+    compiled: [...makeVariable(makefile, 'SRC'), 'src/addon.cpp', 'src/checker.cpp', ...makeVariable(makefile, 'POP'), ...makeVariable(makefile, 'AI_SRC')],
     headers: [...makeVariable(makefile, 'HDR'), ...makeVariable(makefile, 'AI_HDR')].filter(file => file !== 'src/ids.h'),   // ids.h is generated
     flags: [...makeVariable(makefile, 'CXXFLAGS'), ...makeVariable(makefile, 'AI_FLAGS')]
   };

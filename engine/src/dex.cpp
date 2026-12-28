@@ -90,8 +90,12 @@ bool loadDex(const std::string& path, std::string* err) {
     if (m["overrideOffensiveStat"].kind == json::Value::Str) { const std::string& os = m["overrideOffensiveStat"].s;
       md.atkStatOverride = os == "atk" ? ATK : os == "def" ? DEF : os == "spa" ? SPA : os == "spd" ? SPD : os == "spe" ? SPE : -1; }
     if (m["overrideOffensiveStat"].truthy() && md.atkStatOverride < 0) md.unmodelledData = true;
-    for (const char* f : {"selfBoost", "overrideDefensivePokemon",
-                          "slotCondition", "pseudoWeather", "smartTarget"}) if (m[f].truthy()) md.unmodelledData = true;
+    if (m["selfBoost"].kind == json::Value::Obj) { md.hasSelfBoost = true; md.selfBoost = boostsOf(m["selfBoost"]["boosts"]); }
+    md.mindBlownRecoil = id == "steelbeam" || id == "mindblown";
+    for (const char* f : {"overrideDefensivePokemon",
+                          "slotCondition", "smartTarget"}) if (m[f].truthy()) md.unmodelledData = true;
+    if (!m["terrain"].str_or("").empty()) md.terrain = (uint16_t)indexIn(DEX.moveIds, m["terrain"].str_or(""));
+    if (!m["pseudoWeather"].str_or("").empty()) { md.pseudoWeather = (uint16_t)indexIn(DEX.moveIds, m["pseudoWeather"].str_or("")); if (!md.pseudoWeather) md.unmodelledData = true; }
     md.multiaccuracy = m["multiaccuracy"].truthy(); if (md.multiaccuracy && id != "triplekick" && id != "tripleaxel") md.unmodelledData = true;   // (moves.cpp hitStepMoveHitLoop)
     md.romSheerForce = m["romSheerForce"].kind == json::Value::Bool ? (m["romSheerForce"].b ? 1 : 0) : -1;
     if (!m["sideCondition"].str_or("").empty()) { const int k = indexIn(DEX.moveIds, m["sideCondition"].str_or("")); if (k) md.sideCondition = (uint16_t)(VMOVE | k); else md.unmodelledData = true; }
@@ -108,7 +112,7 @@ bool loadDex(const std::string& path, std::string* err) {
   for (auto& id : DEX.abilityIds) { int ai = indexIn(DEX.abilityIds, id); const auto& a = d["abilities"][id]; NamedData& nd = DEX.abilities[ai];
     nd.exists = true; nd.name = a["name"].str_or(id); nd.switchInPriority = a["switchInPriority"].num_or(0); meta("a:" + id, a["callbacks"], &nd.cbNames);
     if (a["condition"].kind == json::Value::Obj) { nd.hasCondition = true; for (auto& p : *a["condition"].o) nd.condCbNames.push_back(p.first); }
-    for (size_t i = 0; i < a["flags"].size(); i++) { std::string f = a["flags"][i].str_or(""); if (f == "cantsuppress") nd.flags |= AF_CANTSUPPRESS; else if (f == "breakable") nd.flags |= AF_BREAKABLE; } }
+    for (size_t i = 0; i < a["flags"].size(); i++) { std::string f = a["flags"][i].str_or(""); if (f == "cantsuppress") nd.flags |= AF_CANTSUPPRESS; else if (f == "breakable") nd.flags |= AF_BREAKABLE; else if (f == "failskillswap") nd.flags |= AF_FAILSKILLSWAP; else if (f == "noreceiver") nd.flags |= AF_NORECEIVER; else if (f == "notrace") nd.flags |= AF_NOTRACE; else if (f == "failroleplay") nd.flags |= AF_FAILROLEPLAY; else if (f == "noentrain") nd.flags |= AF_NOENTRAIN; } }
   DEX.items.resize(I_COUNT);
   for (auto& id : DEX.itemIds) { int ii = indexIn(DEX.itemIds, id); const auto& it = d["items"][id]; NamedData& nd = DEX.items[ii];
     nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.isGem = it["isGem"].truthy();

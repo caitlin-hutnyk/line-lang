@@ -36,4 +36,4 @@ function apply(b, T, dice) {
   b.checkFainted(); for (const s of b.sides) if (!b.canSwitch(s)) for (const p of s.active) if (p) p.switchFlag = false;   // a slot nobody is left for stays empty (doubles)
   if (b.sides.some(s => s.active.some(p => p && p.switchFlag))) { b.makeRequest('switch'); return; }
   b.endTurn(); b.midTurn = false; b.queue.clear(); }
-module.exports = {apply, points};
+module.exports = {apply, points, isMon};

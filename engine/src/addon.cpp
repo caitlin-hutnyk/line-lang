@@ -20,6 +20,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
 }
 using namespace rnb;
 void registerChecker(napi_env env, napi_value exports);   // checker.cpp
+void registerPop(napi_env env, napi_value exports);       // pop.cpp (the native fight player)
 void registerAI(napi_env env, napi_value exports);        // ai/ai_addon.cpp (the native AI)
 
 static std::string argStr(napi_env env, napi_value v) { size_t n = 0; napi_get_value_string_utf8(env, v, nullptr, 0, &n); std::string s(n, '\0'); napi_get_value_string_utf8(env, v, &s[0], n + 1, &n); return s; }
@@ -156,7 +157,7 @@ static napi_value Init(napi_env env, napi_value exports) {
     {"reg", nullptr, Reg, nullptr, nullptr, nullptr, napi_default, nullptr}, {"runReg", nullptr, RunReg, nullptr, nullptr, nullptr, napi_default, nullptr}};
   napi_define_properties(env, exports, 6, d);
   registerChecker(env, exports);
-  registerAI(env, exports);
+  registerPop(env, exports); registerAI(env, exports);
   return exports;
 }
 NAPI_MODULE(NODE_GYP_MODULE_NAME, Init)

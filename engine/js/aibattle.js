@@ -81,9 +81,9 @@ function perturb(b, r) {   // diff.js perturb, and state the AI reads that rando
     if (p.isActive && side.n === 1 && r() < 0.06) for (const ms of p.moveSlots) ms.pp = 0; }
   b.makeRequest(b.requestState);
 }
-const seeds = argOf('seeds', 40), steps = argOf('steps', 40), s0 = argOf('seed0', 1); const t0 = Date.now();
+const PROG = process.argv.includes('--progress'); const seeds = argOf('seeds', 40), steps = argOf('steps', 40), s0 = argOf('seed0', 1); const t0 = Date.now();
 for (let s = s0; s < s0 + seeds; s++) {
-  const r = mulberry(s * 7919 + 3); let b; try { b = F.makeBattle([s, 7, 13, 101]); } catch (e) { cnt(T.skipped, 'battle: ' + e.message.slice(0, 60)); continue; } T.battles++;
+  const r = mulberry(s * 7919 + 3); let b; try { b = F.makeBattle([s, 7, 13, 101]); } catch (e) { cnt(T.skipped, 'battle: ' + e.message.slice(0, 60)); continue; } T.battles++; if (PROG) console.error('seed', s, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   for (let k = 0; k < steps && !b.ended; k++) {
     const p = C.problems(b, E); const tag = 'seed ' + s + ' step ' + k;
     const q1 = b.p1.activeRequest, q2 = b.p2.activeRequest;

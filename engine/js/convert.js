@@ -1,7 +1,7 @@
 // @pkmn/sim battle (with the R&B layer) -> the engine's state JSON.
 //   toState(battle)   : full engine input (engine/src/io.cpp stateFromJson)
 //   toCompare(battle) : exactly the fields engine/src/io.cpp stateToJson writes, for a deep-equal parity check
-// Mon references are side*6 + team index (side.team order). Unsupported state (terrain, other side conditions and weathers, unknown volatiles) is reported by problems().
+// Mon references are side*6 + team index (side.team order). Unsupported state (other side conditions and weathers, unknown volatiles) is reported by problems().
 'use strict';
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const teamIdx = p => p.side.team.indexOf(p.set);
@@ -34,6 +34,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
   if (s.unnerved) o.unnerved = true;   // Unnerve: abilityState.unnerved
+  if (s.seek) o.seek = true; if (s.berryWeaken) o.berryWeaken = true; if (s.choiceLock) o.move = s.choiceLock;   // Trace, Ripen, Gorilla Tactics
   if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
   if (s.linkedStatus) { o.linkedStatus = toID(typeof s.linkedStatus === 'string' ? s.linkedStatus : s.linkedStatus.id); o.linkedPokemon = (s.linkedPokemon || []).map(ref); }
@@ -44,6 +45,9 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
 const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm']);
+const PSEUDO = new Set(['trickroom', 'gravity', 'magicroom', 'wonderroom', 'iondeluge']);   // field.pseudoWeather the engine has
+const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
+const tdur = f => (f.terrain && typeof f.terrainState.duration === 'number' ? f.terrainState.duration : null);
 const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.weatherState.duration : null);
 function extras(s, o) {
   if (s.layers) o.layers = s.layers;
@@ -63,6 +67,11 @@ function megaOf(p) {
   const mega = Object.assign(formOf(p, p.canMegaEvo || p.baseSpecies.name), {can: !!p.canMegaEvo}), set = formOf(p, p.set.species || p.set.name);
   set.ability = toID(p.set.ability); return {mega, setForm: set, formeRegression: !!p.formeRegression};
 }
+const bidOf = s => (typeof s === 'string' && /^p[12][a-c]$/.test(s) ? (s[1] === '1' ? 0 : 1) + 2 * (s.charCodeAt(2) - 97) : -1);
+// attackedBy: the last physical / special move that did damage to it this turn (Revenge, Avalanche, Metal Burst): [attacker, battler id, damage]
+function atkBy(p) { const out = [null, null];
+  for (const a of p.attackedBy || []) { if (!a.thisTurn || !(a.damage > 0)) continue; const c = p.battle.dex.moves.get(a.move).category; if (c !== 'Status') out[c === 'Physical' ? 0 : 1] = [ref(a.source), bidOf(a.slot), a.damage]; }
+  return out; }
 function monFull(p, dex) {
   const m = {
     species: p.species.id, baseSpecies: p.baseSpecies.id, level: p.level, nature: toID(p.set.nature || 'Hardy'), gender: p.gender || 'N',
@@ -70,7 +79,7 @@ function monFull(p, dex) {
     ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry,
     status: p.status || '', statusState: stateIn(p.statusState || {}, dex, true), abilityState: stateIn(p.abilityState || {}, dex, true), itemState: stateIn(p.itemState || {}, dex, true),
     boosts: BOOSTS.map(k => p.boosts[k] || 0), ...megaOf(p),
-    moves: p.moveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, used: !!s.used})),
+    moves: p.moveSlots.map(s => ({id: s.id, pp: s.pp, maxpp: s.maxpp, disabled: !!s.disabled, hidden: s.disabled === 'hidden' ? true : undefined, used: !!s.used})),
     volatiles: Object.keys(p.volatiles).map(id => Object.assign({id}, stateIn(p.volatiles[id], dex, true))),
     isActive: !!p.isActive, fainted: !!p.fainted, faintQueued: !!p.faintQueued, isStarted: !!p.isStarted, beingCalledBack: !!p.beingCalledBack,
     skipBeforeSwitchOutEventFlag: !!p.skipBeforeSwitchOutEventFlag, newlySwitched: !!p.newlySwitched, statsRaisedThisTurn: !!p.statsRaisedThisTurn,
@@ -81,10 +90,11 @@ function monFull(p, dex) {
     lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
     moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult),
     speed: p.speed, lastDamage: p.lastDamage || 0, hurtThisTurn: typeof p.hurtThisTurn === 'number' ? p.hurtThisTurn : null, timesAttacked: p.timesAttacked || 0,
-    rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry,
+    rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: p.__rnbFaintTurn === p.battle.turn && !!p.fainted,
       eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : null, eotPrio: p.__rnbEotPrio || 0, eotFrac: p.__rnbEotFrac || 0,
       moveHitTurn: typeof p.__rnbMoveHitTurn === 'number' ? p.__rnbMoveHitTurn : null, knockedOff: !!p.__rnbKnockedOff,
-      protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt},   // sim.js e2e E-04
+      protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, loweredTurn: typeof p.__rnbLoweredTurn === 'number' ? p.__rnbLoweredTurn : null, atkBy: atkBy(p),
+      inherit: p.__rnbInherit ? {idx: p.__rnbInherit.idx, item0: p.__rnbInherit.item0 || '', weather: String(p.__rnbInherit.wt0 || '|').split('|')[0], terrain: String(p.__rnbInherit.wt0 || '|').split('|')[1], act: actionOut(p.__rnbInherit.act, dex)} : null},   // sim.js e2e E-04
   };
   return m;
 }
@@ -114,10 +124,12 @@ function mflOf(log) { let cur = 0, curAny = 0, prevAny = 0, turns = 0;
 function toState(b) {
   return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
     weather: b.field.weather || '', weatherState: Object.assign(stateIn(b.field.weatherState, b.dex, true), {hasOrder: 'effectOrder' in b.field.weatherState, hasSlot: 'sourceSlot' in b.field.weatherState}),
+    pseudo: Object.keys(b.field.pseudoWeather).map(id => Object.assign({id, fieldTgt: !!b.field.pseudoWeather[id].target}, stateIn(b.field.pseudoWeather[id], b.dex, true))),
+    terrain: b.field.terrain || '', terrainState: b.field.terrain ? stateIn(b.field.terrainState, b.dex, true) : {},
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
-    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
-      hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks,
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, p1Insta: b.__rnbP1InstaTurn === b.turn, sb0: !!b.__rnbSB0, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
+      hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks, lastUsed: b.__rnbLastUsedMove || '',
       actTurn: typeof b.__rnbActTurn === 'number' ? b.__rnbActTurn : null, acted: (b.__rnbActed || []).slice()}};   // who acted this turn (Analytic)
   //   // hooks: rnbmod's per-battle hooks are in
 }
@@ -140,7 +152,7 @@ function stateCmp(s, dex) {
 }
 function toCompare(b) {
   const dex = b.dex;
-  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field),
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field), terrain: b.field.terrain || '', terrainDur: tdur(b.field), pseudo: Object.keys(b.field.pseudoWeather).map(id => Object.assign(stateCmp(b.field.pseudoWeather[id], dex), {id, fieldTgt: !!b.field.pseudoWeather[id].target})),
     sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
       active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
@@ -150,7 +162,7 @@ function toCompare(b) {
       mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
         usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
         abilityOrder: (p.abilityState && p.abilityState.effectOrder) || 0, itemOrder: (p.itemState && p.itemState.effectOrder) || 0,
-        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved),
+        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved), abilitySeek: !!(p.abilityState && p.abilityState.seek), abilityWeaken: !!(p.abilityState && p.abilityState.berryWeaken), abilityLock: (p.abilityState && p.abilityState.choiceLock) || '',
         form: {canMega: p.canMegaEvo ? toID(p.canMegaEvo) : '', baseSpecies: p.baseSpecies.id, baseAbility: toID(p.baseAbility), maxhp: p.maxhp, weighthg: p.weighthg, regress: !!p.formeRegression, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID)}};
         if (p.status && p.status !== 'fnt') m.statusState = stateCmp(p.statusState, dex);
         m.boosts = BOOSTS.map(k => p.boosts[k] || 0);
@@ -162,12 +174,12 @@ function toCompare(b) {
           switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
           lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
-          rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
-            knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt}});
+          rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
+            knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, lowered: p.__rnbLoweredTurn === b.turn && b.turn > 0, atkBy: atkBy(p), inherit: p.__rnbInherit ? p.__rnbInherit.idx : null}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
       move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)})),
-    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null}};
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, p1Insta: b.__rnbP1InstaTurn === b.turn, sb0: !!b.__rnbSB0, lastUsed: b.__rnbLastUsedMove || ''}};
 }
 // state the engine does not model: say so instead of comparing garbage. eng (the addon, optional): also every volatile's condition must be one
 // the engine implements (a mon mid-Fly / Dig, locked into a charge or recharge, a volatile from a move nobody in the parties has)
@@ -176,8 +188,8 @@ function problems(b, eng) {
   if (eng && eng.capabilityVolatiles) { const ids = new Set(); for (const s of b.sides) for (const p of s.pokemon) for (const id of Object.keys(p.volatiles)) ids.add(id);
     if (ids.size) out.push(...eng.capabilityVolatiles([...ids].sort())); }
   if (b.field.weather && !WEATHERS.has(b.field.weather)) out.push('weather ' + b.field.weather);
-  if (b.field.terrain) out.push('terrain ' + b.field.terrain);
-  if (Object.keys(b.field.pseudoWeather).length) out.push('pseudoWeather ' + Object.keys(b.field.pseudoWeather));
+  if (b.field.terrain && !TERRAINS.has(b.field.terrain)) out.push('terrain ' + b.field.terrain);
+  { const pw = Object.keys(b.field.pseudoWeather).filter(k => !PSEUDO.has(k)); if (pw.length) out.push('pseudoWeather ' + pw); }
   for (const s of b.sides) { const sc = Object.keys(s.sideConditions).filter(k => !SIDECONDS.has(k)); if (sc.length) out.push(s.id + ' sideConditions ' + sc);
     s.slotConditions.forEach((sc, i) => { if (Object.keys(sc).length) out.push(s.id + ' slotConditions ' + Object.keys(sc)); }); }
   return out;
