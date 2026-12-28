@@ -187,7 +187,8 @@ function packDoubles(ai, partner, targets, st, V, S, D) {
   const base = Object.assign({}, st, {exact: true}); delete base.perTarget; delete base.dbl; packState(base, S, 0);
   const pt = st.perTarget || []; for (let i = 0; i < 2; i++) { const q = pt[i] || {}; for (const k of Object.keys(q)) if (!PT_KEYS.has(k)) no('per-target key ' + k); packState(Object.assign({}, base, q), S, (1 + i) * STATE_N); }
   const d = st.dbl || {}; for (const k of Object.keys(d)) if (!DBL_KEYS.has(k)) no('dbl key ' + k); if (d.stress || d.pairwise) no('stress / pairwise');
-  D[0] = d.aiSlot === undefined ? -1 : num(d.aiSlot, 'aiSlot'); D[1] = d.partnerMove ? mvIx(d.partnerMove, 'partner move') : 0; D[2] = bool(d.partnerMoveIsThisTurn);
+  D[0] = d.aiSlot === undefined ? -1 : num(d.aiSlot, 'aiSlot'); D[1] = d.partnerMove ? (d.partnerMove === 'Recharge' ? -1 : mvIx(d.partnerMove, 'partner move')) : 0;   // (a name ai.js has no data for)
+  D[2] = bool(d.partnerMoveIsThisTurn);
   if (d.partnerDead) { const t = typeList(idx().ty, d.partnerDead.types, 'dead partner'); D[3] = 1; D[4] = t.length; D[5] = t[0] || 0; D[6] = t[1] || 0; }
   if (d.battlers) { D[7] = 1; D[8] = num(d.battlers.me, 'battler'); D[9] = num(d.battlers.partner, 'battler'); D[10] = num(d.battlers.targets[0], 'battler'); D[11] = num(d.battlers.targets[1], 'battler'); }
   return mask;

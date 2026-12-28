@@ -26,7 +26,7 @@ static const std::vector<MvT>& mvTable() {
     v[0].info = &none; v[0].hasRm = true; v[0].ef = E_HIT; v[0].eff = effectId("HIT"); v[0].power = 0; v[0].split = 0; return v; }();
   return T;
 }
-const MvT& mvT(int m) { static const std::vector<MvT>& T = mvTable(); return T[m]; }
+const MvT& mvT(int m) { static const std::vector<MvT>& T = mvTable(); static const MvT NONE; return m < 0 ? NONE : T[m]; }
 static const std::vector<std::string>& setNames(const char* n) { auto it = dex().aiSets.find(n); if (it == dex().aiSets.end()) { fprintf(stderr, "ai: no set %s\n", n); abort(); } return it->second; }
 const std::vector<uint8_t>& mvSetOf(const char* n) { static std::mutex mu; static std::unordered_map<std::string, std::vector<uint8_t>> M; std::lock_guard<std::mutex> g(mu); auto it = M.find(n); if (it != M.end()) return it->second;
   std::vector<uint8_t> v(dex().mv.size(), 0); for (const std::string& x : setNames(n)) { auto k = dex().mvId.find(x); if (k != dex().mvId.end()) v[k->second] = 1; } return M[n] = v; }

@@ -160,6 +160,13 @@ napi_value ScoreMovesBoxE(napi_env env, napi_callback_info info) {
   if (flags & 1) boxPut(BOXM, key, T, ns, O, 16);
   return retInt(env, 0);
 }
+const char* doublesFromPack(const double* V, int mask, const double* S, const double* D, DScoreIn& in) {
+  const char* e; in.hasPartner = mask & 1; in.hasT[0] = mask & 2; in.hasT[1] = mask & 4; if ((e = viewFromPack(V, in.ai, 0)) || (in.hasPartner && (e = viewFromPack(V + VIEW_N, in.partner, 1)))) return e;
+  for (int i = 0; i < 2; i++) if (in.hasT[i] && (e = viewFromPack(V + (2 + i) * VIEW_N, in.t[i], 2 + i))) return e;
+  DblIn d; d.set = true; d.aiSlot = (int)D[0]; d.partnerMove = (int)D[1]; d.partnerMoveIsThisTurn = D[2]; d.partnerDead = D[3]; d.nDead = (int)D[4]; d.deadTypes[0] = (int)D[5]; d.deadTypes[1] = (int)D[6];
+  d.hasBattlers = D[7]; if (D[7]) { d.bMe = (int)D[8]; d.bPartner = (int)D[9]; d.bT[0] = (int)D[10]; d.bT[1] = (int)D[11]; }
+  if ((e = stateFromPack(S, in.base)) || (e = stateFromPack(S + STATE_N, in.st[0])) || (e = stateFromPack(S + 2 * STATE_N, in.st[1]))) return e; in.base.dbl = in.st[0].dbl = in.st[1].dbl = d; return nullptr;
+}
 // aiScoreDoubles(views: Float64Array(4 x VIEW_N: ai, partner, target 0, target 1), mask (1 partner, 2 target 0, 4 target 1 present), states: Float64Array(3 x
 //   STATE_N: no target, as target 0 / 1 sees it), dbl: Float64Array(DBL_N), out: Float64Array(64), flags & 1: look up / store) -> 0 computed, 3 found, 1 refused
 //   out = [n, leaves (negative: past the JS's outcome limit), then per pick: move id, target (-1 none, 0 / 1, 2 the ally), probability, score]; out[52 + 2s] = the HP box of view s
@@ -168,13 +175,7 @@ napi_value ScoreDoublesE(napi_env env, napi_callback_info info) {
   size_t n0, n1, n2, n3; double* V = f64(env, argv[0], &n0); int32_t mask = 0, flags = 0; napi_get_value_int32(env, argv[1], &mask); double* S = f64(env, argv[2], &n1); double* D = f64(env, argv[3], &n2); double* O = f64(env, argv[4], &n3);
   if (argc > 5) napi_get_value_int32(env, argv[5], &flags);
   if (!V || !S || !D || !O || n0 < 4 * VIEW_N || n1 < 3 * STATE_N || n2 < 16 || n3 < 64) { napi_throw_type_error(env, nullptr, "aiScoreDoubles: arguments"); return nullptr; }
-  DScoreIn in; const char* e; in.hasPartner = mask & 1; in.hasT[0] = mask & 2; in.hasT[1] = mask & 4;
-  if ((e = viewFromPack(V, in.ai, 0)) || (in.hasPartner && (e = viewFromPack(V + VIEW_N, in.partner, 1)))) { WHY = e; return retInt(env, 1); }
-  for (int i = 0; i < 2; i++) if (in.hasT[i] && (e = viewFromPack(V + (2 + i) * VIEW_N, in.t[i], 2 + i))) { WHY = e; return retInt(env, 1); }
-  DblIn d; d.set = true; d.aiSlot = (int)D[0]; d.partnerMove = (int)D[1]; d.partnerMoveIsThisTurn = D[2]; d.partnerDead = D[3]; d.nDead = (int)D[4]; d.deadTypes[0] = (int)D[5]; d.deadTypes[1] = (int)D[6];
-  d.hasBattlers = D[7]; if (D[7]) { d.bMe = (int)D[8]; d.bPartner = (int)D[9]; d.bT[0] = (int)D[10]; d.bT[1] = (int)D[11]; }
-  if ((e = stateFromPack(S, in.base)) || (e = stateFromPack(S + STATE_N, in.st[0])) || (e = stateFromPack(S + 2 * STATE_N, in.st[1]))) { WHY = e; return retInt(env, 1); }
-  in.base.dbl = in.st[0].dbl = in.st[1].dbl = d;
+  DScoreIn in; if (const char* e = doublesFromPack(V, mask, S, D, in)) { WHY = e; return retInt(env, 1); }
   const AMon* vs[4] = {&in.ai, in.hasPartner ? &in.partner : nullptr, in.hasT[0] ? &in.t[0] : nullptr, in.hasT[1] ? &in.t[1] : nullptr}; int hp[4]; for (int i = 0; i < 4; i++) hp[i] = vs[i] ? vs[i]->c.hp_ : 0;
   std::vector<double> key; if (flags & 1) { key.assign(V, V + 4 * VIEW_N); for (int i = 0; i < 4; i++) key[(size_t)i * VIEW_N + 30] = 0; key.push_back(mask); key.insert(key.end(), S, S + 3 * STATE_N); key.insert(key.end(), D, D + 16);
     int box[2 * HP_SOURCES]; if (boxGet(BOXD, key, hp, 4, O, 50, box)) { for (int i = 0; i < 8; i++) O[52 + i] = box[i]; return retInt(env, 3); } }
@@ -244,6 +245,10 @@ bool battleArgs(napi_env env, napi_value st, napi_value iv, rnb::Battle& b, AiEx
   if (!initFromBattle(&err)) return false; json::Value v; try { v = json::parse(argStr(env, st)); } catch (std::exception& e) { err = e.what(); return false; }
   if (!rnb::stateFromJson(b, v, &err)) return false;
   if (b.requestState == rnb::RQ_MOVE) for (int s = 0; s < 2; s++) if (b.side[s].reqMove) rnb::fillMoveRequest(b, s);   // (the request's moves are not in the JSON)
+  if (b.requestState == rnb::RQ_MOVE) for (int s = 0; s < 2; s++) { const json::Value& qs = v["sides"][s]["reqs"];   // (aibattle.js --any: the JS request itself)
+    for (size_t p = 0; p < qs.size(); p++) { const json::Value& q = qs[p]; if (q.isNull()) continue; rnb::Side::Req& rq = b.side[s].req[p]; const json::Value& sl = q["slots"]; rq.locked = q["locked"].truthy(); rq.lockedMove = (rnb::MoveId)q["lockedMove"].int_or(0);
+      rq.nMoves = (uint8_t)sl.size(); for (size_t k = 0; k < sl.size(); k++) rq.slot[k] = (int8_t)sl[k].int_or(-1); rq.trapped = q["trapped"].truthy(); rq.canMega = q["canMega"].truthy(); } }
+  if (b.requestState == rnb::RQ_SWITCH) for (int s = 0; s < 2; s++) for (int p = 0; p < b.nAct; p++) { const int r = b.activeRef(s, p); b.side[s].req[p].force = b.side[s].reqForceSwitch && r >= 0 && b.M(r).switchFlag; }
   size_t n = 0; double* I = f64(env, iv, &n); if (!I || n < 72) { err = "IVs"; return false; }
   for (int r = 0; r < 12; r++) for (int s = 0; s < 6; s++) x.ivs[r][s] = (int8_t)I[r * 6 + s]; return true;
 }
@@ -275,6 +280,39 @@ napi_value BattleSendE(napi_env env, napi_callback_info info) {
   SendDecision d; const char* why = nullptr; const bool ok = aiSendDecision(b, x, foe, d, &why); for (int i = 0; i < 6; i++) O[i] = d.to[i];
   return two(env, "", ok ? "" : why);
 }
+// doubles: the memory as Float64Array(9): [types of the last mon in AI slot 1 (n, 3 engine type ids), of slot 2, megaSeen mask]
+void memArg(const double* M, AiMem& m) { for (int i = 0; i < 2; i++) { m.nLast[i] = (uint8_t)M[4 * i]; for (int k = 0; k < 3; k++) m.lastTypes[i][k] = (uint8_t)M[4 * i + 1 + k]; } m.megaSeen = (uint16_t)M[8]; }
+void memOut(double* M, const AiMem& m) { for (int i = 0; i < 2; i++) { M[4 * i] = m.nLast[i]; for (int k = 0; k < 3; k++) M[4 * i + 1 + k] = m.lastTypes[i][k]; } M[8] = m.megaSeen; }
+void slotOut(const SlotDecision& d, const HPTrack& T, double* O) { O[0] = d.n; O[1] = d.mega; O[2] = d.lazy; for (int i = 0; i < d.n; i++) { double* q = O + 4 + 6 * i; const SlotPick& k = d.pick[i]; q[0] = k.kind; q[1] = k.entry; q[2] = k.loc; q[3] = k.team; q[4] = k.p; q[5] = k.move; } for (int s = 0; s < HP_SOURCES; s++) { O[112 + 2 * s] = T.lo[s]; O[113 + 2 * s] = T.hi[s]; } }
+std::string slotDiff(const DScoreIn& a, const double* V, int mask, const double* S, const double* D) {   // the inputs built from the battle against the packed JS ones
+  DScoreIn w; const char* e = doublesFromPack(V, mask, S, D, w); if (e) return std::string("pack: ") + e; std::string r;
+  if (!(r = viewDiff(a.ai, w.ai)).empty()) return "AI view " + r; if (a.hasPartner != w.hasPartner) return "partner"; if (a.hasPartner && !(r = viewDiff(a.partner, w.partner)).empty()) return "partner view " + r;
+  for (int i = 0; i < 2; i++) { if (a.hasT[i] != w.hasT[i]) return "targets"; if (a.hasT[i] && !(r = viewDiff(a.t[i], w.t[i])).empty()) return "target view " + r; }
+  if (!(r = stateDiff(a.base, w.base)).empty()) return "base " + r; for (int i = 0; i < 2; i++) if (!(r = stateDiff(a.st[i], w.st[i])).empty()) return "target " + std::to_string(i + 1) + " " + r;
+  const DblIn &x = a.base.dbl, &y = w.base.dbl; if (x.partnerMove != y.partnerMove || x.partnerMoveIsThisTurn != y.partnerMoveIsThisTurn) return "partner move " + std::to_string(x.partnerMove) + " " + std::to_string(y.partnerMove);
+  if (x.partnerDead != y.partnerDead || x.nDead != y.nDead || (x.nDead > 0 && x.deadTypes[0] != y.deadTypes[0]) || (x.nDead > 1 && x.deadTypes[1] != y.deadTypes[1])) return "dead partner";
+  if (x.aiSlot != y.aiSlot || x.hasBattlers != y.hasBattlers || (x.hasBattlers && (x.bMe != y.bMe || x.bPartner != y.bPartner || x.bT[0] != y.bT[0] || x.bT[1] != y.bT[1]))) return "battler ids"; return "";
+}
+// aiBattleSlot(state, ivs, mem (updated), slot, prev: [move id, team], who: 0 the AI, 1 the tag partner, V, mask (-1: nothing to compare), S, D, out: Float64Array(128), before: 1 = run aiBeforeDecision / aiBeforePartner first, 2 = aiNoteRequest too) -> [difference, refused]
+// out = [n, mega, lazy, -, then (kind, entry, loc, team, p, engine move id) each; 112: box lo / hi]; prev[0]: slot 1's engine move id
+napi_value BattleSlotE(napi_env env, napi_callback_info info) {
+  size_t argc = 12; napi_value argv[12]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  static thread_local rnb::Battle b; AiExtra x; std::string err; if (!battleArgs(env, argv[0], argv[1], b, x, err)) { napi_throw_error(env, nullptr, err.c_str()); return nullptr; }
+  double *MM = f64(env, argv[2], nullptr), *PV = f64(env, argv[4], nullptr), *V = f64(env, argv[6], nullptr), *Q = f64(env, argv[8], nullptr), *D = f64(env, argv[9], nullptr), *O = f64(env, argv[10], nullptr);
+  int32_t slot = 0, who = 0, mask = 0, before = 0; napi_get_value_int32(env, argv[3], &slot); napi_get_value_int32(env, argv[5], &who); napi_get_value_int32(env, argv[7], &mask); napi_get_value_int32(env, argv[11], &before);
+  AiMem m; memArg(MM, m); if (before & 2) aiNoteRequest(b, m); if (before & 1) { if (who) aiBeforePartner(b); else aiBeforeDecision(b); } SlotPrev pv; pv.move = (rnb::MoveId)PV[0]; pv.team = (int)PV[1];
+  SlotDecision d; const char* why = nullptr; HPTrack T; const bool ok = who ? aiPartnerDecision(b, x, d, &why, &T) : aiSlotDecision(b, x, m, slot, pv, d, &why, &T); std::string df;
+  if (mask >= 0) { SlotInputs in; const char* w2 = nullptr; if (!(who ? partnerInputs(b, x, in, &w2) : slotInputs(b, x, m, slot, pv, in, &w2))) df = std::string("inputs: ") + w2; else df = slotDiff(in.score, V, mask, Q, D); }
+  slotOut(d, T, O); if (!who && ok && d.n) { const SlotPrev nx = aiSlotChosen(b, m, slot, d, d.pick[0]); (void)nx; } memOut(MM, m); return two(env, df, ok ? "" : why);
+}
+// aiBattleSlotSend(state, ivs, slot, used mask, pend: [ref, ref], who (0 AI, 1 partner in party order, 2 partner by score), out: Float64Array(32)) -> [difference, refused]; out = [pass, P(team index) x6, n candidates, box lo / hi...]
+napi_value BattleSlotSendE(napi_env env, napi_callback_info info) {
+  size_t argc = 7; napi_value argv[7]; napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  static thread_local rnb::Battle b; AiExtra x; std::string err; if (!battleArgs(env, argv[0], argv[1], b, x, err)) { napi_throw_error(env, nullptr, err.c_str()); return nullptr; }
+  int32_t slot = 0, used = 0, who = 0; napi_get_value_int32(env, argv[2], &slot); napi_get_value_int32(env, argv[3], &used); napi_get_value_int32(env, argv[5], &who); double *PD = f64(env, argv[4], nullptr), *O = f64(env, argv[6], nullptr); const int pend[2] = {(int)PD[0], (int)PD[1]};
+  SlotSend d; const char* why = nullptr; HPTrack T; const bool ok = who ? aiPartnerSend(b, x, who == 2, (uint8_t)used, d, &why, &T) : aiSlotSend(b, x, slot, (uint8_t)used, pend, d, &why, &T);
+  O[0] = d.pass; for (int i = 0; i < 6; i++) O[1 + i] = d.to[i]; O[7] = d.nCand; for (int s = 0; s < HP_SOURCES; s++) { O[8 + 2 * s] = T.lo[s]; O[9 + 2 * s] = T.hi[s]; } return two(env, "", ok ? "" : why);
+}
 // aiVolNames() -> the names behind the volatile bits (aivol.h), for engine/js/aipack.js's check of its own list
 napi_value VolNamesE(napi_env env, napi_callback_info) { std::string s; for (int i = 0; i < VB_COUNT; i++) { if (i) s += ' '; s += AI_VOL_NAMES[i]; } return str(env, s); }
 // aiBoxInfo(out: Float64Array(10)) -> [M lookups, hits, stores, entries, clears, S lookups, hits, stores, entries, clears]; aiBoxClear()
@@ -296,6 +334,7 @@ void registerAI(napi_env env, napi_value exports) {
     {"aiBoxInfo", nullptr, BoxInfoE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBoxClear", nullptr, BoxClearE, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"aiBoxMem", nullptr, BoxMemE, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"aiBattleMove", nullptr, BattleMoveE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBattleSend", nullptr, BattleSendE, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"aiBattleSlot", nullptr, BattleSlotE, nullptr, nullptr, nullptr, napi_default, nullptr}, {"aiBattleSlotSend", nullptr, BattleSlotSendE, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"aiVolNames", nullptr, VolNamesE, nullptr, nullptr, nullptr, napi_default, nullptr}};
   napi_define_properties(env, exports, sizeof d / sizeof d[0], d);
 }
