@@ -238,6 +238,8 @@ if (!process.argv.includes('--slow-events')) { let DEF = null; const fp = Battle
 const LOCK = require('./lock'); let DYING = 0; const JOBS = LOCK.jobs(), MEMCAP = +process.env.RNB_PROVE_MEMCAP || LOCK.memCap(JOBS);   // server pool size: cores / lock slots (was a fixed 4); RNB_PROVE_MEMCAP: tests (the memory guard's path)
 // ---------- sampled mode (sample.js): real fights on the unmodified sim, none of the machinery below ----------
 if (process.argv.includes('--sample')) {
+// RNB_PROVE_UNIFORM_AI=1 (tests): every usable move and every send-in equally likely, no hard switches: the fight player against the exact check without the AI
+const UNIAI = process.env.RNB_PROVE_UNIFORM_AI === '1'; if (UNIAI) { AI.scoreMoves = a => ({probs: Object.fromEntries(a.moves.map(m => [m.name, 1 / a.moves.length])), detail: a.moves.map(m => ({move: m.name, scoreRange: [100, 100]})), notes: []}); AI.switchIn = c => ({probsByIndex: c.map(() => 1 / c.length)}); AI.hardSwitchPossible = () => ({possible: false}); AI.perishSwitch = () => ({possible: false}); }
   const STG = new Set(['normal', 'any', 'adjacentFoe', 'randomNormal']);
   const api = require('./sample')({S, SN, R, PRNG, mons, line, LID, sname, WORKER, file: __filename, HORIZON, JOBS: +arg('jobs', 4), STRIP: !process.argv.includes('--keep-log'), descOf, pieces, sitOf, checkPlan, setPlan: (p, m) => setPlan(p, m), runStart: () => runStart(), get LIVE() { return LIVE; }, setBAT: b => { BAT = b; }, setTURN: t => { TURN = t; }, setMAXHP: m => { MAXHP = m; },
     get BAT() { return BAT; }, get PLAN() { return PLAN; }, get NAMES() { return NAMES; }, get N1() { return N1; }, nameIs: (n, i) => nameIs(n, i), get DBL() { return DBL; }, npc: i => npc(i), get TAG() { return TAG; }, isSack: n => (PLAN.sacks || []).some(x => toID(sname(x)) === toID(sname(n))),
@@ -328,8 +330,6 @@ function diceRandom() { if (global.__rnbPick) return 0.5;   /* sim.js / sim2.js 
 
 // ---------- AI: an adversarial (any) or model-weighted choice ----------
 const fixed = f => { const k = Math.random; Math.random = S.mulberry32(12345); try { return f(); } finally { Math.random = k; } };
-// RNB_PROVE_UNIFORM_AI=1 (tests): every usable move and every send-in equally likely, no hard switches: the fight player against the exact check without the AI
-const UNIAI = process.env.RNB_PROVE_UNIFORM_AI === '1'; if (UNIAI) { AI.scoreMoves = a => ({probs: Object.fromEntries(a.moves.map(m => [m.name, 1 / a.moves.length])), detail: a.moves.map(m => ({move: m.name, scoreRange: [100, 100]})), notes: []}); AI.switchIn = c => ({probsByIndex: c.map(() => 1 / c.length)}); AI.hardSwitchPossible = () => ({possible: false}); AI.perishSwitch = () => ({possible: false}); }
 const sm = AI.scoreMoves, swi = AI.switchIn; let CKEY = '';
 // the AI's exact scoring in C++ (engine/js/ainative.js; on with RNB_ENGINE, RNB_ENGINE_AI=0 = off): asked first on every exact compute below,
 // it answers what the JS AI would (the fields kept here), or null and the JS AI runs
@@ -1465,7 +1465,7 @@ let POPX = null; const popApi = () => POPX || (POPX = (() => { const STG = new S
 async function popRun(w, plan, o) {   // -> false: not a plan the player can play here (why on stderr with RNB_DEBUG)
   if (!ENG) return ENGERR || 'the engine is off'; if (TAG) return 'a tag battle'; if (!plan.cases) return 'not a .line plan'; const T0 = Date.now(), P = popApi(), x = P.x; x.seed(12345);
   const gz = plan.fights && plan.fights.length > 1, chk = gz ? {bad: [], warn: []} : x.checkPlan(x.startState().mx); if (chk.bad.length) { w(chk.bad.map(y => 'PLAN ERROR ' + y).join('\n') + '\n'); return ''; }
-  const r = await P.play(o); if (r.why) return r.why; if (r.gone) return ''; if (r.bad) { w(r.bad.map(y => 'PLAN ERROR ' + y).join('\n') + '\n'); return ''; } x.report.report(y => w(y + '\n'), Object.assign({n: r.runs}, o), r, r.plan || plan, r.warn || chk.warn, T0); if (process.env.RNB_PROVE_POPSTAT) w('STAT ' + JSON.stringify({ms: r.ms, runs: r.runs, islands: r.islands, se: r.se, any: r.any, win: r.win, sits: r.sits, evs: r.evs}) + '\n'); return ''; }
+  const PF = process.env.RNB_PROVE_PROF; let ses; if (PF) { const I = require('inspector'); ses = new I.Session(); ses.connect(); ses.post('Profiler.enable'); ses.post('Profiler.start'); } const r = await P.play(o); if (PF) ses.post('Profiler.stop', (e, q) => { fs.writeFileSync(PF, JSON.stringify(q.profile)); ses.disconnect(); }); if (r.why) return r.why; if (r.gone) return ''; if (r.bad) { w(r.bad.map(y => 'PLAN ERROR ' + y).join('\n') + '\n'); return ''; } x.report.report(y => w(y + '\n'), Object.assign({n: r.runs}, o), r, r.plan || plan, r.warn || chk.warn, T0); if (process.env.RNB_PROVE_POPSTAT) w('STAT ' + JSON.stringify({ms: r.ms, runs: r.runs, islands: r.islands, se: r.se, any: r.any, win: r.win, sits: r.sits, evs: r.evs}) + '\n'); return ''; }
 const GAUNTLET_TREE = '--tree is for one trainer for now: a gauntlet (several trainer: lines) gets the sampled report';
 async function treeRun(print, plan) { if (TAG) return require('./tree')({DBL: true}, print, TREE);   // as every double
   if (plan.fights && plan.fights.length > 1) return print(JSONOUT ? JSON.stringify({schema: 'line-tree/1', error: 'GAUNTLET', errors: [GAUNTLET_TREE]}) : GAUNTLET_TREE);
