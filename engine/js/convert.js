@@ -34,6 +34,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   if (Array.isArray(s.rnbTypes)) o.rnbTypes = s.rnbTypes.slice();   // rnbmod Roost: types kept at onStart
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
   if (s.unnerved) o.unnerved = true;   // Unnerve: abilityState.unnerved
+  if (s.seek) o.seek = true; if (s.berryWeaken) o.berryWeaken = true; if (s.choiceLock) o.move = s.choiceLock;   // Trace, Ripen, Gorilla Tactics
   if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
   if (s.linkedStatus) { o.linkedStatus = toID(typeof s.linkedStatus === 'string' ? s.linkedStatus : s.linkedStatus.id); o.linkedPokemon = (s.linkedPokemon || []).map(ref); }
@@ -83,7 +84,7 @@ function monFull(p, dex) {
     lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
     moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult),
     speed: p.speed, lastDamage: p.lastDamage || 0, hurtThisTurn: typeof p.hurtThisTurn === 'number' ? p.hurtThisTurn : null, timesAttacked: p.timesAttacked || 0,
-    rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry,
+    rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: p.__rnbFaintTurn === p.battle.turn && !!p.fainted,
       eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : null, eotPrio: p.__rnbEotPrio || 0, eotFrac: p.__rnbEotFrac || 0,
       moveHitTurn: typeof p.__rnbMoveHitTurn === 'number' ? p.__rnbMoveHitTurn : null, knockedOff: !!p.__rnbKnockedOff,
       protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt},   // sim.js e2e E-04
@@ -119,7 +120,7 @@ function toState(b) {
     terrain: b.field.terrain || '', terrainState: b.field.terrain ? stateIn(b.field.terrainState, b.dex, true) : {},
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
-    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, p1Insta: b.__rnbP1InstaTurn === b.turn, sb0: !!b.__rnbSB0, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
       hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks,
       actTurn: typeof b.__rnbActTurn === 'number' ? b.__rnbActTurn : null, acted: (b.__rnbActed || []).slice()}};   // who acted this turn (Analytic)
   //   // hooks: rnbmod's per-battle hooks are in
@@ -153,7 +154,7 @@ function toCompare(b) {
       mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
         usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
         abilityOrder: (p.abilityState && p.abilityState.effectOrder) || 0, itemOrder: (p.itemState && p.itemState.effectOrder) || 0,
-        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved),
+        abilityGluttony: !!(p.abilityState && p.abilityState.gluttony), abilityUnnerved: !!(p.abilityState && p.abilityState.unnerved), abilitySeek: !!(p.abilityState && p.abilityState.seek), abilityWeaken: !!(p.abilityState && p.abilityState.berryWeaken), abilityLock: (p.abilityState && p.abilityState.choiceLock) || '',
         form: {canMega: p.canMegaEvo ? toID(p.canMegaEvo) : '', baseSpecies: p.baseSpecies.id, baseAbility: toID(p.baseAbility), maxhp: p.maxhp, weighthg: p.weighthg, regress: !!p.formeRegression, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID)}};
         if (p.status && p.status !== 'fnt') m.statusState = stateCmp(p.statusState, dex);
         m.boosts = BOOSTS.map(k => p.boosts[k] || 0);
@@ -165,12 +166,12 @@ function toCompare(b) {
           switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
           lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
-          rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
+          rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
             knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
       move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)})),
-    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null}};
+    rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, p1Insta: b.__rnbP1InstaTurn === b.turn, sb0: !!b.__rnbSB0}};
 }
 // state the engine does not model: say so instead of comparing garbage. eng (the addon, optional): also every volatile's condition must be one
 // the engine implements (a mon mid-Fly / Dig, locked into a charge or recharge, a volatile from a move nobody in the parties has)

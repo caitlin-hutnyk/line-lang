@@ -30,7 +30,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   // Quick Feet mon's switch action is faster too); the raw ability (getAbility), as rnbmod reads it
   if (m.ability == A_QUICKFEET && (m.status != C_NONE || m.statusFnt)) sp = (int)std::floor(sp * 150 / 100.0);
   else if (m.ability == A_SURGESURFER && isTerrain(b, M_ELECTRICTERRAIN)) sp *= 2;
-  int bo = m.boosts[SPE];   // runEvent('ModifyBoost') has no handlers in the supported set
+  int bo = modBoost(b, r, SPE, m.boosts[SPE]);
   bo = std::max(-6, std::min(6, bo));
   sp = (int)std::floor((double)sp * STAGE[bo + 6][0] / STAGE[bo + 6][1]);
   if (!ignoringItem(b, r)) {
@@ -44,8 +44,15 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
 }
 int getActionSpeed(Battle& b, int r) { int sp = getStatSpe(b, r); return (int)(((uint32_t)sp) % 8192); }
 void updateSpeed(Battle& b) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) b.M(act[i]).speed = getActionSpeed(b, act[i]); }
+// runEvent('ModifyBoost') of one stage: only Unaware has a handler (two of them on the field: a speed tie's shuffle, so every reader must ask)
+int modBoost(Battle& b, int r, int stat, int stage) {
+  bool any = false; for (int s = 0; s < 2; s++) for (int p = 0; p < b.nAct; p++) { const int q = b.activeRef(s, p); any |= q >= 0 && b.M(q).ability == A_UNAWARE; }
+  if (!any) return stage;
+  Boosts bo; bo.add(stat, stage); runEvent(b, E_ModifyBoost, r, -1, EffRef(), Relay::obj(0, &bo));
+  for (int i = 0; i < bo.n; i++) if (bo.stat[i] == stat) stage = bo.val[i];
+  return stage; }
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser) {
-  (void)statUser;
+  boost = modBoost(b, statUser >= 0 ? statUser : r, stat, boost);
   static const double T[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4};
   int v = b.M(r).stats[stat];
   boost = std::max(-6, std::min(6, boost));
@@ -116,6 +123,7 @@ int runEffectiveness(Battle& b, int r, const ActiveMove& move) {
 
 // ---------------------------------------------------------------- HP
 int pokemonFaint(Battle& b, int r, int source, EffRef eff) {
+  b.M(r).rnbFaintTurn = b.turn; b.M(r).rnbFaintAct = b.rnbActSeq;   // rnbmod __rnbFaintTurn / __rnbFaintAct
   Mon& m = b.M(r);
   // rnbmod Pokemon.faint wrapper: retaliate timer; an exploding user's (selfdestruct 'always') waits: the next action's start or the Residual
   Side& sd = b.side[r / 6];
@@ -417,6 +425,8 @@ bool itemHasCb(ItemId it, const char* cb) { for (auto& s : DEX.items[it].cbNames
 void holdBerries(Battle& b) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) b.M(act[i]).rnbHoldBerry = true; }
 bool eatItem(Battle& b, int r, bool force, int source, EffRef srcEff) {
   Mon& m = b.M(r);
+  if (m.rnbStoleBlock) { if (m.rnbSwIn && DEX.items[m.item].isBerry) return false; if (b.rnbResidualTurn != b.turn) return false; m.rnbStoleBlock = false; }   // S243
+  if (m.rnbHoldEOT && !force && !itemHasCb(m.item, "onSourceModifyDamage") && !itemHasCb(m.item, "onDamagingHit") && !itemHasCb(m.item, "onAfterMoveSecondary")) return false;   // S121
   if (m.rnbHoldBerry && !force && !(b.activePokemon >= 0 && b.activePokemon != r && m.rnbMoveHitTurn == b.turn && isHPBerry(m.item)) &&
       !itemHasCb(m.item, "onSourceModifyDamage") && !itemHasCb(m.item, "onDamagingHit") && !itemHasCb(m.item, "onAfterMoveSecondary")) return false;
   if (m.rnbSwIn && DEX.items[m.item].isBerry) return false;   // rnbmod R6 S223: berries wait for the end of the switch-in effects
@@ -454,9 +464,19 @@ bool useItem(Battle& b, int r, int source, EffRef srcEff) {
   runEvent(b, E_AfterUseItem, r, -1, EffRef(), Relay::obj(it));
   return true;
 }
+bool setItem(Battle& b, int r, ItemId it, int source, EffRef srcEff) {
+  Mon& m = b.M(r); if (!m.hp || !m.isActive) return false;
+  const EffRef e = b.effect; const ItemId old = m.item; EffState ost = m.itemState;
+  m.item = it; m.itemState = EffState(); m.itemState.id = it; m.itemState.effectOrder = newEffectOrder(b, r, it != I_NONE); m.itemState.instance = b.instanceCounter++;
+  if (old) singleEvent(b, E_End, {EK_ITEM, old}, &ost, r, -1, EffRef(), Relay::undef());
+  if (it) singleEvent(b, E_Start, {EK_ITEM, it}, &m.itemState, r, source, srcEff, Relay::undef());
+  if ((e.k == EK_ABILITY && (e.id == A_MAGICIAN || e.id == A_PICKPOCKET)) || (e.k == EK_MOVE && (e.id == M_THIEF || e.id == M_COVET))) m.rnbStoleBlock = true;   // S243
+  if (e.k == EK_MOVE && (e.id == M_TRICK || e.id == M_SWITCHEROO) && b.activePokemon == r) m.rnbHoldBerry = true;   // S275
+  return true; }
 ItemId takeItem(Battle& b, int r, int source) {
   Mon& m = b.M(r);
   if (source < 0) source = r;
+  if (source != r && b.M(source).rnbKnockedOff && ((b.effect.k == EK_ABILITY && (b.effect.id == A_MAGICIAN || b.effect.id == A_PICKPOCKET)) || (b.effect.k == EK_MOVE && (b.effect.id == M_THIEF || b.effect.id == M_COVET)))) return I_NONE;   // S140
   if (!m.item) return I_NONE;
   ItemId it = m.item;
   Relay t = runEvent(b, E_TakeItem, r, source, EffRef(), Relay::obj(it));
@@ -467,6 +487,7 @@ ItemId takeItem(Battle& b, int r, int source) {
   runEvent(b, E_AfterTakeItem, r, -1, EffRef(), Relay::obj(it));
   return it;
 }
+void initAbilityState(Battle& b, int r) { Mon& m = b.M(r); m.abilityState = EffState(); m.abilityState.id = m.ability; m.abilityState.effectOrder = newEffectOrder(b, r, m.ability != 0); m.abilityState.instance = b.instanceCounter++; }
 // Pokemon.setAbility(ability, source, sourceEffect) (not from a forme change or Transform)
 int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool fromForme) {
   Mon& m = b.M(r);
@@ -566,6 +587,7 @@ static int spreadDamage1_(Battle& b, Relay dmg, int target, int source, EffRef e
 int spreadDamage1(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out) {   // + rnbmod's spreadDamage hook (S105): __rnbHpAfterHit
   const int r = spreadDamage1_(b, dmg, target, source, eff, instafaint, out);
   if (eff.k == EK_MOVE && out->k == Relay::NUM && target >= 0 && target != source) b.M(target).rnbHpAfterHit = (int16_t)b.M(target).hp;
+  if (target >= 0 && b.M(target).rnbStoleBlock) { Mon& m = b.M(target); m.rnbStoleBlock = false; if (m.hp > 0 && DEX.items[m.item].isBerry && itemHasCb(m.item, "onUpdate")) singleEvent(b, E_Update, {EK_ITEM, m.item}, &m.itemState, target, -1, EffRef(), Relay::undef()); }   // S243
   return r; }
 static int spreadDamage1_(Battle& b, Relay dmg, int target, int source, EffRef eff, bool instafaint, Relay* out) {
   (void)instafaint;
@@ -603,10 +625,11 @@ Relay battleDamage(Battle& b, double dmg, int target, int source, EffRef eff, bo
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
   if (b.ended) return Relay::f();   // rnbmod S124
   Relay out; spreadDamage1(b, Relay::num(dmg), target, source, eff, instafaint, &out);
+  if (out.truthy() && target >= 0 && ((eff.k == EK_ITEM && eff.id == I_LIFEORB) || (eff.k == EK_PSEUDO && eff.id == PS_RECOIL))) b.M(target).rnbSelfHurtAct = b.rnbActSeq;   // S95
   // rnbmod R4 S192: a battler's HP berry is checked right after each of its own end-of-turn damage ticks
   if (out.truthy() && b.rnbDeferFaint && target >= 0 && b.M(target).hp > 0) {
     bool tick = (eff.k == EK_STATUS && (eff.id == C_PSN || eff.id == C_TOX || eff.id == C_BRN)) || (eff.k == EK_COND && (eff.id == C_PARTIALLYTRAPPED || eff.id == C_HELLROOMMAGMASTORM || eff.id == (Vid)(VMOVE | M_CURSE)));
-    if (tick) { Mon& m = b.M(target); if (m.item && DEX.items[m.item].isBerry && handlersOf({EK_ITEM, m.item})) {
+    if (tick && !b.M(target).rnbHoldEOT) { Mon& m = b.M(target); if (m.item && DEX.items[m.item].isBerry && handlersOf({EK_ITEM, m.item})) {
         bool hasUpd = false; for (auto& h : *handlersOf({EK_ITEM, m.item})) hasUpd |= h.ev == E_Update && h.pre == PRE_ON;
         if (hasUpd) singleEvent(b, E_Update, {EK_ITEM, m.item}, &m.itemState, target, -1, EffRef(), Relay::undef()); } }
   }

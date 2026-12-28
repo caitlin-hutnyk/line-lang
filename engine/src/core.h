@@ -99,6 +99,13 @@ bool hasItem(const Battle& b, int r, ItemId it);
 int getStatSpe(Battle& b, int r);   // R&B getStat('spe')
 int getActionSpeed(Battle& b, int r);
 void updateSpeed(Battle& b);
+void initAbilityState(Battle& b, int r);   // abilityState = initEffectState({id: ability, target})
+bool skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
+bool setType(Battle& b, int r, int type);            // Pokemon.setType(type) (eff_abil.cpp)
+void wanderingSpiritKO(Battle& b); void cottonDownNow(Battle& b, int t, int source); void magicianEarly(Battle& b, const int* tg, int n, int pokemon); void symbiosisPending(Battle& b);
+bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
+bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
+int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser);
 int getWeight(Battle& b, int r);
 int monDamage(Battle& b, int r, double d, int source, EffRef eff);   // Pokemon.damage (+ R&B wrapper)
