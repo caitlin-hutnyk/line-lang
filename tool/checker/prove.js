@@ -1485,8 +1485,8 @@ async function treeRun(print, plan) { if (TAG) return require('./tree')({DBL: tr
 if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; started by tool/checker/prove, exits after 30 idle minutes
   LOCK.nice(); LOCK.register(); POOL = INIT_OK ? makePool(4) : null; let busy = Promise.resolve(), idle; if (SN.setTplMax) SN.setTplMax(Math.max(300, Math.min(2500, Math.round(MEMCAP / 3e6))));   /* the main thread keeps a template per --tree node (~150 KB each) */ const arm = () => { clearTimeout(idle); idle = setTimeout(() => process.exit(0), 18e5); }; arm();
   const RESP = new LogMap(), T00 = () => Date.now(), ENVTAG = Object.keys(process.env).filter(k => k.startsWith('RNB_')).sort().map(k => k + '=' + process.env[k]).join('\n'); let CURC = null;   // --tree answers by request (last 4)
-  // the player's part (pop.js): which plans it could not play and why, which ones the exact check could not finish; by what the fight is, not the cases
-  const BIGTREE = new Set(), NOPOP = new Map(), BIGFAM = new Map(), PLAYAT = 1500, PLAYCUT = 0.001, TOOMANY = '(too many branches to enumerate: sampled fights instead; --prove insists)\n', popFam = p => sha(JSON.stringify([p.trainer, p.party, p.start, p.live, p.box, p.edits, (p.fights || []).map(f => f.trainer)]));
+  // the player's part (pop.js): which plans it could not play and why, by what the fight is, not the cases
+  const BIGTREE = new Set(), NOPOP = new Map(), popFam = p => sha(JSON.stringify([p.trainer, p.party, p.start, p.live, p.box, p.edits, (p.fights || []).map(f => f.trainer)]));
   const out = async (plan, opts, w) => { const pj = JSON.stringify(plan), plan0 = () => JSON.parse(pj);
     // --eps-fallback E (the editor): a budgeted check that runs out of time is asked again at the coarser cut E before it is sampled. This
     // server's records make that a short run; its report starts with a line that says which cut it has
@@ -1495,16 +1495,12 @@ if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; sta
     // a gauntlet (several trainer: lines) is checked by sampled fights (sample.js runPhases); the exact engine and its tree are one trainer's
     if (plan.fights && plan.fights.length > 1 && (opts.tree || !ENG)) return w(opts.tree ? (opts.json ? JSON.stringify({schema: 'line-tree/1', error: 'GAUNTLET', errors: [GAUNTLET_TREE]}) : GAUNTLET_TREE) + '\n' : 'RESAMPLE\n');
     PKEY = sha(JSON.stringify(plan)); const rk = opts.tree && !opts.try ? JSON.stringify([plan, opts]) : null, t0 = T00(); setOpts(opts); const mode = MODE; try { setPlan(plan, mode); } catch (e) { return w('PLAN ERROR ' + e.message + '\n'); } if (TAG && mode === 'any' && !opts.tree) return w('PLAN ERROR ' + TAG_SAMPLED + '\n'); if (TAG && !opts.tree && !ENG && mode !== 'any') return w('RESAMPLE\n');
-    // the fight player takes the plans with too many branches: doubles, gauntlets, what was sampled (--sample), and singles whose exact check
-    // is not done in PLAYAT or leaves out more than PLAYCUT of the fights. A plan it cannot play (popRun says why) goes the old way
-    const fam = popFam(plan), many = DBL || (plan.fights || []).length > 1, auto = !!ENG && !NOPOP.has(fam) && mode === 'model' && !!plan.cases && (!opts.try || !!opts.pop) && !opts.tree && (opts.pop || (!opts.prove && !!opts.budget));
+    // the fight player answers every plan it can play (popRun says why it cannot: that plan goes the old way, by branches). --prove and --ai any ask for the branches
+    const fam = popFam(plan), many = DBL || (plan.fights || []).length > 1, auto = !!ENG && !NOPOP.has(fam) && mode === 'model' && !!plan.cases && !opts.tree && (opts.pop || !opts.prove);
     const player = async say => { ABORT = false; const why = await popRun(w, PLAN, Object.assign({}, opts, {gone: () => ABORT}), say); if (!why) return true; if (process.env.RNB_PROVE_POPSTAT || opts.pop === 'only') w('(the fight player: ' + why + ')\n'); NOPOP.set(fam, why); return false; };
-    if (auto && (opts.pop || many || BIGFAM.has(fam))) { if (await player(opts.pop ? '' : TOOMANY)) return; if (opts.pop) return w(opts.pop === 'only' ? '' : 'RESAMPLE\n'); return out(plan0(), Object.assign({}, opts), w); }
+    if (auto) { if (await player('')) return; if (opts.pop) return w(opts.pop === 'only' ? '' : 'RESAMPLE\n'); return out(plan0(), Object.assign({}, opts), w); }
     if (opts.pop) { if (opts.pop === 'only') w('(the fight player: ' + (NOPOP.get(fam) || ENGERR || 'not for this kind of plan') + ')\n'); return w('RESAMPLE\n'); }
     if (many && (!opts.prove || plan.fights) && !opts.tree && mode !== 'any') return w('RESAMPLE\n');
-    if (auto) { let buf = ''; const n0 = engineNotice(); POOL = !POOL || POOL.bad ? makePool(4) : POOL; POOL.plan(plan, mode); BUDGET = Math.min(PLAYAT, opts.budget); ABORT = false; CUTP = 1; let ok = false;
-      try { await prove(x => { buf += x + '\n'; }); ok = CUTP <= PLAYCUT || /^PLAN ERROR/.test(buf); } catch (e) { POOL.dead = true; POOL.ws.forEach(x => x.terminate()); POOL = makePool(4); if (ABORT) { ABORT = false; return; } if (e.message !== 'OVER BUDGET' && !/unmodelled die|several secondary chances/.test(e.message)) return w('ERROR ' + e.stack + '\n'); buf = ''; }
-      if (ok) return w((n0 ? n0 + '\n' : '') + buf); BIGFAM.set(fam, 1); if (await player(TOOMANY)) return; if (buf) return w((n0 ? n0 + '\n' : '') + buf); return out(plan0(), opts, w); }
     if (rk && RESP.has(rk)) { const a = RESP.get(rk); RESP.touch(rk, a); return w(a.replace(/"seconds":[0-9.e+-]+/, '"seconds":' + (T00() - t0) / 1000)); }
     // the tree of a plan with many branches: at the asked cut for a while, then at 1% of the fights, then none (the report's routes stand in for it)
     if (opts.tree && !opts.treefull && mode === 'model' && !opts.try && !TREEBY) { const pk = popFam(plan), at = [[opts.eps, 6000], [1e-2, 5000]].filter(([e], i) => i ? e > opts.eps : !BIGTREE.has(pk));
