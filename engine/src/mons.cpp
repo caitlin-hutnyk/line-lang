@@ -29,6 +29,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   // (the weather speed abilities come first) then Quick Feet x1.5 with any status (this.status: 'fnt' counts, so a fainted
   // Quick Feet mon's switch action is faster too); the raw ability (getAbility), as rnbmod reads it
   if (m.ability == A_QUICKFEET && (m.status != C_NONE || m.statusFnt)) sp = (int)std::floor(sp * 150 / 100.0);
+  else if (m.ability == A_SURGESURFER && isTerrain(b, M_ELECTRICTERRAIN)) sp *= 2;
   int bo = m.boosts[SPE];   // runEvent('ModifyBoost') has no handlers in the supported set
   bo = std::max(-6, std::min(6, bo));
   sp = (int)std::floor((double)sp * STAGE[bo + 6][0] / STAGE[bo + 6][1]);
@@ -186,6 +187,23 @@ bool clearWeather(Battle& b) {
   eachEvent(b, E_WeatherChange);
   return true;
 }
+bool setTerrain(Battle& b, Vid t, int source, EffRef srcEff) {   // Field.setTerrain(status, source, sourceEffect): both given by the callers
+  if (b.terrain == t) return false;
+  b.terrain = t; EffState& s = b.terrainState; s = EffState(); s.id = t; s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
+  s.duration = srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, I_TERRAINEXTENDER) ? 8 : 5;   // R&B: an ability's terrain is permanent
+  hkLogX(b, LX_FIELD, t & ~VMOVE, 1, srcEff.k == EK_ABILITY ? srcEff.id : 0, srcEff.k == EK_ABILITY ? hkRef(b, source) : -1);   // onFieldStart
+  eachEvent(b, E_TerrainChange);
+  return true;
+}
+bool clearTerrain(Battle& b) {
+  if (!b.terrain) return false;
+  hkLogX(b, LX_FIELD, b.terrain & ~VMOVE, 0, 0, -1);   // onFieldEnd
+  b.terrain = 0; b.terrainState = EffState();
+  eachEvent(b, E_TerrainChange);
+  return true;
+}
+bool semiInvulnerable(const Battle& b, int r) {   // (Sky Drop: not ported)
+  for (MoveId m : {M_FLY, M_BOUNCE, M_DIVE, M_DIG, M_PHANTOMFORCE, M_SHADOWFORCE}) if (hasVol(b, r, (Vid)(VMOVE | m))) return true; return false; }
 void directDamage(Battle& b, double d, int target, int source, EffRef eff) {
   if (target < 0 || !b.M(target).hp || !d) return;
   monDamage(b, target, std::max(1.0, std::floor(d)), source, eff); lxHP(b, LX_DAMAGE, target, EffRef(), -1, 0);

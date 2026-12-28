@@ -121,6 +121,8 @@ function perturb(b, r) {
     if (p.item && r() < 0.05) { p.lastItem = p.item; p.item = ''; p.itemState = b.initEffectState({id: '', target: p}); }
     if (r() < 0.05) for (const ms of p.moveSlots) if (r() < 0.3) ms.pp = Math.max(1, Math.floor(r() * ms.maxpp));
   }
+  // RNB_FIX_TERRAIN=1: now and then another terrain with turns left (what a terrain move sets; live.js starts a board the same way)
+  if (process.env.RNB_FIX_TERRAIN && r() < 0.2) { const t = pick(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain'], r); b.field.terrain = t; b.field.terrainState = b.initEffectState({id: t, duration: 1 + Math.floor(r() * 5)}); }
   b.makeRequest(b.requestState);
 }
 
@@ -174,6 +176,9 @@ function watchCallbacks() {
     for (const mid of p.set.moves) { const m = dex.moves.get(mid); add('m', m); if (m.condition) add('mc', dex.conditions.get(m.id));
       for (const v of [m.volatileStatus, ...(m.secondaries || []).map(x => x.volatileStatus)].filter(Boolean)) add(dex.data.Conditions[v] ? 'c' : 'mc', dex.conditions.get(v));
       if (m.id === 'worryseed') add('a', dex.abilities.get('insomnia')); } }
+  for (const x of (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean)) { const k = x[0], id = x.slice(2), g = {a: 'abilities', i: 'items', m: 'moves', c: 'conditions'}[k];   // the focus ids and their conditions
+    if (g) { add(k, dex[g].get(id)); if (k !== 'c' && dex[g].get(id).condition) add(k === 'm' ? 'mc' : k + 'c', dex.conditions.get(id)); } }
+  if (process.env.RNB_FIX_TERRAIN) for (const id of ['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']) add('mc', dex.conditions.get(id));
   for (const [key, o] of eff) for (const k of Object.keys(o)) {
     const f = o[k]; if (typeof f !== 'function' || !CB.test(k)) continue;
     o[k] = function (...a) {

@@ -3,7 +3,7 @@
 NODE_INC := ../tools/node/include/node
 CXX ?= clang++
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wno-unused-function -Wno-sign-compare
-SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/io.cpp src/hooks.cpp
+SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/eff_abil.cpp src/eff_items.cpp src/io.cpp src/hooks.cpp
 POP := src/pop.cpp src/popai.cpp
 HDR := src/pop.h src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
 NODE := ../tools/node/bin/node

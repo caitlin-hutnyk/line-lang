@@ -880,11 +880,12 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   int prio0 = -999;
   if (moveId != M_STRUGGLE && !externalMove) {   // runEvent('OverrideAction'): Encore's onOverrideAction (the move keeps the chosen move's priority)
     Relay ch = runEvent(b, E_OverrideAction, pokemon, target, effMove(moveId), Relay::obj(moveId));
-    if (ch.k == Relay::OBJ && (MoveId)(int)ch.n != moveId) { prio0 = DEX.moves[moveId].priority; moveId = (MoveId)(int)ch.n; target = getRandomTarget(b, pokemon, DEX.moves[moveId].target); }
+    if (ch.k == Relay::OBJ && (MoveId)(int)ch.n != moveId) { prio0 = b.rnbHasPrioNext ? b.rnbPrioNext : DEX.moves[moveId].priority; moveId = (MoveId)(int)ch.n; target = getRandomTarget(b, pokemon, DEX.moves[moveId].target); }
   }
   ActiveMove move = makeActiveMove(moveId);
   move.pranksterBoosted = b.rnbPrankNext; b.rnbPrankNext = false;   // (the action's move object: kept through an OverrideAction)
-  if (prio0 != -999) move.priority = prio0;
+  if (prio0 != -999) move.priority = prio0; else if (b.rnbHasPrioNext) move.priority = b.rnbPrioNext;
+  b.rnbHasPrioNext = false;
   move.isExternal = externalMove;
   setActiveMove(b, &move, pokemon, target);
   ActiveMove& am = b.activeMove;

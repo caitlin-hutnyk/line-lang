@@ -15,6 +15,7 @@
 #include <node_api.h>
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -131,6 +132,26 @@ uint64_t evHash(const RunHooks& h, std::vector<int32_t>& rec) {
   return x;
 }
 
+// ---------------- a trust block's end (tool/checker/trust.js apply; pop.js trustOf resolved the names): "trust <risk>;<mon that dies>;<foes that
+// faint, ->;{m<mon>:h<hp,..>:s<status>:b<stat><v>:i:p<slot>=<n>}..;{c<o|f><cond> | t | w | p<cond>}.."
+void trustEnd(Battle& b, const char* q, Ctx& c) {
+  auto num = [&]() { char* e; const long v = strtol(q, &e, 10); q = e; return (int)v; }; q += 6; char* e0; const double risk = strtod(q, &e0); q = e0 + 1; const int die = num(); q++;
+  auto settle = [&]() { b.midTurn = true; checkFainted(b); for (int s = 0; s < 2; s++) if (!canSwitch(b, s)) for (int k = 0; k < b.nAct; k++) { const int r = b.activeRef(s, k); if (r >= 0) b.M(r).switchFlag = 0; }
+    bool any = false; for (int s = 0; s < 2; s++) for (int k = 0; k < b.nAct; k++) { const int r = b.activeRef(s, k); any |= r >= 0 && b.M(r).switchFlag; }
+    if (any) { makeRequest(b, RQ_SWITCH); return; } endTurn(b); b.midTurn = false; b.nq = 0; };
+  if (risk > 0 && c.u() < risk) { pokemonFaint(b, die, -1, EffRef()); faintMessages(b, false, false, false); if (!b.ended) { b.ended = true; b.winner = 1; b.requestState = RQ_NONE; } return; }
+  std::vector<int> gone; while (*q >= '0' && *q <= '9') { gone.push_back(num()); if (*q == ',') q++; } q++;
+  while (*q == 'm') { q++; const int r = num(); Mon& m = b.M(r); while (*q == ':') { q++; const char k = *q++;
+      if (k == 'h') { int v[8], n = 0; for (;;) { v[n++] = num(); if (*q != ',' || n == 8) break; q++; } m.hp = (int16_t)v[n > 1 ? std::min(n - 1, (int)(c.u() * n)) : 0]; }
+      else if (k == 's') { const int st = num(); if (!st) cureStatus(b, r, true); else setStatus(b, r, (CondId)st, -1, EffRef(), true, false, false); }
+      else if (k == 'b') { const int st = num(); q++; m.boosts[st] = (int8_t)num(); }
+      else if (k == 'i') { if (m.item) { EffState old = m.itemState; const ItemId it = m.item; m.item = I_NONE; m.itemState = EffState(); singleEvent(b, E_End, {EK_ITEM, it}, &old, r, -1, EffRef(), Relay::undef()); } }
+      else if (k == 'p') { const int sl = num(); q++; m.moves[sl].pp = (int8_t)num(); } } }
+  q++;
+  while (*q) { const char k = *q++; if (k == 'c') { const int s = num(); q++; removeSideCondition(b, s, (Vid)num()); } else if (k == 't') clearTerrain(b); else if (k == 'w') clearWeather(b); else if (k == 'p') { c.bad = "a trust block that ends a room"; return; } }
+  for (int r : gone) pokemonFaint(b, r, -1, EffRef()); faintMessages(b); if (b.ended) return; settle();
+}
+
 // ---------------- one step of one fight (tool/checker/snap.js drive / drive2 between two of our decisions)
 int step(Full& f, const std::string& choice, Ctx& c) {   // 0 goes on, 1 won, 2 lost, 3 not playable
   Battle& b = f.b; RunHooks& h = c.hk; h.len = 0; h.overflow = false; h.pos = 0; h.forcing = -1; h.lastKind = -1; b.rnbHooks = false; b.tape = nullptr; b.hooks = &h; b.trace = nullptr; b.effectState = nullptr; b.eventDepth = 0;
@@ -139,6 +160,7 @@ int step(Full& f, const std::string& choice, Ctx& c) {   // 0 goes on, 1 won, 2 
     if (b.errors || b.unsupported) { c.bad = b.unsupported ? b.unsupported : "engine error"; break; }
     if (b.ended) { r = b.winner == 0 ? 1 : 2; break; }
     const bool r1 = req(0), r2 = req(1); if (r1 && acted) { r = 0; break; } if (!r1 && !r2) { c.bad = "no request"; break; }
+    if (r1 && !strncmp(choice.c_str(), "trust ", 6)) { acted = true; trustEnd(b, choice.c_str(), c); if (c.bad) break; continue; }
     char ai[64]; if (r2) { const char* w = popAiChoose(b, f.mem, r1 ? choice.c_str() : nullptr, c.u(), ai, sizeof ai, h); if (w) { c.bad = w; break; } }
     if (b.errors || b.unsupported) continue;
     if (r2 && !b.choose(1, ai)) { if (!b.unsupported) c.bad = "the AI's choice was refused"; else c.bad = b.unsupported; break; }

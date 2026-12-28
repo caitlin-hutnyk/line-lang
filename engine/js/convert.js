@@ -1,7 +1,7 @@
 // @pkmn/sim battle (with the R&B layer) -> the engine's state JSON.
 //   toState(battle)   : full engine input (engine/src/io.cpp stateFromJson)
 //   toCompare(battle) : exactly the fields engine/src/io.cpp stateToJson writes, for a deep-equal parity check
-// Mon references are side*6 + team index (side.team order). Unsupported state (terrain, other side conditions and weathers, unknown volatiles) is reported by problems().
+// Mon references are side*6 + team index (side.team order). Unsupported state (other side conditions and weathers, unknown volatiles) is reported by problems().
 'use strict';
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const teamIdx = p => p.side.team.indexOf(p.set);
@@ -44,6 +44,8 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
 const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm']);
+const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
+const tdur = f => (f.terrain && typeof f.terrainState.duration === 'number' ? f.terrainState.duration : null);
 const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.weatherState.duration : null);
 function extras(s, o) {
   if (s.layers) o.layers = s.layers;
@@ -114,6 +116,7 @@ function mflOf(log) { let cur = 0, curAny = 0, prevAny = 0, turns = 0;
 function toState(b) {
   return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log),
     weather: b.field.weather || '', weatherState: Object.assign(stateIn(b.field.weatherState, b.dex, true), {hasOrder: 'effectOrder' in b.field.weatherState, hasSlot: 'sourceSlot' in b.field.weatherState}),
+    terrain: b.field.terrain || '', terrainState: b.field.terrain ? stateIn(b.field.terrainState, b.dex, true) : {},
     sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
@@ -140,7 +143,7 @@ function stateCmp(s, dex) {
 }
 function toCompare(b) {
   const dex = b.dex;
-  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field),
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field), terrain: b.field.terrain || '', terrainDur: tdur(b.field),
     sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
       active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
@@ -176,7 +179,7 @@ function problems(b, eng) {
   if (eng && eng.capabilityVolatiles) { const ids = new Set(); for (const s of b.sides) for (const p of s.pokemon) for (const id of Object.keys(p.volatiles)) ids.add(id);
     if (ids.size) out.push(...eng.capabilityVolatiles([...ids].sort())); }
   if (b.field.weather && !WEATHERS.has(b.field.weather)) out.push('weather ' + b.field.weather);
-  if (b.field.terrain) out.push('terrain ' + b.field.terrain);
+  if (b.field.terrain && !TERRAINS.has(b.field.terrain)) out.push('terrain ' + b.field.terrain);
   if (Object.keys(b.field.pseudoWeather).length) out.push('pseudoWeather ' + Object.keys(b.field.pseudoWeather));
   for (const s of b.sides) { const sc = Object.keys(s.sideConditions).filter(k => !SIDECONDS.has(k)); if (sc.length) out.push(s.id + ' sideConditions ' + sc);
     s.slotConditions.forEach((sc, i) => { if (Object.keys(sc).length) out.push(s.id + ' slotConditions ' + Object.keys(sc)); }); }

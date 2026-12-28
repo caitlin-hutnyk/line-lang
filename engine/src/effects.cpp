@@ -858,7 +858,7 @@ static const char* INLINE[] = {"m:wakeupslap|basePowerCallback", "m:lowkick|base
   "c:raindance|durationCallback", "c:sunnyday|durationCallback", "c:sandstorm|durationCallback", "c:hail|durationCallback",
   "m:heavyslam|basePowerCallback", "m:curse|onModifyMove", "m:assurance|basePowerCallback", "m:boltbeak|basePowerCallback", "m:fishiousrend|basePowerCallback", "m:triplekick|basePowerCallback", "m:tripleaxel|basePowerCallback", "m:shellsidearm|onModifyMove", "m:heatcrash|basePowerCallback",
   "mc:reflect|durationCallback", "mc:lightscreen|durationCallback", "mc:auroraveil|durationCallback", "mc:tailwind|durationCallback"};
-bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return false; }
+bool inlineCallbackImplemented(EffRef e, const std::string& cb) { std::string k = effKey(e) + "|" + cb; for (auto* s : INLINE) if (k == s) return true; return inlineAbil2(e, cb); }
 
 // ---------------------------------------------------------------- weather and side conditions
 // The four plain weathers (rain, sun, sand, hail: from the location, a move or an ability) run here. Their readers: speed abilities (mons.cpp
@@ -1295,6 +1295,7 @@ void registerHandlers() {
   reg(EK_ITEM, I_SHEDSHELL, E_TrapPokemon, PRE_ON, shedShellTrap); reg(EK_ITEM, I_SHEDSHELL, E_MaybeTrapPokemon, PRE_ON, shedShellMaybeTrap);
   for (MoveId m : {M_MORNINGSUN, M_SYNTHESIS, M_MOONLIGHT}) M(m, E_Hit, morningSunHit); M(M_CLEARSMOG, E_Hit, clearSmogHit); M(M_PSYCHUP, E_Hit, psychUpHit);
   M(M_WORRYSEED, E_TryImmunity, worrySeedTryImmunity); M(M_WORRYSEED, E_TryHit, worrySeedTryHit); M(M_WORRYSEED, E_Hit, worrySeedHit);
+  registerAbilities2(); registerItems2();
 }
 
 // ---------------------------------------------------------------- capability check

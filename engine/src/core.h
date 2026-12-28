@@ -32,7 +32,7 @@ enum Ev : uint8_t {
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
   E_TryImmunity, E_SetAbility, E_StallMove, E_AfterMega,
-  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_COUNT };
+  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
 constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
@@ -46,6 +46,8 @@ using HFn = Relay (*)(Battle& b, HCtx& c);
 struct HEntry { Ev ev; Pre pre; HFn fn; bool isConst; Relay constVal; bool hasOrder; double order, priority, subOrder; };
 // registry
 void registerHandlers();   // effects.cpp
+void registerAbilities2(); void registerItems2();   // eff_abil.cpp, eff_items.cpp (called by registerHandlers)
+bool inlineAbil2(EffRef e, const std::string& cb);   // eff_abil.cpp / eff_items.cpp: callbacks done inline elsewhere
 void reg(EffKind k, uint16_t id, Ev ev, Pre pre, HFn fn);
 void regConst(EffKind k, uint16_t id, Ev ev, Pre pre, Relay v);
 void regUnreached(EffKind k, uint16_t id, const char* cbName);   // callback exists in the dex but cannot be reached by this engine's paths
@@ -124,6 +126,10 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff);
 bool removeSideCondition(Battle& b, int s, Vid v);
 bool setWeather(Battle& b, CondId w, int source, EffRef srcEff);
 bool clearWeather(Battle& b);
+bool setTerrain(Battle& b, Vid t, int source, EffRef srcEff);   // Field.setTerrain (+ rnbmod: an ability's terrain is permanent)
+bool clearTerrain(Battle& b);
+inline bool isTerrain(const Battle& b, MoveId t) { return b.terrain == (Vid)(VMOVE | t); }   // Field.isTerrain (no TryTerrain handler exists)
+bool semiInvulnerable(const Battle& b, int r);   // Pokemon.isSemiInvulnerable
 void directDamage(Battle& b, double d, int target, int source, EffRef eff);   // battle.directDamage (no Damage event)
 int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
 bool hasDamageCallback(MoveId id);
