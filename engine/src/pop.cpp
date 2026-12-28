@@ -105,11 +105,13 @@ int popDie(RunHooks* h, Battle&, int kind, int n, int a, int bb) {
 // stages they ask about) and what our choice can be; SM_GROUP: every status, item, stage and mark, with no HP (native only: the kinds of
 // situation fights are drawn from evenly); SM_FULL: both, unmasked, and the turns the field effects have left (what the report says of an open spot)
 enum { SM_ASK, SM_GROUP, SM_FULL };
-struct See { uint32_t st = ~0u, mk = ~0u, bo = ~0u; } SEE;   // st, mk: bit per mon (side * 6 + index), bit 12 our active mons, bit 13 the foe's; bo: bit per stat
+struct PPAsk { int side, move, exact; std::vector<int> at; }; struct See { uint32_t st = ~0u, mk = ~0u, bo = ~0u; std::vector<PPAsk> pp; uint64_t sig = 0; } SEE;   // pp: a move whose PP a condition asks about (at: where its answer changes)
+inline uint64_t ppAsked(int side, const MoveSlot& m) { uint64_t r = 0; for (const PPAsk& a : SEE.pp) if (a.side == side && a.move == m.id) { if (a.exact) return 1000 + (uint64_t)m.pp; for (int t : a.at) r += m.pp >= t; } return r; }
+   // st, mk: bit per mon (side * 6 + index), bit 12 our active mons, bit 13 the foe's; bo: bit per stat
 uint64_t effH(uint64_t h, const EffState& e, bool fine) { h = hcomb(h, e.id); if (fine) h = hcomb(h, (uint16_t)e.duration); return hcomb(h, (uint16_t)e.layers); }
 inline bool volSeen(Vid v, int flags) { return v == C_CONFUSION || v == C_TRUANT || v == (VMOVE | M_ENCORE) || v == (VMOVE | M_SUBSTITUTE) || v == (VMOVE | M_DESTINYBOND) || ((flags & 4) && v == C_STALL); }   // (what else a volatile does to us shows in the request)
 uint64_t sitHash(const Battle& b, int flags, int mode) {   // flags: 1 exact PP, 4 a case asks for a ready Protect (its streak)
-  const bool fine = mode == SM_FULL, ask = mode == SM_ASK; uint64_t h = (uint64_t)mode + 1; if (ask) h = hcomb(h, (uint64_t)SEE.st | (uint64_t)SEE.mk << 16 | (uint64_t)SEE.bo << 32); h = hcomb(h, b.requestState | b.ended << 4 | b.nAct << 8); h = hcomb(h, b.weather | (fine ? (uint64_t)(uint16_t)b.weatherState.duration << 32 : 0));
+  const bool fine = mode == SM_FULL, ask = mode == SM_ASK; uint64_t h = (uint64_t)mode + 1; h = hcomb(h, ask ? SEE.sig : (uint64_t)flags); h = hcomb(h, b.requestState | b.ended << 4 | b.nAct << 8); h = hcomb(h, b.weather | (fine ? (uint64_t)(uint16_t)b.weatherState.duration << 32 : 0));
   h = popFieldHash(h, b, fine);
   for (int s = 0; s < 2; s++) { const Side& sd = b.side[s];
     for (int k = 0; k < b.nAct; k++) h = hcomb(h, (uint8_t)sd.active[k]);
@@ -117,11 +119,12 @@ uint64_t sitHash(const Battle& b, int flags, int mode) {   // flags: 1 exact PP,
     h = hcomb(h, sd.reqForceSwitch | sd.reqWait << 1 | sd.reqMove << 2);
     for (int i = 0; i < sd.n; i++) { const Mon& m = sd.team[i]; const int bit = s * 6 + i; const bool act = m.isActive; auto seen = [&](uint32_t mask) { return !ask || (mask >> bit & 1) || (act && (mask >> (12 + s) & 1)); };
       const bool st = seen(SEE.st), mk = seen(SEE.mk); uint64_t q = (m.hp <= 0) << 9 | m.isActive << 11 | (uint64_t)m.species << 16 | (uint64_t)m.ability << 32; if (st) q |= m.status | m.statusFnt << 8; if (mk) q |= (m.item == I_NONE) << 10; h = hcomb(h, q);
-      if (s && (flags & 1)) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, (uint8_t)m.moves[k].pp);
+      if (s && ask && !SEE.pp.empty()) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, ppAsked(1, m.moves[k]));
+      if (s && fine && (flags & 1)) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, (uint8_t)m.moves[k].pp);
       if (!act) continue;
       uint64_t bo = 0; for (int k = 0; k < 7; k++) bo = bo * 16 + (ask && !(SEE.bo >> k & 1) ? 0 : (uint64_t)(m.boosts[k] + 6)); h = hcomb(h, bo);
       uint64_t vs = 0; for (int k = 0; k < m.nvol; k++) if (volSeen(m.vol[k].id, flags) && (mk || m.vol[k].id == C_STALL)) vs += mix(m.vol[k].id + 1); h = hcomb(h, vs);
-      if (!s && mode != SM_GROUP) { h = hcomb(h, m.activeMoveActions == 0 && m.activeTurns <= 1); for (int k = 0; k < m.nmoves; k++) h = hcomb(h, m.moves[k].id | (uint64_t)m.moves[k].disabled << 16 | (uint64_t)((flags & 1) ? (uint8_t)m.moves[k].pp : m.moves[k].pp > 0) << 24); }
+      if (!s && mode != SM_GROUP) { h = hcomb(h, m.activeMoveActions == 0 && m.activeTurns <= 1); for (int k = 0; k < m.nmoves; k++) h = hcomb(h, m.moves[k].id | (uint64_t)m.moves[k].disabled << 16 | (uint64_t)(fine && (flags & 1) ? (uint8_t)m.moves[k].pp : m.moves[k].pp > 0) << 24 | (ask && !SEE.pp.empty() ? ppAsked(0, m.moves[k]) << 32 : 0)); }
     }
     if (!s && mode != SM_GROUP) for (int k = 0; k < b.nAct; k++) { const Side::Req& r = sd.req[k]; h = hcomb(h, r.locked | r.trapped << 1 | r.force << 2 | r.canMega << 3 | (uint64_t)r.nMoves << 4 | (uint64_t)r.lockedMove << 8 | (uint64_t)((uint8_t)r.slot[0] | (uint32_t)(uint8_t)r.slot[1] << 8 | (uint32_t)(uint8_t)r.slot[2] << 16) << 32); h = hcomb(h, (uint8_t)r.slot[3]); const int a = b.activeRef(s, k); h = hcomb(h, a >= 0 ? (uint8_t)b.M(a).maybeTrapped | (uint32_t)(uint8_t)b.M(a).trapped << 8 : 0); }
   }
@@ -279,7 +282,7 @@ void carryOf(const std::vector<int32_t>& runs, std::vector<int32_t>& o) {
 // ---------------- a whole pass (pop.js fight): every loop over the fights is here; JS says what the plan does in a decision (a kind of situation,
 // the last turn's events some case asks about, the lines in reach, the line before) over the HP range seen, and what a new course of events is.
 //   popNew(once, npcMask, sackMask, NM, N1, keep)     forget the plan side: decisions, pieces, choices, sums (a new check)
-//   popSee(status, marks, stats)                      what the plan's conditions ask about (See)
+//   popSee(status, marks, stats, pp: Int32Array)      what the plan's conditions ask about (See; pp: per move [side, move, exact PP, n, n x a PP where the answer changes])
 //   popPass(seed, weight, w?, hurt?)                  a pass starts (after popBegin, or popStart with the fights' weights); weight: what the pass counts (its fights)
 //   popAsk(t) -> Int32Array n x 30                    the decisions this turn's fights are at that JS must (re)do: [id, sit, ev, scope, line before, ., lo x 12, hi x 12]
 //   popPieces(id, Int32Array)                         a decision's pieces: [n, then per piece: choice | -1, scope after, case, group class, coarse class, nd, nd x (mon, lo, hi)]; -> the first piece's number
@@ -311,7 +314,8 @@ napi_value undef(napi_env env) { napi_value u; napi_get_undefined(env, &u); retu
 template <class T> napi_value arr(napi_env env, napi_typedarray_type ty, const T* p, size_t n) { void* d; napi_value ab, r; napi_create_arraybuffer(env, n * sizeof(T), &d, &ab); if (n) std::memcpy(d, p, n * sizeof(T)); napi_create_typedarray(env, ty, n, ab, 0, &r); return r; }
 #define ARGS(N) size_t argc = N; napi_value a[N]; napi_get_cb_info(env, info, &argc, a, nullptr, nullptr)
 napi_value PopNew(napi_env env, napi_callback_info info) { ARGS(6); const std::vector<int32_t> ek = Q.evKid, eo = Q.evIo; Q = Run(); Q.evKid = ek; Q.evIo = eo; Q.once = argI(env, a[0]); Q.npc = argI(env, a[1]); Q.sack = argI(env, a[2]); Q.NM = argI(env, a[3]); Q.N1 = argI(env, a[4]); Q.keep = argI(env, a[5]); return undef(env); }
-napi_value PopSee(napi_env env, napi_callback_info info) { ARGS(3); SEE.st = (uint32_t)argI(env, a[0]); SEE.mk = (uint32_t)argI(env, a[1]); SEE.bo = (uint32_t)argI(env, a[2]); return undef(env); }
+napi_value PopSee(napi_env env, napi_callback_info info) { ARGS(4); SEE = See(); SEE.st = (uint32_t)argI(env, a[0]); SEE.mk = (uint32_t)argI(env, a[1]); SEE.bo = (uint32_t)argI(env, a[2]); int32_t* q; size_t n; if (!typed(env, a[3], &q, &n)) return fail(env, "popSee"); uint64_t h = hcomb(hcomb(SEE.st, SEE.mk), SEE.bo); for (size_t i = 0; i < n; i++) h = hcomb(h, (uint32_t)q[i]); SEE.sig = h;
+  for (size_t i = 0; i + 4 <= n;) { PPAsk p{q[i], q[i + 1], q[i + 2], {}}; const int m = q[i + 3]; i += 4; for (int k = 0; k < m && i < n; k++) p.at.push_back(q[i++]); SEE.pp.push_back(p); } return undef(env); }
 napi_value PopClear(napi_env env, napi_callback_info) { Q.clearSums(); return undef(env); }
 napi_value PopChoice(napi_env env, napi_callback_info info) { ARGS(1); const std::string s = argStr(env, a[0]); auto it = Q.choIx.find(s); int i; if (it != Q.choIx.end()) i = it->second; else { i = (int)Q.cho.size(); Q.cho.push_back(s); Q.choIx.emplace(s, i); } napi_value v; napi_create_int32(env, i, &v); return v; }
 void hpOf(const uint64_t* st, int16_t* out, Full& f) { unpack(P.base.data(), st, f); for (int s = 0, k = 0; s < 2; s++) for (int i = 0; i < f.b.side[s].n; i++, k++) out[k] = f.b.side[s].team[i].hp; }

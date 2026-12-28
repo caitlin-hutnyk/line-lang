@@ -38,7 +38,7 @@ module.exports = x => {
     const {PLAN, NAMES, N1} = x, T0 = Date.now(), NM = NAMES.length, NG = (gz && gz.N) || o.popn || 0, npc = i => x.npc(i), sack = NAMES.map(n => x.isSack(n));
     const st = gz && gz.from ? gz.st : x.startState(); START = st; REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx);
     const op = gz && gz.from ? {id: gz.reg} : ENG.popOpen(st.snap); if (op.why) return {why: op.why};
-    const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = st.id + '|' + (usesPP ? 1 : 0) + '|' + (PLAN.ready ? 1 : 0);
+    const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = String(st.id);
     if (key !== KEY) { KEY = key; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); }
     // plan-side interning: scopes, the line before, group classes; PIECE: what each native piece is
     const SCOPES = [[]], SCIX = new Map([['', 0]]), scopeId = a => { const k = a.join(); let i = SCIX.get(k); if (i === undefined) { SCIX.set(k, i = SCOPES.length); SCOPES.push(a); } return i; };
@@ -48,7 +48,11 @@ module.exports = x => {
     E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1 : 0);
     // what the cases' conditions ask about: whose status and marks (item, confusion ...), which stat stages; the rest makes no new decision
     { let sm = 0, mm = 0, bm = 0; const who = n => (n === 'me' ? 1 << 12 : n === 'foe' ? 1 << 13 : NAMES.reduce((a, _, i) => a | (x.nameIs(n, i) ? 1 << (i < N1 ? i : 6 + i - N1) : 0), 0) || ~0);
-      for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); } E.popSee(sm, mm, bm); }
+      for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); }
+      // PP: only on which side of a condition's numbers it is; PP to spare counts foes still to come, so exact
+      const pps = new Map(), ids = ENG.ids().moves, put = (side, mv, exact, r) => { const k = side + mv; let e = pps.get(k); if (!e) pps.set(k, e = {side, mv: ids.indexOf(mv) + 1, exact: 0, at: new Set()}); if (exact) e.exact = 1; if (r) { e.at.add(r[0]); e.at.add(r[1] + 1); } };
+      for (const c of PLAN.cases || []) for (const q of c.conds) if (q.foe) put(1, q.pp, false, q.r || [1, 1e8]); else if (q.pp) put(0, q.pp, false, q.r || [1, 1e8]); else if (q.spare) put(0, q.spare, true); for (const s of PLAN.saves || []) put(0, s.pp, true);
+      E.popSee(sm, mm, bm, Int32Array.from([...pps.values()].flatMap(e => [e.side, e.mv, e.exact, e.at.size, ...e.at]))); }
     const evInfo = n => { if (n <= evN) return; const v = new Int32Array(2 * (n - evN)); for (let i = evN; i < n; i++) { const e = evX(i); v[2 * (i - evN)] = EVON ? e.kid + 1 : 0; v[2 * (i - evN) + 1] = e.io; } E.popEvInfo(evN, v); evN = n; };
     // a decision: its pieces over the HP range seen there so far
     const decide = (id, sit, ev, sc, pv, box) => { const q = {s: sitX(sit), box}, evt = EVON && ev >= 0 ? evX(ev).evt : []; q.ps = x.pieces(q.s.d, box, SCOPES[sc], evt, CASES[pv]).map(p => ({p, q})); const v = [q.ps.length];
