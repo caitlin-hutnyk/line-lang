@@ -11,7 +11,7 @@ ActiveMove makeActiveMove(MoveId id) {
   const MoveData& d = DEX.moves[id]; ActiveMove m;
   m.id = id; m.type = d.type; m.category = d.category; m.basePower = d.basePower; m.accuracy = d.accuracy; m.priority = d.priority;
   m.critRatio = d.critRatio; m.target = d.target; m.flags = d.flags; m.ignoreImmunity = d.ignoreImmunity; m.ignoreAbility = d.ignoreAbility;
-  m.ignoreEvasion = d.ignoreEvasion; m.selfdestruct = d.selfdestruct;
+  m.ignoreEvasion = d.ignoreEvasion; m.selfdestruct = d.selfdestruct; m.mindBlownRecoil = d.mindBlownRecoil;
   return m;
 }
 void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target) {
@@ -168,10 +168,21 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     case M_TRIPLEAXEL: return 20 * move.hit;
     case M_ACROBATICS: return b.M(source).item ? move.basePower : move.basePower * 2;   // x2 without a held item (the raw item: Klutz / Embargo do not count)
     case M_HEX: return target >= 0 && (b.M(target).status || hasAbility(b, target, A_COMATOSE)) ? move.basePower * 2 : move.basePower;
-    case M_STOREDPOWER: { int pb = 0; for (int i = 0; i < 7; i++) if (b.M(source).boosts[i] > 0) pb += b.M(source).boosts[i]; return move.basePower + 20 * pb; }   // positiveBoosts()
+    case M_STOREDPOWER: case M_POWERTRIP: { int pb = 0; for (int i = 0; i < 7; i++) if (b.M(source).boosts[i] > 0) pb += b.M(source).boosts[i]; return move.basePower + 20 * pb; }   // positiveBoosts()
     case M_STOMPINGTANTRUM: return b.M(source).rnbLMF ? move.basePower * 2 : move.basePower;   // rnbmod R5 S198: the ROM's lastMoveFailed (__rnbLMF)
     case M_ERUPTION: case M_WATERSPOUT: {   // move.basePower * hp / maxhp (rnbmod's spread HP cut is doubles only); getDamage's clampIntRange(bp, 1) floors it
       double bp = (double)move.basePower * b.M(source).hp / b.M(source).maxhp; return bp > 0 ? std::max(1, (int)std::floor(bp)) : 0; }
+    case M_RETURN: case M_FRUSTRATION: return 102;
+    case M_RISINGVOLTAGE: return isTerrain(b, M_ELECTRICTERRAIN) && isGrounded(b, target) > 0 ? move.basePower * 2 : move.basePower;
+    case M_GYROBALL: { const int ps = getStatSpe(b, source); const double p = ps ? std::floor(25.0 * getStatSpe(b, target) / ps) + 1 : 1; return p > 150 ? 150 : (int)p; }
+    case M_ELECTROBALL: { const int ts = getStatSpe(b, target); const int q = ts ? getStatSpe(b, source) / ts : 0; static const int BP[5] = {40, 60, 80, 120, 150}; return BP[std::min(q, 4)]; }
+    case M_REVENGE: case M_AVALANCHE: {   // rnbmod S115: x2 when the last physical or the last special attacker of this turn is the target (mon or slot)
+      const Mon& p = b.M(source); const int slot = b.bid(target); bool hit = false;
+      for (auto& a : p.atkBy) if (a.src >= 0 && (a.src == target || a.slot == slot)) hit = true;
+      return hit ? move.basePower * 2 : move.basePower; }
+    case M_WRINGOUT: case M_CRUSHGRIP: return std::max(1, 120 * b.M(target).hp / b.M(target).maxhp);   // rnbmod S241
+    case M_SMELLINGSALTS: return b.M(target).status == C_PAR ? move.basePower * 2 : move.basePower;
+    case M_WATERSHURIKEN: return move.basePower;   // (+5 for Ash-Greninja with Battle Bond: neither exists here)
     case M_PURSUIT: return (b.M(target).beingCalledBack || b.M(target).switchFlag) ? move.basePower * 2 : move.basePower;
     case M_PAYBACK: {   // x2 unless the target came in this turn or still has its move queued (queue.willMove: a 'move' action, not fainted)
       bool willMove = false; if (!b.M(target).fainted) for (int i = 0; i < b.nq; i++) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon == target) willMove = true;
@@ -186,13 +197,21 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
   }
 }
 bool hasBasePowerCallback(MoveId id) { return id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
-  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND || id == M_FLAIL || id == M_REVERSAL; }
-bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG || id == M_COUNTER || id == M_MIRRORCOAT || id == M_ENDEAVOR; }   // the ported damageCallbacks (the capability check refuses the others)
-int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
+  id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND || id == M_FLAIL || id == M_REVERSAL ||
+  id == M_RETURN || id == M_FRUSTRATION || id == M_GYROBALL || id == M_ELECTROBALL || id == M_REVENGE || id == M_AVALANCHE || id == M_WRINGOUT || id == M_CRUSHGRIP || id == M_SMELLINGSALTS || id == M_WATERSHURIKEN || id == M_POWERTRIP || id == M_RISINGVOLTAGE; }
+// rnbmod's Metal Burst pick: the last physical, else the last special hit of this turn whose battler slot now holds a live foe (index in atkBy, -1)
+static int metalBurstPick(const Battle& b, int r) { const Mon& p = b.M(r);
+  for (int k = 0; k < 2; k++) if (p.atkBy[k].src >= 0) { const int o = b.monAtBid(p.atkBy[k].slot); if (o >= 0 && o / 6 != r / 6 && b.M(o).hp > 0 && !b.M(o).fainted) return k; }
+  return -1; }
+bool hasDamageCallback(MoveId id) { return id == M_SUPERFANG || id == M_COUNTER || id == M_MIRRORCOAT || id == M_ENDEAVOR || id == M_NATURESMADNESS || id == M_FINALGAMBIT || id == M_PSYWAVE || id == M_METALBURST; }   // the ported damageCallbacks (the capability check refuses the others)
+static int getDamage0(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
   *undefinedOut = false;
   if (move.rnbStop && move.hit > 1) return -1;   // rnbmod D028
   if (!runImmunityType(b, target, move.type, !suppress, move.ignoreImmunity, DEX.moves[move.id].ignoreImmunityTypes | (move.scrappy ? 1u << T_FIGHTING | 1u << T_NORMAL : 0))) return -1;   // false
-  if (move.id == M_SUPERFANG) return std::max(1, (int)std::floor(b.M(target).hp / 2.0));
+  if (move.id == M_FINALGAMBIT) { const int d = b.M(source).hp; pokemonFaint(b, source, -1, EffRef()); return d; }
+  if (move.id == M_PSYWAVE) return std::max(1, b.random(50, 151) * b.M(source).level / 100);
+  if (move.id == M_METALBURST) { const int k = metalBurstPick(b, source); return k < 0 ? 0 : std::max(1, (int)std::floor(b.M(source).atkBy[k].dmg * 150 / 100.0)); }
+  if (move.id == M_SUPERFANG || move.id == M_NATURESMADNESS) return std::max(1, (int)std::floor(b.M(target).hp / 2.0));
   if (move.id == M_ENDEAVOR) return b.M(target).hp - b.M(source).hp;   // damageCallback: target.getUndynamaxedHP() - pokemon.hp
   if (move.id == M_COUNTER || move.id == M_MIRRORCOAT) { const EffState* st = getVol(b, source, (Vid)(VMOVE | move.id)); return !st ? 0 : st->totalDamage ? st->totalDamage : 1; }   // damageCallback   // damageCallback: clampIntRange(target.getUndynamaxedHP() / 2, 1)
   if (move.fixedDamage >= 0) return move.fixedDamage;
@@ -218,6 +237,7 @@ int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress
   const MoveData& dm = DEX.moves[move.id];
   int attacker = dm.offenseFromTarget ? target : source;   // overrideOffensivePokemon 'target': the target's stat and boosts (statUser = the source)
   int atkStat = dm.atkStatOverride >= 0 ? dm.atkStatOverride : (phys ? ATK : SPA), defStat = dm.defStatOverride >= 0 ? dm.defStatOverride : (phys ? DEF : SPD);   // (Body Press: the attacker's Def and Def stages; the Modify event stays ModifyAtk, below)
+  if (dm.atkStatOverride >= 0 && b.npseudo && (atkStat == DEF || atkStat == SPD) && hasPseudo(b, M_WONDERROOM)) atkStat = atkStat == DEF ? SPD : DEF;   // Wonder Room's onModifyMove
   int atkB = b.M(attacker).boosts[atkStat], defB = b.M(target).boosts[defStat];
   if (crit) { if (atkB < 0) atkB = 0; if (defB > 0) defB = 0; }
   if (DEX.moves[move.id].ignoreDefensive) defB = 0;
@@ -234,6 +254,13 @@ int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress
   if (b.hooks && b.hooks->frd.defer && move.hit >= 1 && (b.hooks->frd.move[move.id] & FF_DFM)) { int r = deferHit(b, (int)base, source, target, move, suppress); if (r != INT32_MIN) return r; }
   return b.hooks ? hkModifyDamage(b, (int)base, source, target, move, suppress) : modifyDamage(b, (int)base, source, target, move, suppress, -1);
 }
+
+int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut) {
+  const int d = getDamage0(b, source, target, move, suppress, undefinedOut);
+  if (move.id == M_PHOTONGEYSER && d >= 0 && !*undefinedOut) {   // rnbmod S204: the category check comes after the calculation
+    const Mon& m = b.M(source); auto st = [&](int k) { const int s = m.boosts[k]; return (int)std::floor((double)m.stats[k] * (s >= 0 ? 2 + s : 2) / (s >= 0 ? 2 : 2 - s)); };
+    b.rnbSwapCat = st(SPA) >= st(ATK); move.category = b.rnbSwapCat ? PHYSICAL : SPECIAL; }
+  return d; }
 
 // ---------------------------------------------------------------- hit steps
 static int combineRank(const Relay& r) { switch (r.k) { case Relay::UNDEF: return 0; case Relay::STR: return 1; case Relay::NUL: case Relay::OBJ: return 2; case Relay::FALSE_: case Relay::TRUE_: return 3; case Relay::NUM: return 4; } return 0; }
@@ -262,6 +289,7 @@ static int romAccuracy(Battle& b, int pokemon, int target, const ActiveMove& mov
   if (hasItem(b, target, I_BRIGHTPOWDER) || hasItem(b, target, I_LAXINCENSE)) c = c * 90 / 100;
   if (hasItem(b, pokemon, I_WIDELENS)) c = c * 110 / 100;
   else if (hasItem(b, pokemon, I_ZOOMLENS) && willMove(b, target) < 0) c = c * 120 / 100;
+  if (b.npseudo && hasPseudo(b, M_GRAVITY)) c = c * 5 / 3;
   return c;
 }
 static bool accuracyOne(Battle& b, int pokemon, int target, ActiveMove& move) {
@@ -350,6 +378,8 @@ static bool stepTryHit(Battle& b, int pokemon, ActiveMove& move, int* tg, int n,
       if (!hasAbility(b, pokemon, A_ROCKHEAD)) battleDamage(b, dmg, pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
       const SecData* sec = nullptr; if (d.hasSecondaries && !move.secondariesDeleted) for (auto& x : d.secondaries) if (x.status) { sec = &x; break; }
       if (b.M(t).hp && sec && b.random(100) < sec->chance * move.chanceMul) trySetStatus(b, t, sec->status, pokemon, effMove(move.id)); } }
+  if (move.id == M_STEELROLLER) for (int i = 0; i < n; i++) { const int t = tg[i]; if (t < 0 || res[i].truthy()) continue;   // rnbmod: a Protect does not save the terrain from Steel Roller
+    for (MoveId v : {M_PROTECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT, M_DETECT}) if (hasVol(b, t, (Vid)(VMOVE | v))) { clearTerrain(b); break; } }
   // rnbmod: Spirit Shackle / Anchor Shot into a Protect still trap the target
   if (move.id == M_SPIRITSHACKLE || move.id == M_ANCHORSHOT) for (int i = 0; i < n; i++) { const int t = tg[i]; if (t < 0 || res[i].truthy()) continue;
     for (MoveId v : {M_PROTECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT, M_DETECT}) if (hasVol(b, t, (Vid)(VMOVE | v))) { addVolatileLinked(b, t, C_TRAPPED, pokemon, effMove(move.id), C_TRAPPER); break; } }
@@ -426,17 +456,28 @@ static bool survivesHit(Battle& b, int t, int source, const ActiveMove& move) {
   if (m.hp == m.maxhp && ((hasAbility(b, t, A_STURDY) && !(DEX.moves[move.id].ignoreAbility || hasAbility(b, source, A_MOLDBREAKER) || hasAbility(b, source, A_TERAVOLT) || hasAbility(b, source, A_TURBOBLAZE))) || hasItem(b, t, I_FOCUSSASH))) return true;
   return hasVol(b, t, (Vid)(VMOVE | M_ENDURE)) || (hasVol(b, t, V_SUBSTITUTE) && !(move.flags & F_BYPASSSUB) && !move.infiltrates);
 }
+// actions.forceSwitch (Roar, Dragon Tail ...): the targets are dragged out after the move (flow.cpp runAction). rnbmod S252: in doubles nothing
+// happens while the target's side has only 2 mons left alive
+bool canDrag(const Battle& b, int s) { if (!canSwitch(b, s)) return false; if (!b.dbl()) return true;
+  int n = 0; for (int i = 0; i < b.side[s].n; i++) n += b.side[s].team[i].hp > 0 && !b.side[s].team[i].fainted; return n > 2; }
+static void forceSwitch(Battle& b, Relay* damage, int* targets, int n, int source, ActiveMove& move) {
+  for (int i = 0; i < n; i++) { const int t = targets[i]; if (t < 0 || b.M(t).hp <= 0 || b.M(source).hp <= 0 || !canDrag(b, t / 6)) continue;
+    const Relay r = runEvent(b, E_DragOut, t, source, effMove(move.id), Relay::undef());
+    if (r.truthy()) b.M(t).forceSwitchFlag = true;
+    else if (r.k == Relay::FALSE_ && move.category == STATUS) { lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); damage[i] = Relay::f(); } }
+}
 static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, MD md, bool isSecondary, bool isSelf, Relay* out) {
   const MoveData& d = DEX.moves[move.id];
   if (move.rnbFirstTgt >= 0 && d.selfBoostsData.n > 0) { bool in = false; for (int i = 0; i < n; i++) in |= targets[i] == move.rnbFirstTgt; if (!in) move.selfDropped = true; }   // S161: a spread move's self stat change needs its first ROM target
+  if (move.rnbFirstTgt >= 0) for (int i = 0; i < n; i++) move.rnbFirstHit1 |= targets[i] == move.rnbFirstTgt;
   // rnbmod main wrapper: gBattlerTarget = the last target (not for self effects)
   if (!isSelf) { int best = -1; for (int i = 0; i < n; i++) if (targets[i] >= 0) best = std::max(best, b.bid(targets[i])); if (best >= 0) b.rnbTgt = best; }
   int target = targets[0];
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::t();
   Relay hitResult = Relay::t();
   const bool sideMove = move.target == TG_ALL || move.target == TG_FOESIDE || move.target == TG_ALLYSIDE || move.target == TG_ALLYTEAM;
-  if (target >= 0 && md.kind == 0 && !sideMove) {   // singleEvent('TryHit', moveData): only the move itself has callbacks
-    hitResult = singleEvent(b, E_TryHit, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef());
+  if (target >= 0 && md.kind == 0) {   // singleEvent('TryHit' / 'TryHitField' / 'TryHitSide', moveData): only the move itself has callbacks
+    hitResult = singleEvent(b, !sideMove ? E_TryHit : move.target == TG_ALL ? E_TryHitField : E_TryHitSide, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef());
   }
   if (!hitResult.truthy()) { if (hitResult.k == Relay::FALSE_) { b.trace1("-fail " + monName(b, pokemon)); lxFail(b, pokemon, LF2_PLAIN); lxAttr(b, LA_STILL); } out[0] = Relay::f(); for (int i = 1; i < n; i++) out[i] = Relay::t(); return; }
   if (!isSecondary && !isSelf && !sideMove) {
@@ -502,6 +543,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   int8_t activeTarget = b.activeTarget;
   if (mdSelf && !move.selfDropped) selfDrops(b, targets, n, pokemon, move, md.kind, md.sec, isSecondary);
   if (md.kind == 0 && hasSec(move)) secondaries(b, targets, n, pokemon, move, isSelf);
+  if (md.kind == 0 && d.forceSwitch) forceSwitch(b, damage, targets, n, pokemon, move);
   b.activeTarget = activeTarget;
   for (int i = 0; i < n; i++) if (!damage[i].truthy() && !(damage[i].k == Relay::NUM && damage[i].n == 0)) targets[i] = -1;
   int dt[4], nd = 0; Relay dd[4];
@@ -516,16 +558,24 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
 static void moveHit(Battle& b, int target, int pokemon, ActiveMove& move, MD md, bool isSecondary, bool isSelf) {
   int t[1] = {target}; Relay o[1]; spreadMoveHit(b, t, 1, pokemon, move, md, isSecondary, isSelf, o);
 }
+// move.self.onHit (Burn Up: the user's Fire type goes, unless the hit KO'd its target or a Substitute took it: rnbmod)
+static Relay selfOnHit(Battle& b, int pokemon, ActiveMove& move) {
+  if (move.id == M_BURNUP) { if (move.rnbTargetsKO || move.rnbSubHit) return Relay::undef();
+    uint8_t ty[3]; const int n = getTypes(b, pokemon, ty); for (int i = 0; i < n; i++) if (ty[i] == T_FIRE) ty[i] = 0;
+    setType(b, pokemon, ty, n); }
+  return Relay::undef(); }
 static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int source, ActiveMove& move, MD md, bool isSecondary, bool isSelf) {
-  const bool sideMove = move.target == TG_ALL || move.target == TG_FOESIDE || move.target == TG_ALLYSIDE || move.target == TG_ALLYTEAM;
+  const bool sideMove = move.target == TG_ALL || move.target == TG_FOESIDE || move.target == TG_ALLYSIDE;   // (an allyTeam move has onHit)
   const MoveData& d = DEX.moves[move.id];
   const Boosts* boosts = nullptr; CondId status = C_NONE; Vid vol = 0; bool onHit = false;
   static Boosts CURSE_SELF; if (!CURSE_SELF.n) { CURSE_SELF.add(SPE, -1); CURSE_SELF.add(ATK, 1); CURSE_SELF.add(DEF, 1); }   // Curse's move.self.boosts (key order)
-  if (md.kind == 0) { if (d.hasBoosts) boosts = &d.boosts; status = d.status; vol = move.curseSelf ? 0 : d.volatileStatus; onHit = !move.curseSelf; }
+  Boosts growth; if (md.kind == 0 && move.boostMul != 1) { growth = d.boosts; for (int i = 0; i < growth.n; i++) growth.val[i] = (int8_t)(growth.val[i] * move.boostMul); }
+  if (md.kind == 0) { if (d.hasBoosts) boosts = move.boostMul != 1 ? &growth : &d.boosts; status = d.status; vol = move.curseSelf ? 0 : d.volatileStatus; onHit = !move.curseSelf; }
   else if (md.kind == 1) { const SecData& s = d.secondaries[md.sec]; if (s.hasBoosts) boosts = &s.boosts; status = s.status; vol = s.volatileStatus; }
   else if (md.kind == 4) vol = C_FLINCH;   // King's Rock's added secondary
   else if (md.kind == 2) { if (move.curseSelf) boosts = &CURSE_SELF; else { boosts = &d.selfBoostsData; vol = d.selfVolatile; } }
   else if (md.kind == 3) { boosts = &d.secondaries[md.sec].selfBoosts; }
+  else if (md.kind == 5) boosts = &d.selfBoost;
   Relay didAnything = damage[0]; for (int i = 1; i < n; i++) didAnything = combineResults(didAnything, damage[i]);
   for (int i = 0; i < n; i++) {
     int target = targets[i];
@@ -554,13 +604,18 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
         int s = target / 6; const bool hz = move.id == M_STEALTHROCK || move.id == M_SPIKES || move.id == M_TOXICSPIKES || move.id == M_STICKYWEB;
         if (hz && b.rnbHazardOwn) s = source / 6;
         hitResult = addSideCondition(b, s, d.sideCondition, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && d.pseudoWeather) { hitResult = addPseudoWeather(b, (MoveId)d.pseudoWeather, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
       if (md.kind == 0 && d.weather) { hitResult = Relay::b(setWeather(b, d.weather, source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && d.terrain) { hitResult = Relay::b(setTerrain(b, (Vid)(VMOVE | d.terrain), source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 2 && d.hasSelf && !move.curseSelf) { hitResult = selfOnHit(b, target, move); didSomething = combineResults(didSomething, hitResult); }   // move.self.onHit
+      if (md.kind == 0 && d.forceSwitch) didSomething = combineResults(didSomething, Relay::b(canSwitch(b, target / 6) != 0));
       if (onHit && md.kind == 0 && !sideMove) {
         auto* hs = handlersOf(effMove(move.id)); bool has = false; if (hs) for (auto& h : *hs) has |= h.ev == E_Hit && h.pre == PRE_ON;
         if (has) { hitResult = singleEvent(b, E_Hit, effMove(move.id), nullptr, target, source, effMove(move.id), Relay::undef()); didSomething = combineResults(didSomething, hitResult); }
       }
       if (!isSelf && !isSecondary && md.kind == 0 && !sideMove) runEvent(b, E_Hit, target, source, effMove(move.id), Relay::undef());
     }
+    if (md.kind == 0 && d.selfdestruct == 2 && damage[i].k != Relay::FALSE_) pokemonFaint(b, source, source, effMove(move.id));   // selfdestruct 'ifHit'
     if (md.kind == 0 && d.selfSwitch) {   // moveData.selfSwitch (Commander: doubles)
       if (canSwitch(b, source / 6)) didSomething = Relay::t(); else didSomething = combineResults(didSomething, Relay::f());
     }
@@ -569,13 +624,14 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
     didAnything = combineResults(didAnything, didSomething);
   }
   bool mdSelf = (md.kind == 0 && ((d.hasSelf && !move.selfDeleted) || move.curseSelf)) || (md.kind == 1 && d.secondaries[md.sec].hasSelf);   // moveData.self
-  if (!didAnything.truthy() && !(didAnything.k == Relay::NUM && didAnything.n == 0) && !mdSelf) {
+  if (!didAnything.truthy() && !(didAnything.k == Relay::NUM && didAnything.n == 0) && !mdSelf && !(md.kind == 0 && d.selfdestruct)) {
     if (!isSelf && !isSecondary && didAnything.k == Relay::FALSE_) { b.trace1("-fail " + monName(b, source)); lxFail(b, source, LF2_PLAIN); lxAttr(b, LA_STILL); }
   } else if (d.selfSwitch && b.M(source).hp) { Mon& u = b.M(source); u.switchFlag = 2; u.switchFlagMove = move.id; }   // move.selfSwitch: source.switchFlag = move.id
   return didAnything;
 }
 static void selfDrops(Battle& b, int* targets, int n, int source, ActiveMove& move, int dataKind, int secIdx, bool isSecondary) {
   const MoveData& d = DEX.moves[move.id];
+  move.rnbTargetsKO = n > 0; for (int i = 0; i < n; i++) move.rnbTargetsKO &= targets[i] >= 0 && targets[i] != source && b.M(targets[i]).hp <= 0;   // rnbmod: Burn Up keeps Fire on a KO
   for (int i = 0; i < n; i++) {
     if (targets[i] == -1) continue;
     if (move.selfDropped) continue;
@@ -620,19 +676,24 @@ static void afterMoveSecondaryEvent(Battle& b, int* targets, int n, int pokemon,
     Relay rel[4]; runEventArr(b, E_AfterMoveSecondary, targets, n, pokemon, effMove(move.id), rel, false);
   }
 }
+void mindBlown(Battle& b, int pokemon, MoveId id) {   // move.mindBlownRecoil: half of max HP (Steel Beam: after a miss or a block too, its onAfterMove)
+  Mon& u = b.M(pokemon); const int h0 = u.hp;
+  battleDamage(b, std::floor(u.maxhp / 2.0 + 0.5), pokemon, pokemon, effCond((Vid)(VMOVE | id)), true, true, true, true);
+  if (u.hp <= u.maxhp / 2.0 && h0 > u.maxhp / 2.0) runEvent(b, E_EmergencyExit, pokemon, pokemon, EffRef(), Relay::undef()); }
 static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, ActiveMove& move, Relay* outDamage) {
   const MoveData& d = DEX.moves[move.id];
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::num(0);
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
   int targetHits = d.multihit ? d.multihit : 1; b.dfr.sec = b.dfr.critOn = false;
-  if (d.multihit && d.multihitMax != d.multihit && hasAbility(b, pokemon, A_SKILLLINK)) targetHits = d.multihitMax;   // Skill Link's onModifyMove
+  const bool skillLink = hasAbility(b, pokemon, A_SKILLLINK);   // (before the hits: Wandering Spirit swaps it away mid-move)
+  if (d.multihit && d.multihitMax != d.multihit && skillLink) targetHits = d.multihitMax;   // Skill Link's onModifyMove
   else if (d.multihit && d.multihitMax != d.multihit) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
     if (d.multihit == 2 && d.multihitMax == 5) { static const int8_t H[4] = {2, 3, 4, 5}; targetHits = H[b.draw(DK_DIE, 4, -2, 0)];   // the 20 items as 4 weighted dice, 7/7/3/3 of 20 (prove.js PRNG.prototype.sample; checker_run.js dieSpec a = -2)
       if (targetHits < 4 && hasItem(b, pokemon, I_LOADEDDICE)) targetHits = 5 - b.random(2); }
     else targetHits = b.random(d.multihit, d.multihitMax + 1);
   }
   if (targetHits == 10 && hasItem(b, pokemon, I_LOADEDDICE)) targetHits -= b.random(7);
-  b.dfr.k = (int8_t)(d.multihit == d.multihitMax || hasAbility(b, pokemon, A_SKILLLINK) ? targetHits : d.multihit == 2 && d.multihitMax == 5 && !hasItem(b, pokemon, I_LOADEDDICE) ? targetHits : 0);   // prove.js critDie: 0 = unknown there
+  b.dfr.k = (int8_t)(d.multihit == d.multihitMax || skillLink ? targetHits : d.multihit == 2 && d.multihitMax == 5 && !hasItem(b, pokemon, I_LOADEDDICE) ? targetHits : 0);   // prove.js critDie: 0 = unknown there
   bool nullDamage = true; Relay moveDamage[4]; int tc[4];
   int hit;
   for (hit = 1; hit <= targetHits; hit++) {
@@ -643,7 +704,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     if (allDead) break;
     move.hit = (int8_t)hit; move.lastHit = hit == targetHits;
     for (int i = 0; i < n; i++) tc[i] = targets[i];   // targetsCopy = targets.slice(0): before Triple Kick's per-hit accuracy (a miss keeps it for timesAttacked)
-    if (d.multiaccuracy && hit > 1 && targets[0] >= 0 && !hasAbility(b, pokemon, A_SKILLLINK)) {   // (Skill Link deletes move.multiaccuracy)
+    if (d.multiaccuracy && hit > 1 && targets[0] >= 0 && !skillLink) {   // (Skill Link deletes move.multiaccuracy)
    // Triple Kick / Axel: each later hit checks Showdown's accuracy again (rnbmod's ROM accuracy is the first hit's)
       const int t = targets[0]; static const double BT[7] = {1, 4.0 / 3, 5.0 / 3, 2, 7.0 / 3, 8.0 / 3, 3};
       Relay acc = Relay::t();
@@ -661,6 +722,7 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     if (!some) break;
     nullDamage = false;
     for (int i = 0; i < n; i++) { const Relay& md = moveDamage[i]; damage[i] = (md.k == Relay::TRUE_ || !md.truthy()) ? Relay::num(0) : md; move.totalDamage += (int)damage[i].n; }
+    if (move.mindBlownRecoil) { mindBlown(b, pokemon, move.id); move.mindBlownRecoil = false; }
     eachEvent(b, E_Update);
     if (!b.M(pokemon).hp && n == 1) { hit++; break; }
   }
@@ -672,7 +734,9 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     battleDamage(b, calcRecoilDamage(b, move.totalDamage, move, pokemon), pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
     if (u.hp <= u.maxhp / 2.0 && hpBefore > u.maxhp / 2.0) runEvent(b, E_EmergencyExit, pokemon, pokemon, EffRef(), Relay::undef());
   }
-  for (int i = 0; i < n; i++) { int t = tc[i]; if (t >= 0 && t != pokemon && moveDamage[i].k == Relay::NUM) b.M(t).timesAttacked += hit - 1; }
+  for (int i = 0; i < n; i++) { int t = tc[i]; if (t < 0 || t == pokemon) continue;   // target.gotAttacked + timesAttacked
+    if (moveDamage[i].k == Relay::NUM && moveDamage[i].n > 0 && d.category != STATUS) { Mon::AtkBy& a = b.M(t).atkBy[d.category == PHYSICAL ? 0 : 1]; a.src = (int8_t)pokemon; a.slot = (int8_t)b.bid(pokemon); a.dmg = (int32_t)moveDamage[i].n; }
+    if (moveDamage[i].k == Relay::NUM) b.M(t).timesAttacked += hit - 1; }
   bool any = false; for (int i = 0; i < n; i++) any |= damage[i].truthy() || (damage[i].k == Relay::NUM && damage[i].n == 0);
   if (!any) { for (int i = 0; i < n; i++) outDamage[i] = damage[i]; return; }
   eachEvent(b, E_Update);
@@ -702,7 +766,7 @@ static void stepBreakProtect(Battle& b, ActiveMove& move, int* tg, int n) {
 static bool trySpreadMoveHit(Battle& b, int* targetsIn, int nIn, int pokemon, ActiveMove& move) {
   int targets[4]; int n = nIn; for (int i = 0; i < n; i++) targets[i] = targetsIn[i];
   if (n > 1) move.spreadHit = true;
-  if (b.dbl() && n > 1 && DEX.moves[move.id].selfBoostsData.n > 0) for (int i = 0; i < n; i++) if (targets[i] != pokemon && (move.rnbFirstTgt < 0 || b.bid(targets[i]) < b.bid(move.rnbFirstTgt))) move.rnbFirstTgt = (int8_t)targets[i];
+  if (b.dbl() && n > 1 && (DEX.moves[move.id].selfBoostsData.n > 0 || DEX.moves[move.id].hasSelfBoost)) for (int i = 0; i < n; i++) if (targets[i] != pokemon && (move.rnbFirstTgt < 0 || b.bid(targets[i]) < b.bid(move.rnbFirstTgt))) move.rnbFirstTgt = (int8_t)targets[i];
   if (b.M(pokemon).rnbChargeNoTgt) { const MoveId id = b.M(pokemon).rnbChargeNoTgt; b.M(pokemon).rnbChargeNoTgt = M_NONE; if (move.id == id) { lxAttr(b, LA_STILL); return false; } }   // rnbmod S271
   Relay h1 = singleEvent(b, E_Try, effMove(move.id), nullptr, pokemon, targets[0], effMove(move.id), Relay::undef());
   Relay hitResult = h1;
@@ -744,7 +808,9 @@ static bool tryMoveHitSide(Battle& b, int target, int pokemon, ActiveMove& move)
   setActiveMove(b, &move, pokemon, target);
   auto fail = [&]() { lxFail(b, pokemon, LF2_PLAIN); lxAttr(b, LA_STILL); };
   if (move.id == M_AURORAVEIL && b.weather != C_HAIL) { fail(); return false; }
-  Relay h = runEvent(b, E_PrepareHit, pokemon, target, effMove(move.id), Relay::undef());
+  Relay h = singleEvent(b, E_Try, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::undef());
+  if (h.truthy()) h = singleEvent(b, E_PrepareHit, effMove(move.id), nullptr, target, pokemon, effMove(move.id), Relay::undef());
+  if (h.truthy()) h = runEvent(b, E_PrepareHit, pokemon, target, effMove(move.id), Relay::undef());
   if (h.truthy()) h = runEvent(b, move.target == TG_ALL ? E_TryHitField : E_TryHitSide, target, pokemon, effMove(move.id), Relay::undef());
   if (!h.truthy()) { if (h.k == Relay::FALSE_) fail(); return false; }
   int t[1] = {target}; Relay o[1]; spreadMoveHit(b, t, 1, pokemon, move, MD(), false, false, o);
@@ -781,6 +847,7 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
   if (sourceEffect.none() && !b.effect.none()) sourceEffect = b.effect;
   ActiveMove& move = b.activeMove;   // runMove already made the ActiveMove the battle's active move
   // useMoveInner: only an undefined target (-1) is retargeted; runMove passes getTarget's null as -2, which stays null ([notarget] below)
+  if (move.id == M_METALBURST) { const int k = metalBurstPick(b, pokemon); if (k >= 0) target = b.monAtBid(u.atkBy[k].slot); }   // runEvent('ModifyTarget'): its own onModifyTarget
   if (target == -2) target = -1; else if (target < 0) target = getRandomTarget(b, pokemon, move.target);
   if (move.target == TG_SELF || move.target == TG_ALLIES) target = pokemon;
   if (!sourceEffect.none()) { move.sourceEffect = sourceEffect; move.hasSourceEffect = true; }
@@ -799,18 +866,21 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     if (!hasType(b, pokemon, T_GHOST)) move.target = TG_SELF; else if (target >= 0 && target / 6 == pokemon / 6) move.target = TG_RANDOMNORMAL;
     if (move.target != base) target = getRandomTarget(b, pokemon, move.target); }
   if (move.id == M_SHELLSIDEARM) {   // rnbmod S204 onModifyMove: physical when its physical damage estimate is higher (boosted stored stats; no contact flag)
-    if (target < 0) move.category = SPECIAL;
+    if (target < 0) move.category = b.rnbSwapCat ? PHYSICAL : SPECIAL;
     else { auto st = [&](int r, int k) { const int s = b.M(r).boosts[k]; const int nn = s >= 0 ? 2 + s : 2, dd = s >= 0 ? 2 : 2 - s; return (int)std::floor((double)b.M(r).stats[k] * nn / dd); };
       const int lv = 2 * u.level / 5 + 2, bp = move.basePower;
       const double ph = std::floor(std::floor((double)lv * bp * st(pokemon, ATK) / st(target, DEF)) / 50), sp = std::floor(std::floor((double)lv * bp * st(pokemon, SPA) / st(target, SPD)) / 50);
-      move.category = ph > sp ? PHYSICAL : SPECIAL; } }
+      b.rnbSwapCat = ph > sp; move.category = ph > sp ? PHYSICAL : SPECIAL; } }
+  if (hasHandler(effMove(move.id), E_ModifyType, PRE_ON)) singleEvent(b, E_ModifyType, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::obj(move.id));
+  if (move.id != M_ROLLOUT && hasHandler(effMove(move.id), E_ModifyMove, PRE_ON)) singleEvent(b, E_ModifyMove, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::obj(move.id));
   if (move.id == M_ROLLOUT) singleEvent(b, E_ModifyMove, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::obj(move.id));   // (its handler adds the volatile: event source = the target)
+  if (move.id == M_EXPANDINGFORCE && move.target != DEX.moves[move.id].target) target = getRandomTarget(b, pokemon, move.target);   // baseTarget !== move.target after the move's own onModifyMove
   runEvent(b, E_ModifyType, pokemon, target, effMove(move.id), Relay::obj(move.id));
   runEvent(b, E_ModifyMove, pokemon, target, effMove(move.id), Relay::obj(move.id));
   bool ok;
   if (u.fainted) { ok = false; goto done; }
   if (!b.rnbMLFound && move.id == b.rnbMLWant && pokemon == b.rnbMLUser) { b.rnbMLFound = true; b.rnbMLTgt = (int8_t)target; }
-  b.logMoveLine = true; hkLog(b, LG_MOVE, pokemon, move.id); lxMove(b, pokemon, move.id, target, sourceEffect);   // |move| line (full log: |move|who|Move|target[|[from] effect])
+  b.logMoveLine = true; b.rnbLastUsedNext = move.id; hkLog(b, LG_MOVE, pokemon, move.id); lxMove(b, pokemon, move.id, target, sourceEffect);   // |move| line (full log: |move|who|Move|target[|[from] effect])
   if (b.trace) b.trace1("move " + monName(b, pokemon) + " " + DEX.moves[move.id].name + (target >= 0 ? " -> " + monName(b, target) : ""));
   if (target < 0) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); ok = false; goto done; }
   {
@@ -822,12 +892,12 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
       const MoveId pm = sourceEffect.k == EK_MOVE ? (MoveId)sourceEffect.id : move.id;
       if (extra > 0) for (int i = 0; i < u.nmoves; i++) if (u.moves[i].id == pm) { u.moves[i].used = true; u.moves[i].pp = (int8_t)std::max(0, u.moves[i].pp - extra); break; } }
     Relay tr;
-    // rnbmod's onTryMove for Explosion and Self-Destruct (inline; Misty Explosion is refused): with no target the move fails before the user
+    // rnbmod's onTryMove for Explosion and Self-Destruct and Misty Explosion (inline): with no target the move fails before the user
     // faints (attrLastMove('[notarget]'), -fail, null), where Showdown gen 5+ faints it first. (Its Ice Face wrapper: Ice Face is refused.)
-    if ((move.id == M_EXPLOSION || move.id == M_SELFDESTRUCT) && !n) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); tr = Relay::nul(); }
+    if ((move.id == M_EXPLOSION || move.id == M_SELFDESTRUCT || move.id == M_MISTYEXPLOSION) && !n) { b.trace1("-fail [notarget]"); lxAttr(b, LA_NOTARGET); lxFail(b, pokemon, LF2_PLAIN); tr = Relay::nul(); }
     else tr = singleEvent(b, E_TryMove, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::undef());
     if (tr.truthy()) tr = runEvent(b, E_TryMove, pokemon, target, effMove(move.id), Relay::undef());
-    if (!tr.truthy()) { ok = false; b.M(pokemon).moveThisTurnResult = tr.k == Relay::NUL ? TR_NULL : TR_FALSE; goto done_tr; }
+    if (!tr.truthy()) { ok = false; move.mindBlownRecoil = false; b.M(pokemon).moveThisTurnResult = tr.k == Relay::NUL ? TR_NULL : TR_FALSE; goto done_tr; }
     if (move.ignoreImmunity < 0) move.ignoreImmunity = move.category == STATUS ? 1 : 0;
     if (move.selfdestruct == 1) pokemonFaint(b, pokemon, pokemon, effMove(move.id));   // selfdestruct 'always' (gen 5+: before the target check)
     if (move.target == TG_ALL || move.target == TG_FOESIDE || move.target == TG_ALLYSIDE || move.target == TG_ALLYTEAM) moveResult = tryMoveHitSide(b, n ? tg[0] : -1, pokemon, move);
@@ -836,9 +906,11 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
     moveResult = trySpreadMoveHit(b, tg, n, pokemon, move); }
     const MoveId own = move.id;   // (move IS b.activeMove: the next line replaces it)
     if (b.rnbNested && !moveResult) b.activeMove = b.rnbNestedAM;   // a move called from this one (Me First): battle.activeMove is the called move from here on
+    if (DEX.moves[move.id].hasSelfBoost && moveResult && !(move.rnbFirstTgt >= 0 && !move.rnbFirstHit1)) moveHit(b, pokemon, pokemon, move, {5, -1}, false, true);   // move.selfBoost (rnbmod S161: a spread move's needs its first ROM target)
     if (!u.hp) pokemonFaint(b, pokemon, pokemon, effMove(own));
     if (!moveResult) { singleEvent(b, E_MoveFail, effMove(own), nullptr, target, pokemon, effMove(own), Relay::undef()); ok = false; goto done; }
     if (!(move.hasSheerForce && hasAbility(b, pokemon, A_SHEERFORCE))) {
+      singleEvent(b, E_AfterMoveSecondarySelf, effMove(move.id), nullptr, pokemon, target, effMove(move.id), Relay::undef());
       runEvent(b, E_AfterMoveSecondarySelf, pokemon, target, effMove(move.id), Relay::undef());
     }
     ok = true;
@@ -893,7 +965,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   if (b.hooks) hkRunMove(b, pokemon, moveId);
   Mon& u = b.M(pokemon);
   // rnbmod runMove wrapper prologue + log segment for __rnbLMF
-  b.rnbHitReset = false;
+  b.rnbHitReset = false; b.rnbSwapCat = false; b.rnbLastUsedNext = M_NONE;
   int32_t c0 = b.logCant, i0 = b.logImmune, m0 = b.logMiss, p0 = b.logProtect, f0 = b.logFailHeal;
   const bool mlFound0 = b.rnbMLFound; const int8_t mlTgt0 = b.rnbMLTgt, mlUser0 = b.rnbMLUser; const MoveId mlWant0 = b.rnbMLWant;   // (S205: this move's first |move| line)
   b.rnbMLFound = false; b.rnbMLTgt = -1; b.rnbMLWant = moveId; b.rnbMLUser = (int8_t)pokemon;
@@ -964,6 +1036,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
     u.rnbLMF = (u.moveThisTurnResult == TR_FALSE || immune) && !(miss || prot || failHeal);
   }
   if (!b.rnbHitReset) b.rnbHpDealt = 0;
+  if (b.rnbLastUsedNext) b.rnbLastUsedMove = b.rnbLastUsedNext;   // rnbmod S257
   if (b.nSymb) symbiosisPending(b);   // S163
 }
 // Bide's release: actions.tryMoveHit(target, pokemon, moveData {damage: totalDamage * 2, flags contact+protect, type Normal})

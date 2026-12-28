@@ -42,7 +42,8 @@ ASide sideView(const rnb::Side& s) { ASide o; o.sr = sideCond(s, rnb::M_STEALTHR
 AField fieldView(const Battle& b, const AiExtra& x) {   // sim.js fieldOf
   AField f; const int w = b.weather;
   f.weather = x.weather >= 0 ? x.weather : w == rnb::C_RAINDANCE ? W_RAIN : w == rnb::C_SUNNYDAY ? W_SUN : w == rnb::C_SANDSTORM ? W_SAND : w == rnb::C_HAIL ? W_HAIL : w == rnb::C_PRIMORDIALSEA ? W_HEAVYRAIN : w == rnb::C_DESOLATELAND ? W_HARSHSUN : WEATHER_NONE;
-  f.terrain = x.terrain; f.trickRoom = x.trickRoom; f.player = sideView(b.side[0]); f.ai = sideView(b.side[1]); return f; }
+  const auto tr = [&](int m) { return b.terrain == mvVol(m); }; f.terrain = tr(rnb::M_ELECTRICTERRAIN) ? TR_ELECTRIC : tr(rnb::M_GRASSYTERRAIN) ? TR_GRASSY : tr(rnb::M_MISTYTERRAIN) ? TR_MISTY : tr(rnb::M_PSYCHICTERRAIN) ? TR_PSYCHIC : TERRAIN_NONE;
+  f.trickRoom = false; for (int i = 0; i < b.npseudo; i++) f.trickRoom |= b.pseudo[i].id == mvVol(rnb::M_TRICKROOM); f.player = sideView(b.side[0]); f.ai = sideView(b.side[1]); return f; }
 int movedFirst(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'you', 2 'ai', 3 'none'
   if (!b.mflTurns) return b.mflCur; if (b.mflCur) return b.mflCur; if (b.mflTurns == 1) return 3; return b.mflPrevAny; }
 int retaliate1(const Battle& b, const rnb::Side& s) {   // sim.js retaliateTimer1

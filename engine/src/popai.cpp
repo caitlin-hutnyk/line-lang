@@ -16,7 +16,9 @@ namespace rnb {
 namespace {
 ai::AiExtra X;   // the sets' IVs (popIvs): set before a step, only read while it runs
 }  // namespace
-uint64_t popFieldHash(uint64_t h, const Battle& b, bool turns) { h ^= (uint64_t)b.terrain * 0x9E3779B97F4A7C15ull; return turns ? h ^ (uint64_t)(uint16_t)b.terrainState.duration * 0xC2B2AE3D27D4EB4Full : h; }
+static inline uint64_t mixh(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; return x ^ (x >> 31); }
+uint64_t popFieldHash(uint64_t h, const Battle& b, bool turns) { h ^= (uint64_t)b.terrain * 0x9E3779B97F4A7C15ull; if (turns) h ^= (uint64_t)(uint16_t)b.terrainState.duration * 0xC2B2AE3D27D4EB4Full;
+  for (int i = 0; i < b.npseudo; i++) h += mixh((uint64_t)b.pseudo[i].id | (turns ? (uint64_t)(uint16_t)b.pseudo[i].duration << 32 : 0)); return h; }
 const char* popAiInit() { static std::string err; static bool ok = ai::initFromBattle(&err); return ok ? nullptr : err.c_str(); }
 namespace {
 // ---------------- the AI's answers, remembered: a fight player asks the same question hundreds of thousands of times. The key is everything the
@@ -26,7 +28,6 @@ struct Ans { int16_t lo[7], hi[7]; uint8_t n, nMoves; bool mega; int8_t ncut; fl
 struct Shelf { std::vector<Ans> v; };
 constexpr int SHARDS = 64; struct Shard { std::mutex mu; std::unordered_map<uint64_t, Shelf> m; } SH[SHARDS]; std::atomic<int> GEN{1};
 thread_local std::unordered_map<uint64_t, Shelf> LOC; thread_local int LOCGEN = 0;
-inline uint64_t mixh(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; return x ^ (x >> 31); }
 struct H { uint64_t h = 0x51ED27; void a(uint64_t v) { h = (h ^ v) * 0x9FB21C651E98DF25ull; h ^= h >> 32; } };
 uint64_t IVH[12];
 void hashMon(H& k, const Battle& b, int ref, bool act, bool foeSide) {
@@ -38,7 +39,7 @@ void hashMon(H& k, const Battle& b, int ref, bool act, bool foeSide) {
   uint64_t vs = 0; for (int i = 0; i < m.nvol; i++) { const EffState& e = m.vol[i]; vs += mixh((uint64_t)e.id | (uint64_t)e.move << 16 | (uint64_t)(uint16_t)e.layers << 32 | (uint64_t)(e.id == (VMOVE | M_PERISHSONG) ? (uint8_t)e.duration : 0) << 48); } k.a(vs); (void)foeSide;
 }
 uint64_t keyOf(const Battle& b, int kind, int foe) {
-  H k; k.a((uint64_t)kind | (uint64_t)(uint8_t)(foe + 1) << 8 | (uint64_t)b.weather << 16 | (uint64_t)b.nAct << 32 | (uint64_t)b.mflTurns << 40 | (uint64_t)(uint8_t)b.mflCur << 48 | (uint64_t)(uint8_t)b.mflPrevAny << 56); k.a(popFieldHash(7, b, false)); k.a((uint64_t)b.midTurn | (uint64_t)(b.nq > 0) << 1);
+  H k; k.a((uint64_t)kind | (uint64_t)(uint8_t)(foe + 1) << 8 | (uint64_t)b.weather << 16 | (uint64_t)b.nAct << 32 | (uint64_t)b.mflTurns << 40 | (uint64_t)(uint8_t)b.mflCur << 48 | (uint64_t)(uint8_t)b.mflPrevAny << 56); k.a(popFieldHash(7, b, true));   // (the AI counts Trick Room's turns) k.a((uint64_t)b.midTurn | (uint64_t)(b.nq > 0) << 1);
   for (int s = 0; s < 2; s++) { const Side& sd = b.side[s]; uint64_t c = 0, alive = 0; for (int i = 0; i < sd.ncond; i++) c += mixh((uint64_t)sd.cond[i].id | (uint64_t)(uint16_t)sd.cond[i].layers << 32); for (int i = 0; i < sd.n; i++) alive |= (uint64_t)(sd.team[i].hp > 0) << i;
     k.a(c); k.a(alive | (uint64_t)(uint8_t)(sd.active[0] + 1) << 8 | (uint64_t)(uint8_t)(sd.active[1] + 1) << 16 | (uint64_t)(uint16_t)sd.retalTimer << 24 | (uint64_t)(sd.faintedThisTurn >= 0) << 40 | (uint64_t)(sd.faintedLastTurn >= 0) << 41);
     for (int i = 0; i < b.nAct; i++) { const int r = b.activeRef(s, i); if (r >= 0) hashMon(k, b, r, true, !s); }
