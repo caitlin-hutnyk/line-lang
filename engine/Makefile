@@ -4,7 +4,8 @@ NODE_INC := ../tools/node/include/node
 CXX ?= clang++
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wno-unused-function -Wno-sign-compare
 SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/effects.cpp src/io.cpp src/hooks.cpp
-HDR := src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
+POP := src/pop.cpp src/popai.cpp
+HDR := src/pop.h src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
 NODE := ../tools/node/bin/node
 # the native AI (docs/design/fast_engine.md phase 3): its own sources and data; -ffp-contract=off keeps the doubles bit-identical to JS
 AI_SRC := src/ai/aidex.cpp src/ai/calc.cpp src/ai/pack.cpp src/ai/aiview.cpp src/ai/aidmg.cpp src/ai/aiscore.cpp src/ai/ai_addon.cpp
@@ -18,9 +19,9 @@ src/ids.h data/dex.json: gen/export.js ../tool/sim/rnbmod.js ../tool/lib/data.js
 	$(NODE) gen/export.js
 
 
-build/rnb_engine.node: $(SRC) src/addon.cpp src/checker.cpp $(HDR) data/dex.json $(AI_SRC) $(AI_HDR)
+build/rnb_engine.node: $(SRC) src/addon.cpp src/checker.cpp $(POP) $(HDR) data/dex.json $(AI_SRC) $(AI_HDR)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(AI_FLAGS) -fPIC -shared -undefined dynamic_lookup -DNODE_GYP_MODULE_NAME=rnb_engine -I$(NODE_INC) $(SRC) src/addon.cpp src/checker.cpp $(AI_SRC) -o $@.tmp && mv -f $@.tmp $@   # rename: never rewrite a binary a running process has mapped
+	$(CXX) $(CXXFLAGS) $(AI_FLAGS) -fPIC -shared -undefined dynamic_lookup -DNODE_GYP_MODULE_NAME=rnb_engine -I$(NODE_INC) $(SRC) src/addon.cpp src/checker.cpp $(POP) $(AI_SRC) -o $@.tmp && mv -f $@.tmp $@   # rename: never rewrite a binary a running process has mapped
 
 # the native AI's data, exported from the JS modules the JS AI reads
 data/aidex.json: gen/export_ai.js ../tool/lib/data.js ../tool/lib/rom_moves.json

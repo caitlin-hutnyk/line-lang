@@ -353,6 +353,14 @@ napi_value CkUnsupported(napi_env env, napi_callback_info) {
   napi_value r; napi_create_string_utf8(env, s.data(), s.size(), &r); return r;
 }
 }  // namespace
+// ---------------- the native fight player's access (pop.h)
+#include "pop.h"
+namespace rnb {
+RunHooks popHooks(napi_env env) { return inst(env)->hk; }
+const Battle* popReg(napi_env env, int id) { Inst* I = inst(env); return id < 0 || id >= (int)I->regs.size() ? nullptr : &I->regs[id]; }
+void popSetCur(napi_env env, const Battle& b, int n1) { Inst* I = inst(env); I->cur = b; I->n1 = n1; }
+const uint8_t* popRomEff(napi_env env) { Inst* I = inst(env); return I->fRomEff.empty() ? nullptr : I->fRomEff.data(); }
+}
 
 // called from addon.cpp Init (one per isolate: main thread and each worker)
 void registerChecker(napi_env env, napi_value exports) {
