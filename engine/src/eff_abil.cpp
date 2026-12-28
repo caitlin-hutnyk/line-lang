@@ -275,6 +275,43 @@ static Relay moxieSourceAfterFaint(Battle& b, HCtx& c) {   // Moxie, Chilling / 
   Boosts bo; bo.add(st, (int)c.relay.n); battleBoost(b, bo, s, -1, EffRef(), false, false, true, false, false); return U(); }
 static Relay eelevateSourceAfterFaint(Battle& b, HCtx& c) { const int s = c.source; if (s < 0 || c.srcEff.k != EK_MOVE) return U(); int st = ATK; for (int k : {DEF, SPA, SPD, SPE}) if (b.M(s).stats[k] > b.M(s).stats[st]) st = k;
   Boosts bo; bo.add(st, (int)c.relay.n); battleBoost(b, bo, s, -1, EffRef(), false, false, true, false, false); return U(); }
+// Emergency Exit / Wimp Out (rnbmod: only from a hit, below half of the max HP rounded down from strictly above it; a multi-hit move at its last hit)
+bool eeCanSwitch(const Battle& b, int r) { return b.dbl() && b.side[r / 6].split ? b.side[r / 6].pokemonLeft && benchOf(b, r / 6, b.M(r).position) : canSwitch(b, r / 6) != 0; }   // sim2's __eeTarget: its own trainer's bench
+static Relay emergencyExitHit(Battle& b, HCtx& c) {
+  const int t = c.target, s = c.source; Mon& p = b.M(t); if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove;
+  if (m.id == M_FUTURESIGHT || m.id == M_DOOMDESIRE) return U();
+  if (!p.hp || s == t || c.relay.k != Relay::NUM) return U(); if (m.hasSheerForce && s >= 0 && hasAbility(b, s, A_SHEERFORCE)) return U();
+  const int half = p.maxhp / 2; int before = p.hp + (int)c.relay.n; const uint8_t k = (uint8_t)(1u << b.bid(t));
+  if (mhOf(m)) { if (!(m.eeSet & k)) { m.eeSet |= k; m.eeStart[b.bid(t)] = (int16_t)before; } if (!m.lastHit) return U(); before = m.eeStart[b.bid(t)]; m.eeSet &= (uint8_t)~k; }
+  if (!(p.hp < half && before > half)) return U();
+  if (m.id == M_EXPLOSION || m.id == M_SELFDESTRUCT || m.id == M_MISTYEXPLOSION || m.id == M_MINDBLOWN) { p.rnbEEPend = true; return U(); }
+  p.rnbEEOut = true; if (!eeCanSwitch(b, t) || p.forceSwitchFlag || p.switchFlag) return U();
+  for (int i = 0; i < 2; i++) for (int j = 0; j < b.nAct; j++) { const int q = b.activeRef(i, j); if (q >= 0) { b.M(q).switchFlag = 0; b.M(q).switchFlagMove = M_NONE; } }
+  p.switchFlag = 1; return U(); }
+void eePending(Battle& b, MoveId id) { (void)id; int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { Mon& q = b.M(act[i]); if (!q.rnbEEPend) continue; q.rnbEEPend = false;
+  if (q.hp && !q.fainted && q.isActive && (hasAbility(b, act[i], A_EMERGENCYEXIT) || hasAbility(b, act[i], A_WIMPOUT)) && canSwitch(b, act[i] / 6) && !q.switchFlag) q.switchFlag = 1; } }
+// Neutralizing Gas: ignoringAbility (mons.cpp) does the work; strong weathers end when it comes in, the others' abilities start again when it leaves
+static Relay gasSwitchIn(Battle& b, HCtx& c) { const int p = c.target; b.M(p).abilityState.ending = false; int act[4]; const int n = b.allActive(act);
+  for (int i = 0; i < n; i++) { Mon& t = b.M(act[i]); if (hasItem(b, act[i], I_ABILITYSHIELD)) continue;
+    if (t.ability == A_DESOLATELAND || t.ability == A_PRIMORDIALSEA || t.ability == A_DELTASTREAM) singleEvent(b, E_End, {EK_ABILITY, t.ability}, &t.abilityState, act[i], p, {EK_ABILITY, (uint16_t)A_NEUTRALIZINGGAS}, Relay::undef()); }
+  return U(); }
+static Relay gasEnd(Battle& b, HCtx& c) { const int s = c.target; Mon& p = b.M(s); int act[4]; int n = b.allActive(act);
+  for (int i = 0; i < n; i++) if (act[i] != s && hasAbility(b, act[i], A_NEUTRALIZINGGAS)) return U();
+  hkLogX(b, LX_END, hkRef(b, s), A_NEUTRALIZINGGAS, 2);
+  if (p.fainted || !p.hp) { p.abilityState.ending = true; return U(); }   // (rnbmod: no restart when it fainted)
+  if (p.abilityState.ending) return U(); p.abilityState.ending = true;
+  speedSort(b, act, n, [&](int x, int y) { return b.M(y).speed - b.M(x).speed; });
+  for (int i = 0; i < n; i++) if (act[i] != s) { Mon& q = b.M(act[i]); if ((DEX.abilities[q.ability].flags & AF_CANTSUPPRESS) || hasItem(b, act[i], I_ABILITYSHIELD)) continue;
+    singleEvent(b, E_Start, {EK_ABILITY, q.ability}, &q.abilityState, act[i], -1, EffRef(), Relay::undef()); if (q.ability == A_GLUTTONY) q.abilityState.gluttony = false; }
+  return U(); }
+static Relay magicBounceTryHit(Battle& b, HCtx& c) { const int t = c.target, s = c.source; if (!b.hasActiveMove || t == s) return U(); const ActiveMove& m = b.activeMove;
+  if (m.hasBounced || !(m.flags & F_REFLECTABLE) || semiInvulnerable(b, t)) return U(); useMoveNested(b, m.id, t, s, EffRef(), true); return Relay::nul(); }
+static Relay magicBounceAllyTryHitSide(Battle& b, HCtx& c) { const int t = c.target, s = c.source, h = c.holder; if (!b.hasActiveMove || h < 0) return U();
+  if (b.dbl()) { const int a = b.rnbAction.pokemon; int ch = -1;   // S146: the player's side move is aimed at the foe's left battler
+    if (a >= 0 && a < 6) { const int l = b.activeRef(1, 0), r = b.activeRef(1, 1); ch = l >= 0 && b.M(l).hp && !b.M(l).fainted ? l : r >= 0 && b.M(r).hp ? r : -1; }
+    if (ch >= 0 && ch / 6 == h / 6 && ch != h) return U(); }
+  const ActiveMove& m = b.activeMove; if (t < 0 || t / 6 == s / 6 || m.hasBounced || !(m.flags & F_REFLECTABLE) || semiInvulnerable(b, t)) return U();
+  useMoveNested(b, m.id, h, s, EffRef(), true); b.activeMove.hasBounced = true; return Relay::nul(); }
 static Relay klutzStart(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.item) singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, c.target, -1, EffRef(), Relay::undef()); return U(); }
 static Relay liquidOozeSourceTryHeal(Battle& b, HCtx& c) { const EffRef e = c.srcEff;
   if (!((e.k == EK_PSEUDO && e.id == PS_DRAIN) || (e.k == EK_COND && e.id == (VMOVE | M_LEECHSEED)) || (e.k == EK_MOVE && e.id == M_LEECHSEED))) return U();
@@ -357,7 +394,7 @@ static Relay colorChangeDamagingHit(Battle& b, HCtx& c) { if (!b.hasActiveMove) 
 // ---------------------------------------------------------------- Gorilla Tactics: abilityState.choiceLock (EffState.move)
 static Relay gorillaClear(Battle& b, HCtx& c) { if (c.st) c.st->move = M_NONE; T(b, c).abilityState.move = M_NONE; return U(); }
 static Relay gorillaBeforeMove(Battle& b, HCtx& c) { const MoveId l = T(b, c).abilityState.move; if (!b.hasActiveMove || b.activeMove.id == M_STRUGGLE || !l || l == b.activeMove.id) return U();
-  b.logMoveLine = true; hkLog(b, LG_MOVE, c.target, b.activeMove.id); lxMove(b, c.target, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL); lxFail(b, c.target, LF2_PLAIN); return Relay::f(); }
+  b.logMoveLine = true; b.rnbLastUsedNext = b.activeMove.id; if (!b.rnbMLFound && b.activeMove.id == b.rnbMLWant && c.target == b.rnbMLUser) { b.rnbMLFound = true; b.rnbMLTgt = -1; } hkLog(b, LG_MOVE, c.target, b.activeMove.id); lxMove(b, c.target, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL); lxFail(b, c.target, LF2_PLAIN); return Relay::f(); }
 static Relay gorillaModifyMove(Battle& b, HCtx& c) { MoveId& l = T(b, c).abilityState.move; if (!l && b.hasActiveMove && b.activeMove.id != M_STRUGGLE) l = b.activeMove.id; return U(); }
 static Relay gorillaDisableMove(Battle& b, HCtx& c) { Mon& m = T(b, c); const MoveId l = m.abilityState.move; if (l) for (int k = 0; k < m.nmoves; k++) if (m.moves[k].id != l) m.moves[k].disabled = true; return U(); }
 static Relay gorillaBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.category == PHYSICAL) b.chainModifyF(1.5); return U(); }
@@ -604,6 +641,10 @@ void registerAbilities2() {
   auto V = [&](Vid v, Ev e, HFn f) { reg(EK_COND, v, e, PRE_ON, f); };
   V(C_LOCKEDMOVE, E_Start, lockedStart); V(C_LOCKEDMOVE, E_Restart, lockedRestart); V(C_LOCKEDMOVE, E_Residual, lockedResidual); V(C_LOCKEDMOVE, E_AfterMove, lockedAfterMove); V(C_LOCKEDMOVE, E_End, lockedEnd); V(C_LOCKEDMOVE, E_LockMove, lockedLockMove);
   V(C_MUSTRECHARGE, E_BeforeMove, rechargeBeforeMove); V(C_MUSTRECHARGE, E_Start, logOnly); regConst(EK_COND, C_MUSTRECHARGE, E_LockMove, PRE_ON, Relay::obj(M_RECHARGE));
+  A(A_EMERGENCYEXIT, E_DamagingHit, emergencyExitHit); A(A_WIMPOUT, E_DamagingHit, emergencyExitHit);
+  for (AbilityId a : {A_EMERGENCYEXIT, A_WIMPOUT}) regUnreached(EK_ABILITY, a, "onEmergencyExit");   // (rnbmod: an empty function)
+  A(A_MAGICBOUNCE, E_TryHit, magicBounceTryHit); X(A_MAGICBOUNCE, E_TryHitSide, PRE_ALLY, magicBounceAllyTryHitSide);
+  A(A_NEUTRALIZINGGAS, E_SwitchIn, gasSwitchIn); A(A_NEUTRALIZINGGAS, E_End, gasEnd);
   X(A_EELEVATE, E_AfterFaint, PRE_SOURCE, eelevateSourceAfterFaint); A(A_KLUTZ, E_Start, klutzStart); X(A_LIQUIDOOZE, E_TryHeal, PRE_SOURCE, liquidOozeSourceTryHeal);
   A(A_PARENTALBOND, E_PrepareHit, parentalBondPrepareHit); X(A_PARENTALBOND, E_ModifySecondaries, PRE_SOURCE, logOnly);   // (Secret Power: refused above)
   regUnreached(EK_ABILITY, A_HEATPROOF, "onSourceModifyAtkPriority"); regUnreached(EK_ABILITY, A_HEATPROOF, "onSourceModifySpAPriority");   // rnbmod drops the handlers, the priorities stay

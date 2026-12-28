@@ -16,7 +16,9 @@ int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int 
 bool setType(Battle& b, int r, const uint8_t* types, int n) { Mon& m = b.M(r); const std::string& bs = DEX.species[m.species].baseSpecies; if (bs == "Arceus" || bs == "Silvally") return false;
   m.ntypes = (uint8_t)std::min(n, 2); for (int i = 0; i < 2; i++) m.types[i] = i < n ? types[i] : 0; return true; }
 bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(b, r, t); for (int i = 0; i < n; i++) if (t[i] == type) return true; return false; }
-bool ignoringAbility(const Battle& b, int r) { return !b.M(r).isActive; }
+bool ignoringAbility(const Battle& b, int r) { const Mon& m = b.M(r); if (!m.isActive) return true; if (!b.gas) return false;   // Neutralizing Gas
+  if ((DEX.abilities[m.ability].flags & AF_CANTSUPPRESS) || m.ability == A_NEUTRALIZINGGAS || (m.item == I_ABILITYSHIELD && hasItem(b, r, I_ABILITYSHIELD))) return false;
+  int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { const Mon& q = b.M(act[i]); if (q.ability == A_NEUTRALIZINGGAS && !q.abilityState.ending) return true; } return false; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
   const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
 bool ignoringItem(const Battle& b, int r) { const Mon& m = b.M(r); if (m.item == I_BLUEORB || m.item == I_REDORB) return false;
@@ -504,7 +506,7 @@ bool useItem(Battle& b, int r, int source, EffRef srcEff) {
   int bt = r; if (it == I_ROOMSERVICE) { const int q = pinchTarget(b, r, true); if (q >= 0) bt = q; }   // S248
   if (DEX.items[it].hasBoosts) battleBoost(b, DEX.items[it].boosts, bt, source, {EK_ITEM, it}, false, false, true, source >= 0, true);   // item.boosts (Weakness Policy)
   singleEvent(b, E_Use, {EK_ITEM, it}, &m.itemState, r, source, srcEff, Relay::undef());
-  if (it == I_EJECTBUTTON && b.hasActiveMove) b.side[r / 6].rnbEjectPend = true;   // rnbmod S221
+  if ((it == I_EJECTBUTTON || it == I_EJECTPACK) && b.hasActiveMove) b.side[r / 6].rnbEjectPend = true;   // rnbmod S221
   m.lastItem = it; m.item = I_NONE; m.itemState = EffState(); m.usedItemThisTurn = true;
   runEvent(b, E_AfterUseItem, r, -1, EffRef(), Relay::obj(it));
   return true;
@@ -535,6 +537,7 @@ ItemId takeItem(Battle& b, int r, int source) {
 void initAbilityState(Battle& b, int r) { Mon& m = b.M(r); m.abilityState = EffState(); m.abilityState.id = m.ability; m.abilityState.effectOrder = newEffectOrder(b, r, m.ability != 0); m.abilityState.instance = b.instanceCounter++; }
 // Pokemon.setAbility(ability, source, sourceEffect) (not from a forme change or Transform)
 int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool fromForme) {
+  if (ab == A_NEUTRALIZINGGAS) b.gas = true;
   Mon& m = b.M(r);
   if (!m.hp) return -1;
   if (srcEff.none() && !b.effect.none()) srcEff = b.effect;

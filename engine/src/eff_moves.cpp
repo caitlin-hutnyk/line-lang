@@ -56,7 +56,7 @@ static Relay howlHit(Battle& b, HCtx& c) {   // rnbmod: the user first, then a l
   int al[2]; const int n = b.alliesAndSelf(c.target / 6, al); for (int i = 0; i < n; i++) if (al[i] != c.target && !b.M(al[i]).fainted && b.M(al[i]).hp) battleBoost(b, bo, al[i], c.target, effMove(M_HOWL), false, false, true, true, true);
   return r; }
 static Relay multiAttackType(Battle& b, HCtx& c) { if (ignoringItem(b, c.target)) return U(); int t = T_NORMAL;   // runEvent('Memory', ..., 'Normal'): the held memory's type
-  const ItemId it = b.M(c.target).item; if (it && itemHasCb(it, "onMemory")) { std::string n = DEX.itemIds[it - 1]; n = n.substr(0, n.size() - 6); n[0] = (char)toupper(n[0]); t = DEX.typeIndex(n); }
+  const ItemId it = b.M(c.target).item; if (const int mt = memoryType(it)) t = mt;
   b.activeMove.type = (uint8_t)t; return U(); }
 static Relay revelationDanceType(Battle& b, HCtx& c) { uint8_t ty[3]; const int n = getTypes(b, c.target, ty); b.activeMove.type = !ty[0] && n > 1 ? ty[1] : ty[0]; return U(); }
 static Relay auraWheelTry(Battle& b, HCtx& c) { if (DEX.species[b.M(c.target).species].baseSpecies == "Morpeko") return U(); return plainFail(b, c.target); }

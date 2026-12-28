@@ -109,11 +109,11 @@ const FormData* formOf(const Mon& m, int sp); bool setSpecies(Battle& b, int r, 
 bool disguiseHeal(Battle& b, int t, EffRef e); void iceFaceStart(Battle& b, int pokemon, int t); bool iceFaceExplode(Battle& b, int pokemon);
 inline bool rainy(int w) { return w == C_RAINDANCE || w == C_PRIMORDIALSEA; } inline bool sunnyW(int w) { return w == C_SUNNYDAY || w == C_DESOLATELAND; }
 CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff);   // Pokemon.effectiveWeather; Field.setWeather (null: a strong weather holds)
-int plateType(int item);   // item.onPlate (eff_items.cpp)
+int memoryType(int item); int plateType(int item);   // item.onPlate (eff_items.cpp)
 inline int mhOf(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
 void fatigueConfusion(Battle& b);   // the end of the residual action (eff_abil.cpp)
 inline void recordHit(ActiveMove& m, int bid, int d) { const uint8_t k = (uint8_t)(1u << bid); if (!(m.hitKeys & k) || !m.rnbFirstHit[bid]) m.rnbFirstHit[bid] = d; m.hitKeys |= k; }   // rnbmod rnbRecHit
-int pinchTarget(Battle& b, int hold, bool roomService); bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
+bool eeCanSwitch(const Battle& b, int r); void eePending(Battle& b, MoveId id); int pinchTarget(Battle& b, int hold, bool roomService); bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser);
@@ -192,7 +192,7 @@ void fillMoveRequest(Battle& b, int s);   // side.reqLocked / reqSlot / reqTrapp
 // ---------------- moves (moves.cpp)
 void runMove(Battle& b, MoveId move, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove);
 bool useMove(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);
-bool useMoveNested(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);   // actions.useMove from a move's handler
+bool useMoveNested(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect, bool bounced = false);   // actions.useMove from a move's handler
 Relay tryMoveHitBide(Battle& b, int target, int pokemon, int fixedDamage);
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut);
 int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove& move, bool suppress, int forceRoll, int* randBase = nullptr);   // randBase: the damage the randomizer is given

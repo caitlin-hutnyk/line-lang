@@ -7,7 +7,7 @@
 // Dropped once ported, because what is left of them in the core is unreachable in singles: defiant (rnbmod's Intimidate carry needs a second
 // target), focussash and sturdy (rnbmod's spread-KO check: doubles; ai.js's Sturdy check is the AI's own), noguard (rnbmod's Memento rule), poisonheal (romAiProbe, which engine runs skip), gluttony (Custap Berry; the pinch
 // berries read abilityState.gluttony, ported with Iapapa), hypercutter (rnbmod's Intimidate list: intimidateStart; S224: Strength Sap, refused), airballoon (isGrounded: mons.cpp; S150: no Substitute pop), custapberry (rnbmod S67 / S234 / mid-turn: effects.cpp, events.cpp, flow.cpp), moldbreaker / teravolt / turboblaze (events.cpp suppressingAbility; rnbmod's clauses: Sturdy spread, absorb pre-roll and recoil in moves.cpp; Shield Dust / Ice Face / Strength Sap refused), whiteherb (S84 split: mons.cpp battleBoost; S85 / S240 / Shell Smash: effects.cpp), download (rnbmod S174 pending entry: flow.cpp afterEntry; its Skill Swap / Wandering Spirit leak needs those moves, refused).
-const CORE = new Set('neutralizinggas ultranecroziumz megasol dancer ejectpack emergencyexit redcard wimpout'.split(' '));
+const CORE = new Set('ultranecroziumz megasol'.split(' '));
 // sets: {species, ability, item, moves, nature} ids; kind: the trainer's battle type
 function checkSets(theirs, ours, kind, D, ENG) {
   const all = theirs.concat(ours), out = [];

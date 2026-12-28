@@ -157,6 +157,8 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   Vid linkStatus = 0; uint8_t nLinked = 0; int8_t linked[4] = {-1, -1, -1, -1};      // effectState.linkedStatus / linkedPokemon (trapped <-> trapper); 0 = none
   int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
+  bool eject = false;                                                                // Eject Pack: itemState.eject
+  bool ending = false;                                                               // Neutralizing Gas: abilityState.ending
   bool busted = false;                                                               // Disguise, Ice Face: abilityState.busted
   bool seek = false;                                                                 // Trace: abilityState.seek
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
@@ -218,6 +220,10 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  bool rnbEEPend = false;       // __rnbEEPend: an Explosion's Emergency Exit waits for the next move's end (S119)
+  bool rnbEEOut = false;        // __rnbEEOutTurn === turn: leaving by Emergency Exit (no Pursuit intercept, S172)
+  bool rnbEPOwnDrop = false, rnbEPSelf = false, rnbEPOut = false;   // Eject Pack: __rnbEPOwnDrop / __rnbEPSelf / __rnbEPOut (S273)
+  bool rcDrag = false; int8_t rcHolder = -1; int32_t rcDmg = 0;     // __rnbRCDrag (Red Card, S262 / S268)
   bool rnbOozeHit = false;      // __rnbOozeHit: Liquid Ooze hurt this mover (an Eject Button then goes off)
   bool rnbFatigue = false;      // __rnbFatigue === turn: the confusion a Thrash / Outrage ends in, given at the end of the turn
   bool bondTriggered = false;   // Battle Bond
@@ -232,6 +238,7 @@ struct Side {
   int32_t pokemonLeft = 0, totalFainted = 0;
   int8_t faintedLastTurn = -1, faintedThisTurn = -1;
   EffState cond[MAXSC]; uint8_t ncond = 0;  // side.sideConditions, in the order they were set (id = VMOVE | move)
+  int8_t rnbEPMon = -1, rnbEPPos = 0;       // __rnbEPEntry: who left by Eject Pack on turn 0, and from which slot
   bool rnbEjectPend = false;                // __rnbEjectPend: an Eject Button went off during a move (rnbmod S221)
   // R&B retaliate timer (rnbmod: __rnbRetalTimer / __rnbRetal2 / __rnbRetalPending); retalTimer -128 = undefined
   int16_t retalTimer = -128; bool retal2 = false, retalPending = false;
@@ -284,6 +291,8 @@ struct ActiveMove {
   bool rnbHitsAny = false;
   uint8_t disg = 0, iceFaceT = 0; bool iceFace = false, ifOff = false, ifUsed = false; int8_t ifEarly = -1; int32_t savedDmg = 0;   // __rnbDisg / __rnbIceFaceT (battler ids), __rnbIceFace, __rnbIFOff, __rnbIFUsed, __rnbIFEarly, __rnbSavedDmg
   int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
+  bool hasBounced = false;       // move.hasBounced (Magic Bounce)
+  uint8_t eeSet = 0; int16_t eeStart[4] = {0, 0, 0, 0};   // __eeMove / __eeStart: the HP before a multi-hit move
   uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
   bool noMultiAcc = false, pbond = false; uint8_t hitKeys = 0;   // Loaded Dice deleted move.multiaccuracy; multihitType parentalbond; which keys __rnbHits has
   int8_t mh = 0;   // move.multihit set by an ability (Battle Bond's Water Shuriken, Parental Bond), 0: the move's own
@@ -306,6 +315,8 @@ struct Battle {
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
+  uint16_t dancing = 0;         // __rnbDancing: the mons using a Dancer copy now (S291)
+  bool gas = false;             // some mon has Neutralizing Gas: ignoringAbility has to look
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
   Vid terrain = 0; EffState terrainState;           // field.terrain (VMOVE | the terrain move: its condition) / terrainState (duration 0: permanent)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;

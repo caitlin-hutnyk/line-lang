@@ -79,6 +79,26 @@ static Relay metronomeTryMove(Battle& b, HCtx& c) { const int r = c.target; if (
   if (s->move == id && (s->lastTurn == b.turn - 1 || two)) s->num++; else s->num = two && s->move != id ? 1 : 0;
   s->move = id; s->lastTurn = (int16_t)b.turn; return U(); }
 static Relay metronomeModifyDamage(Battle& b, HCtx& c) { static const int D[6] = {4096, 4915, 5734, 6553, 7372, 8192}; const EffState* s = getVol(b, c.target, C_METRONOME); if (s) b.chainModify(D[std::min<int>(s->num, 5)], 4096); return U(); }
+static Relay redCardAMS(Battle& b, HCtx& c) {   // the card goes (and Life Orb / Shell Bell run for the newcomer) in flow.cpp dragIn
+  const int t = c.target, s = c.source; if (!b.hasActiveMove) return U(); ActiveMove& m = b.activeMove; if (m.disg >> b.bid(t) & 1) return U();   // S289
+  if (s < 0 || s == t || !b.M(s).hp || !b.M(t).hp || m.category == STATUS) return U(); Mon& u = b.M(s);
+  if (!u.isActive || !canDrag(b, s / 6) || u.forceSwitchFlag || b.M(t).forceSwitchFlag) return U();
+  if (runEvent(b, E_DragOut, s, t, effMove(m.id), Relay::undef()).truthy()) { u.forceSwitchFlag = true; const int k = b.bid(t); u.rcDrag = true; u.rcHolder = (int8_t)t; u.rcDmg = (m.hitKeys >> k & 1) && m.rnbFirstHit[k] ? m.rnbFirstHit[k] : m.totalDamage; }
+  else useItem(b, t, s);
+  return U(); }
+static Relay ejectPackAfterBoost(Battle& b, HCtx& c) { if (c.st->eject || (b.hasActiveMove && b.activeMove.id == M_PARTINGSHOT)) return U();
+  const Boosts* bo = (const Boosts*)c.relay.p; bool neg = false; if (bo) for (int i = 0; i < bo->n; i++) neg |= bo->val[i] < 0; if (!neg) return U();
+  c.st->eject = true; b.M(c.target).rnbEPOwnDrop = c.source == c.target && b.hasActiveMove && b.activePokemon == c.target; return U(); }
+static Relay ejectPackUse1(Battle& b, HCtx& c) { const int r = c.holder >= 0 ? c.holder : c.target; if (b.M(r).itemState.eject) useItem(b, r); return U(); }
+static Relay ejectPackUseItem(Battle& b, HCtx& c) { const int p = c.target; Mon& m = b.M(p);
+  if (p >= 6 && !canSwitch(b, 1) && !(b.hasActiveMove && b.activeMove.id == M_PARTINGSHOT) && !m.rnbEPOwnDrop) { m.rnbEPSelf = true; return Relay::t(); }   // S273
+  if (!canSwitch(b, p / 6)) return Relay::f(); int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) if (b.M(act[i]).switchFlag == 1) return Relay::f(); return Relay::t(); }
+static Relay ejectPackOnUse(Battle& b, HCtx& c) { const int p = c.target; Mon& m = b.M(p);
+  if (m.rnbEPSelf) { m.rnbEPSelf = false; for (int i = 0; i < 7; i++) m.boosts[i] = 0;
+    int k = 0; for (int i = 0; i < b.nq; i++) if (!(b.queue[i].pokemon == p && (b.queue[i].choice == CH_MOVE || b.queue[i].choice == CH_BEFORETURNMOVE))) { if (k != i) b.queue[k] = b.queue[i]; k++; } b.nq = k; }
+  else m.switchFlag = 1;
+  if (b.turn == 0 && m.switchFlag) { b.side[p / 6].rnbEPMon = (int8_t)(p % 6); b.side[p / 6].rnbEPPos = m.position; } return U(); }
+static Relay ejectPackEnd(Battle& b, HCtx& c) { (void)b; if (c.st) c.st->eject = false; return U(); }
 static Relay umbrellaEnd(Battle& b, HCtx& c) {   // the weather reaches the holder again (Forecast); onStart / onUpdate only act on an ignored item (Klutz, Embargo...)
   if (rainy(b.weather) || sunnyW(b.weather)) runEvent(b, E_WeatherChange, c.target, c.target, b.effect, Relay::undef()); return U(); }
 static Relay primalSwitchIn(Battle& b, HCtx& c) { const int r = c.target; const Mon& p = b.M(r); const bool blue = b.effect.id == I_BLUEORB;
@@ -109,6 +129,8 @@ void registerItems2() {
   I(I_THROATSPRAY, E_AfterMoveSecondarySelf, throatSpraySelf); I(I_ROOMSERVICE, E_Start, roomServiceStart); reg(EK_ITEM, I_ROOMSERVICE, E_PseudoWeatherChange, PRE_ANY, roomServiceChange); I(I_LOADEDDICE, E_ModifyMove, loadedDiceModifyMove);
   I(I_BIGROOT, E_TryHeal, bigRootTryHeal); I(I_SHELLBELL, E_AfterMoveSecondarySelf, shellBellSelf); I(I_METRONOME, E_Start, metronomeStart);
   reg(EK_COND, C_METRONOME, E_Start, PRE_ON, [](Battle&, HCtx&) { return Relay::undef(); }); reg(EK_COND, C_METRONOME, E_TryMove, PRE_ON, metronomeTryMove); reg(EK_COND, C_METRONOME, E_ModifyDamage, PRE_ON, metronomeModifyDamage);
+  I(I_REDCARD, E_AfterMoveSecondary, redCardAMS); I(I_EJECTPACK, E_AfterBoost, ejectPackAfterBoost); I(I_EJECTPACK, E_Residual, ejectPackUse1); I(I_EJECTPACK, E_UseItem, ejectPackUseItem); I(I_EJECTPACK, E_Use, ejectPackOnUse); I(I_EJECTPACK, E_End, ejectPackEnd);
+  for (Ev e : {E_SwitchIn, E_AfterMega, E_AfterMove}) reg(EK_ITEM, I_EJECTPACK, e, PRE_ANY, ejectPackUse1);
   I(I_UTILITYUMBRELLA, E_End, umbrellaEnd); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onStart"); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onUpdate");
   for (ItemId o : {I_BLUEORB, I_REDORB}) { I(o, E_SwitchIn, primalSwitchIn); I(o, E_TakeItem, primalTakeItem); }
   for (int i = 1; i < I_COUNT; i++) if (DEX.items[i].exists && itemType(i)) { if (DEX.itemIds[i - 1].find("plate") != std::string::npos) I((ItemId)i, E_BasePower, plateBasePower); I((ItemId)i, E_TakeItem, formeItemTakeItem); }
@@ -119,5 +141,6 @@ void registerItems2() {
   I(I_ADRENALINEORB, E_AfterBoost, adrenalineOrbAfterBoost);
   I(I_ROCKYHELMET, E_DamagingHit, rockyHelmetDamagingHit); I(I_COVERTCLOAK, E_ModifySecondaries, covertCloakModifySecondaries);
 }
+int memoryType(int item) { return item && DEX.itemIds[item - 1].find("memory") != std::string::npos ? itemType(item) : 0; }
 int plateType(int item) { return item && DEX.itemIds[item - 1].find("plate") != std::string::npos ? itemType(item) : 0; }
 }  // namespace rnb

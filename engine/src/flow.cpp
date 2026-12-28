@@ -278,7 +278,7 @@ after:
 }
 
 // actions.dragIn: a random benched mon (one die, even for a single one)
-static bool dragIn(Battle& b, int s, int pos) {
+static bool dragIn0(Battle& b, int s, int pos) {
   Side& sd = b.side[s]; if (!sd.pokemonLeft) return false;
   int c[6], n = 0; for (int i = b.nAct; i < sd.n; i++) { const int r = s * 6 + sd.pokemon[i]; if (!b.M(r).fainted) c[n++] = r; }
   if (!n) return false;
@@ -287,6 +287,16 @@ static bool dragIn(Battle& b, int s, int pos) {
   if (!runEvent(b, E_DragOut, old, -1, EffRef(), Relay::undef()).truthy()) return false;
   return switchIn(b, in, pos, EffRef(), true).truthy();
 }
+static bool dragIn(Battle& b, int s, int pos) {   // + rnbmod S262 / S268: after a Red Card
+  const int old = b.activeRef(s, pos); bool info = false; int h = -1, dmg = 0; if (old >= 0) { info = b.M(old).rcDrag; h = b.M(old).rcHolder; dmg = b.M(old).rcDmg; b.M(old).rcDrag = false; b.M(old).rcHolder = -1; b.M(old).rcDmg = 0; }
+  ItemId it0[6]; for (int i = 0; i < 6; i++) it0[i] = b.side[s].team[i].item;
+  const bool r = dragIn0(b, s, pos); if (!info) return r; const int np = b.activeRef(s, pos);
+  if (h >= 0) { const ItemId i0 = np >= 0 ? it0[np % 6] : I_NONE; const bool ate = r && np >= 0 && np != old && ((i0 && !b.M(np).item && DEX.items[i0].isBerry) || !b.M(np).hp || b.M(np).fainted);
+    if (!ate && b.M(h).item == I_REDCARD) useItem(b, h, old >= 0 && old != np ? old : -1); }
+  if (r && np >= 0 && np != old && b.M(np).hp > 0) { const Mon& n = b.M(np);
+    if (n.item == I_LIFEORB && !hasAbility(b, np, A_MAGICGUARD)) battleDamage(b, std::floor(n.baseMaxhp / 10.0), np, np, {EK_ITEM, (uint16_t)I_LIFEORB}, false, true, true, true);
+    else if (n.item == I_SHELLBELL && dmg > 0 && n.hp < n.maxhp) battleHeal(b, std::max(1.0, std::floor(dmg / 8.0)), np, np, {EK_ITEM, (uint16_t)I_SHELLBELL}, true, true, true); }
+  return r; }
 // ---------------------------------------------------------------- requests / choices
 void fillMoveRequest(Battle& b, int s) {
   Side& sd = b.side[s];
@@ -392,7 +402,7 @@ void Battle::commitChoices() {
 // ---------------------------------------------------------------- turn
 void endTurn(Battle& b) {
   b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
-  b.turn++; for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) b.side[s].team[i].rnbFatigue = false;   // (__rnbFatigue === turn)
+  b.turn++; for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) b.side[s].team[i].rnbFatigue = b.side[s].team[i].rnbEEOut = false;   // (__rnbFatigue === turn)
  
   b.lastSuccessfulMoveThisTurn = M_NONE;
   for (int s = 0; s < 2; s++) {

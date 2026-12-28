@@ -79,7 +79,7 @@ function renderX(k, p, ctx) {
       default: return `|-fail|${who}`; }
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
     // the battle events (2026-12-20): a condition's name as its -start / -end line says it (readView compares it without "move: " / "ability: ")
-    case LX.END: return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
+    case LX.END: if (p[3] === 2) return `|-end|${who}|ability: ${N.ability[p[2] - 1]}`; return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
     case LX.START2: return `|-start|${who}|${condName(p[2], ctx)}${p[3] ? '|' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.ACTIVATE: return `|-activate|${who}|${ACTIVATES[p[2]]}`;
     case LX.ABILITY: return `|-ability|${who}|${N.ability[p[2] - 1]}`;

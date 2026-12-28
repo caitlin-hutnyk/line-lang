@@ -135,6 +135,7 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
   if (b.rnbSwitchSrcMove) return U();
   Mon& p = b.M(pokemon);
   if (p.switchFlag == 2 && DEX.moves[p.switchFlagMove].selfSwitch) return U();
+  if (p.switchFlag == 1 && p.rnbEEOut) return U();   // S172
   // rnbmod: the intercepting Pursuit runs outside the ROM's normal move path (no gem, no Life Orb recoil): battle.__rnbPursuitIntercept
   const bool prev = b.rnbPursuitIntercept; b.rnbPursuitIntercept = true;
   removeVolatile(b, pokemon, V_DESTINYBOND);
@@ -164,7 +165,14 @@ static Relay downloadStart(Battle& b, HCtx& c) {   // the foes' boosted Def / Sp
   Boosts bo; if (td && td >= tsd) bo.add(SPA, 1); else if (tsd) bo.add(ATK, 1); else return U();
   battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false);
   return U(); }
-static Relay intimidateStart(Battle& b, HCtx& c) {
+static Relay intimidateStart0(Battle& b, HCtx& c);
+static Relay intimidateStart(Battle& b, HCtx& c) {   // S273b: Eject Pack on turn 0
+  const int p = c.target; Side& sd = b.side[p / 6]; if (b.turn == 0 && b.M(p).rnbEPOut) return U();
+  if (sd.rnbEPMon >= 0 && sd.rnbEPMon != p % 6 && !sd.team[sd.rnbEPMon].isActive && sd.rnbEPPos == b.M(p).position) { sd.rnbEPMon = -1; return U(); }
+  const Relay r = intimidateStart0(b, c);
+  if (b.turn == 0) { int fs[2]; const int n = b.foes(p, fs); for (int i = 0; i < n; i++) if (hasItem(b, fs[i], I_EJECTPACK) && b.M(fs[i]).boosts[ATK] < 0 && canSwitch(b, fs[i] / 6)) b.M(fs[i]).rnbEPOut = true; }
+  return r; }
+static Relay intimidateStart0(Battle& b, HCtx& c) {
   const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
   if (!nf || intimDefer(b, pokemon)) { b.M(pokemon).rnbIntimPending = true; return U(); }   // S72, S218
   bool rattled = false; Boosts carry;   // the first target's reaction carries over to the second one (S111, Contrary, S214)
@@ -375,11 +383,12 @@ static bool isChoiceItem(ItemId it) { return it == I_CHOICEBAND || it == I_CHOIC
 static Relay choiceStart(Battle& b, HCtx& c) { removeVolatile(b, c.target, C_CHOICELOCK); return U(); }
 static Relay choiceModifyMove(Battle& b, HCtx& c) { addVolatile(b, c.target, C_CHOICELOCK); return U(); }
 static Relay choiceBandAtk(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5); return U(); }
-static Relay choiceLockStart(Battle& b, HCtx& c) { if (!b.hasActiveMove || !b.activeMove.id) return Relay::f(); c.st->move = b.activeMove.id; return U(); }   // (hasBounced / Snatch: not ported)
-static Relay choiceLockBeforeMove(Battle& b, HCtx& c) { const int p = c.target; const Mon& m = b.M(p);
+static Relay choiceLockStart(Battle& b, HCtx& c) { if (!b.hasActiveMove || !b.activeMove.id || b.activeMove.hasBounced) return Relay::f(); c.st->move = b.activeMove.id; return U(); }   // (hasBounced / Snatch: not ported)
+static Relay choiceLockBeforeMove(Battle& b, HCtx& c) { const int p = c.target; if (b.dancing >> p & 1) return U();   // S291
+  const Mon& m = b.M(p);
   if (!isChoiceItem(m.item)) { removeVolatile(b, p, C_CHOICELOCK); return U(); }
   if (!ignoringItem(b, p) && b.hasActiveMove && b.activeMove.id != c.st->move && b.activeMove.id != M_STRUGGLE) {
-    b.logMoveLine = true; hkLog(b, LG_MOVE, p, b.activeMove.id); lxMove(b, p, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL);
+    b.logMoveLine = true; b.rnbLastUsedNext = b.activeMove.id; if (!b.rnbMLFound && b.activeMove.id == b.rnbMLWant && c.target == b.rnbMLUser) { b.rnbMLFound = true; b.rnbMLTgt = -1; } hkLog(b, LG_MOVE, p, b.activeMove.id); lxMove(b, p, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL);
     b.trace1("-fail " + monName(b, p)); lxFail(b, p, LF2_PLAIN); return Relay::f(); }
   return U(); }
 static Relay choiceLockDisableMove(Battle& b, HCtx& c) { const int p = c.target; Mon& m = b.M(p); bool has = false; for (int k = 0; k < m.nmoves; k++) has |= m.moves[k].id == c.st->move;

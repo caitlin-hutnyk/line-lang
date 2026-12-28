@@ -35,6 +35,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   if ('hitCount' in s) { o.hitCount = s.hitCount; o.contactHitCount = s.contactHitCount || 0; }   // Rollout
   if (s.unnerved) o.unnerved = true;   // Unnerve: abilityState.unnerved
   if (s.seek) o.seek = true; if (s.busted) o.busted = true; if (s.berryWeaken) o.berryWeaken = true; if (s.choiceLock) o.move = s.choiceLock;   // Trace, Ripen, Gorilla Tactics
+  if (s.eject) o.eject = true; if (s.ending) o.ending = true;   // Eject Pack, Neutralizing Gas
   if (s.gluttony) o.gluttony = true;   // Gluttony: abilityState.gluttony
   if (s.id === 'bide') { o.totalDamage = s.totalDamage || 0; o.lastDamageSource = ref(s.lastDamageSource); }
   if (s.linkedStatus) { o.linkedStatus = toID(typeof s.linkedStatus === 'string' ? s.linkedStatus : s.linkedStatus.id); o.linkedPokemon = (s.linkedPokemon || []).map(ref); }
@@ -99,7 +100,7 @@ function monFull(p, dex) {
     lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
     moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult),
     speed: p.speed, lastDamage: p.lastDamage || 0, hurtThisTurn: typeof p.hurtThisTurn === 'number' ? p.hurtThisTurn : null, timesAttacked: p.timesAttacked || 0,
-    rnb: {lmf: !!p.__rnbLMF, fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: p.__rnbFaintTurn === p.battle.turn && !!p.fainted,
+    rnb: {lmf: !!p.__rnbLMF, eePend: !!p.__rnbEEPend, eeOut: p.__rnbEEOutTurn === p.battle.turn, epOwn: !!p.__rnbEPOwnDrop, epOut: !!p.__rnbEPOut, fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: p.__rnbFaintTurn === p.battle.turn && !!p.fainted,
       eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : null, eotPrio: p.__rnbEotPrio || 0, eotFrac: p.__rnbEotFrac || 0,
       moveHitTurn: typeof p.__rnbMoveHitTurn === 'number' ? p.__rnbMoveHitTurn : null, knockedOff: !!p.__rnbKnockedOff,
       protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, loweredTurn: typeof p.__rnbLoweredTurn === 'number' ? p.__rnbLoweredTurn : null, atkBy: atkBy(p),
@@ -116,7 +117,7 @@ function sideFull(side, dex) {
     faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
     active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
     retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2, retalPending: !!side.__rnbRetalPending,
-    conds: Object.keys(side.sideConditions).map(id => Object.assign({id}, stateIn(side.sideConditions[id], dex, true))), ejectPend: !!side.__rnbEjectPend,
+    conds: Object.keys(side.sideConditions).map(id => Object.assign({id}, stateIn(side.sideConditions[id], dex, true))), ejectPend: !!side.__rnbEjectPend, epMon: side.__rnbEPEntry ? teamIdx(side.__rnbEPEntry.mon) : -1, epPos: side.__rnbEPEntry ? side.__rnbEPEntry.pos : 0,
     reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait), reqMove: !!(req && req.active),
     split: splitOf(side), mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set), m = monFull(p, dex); if (splitOf(side)) m.slotOwn = slotOwn(p); return m; })};
 }
@@ -166,7 +167,7 @@ function toCompare(b) {
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
       active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
       retalTimer: typeof side.__rnbRetalTimer === 'number' ? side.__rnbRetalTimer : null, retal2: !!side.__rnbRetal2,
-      conds: Object.keys(side.sideConditions).map(id => Object.assign(stateCmp(side.sideConditions[id], dex), {id})), ejectPend: !!side.__rnbEjectPend,
+      conds: Object.keys(side.sideConditions).map(id => Object.assign(stateCmp(side.sideConditions[id], dex), {id})), ejectPend: !!side.__rnbEjectPend, epMon: side.__rnbEPEntry ? teamIdx(side.__rnbEPEntry.mon) : -1, epPos: side.__rnbEPEntry ? side.__rnbEPEntry.pos : 0,
       reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait),
       mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set); const m = {species: p.species.id, hp: p.hp, ability: p.ability, item: p.item, lastItem: p.lastItem || '',
         usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry, status: p.status || '',
@@ -183,7 +184,7 @@ function toCompare(b) {
           switchFlag: typeof p.switchFlag === 'string' ? p.switchFlag : !!p.switchFlag, activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
           lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
-          rnb: {lmf: !!p.__rnbLMF, fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
+          rnb: {lmf: !!p.__rnbLMF, eePend: !!p.__rnbEEPend, eeOut: p.__rnbEEOutTurn === p.battle.turn, epOwn: !!p.__rnbEPOwnDrop, epOut: !!p.__rnbEPOut, eject: !!(p.itemState && p.itemState.eject), ending: !!(p.abilityState && p.abilityState.ending), fatigue: p.hp > 0 && p.__rnbFatigue === p.battle.turn, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
             knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, lowered: p.__rnbLoweredTurn === b.turn && b.turn > 0, atkBy: atkBy(p), inherit: p.__rnbInherit ? p.__rnbInherit.idx : null}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
