@@ -46,6 +46,7 @@ enum LogX : int32_t {
   LX_WEATHER,      // weather (0: none), mode (LW_*), ability, of         |-weather|RainDance[|[upkeep]][|[from] ability: X|[of] Y]
   LX_MEGA,         // who, species                                         |-mega|who|Species
   LX_START2,       // who, condition effect, move, of                      |-start|who|Name[|Move][|[of] Y]   (the -start lines but confusion / Substitute)
+  LX_FIELD,        // move (its field condition), 1 start / 0 end, ability, of   |-fieldstart|move: X[|[from] ability: Y|[of] Z]   |-fieldend|move: X
 };
 enum : int32_t { LV_CONFUSION = 1, LV_PROTECT, LV_ENDURE, LV_FOCUSBAND, LV_QUICKCLAW };
 enum : int32_t { LW_SET = 0, LW_UPKEEP, LW_ABILITY };

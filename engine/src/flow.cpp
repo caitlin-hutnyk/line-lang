@@ -226,7 +226,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
   int8_t prevSrc = b.rnbSwitchSrcMove; b.rnbSwitchSrcMove = (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitch) ? 1 : 0;
   if (b.midTurn && old >= 0 && old != pokemon) {
     for (int i = 0; i < b.nq; i++) if (b.queue[i].choice == CH_MOVE && b.queue[i].pokemon == old) {
-      Mon& np = b.M(pokemon); np.rnbHasInherit = true; np.rnbInheritItem = np.item; np.rnbInheritWt = b.weather;
+      Mon& np = b.M(pokemon); np.rnbHasInherit = true; np.rnbInheritItem = np.item; np.rnbInheritWt = b.weather; np.rnbInheritTer = b.terrain;
       int idx = -1; for (int k = 0; k < b.M(old).nmoves; k++) if (b.M(old).moves[k].id == b.queue[i].move) { idx = k; break; }
       np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[s + 2 * pos] = b.queue[i]; break; }
   }
@@ -436,9 +436,9 @@ bool runAction(Battle& b, Action action) {
     case CH_MOVE: {
       Mon& m = b.M(action.pokemon);
       if (!m.isActive || m.fainted) goto epilogue_ret_false;
-      b.rnbPrankNext = action.pranksterBoosted;
+      b.rnbPrankNext = action.pranksterBoosted; b.rnbHasPrioNext = action.hasPriority; b.rnbPrioNext = (int)std::lround(action.priority - action.fractionalPriority);   // action.move.priority (getActionSpeed)
       runMove(b, action.move, action.pokemon, action.targetLoc, action.sourceEffect, action.originalTarget, false);
-      b.rnbPrankNext = false;
+      b.rnbPrankNext = false; b.rnbHasPrioNext = false;
       break;
     }
     case CH_BEFORETURNMOVE: {
@@ -510,7 +510,8 @@ epilogue_ret_false:
   if (action.choice == CH_RUNSWITCH) { int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) {
     const int q = act[i]; Mon& m = b.M(q);
     if (!m.rnbHasInherit) continue; m.rnbHasInherit = false;
-    const bool wt = m.rnbInheritWt != b.weather && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING);   // S299
+    const bool wt = (m.rnbInheritWt != b.weather || m.rnbInheritTer != b.terrain) && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING ||
+      m.ability == A_ELECTRICSURGE || m.ability == A_PSYCHICSURGE || m.ability == A_GRASSYSURGE || m.ability == A_MISTYSURGE);   // S299
     if ((!wt && (!m.rnbInheritItem || m.item == m.rnbInheritItem)) || !m.hp || m.rnbInheritIdx < 0) continue;
     if (m.rnbInheritIdx >= m.nmoves) continue;
     Action a = b.rnbInheritActs[b.bid(q)]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;

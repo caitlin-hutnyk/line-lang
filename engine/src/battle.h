@@ -186,7 +186,7 @@ struct Mon {
   int32_t rnbMoveHitTurn = -1;
   int16_t rnbHpBefore = -1, rnbHpAfterHit = -1;   // rnbmod S105 (Berserk): HP at the move action's start / right after this move's hit (-1 = undefined; transient within an action)
   int8_t rnbInheritIdx = -1; int8_t rnbInheritItem0 = 0; ItemId rnbInheritItem = I_NONE; bool rnbHasInherit = false;   // S83
-  CondId rnbInheritWt = C_NONE;   // the weather at the time of the switch (S299)
+  CondId rnbInheritWt = C_NONE; Vid rnbInheritTer = 0;   // the weather and terrain at the time of the switch (S299)
   int8_t rnbInheritAct = -1;   // index of the inherited action's data in rnbInheritActs
   bool rnbKnockedOff = false;  // __rnbKnockedOff: lost its item to Knock Off this battle (rnbmod S140; Trick / Switcheroo / Magician read it)
   int8_t slotOwn = -1;         // Side.split: the active slot this mon's trainer fills
@@ -264,6 +264,7 @@ struct Battle {
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
+  Vid terrain = 0; EffState terrainState;           // field.terrain (VMOVE | the terrain move: its condition) / terrainState (duration 0: permanent)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;
   int32_t effectOrder = 0; uint32_t instanceCounter = 1;
   MoveId lastSuccessfulMoveThisTurn = M_NONE;
@@ -306,6 +307,7 @@ struct Battle {
   // log facts the R&B layer reads from battle.log (runMove segment flags)
   int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
   bool logMoveLine = false;
+  bool rnbHasPrioNext = false; int rnbPrioNext = 0;   // the running move action's move.priority after ModifyPriority (runMove0: Psychic Terrain, Quick Guard... read it)
   bool rnbPrankSet = false, rnbPrankNext = false;   // Prankster: set by its ModifyPriority handler / the running move action's flag (flow.cpp, moves.cpp runMove0)
   bool rnbMLFound = false; int8_t rnbMLTgt = -1, rnbMLUser = -1; MoveId rnbMLWant = M_NONE;   // rnbmod S205: the running move's first |move| line (moves.cpp runMove0)
   std::string* trace = nullptr;    // optional readable log (diff harness)

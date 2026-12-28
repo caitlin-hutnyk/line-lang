@@ -16,7 +16,7 @@ static const char* EVN[E_COUNT] = {"BeforeMove", "MoveAborted", "AfterMove", "Mo
   "BeforeSwitchIn", "BeforeSwitchOut", "SwitchOut", "DragOut", "Faint", "BeforeFaint", "AfterFaint", "Flinch", "TrapPokemon", "MaybeTrapPokemon",
   "DisableMove", "LockMove", "SemiLockMove", "DeductPP", "FractionalPriority", "ModifyPriority", "ModifyTarget", "RedirectTarget", "OverrideAction",
   "BeforeTurn", "EatItem", "TryEatItem", "Eat", "UseItem", "AfterUseItem", "Use", "TakeItem", "AfterTakeItem", "ModifyWeight", "EmergencyExit", "Type",
-  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "AfterMega", "Weather", "WeatherChange", "FieldResidual", "SideResidual"};
+  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "AfterMega", "Weather", "WeatherChange", "FieldResidual", "SideResidual", "TerrainChange"};
 const char* evName(Ev e) { return e < E_COUNT ? EVN[e] : "?"; }
 static const char* PREN[PRE_COUNT] = {"on", "onAlly", "onFoe", "onAny", "onSource"};
 
@@ -170,7 +170,7 @@ struct RH {
   EffRef eff; const HEntry* he = nullptr; bool hasCb = false;
   double order = 4294967296.0, priority = 0, speed = 0, subOrder = 0; int32_t effectOrder = 0;
   int8_t holder = -1;
-  uint8_t stKind = 0;   // 0 temp, 1 status, 2 volatile, 3 ability, 4 item, 5 side condition (of `side`), 6 the weather
+  uint8_t stKind = 0;   // 0 temp, 1 status, 2 volatile, 3 ability, 4 item, 5 side condition (of `side`), 6 the weather, 8 the terrain (7: pseudo-weathers)
   int8_t side = -1; bool own = false;   // own: the handler of the side / field itself (no custom holder: its duration runs down, it has an end)
   Vid vid = 0; uint32_t inst = 0; EffState tmp;
   int8_t index = -1, target = -1;
@@ -203,7 +203,7 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   else if (ev == E_Residual && pre == PRE_ON && h.eff.k == EK_COND) { int o = (h.eff.id & VMOVE) ? DEX.moves[h.eff.id & ~VMOVE].condResidualOrder : DEX.conds[h.eff.id].residualOrder; if (o) h.order = o; }
   if (!h.subOrder) {
     switch (h.eff.k) {
-      case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 ? 5 : 2; break;     // Condition; a side condition; weather
+      case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 ? 5 : h.stKind == 8 ? 0 : 2; break;     // Condition; a side condition; weather; (effectType 'Terrain' has no order)
       case EK_ABILITY: h.subOrder = 7; break;
       case EK_ITEM: h.subOrder = 8; break;
       default: h.subOrder = 0; break;           // Status, Move, Species: not in effectTypeOrder
@@ -263,7 +263,14 @@ static void findWeatherHandlers(Battle& b, Ev ev, Pre pre, bool dur, int custom,
   RH h; h.eff = e; h.he = he; h.hasCb = he != nullptr; h.holder = (int8_t)custom; h.stKind = 6; h.own = custom < 0; h.tmp = b.weatherState;
   resolvePriority(b, h, ev, pre, he, ev == E_SwitchIn || ev == E_RedirectTarget); out.push_back(h);
 }
-static bool prefixed(Ev e) { return !(e == E_BeforeTurn || e == E_Update || e == E_Weather || e == E_WeatherChange); }
+static void findTerrainHandlers(Battle& b, Ev ev, Pre pre, bool dur, int custom, HList& out) {   // (dur: the terrain's own end-of-turn handler, no callback)
+  if (!b.terrain) return; const EffRef e = effCond(b.terrain); const HEntry* he = findEntry(e, ev, pre);
+  if (!he && !(dur && b.terrainState.duration > 0)) return;
+  RH h; h.eff = e; h.he = he; h.hasCb = he != nullptr; h.holder = (int8_t)custom; h.stKind = 8; h.own = custom < 0; h.tmp = b.terrainState;
+  if (!he) { h.order = 27; h.subOrder = 7; }   // onFieldResidualOrder / SubOrder of the four terrains
+  resolvePriority(b, h, ev, pre, he, ev == E_SwitchIn || ev == E_RedirectTarget); out.push_back(h);
+}
+static bool prefixed(Ev e) { return !(e == E_BeforeTurn || e == E_Update || e == E_Weather || e == E_WeatherChange || e == E_TerrainChange); }
 static void findEventHandlers(Battle& b, int target, Ev ev, int source, HList& out) {
   bool sides = false;   // the target bubbles up to its side
   if (target >= 0) {
@@ -283,7 +290,7 @@ static void findEventHandlers(Battle& b, int target, Ev ev, int source, HList& o
     if (s == target / 6) findSideHandlers(b, s, ev, PRE_ON, false, -1, out); else if (prefixed(ev)) findSideHandlers(b, s, ev, PRE_FOE, false, -1, out);
     if (prefixed(ev)) findSideHandlers(b, s, ev, PRE_ANY, false, -1, out); }
   findWeatherHandlers(b, ev, PRE_ON, false, -1, out);
-  // terrain / pseudo-weather / format: none exist in the supported state (capability check)
+  findTerrainHandlers(b, ev, PRE_ON, false, -1, out);
 }
 
 // ---------------------------------------------------------------- calling
@@ -295,6 +302,7 @@ static EffState* liveState(Battle& b, RH& h) {
     case 2: { EffState* s = getVol(b, h.holder, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 5: { EffState* s = getSideCond(b, h.side, h.vid); if (s && s->instance == h.inst) return s; return &h.tmp; }
     case 6: return b.weather == h.eff.id ? &b.weatherState : &h.tmp;
+    case 8: return b.terrain == h.eff.id ? &b.terrainState : &h.tmp;
     default: return &h.tmp;
   }
 }
@@ -438,7 +446,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     b.rnbDeferFaint = true;   // EOT faint deferral wrapper
   }
   HList hs;
-  if (residual) findWeatherHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs);
+  if (residual) { findWeatherHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs); findTerrainHandlers(b, E_FieldResidual, PRE_ON, true, -1, hs); }
   for (int s = 0; s < 2; s++) {
     if (residual) findSideHandlers(b, s, E_SideResidual, PRE_ON, true, -1, hs);
     for (int pos = 0; pos < b.nAct; pos++) {
@@ -448,6 +456,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     findPokemonHandlers(b, r, ev, PRE_ON, residual, hs);
     findSideHandlers(b, s, ev, PRE_ON, false, r, hs);
     findWeatherHandlers(b, ev, PRE_ON, false, r, hs);
+    findTerrainHandlers(b, ev, PRE_ON, false, r, hs);
     }
   }
   if (!residual) speedSort(b, hs.data(), (int)hs.size(), cmpRH);
@@ -466,7 +475,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
     for (int i = 0; i < na; i++) { int bid = b.bid(act[i].r); if (bid >= 0 && bid < 4) b.rnbEOTRank[bid] = (int16_t)i; }
     struct K { int k0, k1, k2, k3; } ; std::vector<std::pair<K, RH>> ks;
     for (int i = 0; i < hs.size(); i++) { RH& h = hs[i]; K k;
-      if (h.stKind == 6) k = {0, 2, 0, (int)i}; else if (h.holder < 0) k = {0, h.stKind == 5 ? 0 : 3, 0, (int)i};
+      if (h.stKind == 6) k = {0, 2, 0, (int)i}; else if (h.stKind == 8) k = {0, 3, 0, (int)i}; else if (h.holder < 0) k = {0, h.stKind == 5 ? 0 : 3, 0, (int)i};
       else { int c = romEot(h.eff); if (c < 0) c = h.eff.k == EK_ABILITY ? 2 : h.eff.k == EK_ITEM ? 3 : 30; k = {1, rank[h.holder], c, (int)i}; }
       ks.push_back({k, h}); }
     std::stable_sort(ks.begin(), ks.end(), [](auto& x, auto& y) { if (x.first.k0 != y.first.k0) return x.first.k0 < y.first.k0; if (x.first.k1 != y.first.k1) return x.first.k1 < y.first.k1;
@@ -483,7 +492,7 @@ static void fieldEventCore(Battle& b, Ev ev, const int* targets, int nt) {
         if (!s->duration) {
           // handler.end: clearStatus / removeVolatile / clearAbility / clearItem
           if (h.stKind == 1) clearStatus(b, h.holder); else if (h.stKind == 2) removeVolatile(b, h.holder, h.vid);
-          else if (h.stKind == 5) removeSideCondition(b, h.side, h.vid); else if (h.stKind == 6) clearWeather(b);
+          else if (h.stKind == 5) removeSideCondition(b, h.side, h.vid); else if (h.stKind == 6) clearWeather(b); else if (h.stKind == 8) clearTerrain(b);
           if (b.ended) { b.rnbDeferFaint = false; return; }
           continue;
         }
