@@ -666,9 +666,9 @@ static Relay suckerPunchTry(Battle& b, HCtx& c) {
   int target = c.source;   // onTry(source, target): singleEvent('Try', move, null, pokemon, targets[0]) -> source arg = targets[0]
   int qi = willMove(b, target);
   if (qi < 0) return Relay::f();
+  if (hasVol(b, target, C_MUSTRECHARGE)) return b.M(target).lastMove && DEX.moves[b.M(target).lastMove].category != STATUS ? U() : Relay::f();   // R7 S264: a recharging mon still holds its last move
   const Action& a = b.queue[qi];
   if (DEX.moves[a.move].category == STATUS && a.move != M_MEFIRST) return Relay::f();
-  if (hasVol(b, target, C_MUSTRECHARGE)) return Relay::f();
   return U();
 }
 static Relay retaliateBasePower(Battle& b, HCtx& c) { if (b.side[c.target / 6].retalTimer == 1) b.chainModify(2); return U(); }
@@ -1342,7 +1342,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
 // move whenever a run would still choose it (a goal option, a replay, anything), so that run falls back to JS.
 static std::vector<uint8_t> MOVEOK;
 void computeMoveSupport() { MOVEOK.assign(M_COUNT, 0); for (int m = 1; m < M_COUNT; m++) if (DEX.moves[m].exists) MOVEOK[m] = capabilityProblems({}, {}, {}, {m}).empty() ? 1 : 0; }
-bool moveSupported(MoveId m) { return m < MOVEOK.size() && MOVEOK[m]; }
+bool moveSupported(MoveId m) { if (m == M_RECHARGE) return true; return m < MOVEOK.size() && MOVEOK[m]; }
 // a state's volatiles (a snapshot handed to the engine): each one's condition callbacks must be implemented (a mon mid-Fly / Dig, locked into a
 // charge, a recharge or Outrage, a volatile from a move nobody in the parties has). The id resolves as Showdown's dex.conditions.getByID does: a
 // condition, else a move's condition, an ability's, an item's (the Metronome item's volatile: the move has no condition). No ability / item
@@ -1395,7 +1395,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
     if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
-    if (d.selfSwitchCopy || d.ohko || (d.flags & (F_RECHARGE | F_FUTUREMOVE))) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
+    if (d.selfSwitchCopy || d.ohko || (d.flags & F_FUTUREMOVE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
     if (d.selfdestruct == 2 && m != M_FINALGAMBIT) out.push_back(effKey(effMove(m)) + " selfdestruct ifHit data");   // (Final Gambit, Healing Wish, Lunar Dance: refused anyway)

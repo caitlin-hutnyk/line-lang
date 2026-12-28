@@ -392,7 +392,8 @@ void Battle::commitChoices() {
 // ---------------------------------------------------------------- turn
 void endTurn(Battle& b) {
   b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
-  b.turn++;
+  b.turn++; for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) b.side[s].team[i].rnbFatigue = false;   // (__rnbFatigue === turn)
+ 
   b.lastSuccessfulMoveThisTurn = M_NONE;
   for (int s = 0; s < 2; s++) {
     for (int pos = 0; pos < b.nAct; pos++) {
@@ -433,6 +434,7 @@ bool runAction(Battle& b, Action action) {
   struct CurAct { Battle& b; Choice c; int8_t p, l; CurAct(Battle& x, const Action& a) : b(x), c(x.curActChoice), p(x.curActPk), l(x.curActLoc) { b.curActChoice = a.choice; b.curActPk = a.pokemon; b.curActLoc = a.targetLoc; }
     ~CurAct() { b.curActChoice = c; b.curActPk = p; b.curActLoc = l; } } curAct(b, action);   // __rnbAction
   const bool r = runAction0(b, action);
+  if (action.choice == CH_RESIDUAL) fatigueConfusion(b);
   if ((action.choice == CH_MOVE || action.choice == CH_SWITCH || action.choice == CH_INSTASWITCH) && !(action.choice != CH_MOVE && b.rnbIgnDisgEOT == b.turn)) b.rnbIgnDisg = false;   // S82
   return r; }
 static bool runAction0(Battle& b, Action action) {

@@ -361,7 +361,7 @@ static Relay addVolatile0(Battle& b, int r, Vid v, int source, EffRef srcEff, bo
   // duration / durationCallback
   if (v & VMOVE) { int dur = DEX.moves[v & ~VMOVE].conditionDuration; if (dur) s.duration = (int16_t)dur; }
   else if (v == C_FLINCH || v == C_GEM) s.duration = 1;
-  else if (v == C_STALL || v == C_TWOTURNMOVE) s.duration = 2;
+  else if (v == C_STALL || v == C_TWOTURNMOVE || v == C_LOCKEDMOVE || v == C_MUSTRECHARGE) s.duration = 2;
   else if (v == C_PARTIALLYTRAPPED) { s.duration = 5; s.duration = (int16_t)((source >= 0 && hasItem(b, source, I_GRIPCLAW)) ? 7 : b.random(4, 6)); }
   uint32_t inst = s.instance;
   Relay st = singleEvent(b, E_Start, effCond(v), getVol(b, r, v), r, source, srcEff, Relay::undef());

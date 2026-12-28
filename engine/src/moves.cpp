@@ -1020,6 +1020,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
         bool isP = protectUseMove(moveId); if (isP) { if (!u.rnbLastProt) u.rnbProtUses = 0; u.rnbProtTry = true; } u.rnbLastProt = isP; }
     }
     if (!early) {
+      const bool noLock = externalMove && !hasVol(b, pokemon, C_LOCKEDMOVE);   // Dancer's Petal Dance does not lock
       const bool nest0 = b.rnbNested; b.rnbNested = false;
       bool did = useMove(b, moveId, pokemon, target < 0 ? -2 : target, sourceEffect);   // (-2: getTarget's null, e.g. a normal move at the user's own slot)
       MoveId after = moveId;   // runMove: move = this.battle.activeMove (a called move, when the move called one)
@@ -1028,6 +1029,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
       b.lastSuccessfulMoveThisTurn = did && b.hasActiveMove ? am.id : M_NONE;
       singleEvent(b, E_AfterMove, effMove(after), nullptr, pokemon, target, effMove(after), Relay::undef());   // the move's own onAfterMove (Rollout)
       runEvent(b, E_AfterMove, pokemon, target, effMove(after), Relay::undef());
+      if (noLock) deleteVol(b, pokemon, C_LOCKEDMOVE);
       faintMessages(b);
       checkWin(b, -1);
     }

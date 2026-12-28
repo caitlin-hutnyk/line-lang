@@ -39,7 +39,7 @@ static void stateIn(EffState& s, const Value& v) {
   if (v.has("subHp")) s.subHp = (int16_t)v["subHp"].int_or(0);
   if (v.has("move")) s.move = (MoveId)std::max(0, idx(DEX.moveIds, v["move"].str_or("")));
   if (v.has("targetLoc")) { s.targetLoc = (int8_t)v["targetLoc"].int_or(0); s.hasTargetLoc = true; }
-  s.layers = (int16_t)v["layers"].int_or(0);
+  s.layers = (int16_t)v["layers"].int_or(0); s.trueDuration = (int16_t)v["trueDuration"].int_or(0);
   if (v.has("multiplier")) s.multiplier = v["multiplier"].num_or(0);
   if (v.has("linkedStatus")) { s.linkStatus = vidOf(v["linkedStatus"].str_or("")); for (size_t i = 0; i < v["linkedPokemon"].size() && i < 4; i++) s.linked[s.nLinked++] = (int8_t)v["linkedPokemon"][i].int_or(-1); }
   if (v.has("ctrSlot")) s.ctrSlot = (int8_t)v["ctrSlot"].int_or(-1);
@@ -66,6 +66,7 @@ static Value stateOut(const EffState& s, bool withOrder) {
   if (s.id == (Vid)(VMOVE | M_COUNTER) || s.id == (Vid)(VMOVE | M_MIRRORCOAT)) { o.set("ctrSlot", Value::num(s.ctrSlot)); o.set("totalDamage", Value::num(s.totalDamage)); }
   if (s.move) o.set("move", Value::str(nameOf(DEX.moveIds, s.move)));
   if (s.hasTargetLoc) o.set("targetLoc", Value::num(s.targetLoc));
+  if (s.id == C_LOCKEDMOVE) o.set("trueDuration", Value::num(s.trueDuration));
   if (s.layers) o.set("layers", Value::num(s.layers));
   if (s.multiplier) o.set("multiplier", Value::num(s.multiplier));
   if (s.gemTarget >= 0) o.set("gemTarget", Value::num(s.gemTarget));
@@ -155,7 +156,7 @@ bool stateFromJson(Battle& b, const Value& v, std::string* err) {
       p.speed = m["speed"].num_or(0); p.lastDamage = m["lastDamage"].int_or(0); p.hurtThisTurn = m["hurtThisTurn"].kind == Value::Num ? (int32_t)m["hurtThisTurn"].n : -1;
       p.timesAttacked = m["timesAttacked"].int_or(0);
       const Value& r = m["rnb"];
-      p.rnbLMF = r["lmf"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbDLPending = r["dlPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy(); p.rnbHoldEOT = r["holdEOT"].truthy(); p.rnbStoleBlock = r["stole"].truthy(); p.rnbMoxieDone = r["moxieDone"].truthy(); p.rnbFaintTurn = r["faintNow"].truthy() ? b.turn : -1;
+      p.rnbLMF = r["lmf"].truthy(); p.rnbFatigue = r["fatigue"].truthy(); p.rnbIntimPending = r["intimPending"].truthy(); p.rnbDLPending = r["dlPending"].truthy(); p.rnbSwIn = r["swIn"].truthy(); p.rnbHoldBerry = r["holdBerry"].truthy(); p.rnbHoldEOT = r["holdEOT"].truthy(); p.rnbStoleBlock = r["stole"].truthy(); p.rnbMoxieDone = r["moxieDone"].truthy(); p.rnbFaintTurn = r["faintNow"].truthy() ? b.turn : -1;
       p.rnbEotTurn = r["eotTurn"].kind == Value::Num ? (int32_t)r["eotTurn"].n : -1; p.rnbEotPrio = r["eotPrio"].num_or(0); p.rnbEotFrac = r["eotFrac"].num_or(0);
       p.rnbMoveHitTurn = r["moveHitTurn"].kind == Value::Num ? (int32_t)r["moveHitTurn"].n : -1;
       p.rnbLoweredTurn = r["loweredTurn"].kind == Value::Num ? (int32_t)r["loweredTurn"].n : -1;
@@ -233,7 +234,7 @@ Value stateToJson(const Battle& b, bool withOrder) {
       m.set("lastMove", Value::str(nameOf(DEX.moveIds, p.lastMove))); m.set("lastMoveTargetLoc", Value::num(p.lastMoveTargetLoc)); m.set("chargeNoTgt", Value::str(nameOf(DEX.moveIds, p.rnbChargeNoTgt))); m.set("moveThisTurn", Value::str(nameOf(DEX.moveIds, p.moveThisTurn)));
       m.set("moveThisTurnResult", triOut(p.moveThisTurnResult)); m.set("moveLastTurnResult", triOut(p.moveLastTurnResult));
       m.set("speed", Value::num(p.speed)); m.set("timesAttacked", Value::num(p.timesAttacked));
-      Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("dlPending", Value::boolean(p.rnbDLPending)); r.set("holdEOT", Value::boolean(p.rnbHoldEOT)); r.set("stole", Value::boolean(p.rnbStoleBlock)); r.set("moxieDone", Value::boolean(p.rnbMoxieDone)); r.set("faintNow", Value::boolean(p.fainted && p.rnbFaintTurn == b.turn)); r.set("eotTurn", Value::num(p.rnbEotTurn));
+      Value r = Value::obj(); r.set("lmf", Value::boolean(p.rnbLMF)); r.set("fatigue", Value::boolean(p.rnbFatigue && p.hp > 0)); r.set("intimPending", Value::boolean(p.rnbIntimPending)); r.set("dlPending", Value::boolean(p.rnbDLPending)); r.set("holdEOT", Value::boolean(p.rnbHoldEOT)); r.set("stole", Value::boolean(p.rnbStoleBlock)); r.set("moxieDone", Value::boolean(p.rnbMoxieDone)); r.set("faintNow", Value::boolean(p.fainted && p.rnbFaintTurn == b.turn)); r.set("eotTurn", Value::num(p.rnbEotTurn));
       r.set("eotPrio", Value::num(p.rnbEotPrio)); r.set("knockedOff", Value::boolean(p.rnbKnockedOff));
       r.set("protUses", Value::num(p.rnbProtUses)); r.set("protTry", Value::boolean(p.rnbProtTry)); r.set("lastProt", Value::boolean(p.rnbLastProt));
       r.set("lowered", Value::boolean(p.rnbLoweredTurn == b.turn && b.turn > 0));

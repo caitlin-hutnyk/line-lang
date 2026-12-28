@@ -23,7 +23,7 @@ namespace rnb {
 // ---------------------------------------------------------------- data (loaded from engine/data/dex.json)
 enum Cat : uint8_t { PHYSICAL, SPECIAL, STATUS };
 enum Tgt : uint8_t { TG_NORMAL, TG_ANY, TG_SELF, TG_ADJFOE, TG_ALLADJFOES, TG_ALLADJ, TG_ALL, TG_FOESIDE, TG_ALLYSIDE, TG_ALLYTEAM,
-  TG_ALLIES, TG_ADJALLY, TG_ADJALLYORSELF, TG_RANDOMNORMAL, TG_SCRIPTED };
+  TG_ALLIES, TG_ADJALLY, TG_ADJALLYORSELF, TG_RANDOMNORMAL, TG_SCRIPTED, TG_NONE };   // TG_NONE: the pseudo move recharge
 enum MoveFlag : uint64_t {
   F_CONTACT = 1ull << 0, F_PROTECT = 1ull << 1, F_MIRROR = 1ull << 2, F_PUNCH = 1ull << 3, F_BITE = 1ull << 4, F_SOUND = 1ull << 5,
   F_POWDER = 1ull << 6, F_BYPASSSUB = 1ull << 7, F_HEAL = 1ull << 8, F_DEFROST = 1ull << 9, F_PULSE = 1ull << 10, F_SLICING = 1ull << 11,
@@ -162,6 +162,7 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
+  int16_t trueDuration = 0;                                                          // Thrash / Outrage: lockedmove's effectState.trueDuration
   double multiplier = 0;                                                             // Helping Hand: effectState.multiplier
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
   bool hasTime = false, hasStartTime = false, hasStage = false;
@@ -216,6 +217,7 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  bool rnbFatigue = false;      // __rnbFatigue === turn: the confusion a Thrash / Outrage ends in, given at the end of the turn
   bool bondTriggered = false;   // Battle Bond
   const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
   SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme

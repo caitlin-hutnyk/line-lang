@@ -514,6 +514,21 @@ static Relay gulpMissileDamagingHit(Battle& b, HCtx& c) {
   formeChange(b, t, S_CRAMORANT, c.srcEff, false); return U(); }
 static Relay gulpMissileSourceTryPrimaryHit(Battle& b, HCtx& c) { const int s = c.source; if (s < 0 || c.srcEff.k != EK_MOVE || c.srcEff.id != M_SURF || !hasAbility(b, s, A_GULPMISSILE) || b.M(s).species != S_CRAMORANT) return U();
   formeChange(b, s, b.M(s).hp * 2 <= b.M(s).maxhp ? S_CRAMORANTGORGING : S_CRAMORANTGULPING, c.srcEff, false); return U(); }
+// ---------------------------------------------------------------- the locks: Thrash / Outrage / Petal Dance (lockedmove) and the recharge turn
+static Relay lockedStart(Battle& b, HCtx& c) { EffState* st = getVol(b, c.target, C_LOCKEDMOVE); if (!st) return U(); const MoveId mv = c.srcEff.k == EK_MOVE ? (MoveId)c.srcEff.id : M_NONE; const int n = b.random(2, 4);
+  st = getVol(b, c.target, C_LOCKEDMOVE); if (st) { st->trueDuration = (int16_t)n; st->move = mv; } return U(); }
+static Relay lockedRestart(Battle& b, HCtx& c) { EffState* st = getVol(b, c.target, C_LOCKEDMOVE); if (st && st->trueDuration >= 2) st->duration = 2; return U(); }
+static Relay lockedResidual(Battle& b, HCtx& c) { EffState* st = getVol(b, c.target, C_LOCKEDMOVE); if (!st) return U(); st->trueDuration--; if (T(b, c).status == C_SLP) deleteVol(b, c.target, C_LOCKEDMOVE); return U(); }
+static Relay lockedAfterMove(Battle& b, HCtx& c) { const EffState* st = getVol(b, c.target, C_LOCKEDMOVE); if (st && st->duration == 1) removeVolatile(b, c.target, C_LOCKEDMOVE); return U(); }
+static Relay lockedEnd(Battle& b, HCtx& c) {   // rnbmod S274: no confusion if the move did not run this turn; from the move itself, it waits for the end of the turn
+  if (!c.st || c.st->trueDuration > 1 || T(b, c).moveThisTurn != c.st->move) return U();
+  if (b.rnbInResidual) addVolatile(b, c.target, C_CONFUSION, -1, EffRef(), false, false); else T(b, c).rnbFatigue = true; return U(); }
+static Relay lockedLockMove(Battle& b, HCtx& c) { const EffState* st = getVol(b, c.target, C_LOCKEDMOVE); return st ? Relay::obj(st->move) : U(); }
+void fatigueConfusion(Battle& b) {   // rnbmod S274: after the end-of-turn action
+  int act[4]; const int n = b.allActive(act, true); for (int i = 0; i < n; i++) { const int r = act[i]; Mon& p = b.M(r); if (!p.rnbFatigue) continue; p.rnbFatigue = false; if (!p.hp || p.fainted) continue;
+    addVolatile(b, r, C_CONFUSION, -1, EffRef(), false, false); if (p.item) singleEvent(b, E_Update, {EK_ITEM, p.item}, &p.itemState, r, -1, EffRef(), Relay::undef()); } }
+static Relay rechargeBeforeMove(Battle& b, HCtx& c) { const int r = c.target; if (hasVol(b, r, C_TRUANT) && hasAbility(b, r, A_TRUANT)) return U();   // (the recharge turn leaves Truant's counter alone: rnbmod)
+  b.logCant++; b.trace1("cant " + monName(b, r) + " recharge"); lxCant(b, r, LC_RECHARGE); removeVolatile(b, r, C_MUSTRECHARGE); return Relay::nul(); }
 static Relay logOnly(Battle& b, HCtx& c) { (void)b; (void)c; return U(); }
 
 bool inlineAbil2(EffRef e, const std::string& cb) {
@@ -576,6 +591,9 @@ void registerAbilities2() {
   X(A_SOULHEART, E_Faint, PRE_ANY, soulHeartAnyFaint);
   A(A_RIPEN, E_TryHeal, ripenTryHeal); A(A_RIPEN, E_ChangeBoost, ripenChangeBoost); X(A_RIPEN, E_ModifyDamage, PRE_SOURCE, ripenSourceModifyDamage); A(A_RIPEN, E_TryEatItem, logOnly); A(A_RIPEN, E_EatItem, ripenEatItem);
   for (AbilityId a : {A_PRIMORDIALSEA, A_DESOLATELAND}) { A(a, E_Start, strongStart); X(a, E_SetWeather, PRE_ANY, strongAnySetWeather); } A(A_DESOLATELAND, E_End, desolateLandEnd); regUnreached(EK_ABILITY, A_PRIMORDIALSEA, "onEnd");
+  auto V = [&](Vid v, Ev e, HFn f) { reg(EK_COND, v, e, PRE_ON, f); };
+  V(C_LOCKEDMOVE, E_Start, lockedStart); V(C_LOCKEDMOVE, E_Restart, lockedRestart); V(C_LOCKEDMOVE, E_Residual, lockedResidual); V(C_LOCKEDMOVE, E_AfterMove, lockedAfterMove); V(C_LOCKEDMOVE, E_End, lockedEnd); V(C_LOCKEDMOVE, E_LockMove, lockedLockMove);
+  V(C_MUSTRECHARGE, E_BeforeMove, rechargeBeforeMove); V(C_MUSTRECHARGE, E_Start, logOnly); regConst(EK_COND, C_MUSTRECHARGE, E_LockMove, PRE_ON, Relay::obj(M_RECHARGE));
   A(A_FORECAST, E_Start, forecastWeather); A(A_FORECAST, E_WeatherChange, forecastWeather); A(A_HUNGERSWITCH, E_Residual, hungerSwitchResidual);
   A(A_SHIELDSDOWN, E_Start, shieldsDown); A(A_SHIELDSDOWN, E_Residual, shieldsDown); A(A_SHIELDSDOWN, E_SetStatus, shieldsDownSetStatus); A(A_SHIELDSDOWN, E_TryAddVolatile, shieldsDownTryAddVolatile);
   A(A_STANCECHANGE, E_ModifyMove, stanceChangeModifyMove); X(A_BATTLEBOND, E_AfterFaint, PRE_SOURCE, battleBondSourceAfterFaint); A(A_BATTLEBOND, E_ModifyMove, battleBondModifyMove); A(A_POWERCONSTRUCT, E_Residual, powerConstructResidual);

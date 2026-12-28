@@ -47,6 +47,8 @@ for (const id of Object.keys(dex.data.Moves)) { const m = dex.moves.get(id); if 
     overrideOffensivePokemon: m.overrideOffensivePokemon || '', overrideDefensivePokemon: m.overrideDefensivePokemon || '', rnbHalved: !!m.rnbHalved,
     romSheerForce: rm ? rm.flags.has('sheerforce') : null, callbacks: callbacks(m), subCallbacks: subCallbacks(m), stealsBoosts: !!m.stealsBoosts, condition: m.condition ? {duration: m.condition.duration, residualOrder: m.condition.onResidualOrder, sideResidualOrder: m.condition.onSideResidualOrder, sideResidualSubOrder: m.condition.onSideResidualSubOrder, callbacks: callbacks(m.condition, true)} : null};
 }
+// 'recharge' (mustrecharge's onLockMove): not a move of the dex, but the queue holds it as one; no type, category or target (dex.moves.get gives undefined)
+moves.recharge = {num: 0, name: 'recharge', type: '', category: 'Special', basePower: 0, accuracy: true, pp: 0, priority: 0, critRatio: 1, target: 'none', flags: [], secondaries: null, self: null, callbacks: {}, subCallbacks: [], condition: null};
 for (const id of Object.keys(dex.data.Species)) { const s = dex.species.get(id); if (!s.exists) continue;
   species[id] = {num: s.num, name: s.name, baseSpecies: s.baseSpecies, types: s.types, baseStats: s.baseStats, weighthg: s.weighthg, nfe: !!s.nfe, gender: s.gender || '',
     abilities: s.abilities, callbacks: callbacks(s)}; }

@@ -14,8 +14,8 @@ int Dex::typeIndex(const std::string& name) const { std::string id = toID(name);
 static int statIndex(const std::string& s) { if (s == "atk") return ATK; if (s == "def") return DEF; if (s == "spa") return SPA; if (s == "spd") return SPD; if (s == "spe") return SPE; if (s == "accuracy") return ACC; if (s == "evasion") return EVA; return -1; }
 static Boosts boostsOf(const json::Value& v) { Boosts b; if (v.kind != json::Value::Obj) return b; for (auto& p : *v.o) { int s = statIndex(p.first); if (s >= 0) b.add(s, p.second.int_or(0)); } return b; }
 static Tgt tgtOf(const std::string& t) {
-  static const char* names[] = {"normal", "any", "self", "adjacentFoe", "allAdjacentFoes", "allAdjacent", "all", "foeSide", "allySide", "allyTeam", "allies", "adjacentAlly", "adjacentAllyOrSelf", "randomNormal", "scripted"};
-  for (int i = 0; i < 15; i++) if (t == names[i]) return (Tgt)i; return TG_NORMAL; }
+  static const char* names[] = {"normal", "any", "self", "adjacentFoe", "allAdjacentFoes", "allAdjacent", "all", "foeSide", "allySide", "allyTeam", "allies", "adjacentAlly", "adjacentAllyOrSelf", "randomNormal", "scripted", "none"};
+  for (int i = 0; i < 16; i++) if (t == names[i]) return (Tgt)i; return TG_NORMAL; }
 static uint64_t flagOf(const std::string& f) {
   static const std::pair<const char*, uint64_t> F[] = {{"contact", F_CONTACT}, {"protect", F_PROTECT}, {"mirror", F_MIRROR}, {"punch", F_PUNCH}, {"bite", F_BITE}, {"sound", F_SOUND},
     {"powder", F_POWDER}, {"bypasssub", F_BYPASSSUB}, {"heal", F_HEAL}, {"defrost", F_DEFROST}, {"pulse", F_PULSE}, {"slicing", F_SLICING}, {"wind", F_WIND}, {"distance", F_DISTANCE},

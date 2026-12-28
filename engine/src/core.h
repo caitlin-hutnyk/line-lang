@@ -111,6 +111,7 @@ inline bool rainy(int w) { return w == C_RAINDANCE || w == C_PRIMORDIALSEA; } in
 CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff);   // Pokemon.effectiveWeather; Field.setWeather (null: a strong weather holds)
 int plateType(int item);   // item.onPlate (eff_items.cpp)
 inline int mhOf(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
+void fatigueConfusion(Battle& b);   // the end of the residual action (eff_abil.cpp)
 bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')
