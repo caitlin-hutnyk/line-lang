@@ -63,7 +63,9 @@ const MOSTLY_CUT = 0.1;
  */
 const FINE_CUT = ['--eps', '1e-4', '--eps-fallback', '1e-3'];
 const OWN_CUT = ['--eps', '--final', '--sample', '--prove'];
-const withFineCut = args => (args.some(argument => OWN_CUT.includes(argument)) ? args : [...args, ...FINE_CUT]);
+/** Off (2026-12-28): on big plans the fine cut used its whole 30 s and then fell back; every check took the coarser one's time on top. */
+const FINE_ON = process.env.LINE_FINE_CUT === '1';
+const withFineCut = args => (!FINE_ON || args.some(argument => OWN_CUT.includes(argument)) ? args : [...args, ...FINE_CUT]);
 const treeCut = (args, report) => (report && !report.sampled && !report.coarse ? withFineCut(args) : args);
 /** The tree request has a key of its own, so it never replaces the text request of its document in the scheduler. */
 const TREE_KEY_SUFFIX = '#tree';
