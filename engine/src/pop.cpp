@@ -58,11 +58,22 @@ struct Slab {   // one thread's packed fights of a generation
   uint64_t* take(size_t n) { if (used + n > cap) { cap = std::max<size_t>(1 << 17, n); blocks.emplace_back(new uint64_t[cap]); used = 0; } uint64_t* p = blocks.back().get() + used; used += n; return p; }
 };
 struct Gen { std::vector<const uint64_t*> at; std::vector<Slab> slabs; };
+// what of a Battle at rest nothing reads: the unused ends of its lists, the event frames and the last roll's table. A packed fight leaves them out
+// (unpacked it has the start's there): most of a Battle's bytes, and the only ones that change every step for nothing
+struct Hole { size_t a, z; };   // [a, z) in words
+int holesOf(const Battle& b, Hole* H) {
+  const char* o = (const char*)&b; int n = 0; auto add = [&](const void* from, const void* to) { const size_t a = ((const char*)from - o + 7) / 8, z = ((const char*)to - o) / 8; if (z > a) H[n++] = {a, z}; };
+  for (int s = 0; s < 2; s++) { const Side& sd = b.side[s]; for (int i = 0; i < 6; i++) { const Mon& m = sd.team[i]; add(&m.vol[m.nvol], &m.vol[MAXV]); } add(&sd.cond[sd.ncond], &sd.cond[MAXSC]); }
+  add(&b.queue[b.nq], &b.queue[MAXQ]); add(&b.pseudo[b.npseudo], &b.pseudo[MAXPW]); if (!b.eventDepth) add(&b.frames[0], &b.frames[16]); if (!b.dfr.on) add(&b.dfr.tg, &b.dfr + 1);
+  for (int i = 1; i < n; i++) for (int k = i; k > 0 && H[k].a < H[k - 1].a; k--) std::swap(H[k], H[k - 1]); return n;
+}
 const uint64_t* pack(Slab& s, const uint64_t* __restrict base, const Full& f) {   // [bitmap words, changed words]
-  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}, ch[FW]; size_t n = 0; const uint64_t* __restrict w = words(f);
-  for (size_t i = 0; i + 8 <= FW; i += 8) { uint64_t d = 0; for (int k = 0; k < 8; k++) d |= w[i + k] ^ base[i + k]; if (!d) continue;
-    uint64_t m = 0; for (int k = 0; k < 8; k++) { const bool x = w[i + k] != base[i + k]; ch[n] = w[i + k]; n += x; m |= (uint64_t)x << k; } bm[i >> 6] |= m << (i & 63); }
-  for (size_t i = FW & ~(size_t)7; i < FW; i++) if (w[i] != base[i]) { ch[n++] = w[i]; bm[i >> 6] |= 1ull << (i & 63); }
+  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}, ch[FW]; size_t n = 0; const uint64_t* __restrict w = words(f); Hole H[20]; const int nh = holesOf(f.b, H);
+  auto one = [&](size_t i) { if (w[i] != base[i]) { ch[n++] = w[i]; bm[i >> 6] |= 1ull << (i & 63); } };
+  size_t i = 0; for (int k = 0; k <= nh; k++) { const size_t z = k < nh ? H[k].a : FW; for (; i < z && (i & 7); i++) one(i);
+    for (; i + 8 <= z; i += 8) { uint64_t d = 0; for (int q = 0; q < 8; q++) d |= w[i + q] ^ base[i + q]; if (!d) continue;
+      uint64_t m = 0; for (int q = 0; q < 8; q++) { const bool x = w[i + q] != base[i + q]; ch[n] = w[i + q]; n += x; m |= (uint64_t)x << q; } bm[i >> 6] |= m << (i & 63); }
+    for (; i < z; i++) one(i); if (k < nh) i = std::max(i, H[k].z); }
   uint64_t* p = s.take(BM + n); std::memcpy(p, bm, sizeof bm); std::memcpy(p + BM, ch, n * 8); return p;
 }
 void unpack(const uint64_t* base, const uint64_t* p, Full& f) {

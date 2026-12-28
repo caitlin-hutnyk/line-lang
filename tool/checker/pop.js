@@ -108,10 +108,12 @@ module.exports = x => {
   // the passes of a check, until the error bars are under the target or the time is up. one(N): one pass through the whole plan (a reason why not, or '')
   async function passes(o, ISL, one) {
     const T0 = Date.now(), T1 = T0 + (o.ms || 6000); let N = o.popn || 1000;
-    for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; const why = one(N); if (why) return {why};
-      if (isl + 1 >= 12 && isl % 2) { const L = ISL(), se = seOf(L, 'any'), sw = seOf(L, 'win'); if (o.tick) o.tick(L.length, se); if (se <= (o.se || 0.0005) && sw <= 1.5 * (o.se || 0.0005)) break; }
-      // the first passes are small and slow (new situations): a pass grows until it takes ~90 ms, or 24 of them fill the time that is left
-      if (!o.popn) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); N = Math.round(Math.max(500, Math.min(30000, 4 * N, Math.max(N / 2, N * Math.min(left / 24, 90) / dt)))); }
+    const goal = o.se || 0.0005; for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; const why = one(N); if (why) return {why};
+      const L = ISL(), se = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5), W = L.reduce((a, q) => a + q.w, 0); if (o.tick) o.tick(L.length, se); if (isl + 1 >= 12 && se <= goal) break;
+      // big passes tell more per fight than many small ones: about 12 of them, as big as the error bar so far asks for. The first four are small
+      // (their situations are new); a pass takes at most a sixth of the time that is left
+      if (!o.popn) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); let n = 2000; if (isl >= 3) n = 1000 * (W * (se / goal) ** 2 * 1.15 - W) / Math.max(isl < 12 ? 12 - isl - 1 : 4, 1);
+        N = Math.round(Math.max(500, Math.min(60000, 4 * N, n, N * left / 6 / dt))); }
       if (o.breathe) await new Promise(r => setImmediate(r)); }
     return null; }
   async function fight(o) { const T0 = Date.now(), F = setup(o, null); if (F.why) return F; const e = await passes(o, () => F.ISL, N => F.pass(N, null)); return e || Object.assign(F.report(), {ms: Date.now() - T0}); }
