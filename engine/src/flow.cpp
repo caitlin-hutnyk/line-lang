@@ -360,7 +360,7 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
     if (slot < nAct || slot >= sd.n || (used >> slot & 1)) return false;
     int tgt = s * 6 + sd.pokemon[slot];
     if (M(tgt).fainted) return false;
-    if (requestState == RQ_MOVE) { bool tr; std::vector<int> slots; MoveId l; getMoveRequestData(*this, r, &tr, &slots, &l); if (tr) return false; }
+    if (requestState == RQ_MOVE) { bool tr; std::vector<int> slots; MoveId l; getMoveRequestData(*this, r, &tr, &slots, &l); if (tr || M(r).trapped) return false; }   // (trapped "hidden": the request only says maybeTrapped)
     a.choice = requestState == RQ_SWITCH ? CH_INSTASWITCH : CH_SWITCH; a.pokemon = (int8_t)r; a.target = (int8_t)tgt; used |= (uint8_t)(1u << slot);
   } else return false;
   return true;

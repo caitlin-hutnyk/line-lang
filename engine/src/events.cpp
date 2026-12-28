@@ -204,7 +204,7 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   if (!h.subOrder) {
     switch (h.eff.k) {
       case EK_COND: h.subOrder = h.stKind == 5 ? 4 : h.stKind == 6 ? 5 : h.stKind == 8 ? 0 : 2; break;     // Condition; a side condition; weather; (effectType 'Terrain' has no order)
-      case EK_ABILITY: h.subOrder = 7; break;
+      case EK_ABILITY: h.subOrder = h.eff.id == A_POISONTOUCH || h.eff.id == A_PERISHBODY ? 6 : h.eff.id == A_STALL ? 9 : 7; break;
       case EK_ITEM: h.subOrder = 8; break;
       default: h.subOrder = 0; break;           // Status, Move, Species: not in effectTypeOrder
     }
