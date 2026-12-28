@@ -32,7 +32,7 @@ enum Ev : uint8_t {
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
   E_TryImmunity, E_SetAbility, E_StallMove, E_AfterMega,
-  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_COUNT };
+  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_SetWeather, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
 constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
@@ -105,6 +105,10 @@ bool setType(Battle& b, int r, int type);            // Pokemon.setType(type) (e
 void wanderingSpiritKO(Battle& b); void cottonDownNow(Battle& b, int t, int source); void magicianEarly(Battle& b, const int* tg, int n, int pokemon); void symbiosisPending(Battle& b);
 const FormData* formOf(const Mon& m, int sp); bool setSpecies(Battle& b, int r, int sp); bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent);   // eff_abil.cpp
 bool disguiseHeal(Battle& b, int t, EffRef e); void iceFaceStart(Battle& b, int pokemon, int t); bool iceFaceExplode(Battle& b, int pokemon);
+inline bool rainy(int w) { return w == C_RAINDANCE || w == C_PRIMORDIALSEA; } inline bool sunnyW(int w) { return w == C_SUNNYDAY || w == C_DESOLATELAND; }
+CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff);   // Pokemon.effectiveWeather; Field.setWeather (null: a strong weather holds)
+int plateType(int item);   // item.onPlate (eff_items.cpp)
+inline int mhOf(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
 bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')

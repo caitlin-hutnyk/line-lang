@@ -19,11 +19,12 @@ function renderLines(recs, ctx) {
       if (x[1] === 4) { const q = out[mv].split('|'); q[4] = monX(x[2], ctx); out[mv] = q.join('|'); continue; }   // battle.retargetLastMove
       if (x[1] === 5) { out[mv] += '|[spread] ' + x.slice(3, 3 + x[2]).map(r => ctx.mons[r & 0xff].side.id + (r & 0x200 ? 'b' : 'a')).join(','); continue; }
       const a = ATTRS[x[1]]; if (a === '[still]') { const q = out[mv].split('|'); q[4] = ''; out[mv] = q.join('|'); } out[mv] += '|' + a; continue; }
-    if (k === LX.MOVE) mv = out.length;
+    if (k === LX.MOVE && !p5(x)) mv = out.length;
     out.push(renderX(k, x, ctx));
   }
   return out;
 }
+const p5 = x => x[5] === 1;   // a |move| line of battle.add (Wandering Spirit): its [still] keeps the target, and it is not the last move line
 function renderLine([kind, idx, extra], ctx) {   // LOG records (hooks.h LogKind)
   const p = idx >= 0 ? ctx.mons[idx & 0xff] : null, who = p ? p.side.id + (idx & 0x200 ? 'b: ' : 'a: ') + p.name : '';
   switch (kind) {
@@ -55,7 +56,7 @@ function renderX(k, p, ctx) {
   const who = k === LX.SIDEEND || k === LX.WEATHER || k === LX.FIELD ? '' : monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
   const fe = c => effX(c, ctx).fullname;
   switch (k) {
-    case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}`;
+    case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}${p[5] === 1 ? '|[still]' : ''}`;
     case LX.CANT: return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 || p[2] === 9 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 || p[2] === 9 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;

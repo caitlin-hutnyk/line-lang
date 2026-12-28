@@ -9,6 +9,7 @@ namespace rnb {
 bool isNoneType(int t) { return t == 0; }
 // Pokemon.getTypes(): runEvent('Type', this.types). Roost (onType, priority -1) drops Flying while its volatile lasts; no types left -> Normal
 int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int n = 0; bool roost = false;
+  if (m.ability == A_MULTITYPE) { const int t = plateType(m.item); if (DEX.species[m.baseSpecies].baseSpecies == "Arceus") { out[n++] = t ? (uint8_t)t : (uint8_t)T_NORMAL; return n; } }   // conditions.js arceus.onType
   for (int i = 0; i < m.nvol; i++) roost |= m.vol[i].id == (Vid)(VMOVE | M_ROOST);
   for (int i = 0; i < m.ntypes; i++) if (!(roost && m.types[i] == T_FLYING)) out[n++] = m.types[i];
   if (!n) out[n++] = T_NORMAL; return n; }
@@ -25,7 +26,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
   static const int STAGE[13][2] = {{10, 40}, {10, 35}, {10, 30}, {10, 25}, {10, 20}, {10, 15}, {10, 10}, {15, 10}, {20, 10}, {25, 10}, {30, 10}, {35, 10}, {40, 10}};
   Mon& m = b.M(r);
   int sp = m.stats[SPE];
-  if (b.weather == C_RAINDANCE ? m.ability == A_SWIFTSWIM : b.weather == C_SUNNYDAY ? m.ability == A_CHLOROPHYLL : b.weather == C_SANDSTORM ? m.ability == A_SANDRUSH : b.weather == C_HAIL && m.ability == A_SLUSHRUSH) sp *= 2;
+  if (rainy(b.weather) ? m.ability == A_SWIFTSWIM && !hasItem(b, r, I_UTILITYUMBRELLA) : sunnyW(b.weather) ? m.ability == A_CHLOROPHYLL && !hasItem(b, r, I_UTILITYUMBRELLA) : b.weather == C_SANDSTORM ? m.ability == A_SANDRUSH : b.weather == C_HAIL && m.ability == A_SLUSHRUSH) sp *= 2;
   // (the weather speed abilities come first) then Quick Feet x1.5 with any status (this.status: 'fnt' counts, so a fainted
   // Quick Feet mon's switch action is faster too); the raw ability (getAbility), as rnbmod reads it
   if (m.ability == A_QUICKFEET && (m.status != C_NONE || m.statusFnt)) sp = (int)std::floor(sp * 150 / 100.0);
@@ -179,14 +180,19 @@ bool removeSideCondition(Battle& b, int s, Vid v) {
     return true; }
   return false;
 }
-bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
-  if (b.weather == w) return false;
+// Pokemon.effectiveWeather(): sun and rain do not reach a Utility Umbrella holder
+CondId effWeather(const Battle& b, int r) { return (rainy(b.weather) || sunnyW(b.weather)) && r >= 0 && b.M(r).item == I_UTILITYUMBRELLA && hasItem(b, r, I_UTILITYUMBRELLA) ? C_NONE : b.weather; }
+bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) { return setWeatherR(b, w, source, srcEff).truthy(); }
+Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff) {   // Field.setWeather
+  if (b.weather == w) return Relay::f();
+  if (source >= 0) { const Relay r = runEvent(b, E_SetWeather, source, source, effCond(w), Relay::undef());   // Primordial Sea, Desolate Land hold off the weak weathers
+    if (!r.truthy()) { if (r.k == Relay::FALSE_ && srcEff.k == EK_MOVE) lxFail(b, source, LF2_PLAIN); return Relay::nul(); } }
   b.weather = w; EffState& s = b.weatherState; s = EffState(); s.id = w; s.source = (int8_t)source; s.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1); b.wHasOrder = true; b.wHasSlot = source >= 0;
   const ItemId rock = w == C_RAINDANCE ? I_DAMPROCK : w == C_SUNNYDAY ? I_HEATROCK : w == C_SANDSTORM ? I_SMOOTHROCK : I_ICYROCK;
-  s.duration = srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, rock) ? 8 : 5;   // R&B: an ability's weather is permanent
+  s.duration = !b.dbl() && (w == C_PRIMORDIALSEA || w == C_DESOLATELAND) ? -1 : srcEff.k == EK_ABILITY ? 0 : source >= 0 && hasItem(b, source, rock) ? 8 : 5;   // R&B: an ability's weather is permanent
   if (srcEff.k == EK_ABILITY) hkLogX(b, LX_WEATHER, w, LW_ABILITY, srcEff.id, hkRef(b, source)); else hkLogX(b, LX_WEATHER, w, LW_SET);
   eachEvent(b, E_WeatherChange);
-  return true;
+  return Relay::t();
 }
 bool clearWeather(Battle& b) {
   if (!b.weather) return false;
@@ -506,6 +512,7 @@ int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool f
   m.ability = ab;
   m.abilityState = EffState(); m.abilityState.id = ab; m.abilityState.effectOrder = newEffectOrder(b, r, ab != 0); m.abilityState.instance = b.instanceCounter++;
   b.trace1("-ability " + monName(b, r) + " " + DEX.abilities[ab].name);
+  if (ab == A_STURDY && !fromForme && !srcEff.none()) hkLogX(b, LX_ABILITY, hkRef(b, r), A_STURDY);   // (the one ability name readLog reads; Mummy, Lingering Aroma write -activate)
   if (ab) singleEvent(b, E_Start, {EK_ABILITY, ab}, &m.abilityState, r, source, EffRef(), Relay::undef());
   return old;
 }
@@ -552,7 +559,7 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
         whiteHerbCheck(b, target); }
       b.rnbWHSplit = false; return r0; } }
   // rnbmod D028: an ability's stat change at the cap ends a multi-hit move (Triple Kick / Axel excepted)
-  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && DEX.moves[b.activeMove.id].multihit && !DEX.moves[b.activeMove.id].multiaccuracy)
+  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && mhOf(b.activeMove) && !DEX.moves[b.activeMove.id].multiaccuracy)
     for (int i = 0; i < boost0.n; i++) if ((boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] >= 6) || (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] <= -6)) b.activeMove.rnbStop = true;
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
@@ -655,7 +662,7 @@ static Relay battleHeal1(Battle& b, double dmg, int target, int source, EffRef e
   if (eff.k == EK_MOVE && target >= 0 && b.M(target).baseMaxhp) {   // rnbmod heal wrapper (RNB_HEAL_SHOWDOWN off)
     const MoveData& md = DEX.moves[eff.id]; double mx = b.M(target).baseMaxhp;
     if (effGiven && md.hasHeal) dmg = std::max(1.0, std::floor(mx * md.healN / md.healD));   // ROM Cmd_tryhealhalfhealth (move heal data)
-    else if (eff.id == M_SYNTHESIS || eff.id == M_MOONLIGHT || eff.id == M_MORNINGSUN) dmg = std::max(1.0, std::floor(!b.weather ? mx / 2 : b.weather == C_SUNNYDAY ? 20 * mx / 30 : mx / 4));   // Cmd_recoverbasedonsunlight
+    else if (eff.id == M_SYNTHESIS || eff.id == M_MOONLIGHT || eff.id == M_MORNINGSUN) { const CondId w = effWeather(b, target); dmg = std::max(1.0, std::floor(!w ? mx / 2 : sunnyW(w) ? 20 * mx / 30 : mx / 4)); }   // Cmd_recoverbasedonsunlight
   }
   if (b.ended) return Relay::f();   // rnbmod S124 (prototype wrapper)
   if (dmg && dmg <= 1) dmg = 1;

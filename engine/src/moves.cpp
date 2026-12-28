@@ -81,7 +81,7 @@ static bool deferOK(Battle& b, int pk, int tg, ActiveMove& move) {
 static bool curesMid(const Mon& p) { return p.status && (p.item == I_LUMBERRY || p.item == I_CHERIBERRY || p.item == I_CHESTOBERRY || p.item == I_PECHABERRY || p.item == I_RAWSTBERRY || p.item == I_ASPEARBERRY); }
 static int critDie(Battle& b, int pk, int tg, ActiveMove& move, int den) {
   Battle::Dfr& st = b.dfr; const RunHooks* h = b.hooks;
-  if (!h || !h->frd.defer || h->forcing >= 0 || move.hit < 1 || !DEX.moves[move.id].multihit) return -1;
+  if (!h || !h->frd.defer || h->forcing >= 0 || move.hit < 1 || !mhOf(move)) return -1;
   if (move.hit == 1) { const AbilityId ab = tg >= 0 ? b.M(tg).ability : A_NONE; st.critTg = (int8_t)tg; st.critOn = st.k > 1 && st.k <= 5 && !move.lastHit && ab != A_MULTISCALE && ab != A_SHADOWSHIELD && ab != A_TERASHELL &&
       !hasVol(b, pk, C_GEM) /* a gem boosts the first hit only (rnbmod C13) */ && !curesMid(b.M(pk)) && !(tg >= 0 && curesMid(b.M(tg))) && (h->frd.move[move.id] & FF_DFM) && deferOK(b, pk, tg, move); st.critMore = st.critOn;
     if (st.critOn) { int32_t C[6] = {1}; for (int j = 1; j <= st.k; j++) C[j] = C[j - 1] * (st.k - j + 1) / j; int32_t s = 0; for (int j = st.k; j >= 0; j--) { int32_t t = C[j]; for (int i = 0; i < st.k - j; i++) t *= den - 1; s += t; st.tail[j] = s; } } }
@@ -411,7 +411,7 @@ static void spreadMoveHit(Battle& b, int* targets, int n, int pokemon, ActiveMov
   if (move.rnbWS >= 0 && !move.rnbWSIn) { const int h = b.monAtBid(move.rnbWS);   // S132: the hits after a Wandering Spirit swap (S185): the holder hits itself
     if (h >= 0 && b.M(h).hp && h != pokemon) {
       if (n != 1) { b.errors++; b.unsupported = "Wandering Spirit: a multi-hit move with several targets"; }
-      if (!move.rnbWSShown) { move.rnbWSShown = true; lxMove(b, h, move.id, h, EffRef()); lxAttr(b, LA_STILL); }
+      if (!move.rnbWSShown) { move.rnbWSShown = true; hkLogX(b, LX_MOVE, hkRef(b, h), move.id, hkRef(b, h), 0, 1); }   // (battle.add, not addMove)
       const int8_t ap = b.activePokemon; move.rnbWSIn = true; b.activePokemon = (int8_t)h; targets[0] = h; spreadMoveHit(b, targets, 1, h, move, md, isSecondary, isSelf, out); move.rnbWSIn = false; b.activePokemon = ap; return; } }
   spreadMoveHit0(b, targets, n, pokemon, move, md, isSecondary, isSelf, out);
   if (move.iceFace && DEX.moves[move.id].selfSwitch) { Mon& u = b.M(pokemon); if (u.switchFlag == 2 && u.switchFlagMove == move.id) { u.switchFlag = 0; u.switchFlagMove = M_NONE; } }
@@ -474,7 +474,7 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
   b.rnbDying = dying0;
   for (int i = 0; i < n; i++) if (damage[i].k == Relay::FALSE_) targets[i] = -1;
   // battle.spreadDamage (with the rnbmod wrappers; doubles: target by target in battler order, each with its own item step: S131 / S215)
-  for (int oi = 0; oi < n; oi++) { const int i = spread && !d.multihit ? ord[oi] : oi;
+  for (int oi = 0; oi < n; oi++) { const int i = spread && !mhOf(move) ? ord[oi] : oi;
     int t = targets[i];
     Relay o;
     if (t < 0) { bool live = damage[i].truthy() || (damage[i].k == Relay::NUM && damage[i].n == 0); damage[i] = live ? Relay::num(0) : damage[i]; continue; }   // !target -> 0
@@ -482,8 +482,8 @@ static void spreadMoveHit0(Battle& b, int* targets, int n, int pokemon, ActiveMo
     damage[i] = o;
     // rnbmod spreadDamage hook: a Knock Off hit that dealt a number (0 too) to another mon removes its item after the hit (spreadMoveHit wrapper)
     if (move.id == M_KNOCKOFF && o.k == Relay::NUM && t != pokemon && !(move.iceFaceT >> b.bid(t) & 1) && move.nKnockPend < 4) move.knockPend[move.nKnockPend++] = (int8_t)t;
-    if (spread && !d.multihit && o.k == Relay::NUM && o.n > 0 && b.M(t).ability == A_COTTONDOWN && !(move.cdDone >> b.bid(t) & 1)) cottonDownNow(b, t, pokemon);   // S133
-    if (spread && !d.multihit && oi < n - 1 && b.M(t).hp && o.k == Relay::NUM && o.n > 0) {
+    if (spread && !mhOf(move) && o.k == Relay::NUM && o.n > 0 && b.M(t).ability == A_COTTONDOWN && !(move.cdDone >> b.bid(t) & 1)) cottonDownNow(b, t, pokemon);   // S133
+    if (spread && !mhOf(move) && oi < n - 1 && b.M(t).hp && o.k == Relay::NUM && o.n > 0) {
       Mon& tm = b.M(t);
       if (tm.item && DEX.items[tm.item].isBerry && itemHasCb(tm.item, "onUpdate")) singleEvent(b, E_Update, {EK_ITEM, tm.item}, &tm.itemState, t, -1, EffRef(), Relay::undef());
       switch (tm.item) { case I_WEAKNESSPOLICY: case I_ABSORBBULB: case I_CELLBATTERY: case I_SNOWBALL: case I_LUMINOUSMOSS:
@@ -558,7 +558,7 @@ static Relay runMoveEffects(Battle& b, Relay* damage, int* targets, int n, int s
         int s = target / 6; const bool hz = move.id == M_STEALTHROCK || move.id == M_SPIKES || move.id == M_TOXICSPIKES || move.id == M_STICKYWEB;
         if (hz && b.rnbHazardOwn) s = source / 6;
         hitResult = addSideCondition(b, s, d.sideCondition, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
-      if (md.kind == 0 && d.weather) { hitResult = Relay::b(setWeather(b, d.weather, source, effMove(move.id))); didSomething = combineResults(didSomething, hitResult); }
+      if (md.kind == 0 && d.weather) { hitResult = setWeatherR(b, d.weather, source, effMove(move.id)); didSomething = combineResults(didSomething, hitResult); }
       if (onHit && md.kind == 0 && !sideMove) {
         auto* hs = handlersOf(effMove(move.id)); bool has = false; if (hs) for (auto& h : *hs) has |= h.ev == E_Hit && h.pre == PRE_ON;
         if (has) { hitResult = singleEvent(b, E_Hit, effMove(move.id), nullptr, target, source, effMove(move.id), Relay::undef()); didSomething = combineResults(didSomething, hitResult); }
@@ -588,7 +588,7 @@ static void selfDrops(Battle& b, int* targets, int n, int source, ActiveMove& mo
       int roll = b.random(100);
       int chance = dataKind == 0 && !move.curseSelf ? d.selfChance : -1;
       if (chance < 0 || roll < chance) moveHit(b, source, source, move, {dataKind == 0 ? 2 : 3, secIdx}, isSecondary, true);
-      if (!d.multihit) move.selfDropped = true;
+      if (!mhOf(move)) move.selfDropped = true;
     } else moveHit(b, source, source, move, {dataKind == 0 ? 2 : 3, secIdx}, isSecondary, true);
   }
 }
@@ -629,15 +629,15 @@ static void hitStepMoveHitLoop0(Battle& b, int* targets, int n, int pokemon, Act
   const MoveData& d = DEX.moves[move.id];
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::num(0);
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
-  int targetHits = d.multihit ? d.multihit : 1; b.dfr.sec = b.dfr.critOn = false;
-  if (d.multihit && d.multihitMax != d.multihit && hasAbility(b, pokemon, A_SKILLLINK)) targetHits = d.multihitMax;   // Skill Link's onModifyMove
-  else if (d.multihit && d.multihitMax != d.multihit) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
-    if (d.multihit == 2 && d.multihitMax == 5) { static const int8_t H[4] = {2, 3, 4, 5}; targetHits = H[b.draw(DK_DIE, 4, -2, 0)];   // the 20 items as 4 weighted dice, 7/7/3/3 of 20 (prove.js PRNG.prototype.sample; checker_run.js dieSpec a = -2)
+  int targetHits = mhOf(move) ? mhOf(move) : 1; b.dfr.sec = b.dfr.critOn = false;
+  if (mhOf(move) && mhMax(move) != mhOf(move) && hasAbility(b, pokemon, A_SKILLLINK)) targetHits = mhMax(move);   // Skill Link's onModifyMove
+  else if (mhOf(move) && mhMax(move) != mhOf(move)) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
+    if (mhOf(move) == 2 && mhMax(move) == 5) { static const int8_t H[4] = {2, 3, 4, 5}; targetHits = H[b.draw(DK_DIE, 4, -2, 0)];   // the 20 items as 4 weighted dice, 7/7/3/3 of 20 (prove.js PRNG.prototype.sample; checker_run.js dieSpec a = -2)
       if (targetHits < 4 && hasItem(b, pokemon, I_LOADEDDICE)) targetHits = 5 - b.random(2); }
-    else targetHits = b.random(d.multihit, d.multihitMax + 1);
+    else targetHits = b.random(mhOf(move), mhMax(move) + 1);
   }
   if (targetHits == 10 && hasItem(b, pokemon, I_LOADEDDICE)) targetHits -= b.random(7);
-  b.dfr.k = (int8_t)(d.multihit == d.multihitMax || hasAbility(b, pokemon, A_SKILLLINK) ? targetHits : d.multihit == 2 && d.multihitMax == 5 && !hasItem(b, pokemon, I_LOADEDDICE) ? targetHits : 0);   // prove.js critDie: 0 = unknown there
+  b.dfr.k = (int8_t)(mhOf(move) == mhMax(move) || hasAbility(b, pokemon, A_SKILLLINK) ? targetHits : mhOf(move) == 2 && mhMax(move) == 5 && !hasItem(b, pokemon, I_LOADEDDICE) ? targetHits : 0);   // prove.js critDie: 0 = unknown there
   bool nullDamage = true; Relay moveDamage[4]; int tc[4];
   int hit;
   for (hit = 1; hit <= targetHits; hit++) {
@@ -799,9 +799,9 @@ bool useMove(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEff
   setActiveMove(b, &move, pokemon, target);
   if (move.id == M_HIDDENPOWER) move.type = u.hpType ? u.hpType : (uint8_t)T_DARK;   // singleEvent('ModifyType', move): Hidden Power
   if (move.id == M_THUNDERWAVE && hasType(b, pokemon, T_ELECTRIC)) move.accuracy = 0;   // an Electric-type's never misses
-  if (b.weather) switch (move.id) {   // the weather readers' onModifyType / onModifyMove
-    case M_WEATHERBALL: move.type = b.weather == C_RAINDANCE ? T_WATER : b.weather == C_SUNNYDAY ? T_FIRE : b.weather == C_SANDSTORM ? T_ROCK : T_ICE; move.basePower *= 2; break;
-    case M_THUNDER: case M_HURRICANE: if (target >= 0) { if (b.weather == C_RAINDANCE) move.accuracy = 0; else if (b.weather == C_SUNNYDAY) move.accuracy = 50; } break;
+  if (b.weather) switch (move.id) {   // (effectiveWeather: Utility Umbrella)   // the weather readers' onModifyType / onModifyMove
+    case M_WEATHERBALL: if (const CondId w = effWeather(b, pokemon)) { move.type = rainy(w) ? T_WATER : sunnyW(w) ? T_FIRE : w == C_SANDSTORM ? T_ROCK : T_ICE; move.basePower *= 2; } break;
+    case M_THUNDER: case M_HURRICANE: if (target >= 0) { const CondId w = effWeather(b, target); if (rainy(w)) move.accuracy = 0; else if (sunnyW(w)) move.accuracy = 50; } break;
     case M_BLIZZARD: if (b.weather == C_HAIL) move.accuracy = 0; break;
     default: break; }
   if (move.id == M_PURSUIT && target >= 0 && (b.M(target).beingCalledBack || b.M(target).switchFlag)) move.accuracy = 0;   // singleEvent('ModifyMove'): Pursuit

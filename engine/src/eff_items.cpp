@@ -59,6 +59,11 @@ static int itemType(int it) { const std::string& s = DEX.itemIds[it - 1]; static
   return 0; }
 static Relay plateBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == itemType(b.effect.id)) b.chainModify(4915, 4096); return U(); }
 static bool ofBase(Battle& b, int r, const char* n) { return r >= 0 && DEX.species[b.M(r).baseSpecies].baseSpecies == n; }
+static Relay umbrellaEnd(Battle& b, HCtx& c) {   // the weather reaches the holder again (Forecast); onStart / onUpdate only act on an ignored item (Klutz, Embargo...)
+  if (rainy(b.weather) || sunnyW(b.weather)) runEvent(b, E_WeatherChange, c.target, c.target, b.effect, Relay::undef()); return U(); }
+static Relay primalSwitchIn(Battle& b, HCtx& c) { const int r = c.target; const Mon& p = b.M(r); const bool blue = b.effect.id == I_BLUEORB;
+  if (p.isActive && p.baseSpecies == (blue ? S_KYOGRE : S_GROUDON)) formeChange(b, r, blue ? S_KYOGREPRIMAL : S_GROUDONPRIMAL, b.effect, true); return U(); }
+static Relay primalTakeItem(Battle& b, HCtx& c) { return DEX.species[b.M(c.target).baseSpecies].baseSpecies == (b.effect.id == I_BLUEORB ? "Kyogre" : "Groudon") ? Relay::f() : Relay::t(); }
 static Relay formeItemTakeItem(Battle& b, HCtx& c) {   // plates (Arceus), memories (Silvally), Griseous Orb (Giratina): neither the holder nor the taker may be the species
   const std::string& s = DEX.itemIds[b.effect.id - 1]; const char* n = b.effect.id == I_GRISEOUSORB ? "Giratina" : s.size() > 6 && s.compare(s.size() - 6, 6, "memory") == 0 ? "Silvally" : "Arceus";
   return ofBase(b, c.source, n) || ofBase(b, c.target, n) ? Relay::f() : Relay::t(); }
@@ -81,6 +86,8 @@ void registerItems2() {
   auto I = [](ItemId i, Ev e, HFn f) { reg(EK_ITEM, i, e, PRE_ON, f); };
   for (ItemId i : {I_ELECTRICSEED, I_GRASSYSEED, I_MISTYSEED, I_PSYCHICSEED}) { I(i, E_Start, seedStart); I(i, E_TerrainChange, seedTerrainChange); }
   for (ItemId i : {I_LIECHIBERRY, I_GANLONBERRY, I_SALACBERRY, I_PETAYABERRY, I_APICOTBERRY, I_STARFBERRY}) { I(i, E_Update, pinchUpdate); I(i, E_TryEatItem, pinchTryEatItem); I(i, E_Eat, pinchEat); }
+  I(I_UTILITYUMBRELLA, E_End, umbrellaEnd); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onStart"); regUnreached(EK_ITEM, I_UTILITYUMBRELLA, "onUpdate");
+  for (ItemId o : {I_BLUEORB, I_REDORB}) { I(o, E_SwitchIn, primalSwitchIn); I(o, E_TakeItem, primalTakeItem); }
   for (int i = 1; i < I_COUNT; i++) if (DEX.items[i].exists && itemType(i)) { if (DEX.itemIds[i - 1].find("plate") != std::string::npos) I((ItemId)i, E_BasePower, plateBasePower); I((ItemId)i, E_TakeItem, formeItemTakeItem); }
   I(I_GRISEOUSORB, E_BasePower, griseousOrbBasePower); I(I_GRISEOUSORB, E_TakeItem, formeItemTakeItem); I(I_SOULDEW, E_BasePower, soulDewBasePower); I(I_SOULDEW, E_ModifySpD, soulDewModifySpD);
   I(I_THICKCLUB, E_ModifyAtk, thickClubModifyAtk); I(I_LEEK, E_ModifyCritRatio, leekCritRatio); I(I_STICKYBARB, E_Residual, stickyBarbResidual); I(I_STICKYBARB, E_Hit, stickyBarbHit);
@@ -89,4 +96,5 @@ void registerItems2() {
   I(I_ADRENALINEORB, E_AfterBoost, adrenalineOrbAfterBoost);
   I(I_ROCKYHELMET, E_DamagingHit, rockyHelmetDamagingHit); I(I_COVERTCLOAK, E_ModifySecondaries, covertCloakModifySecondaries);
 }
+int plateType(int item) { return item && DEX.itemIds[item - 1].find("plate") != std::string::npos ? itemType(item) : 0; }
 }  // namespace rnb

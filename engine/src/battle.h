@@ -206,6 +206,7 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  bool bondTriggered = false;   // Battle Bond
   const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
   SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme
 };
@@ -266,6 +267,7 @@ struct ActiveMove {
   uint8_t disg = 0, iceFaceT = 0; bool iceFace = false, ifOff = false, ifUsed = false; int8_t ifEarly = -1; int32_t savedDmg = 0;   // __rnbDisg / __rnbIceFaceT (battler ids), __rnbIceFace, __rnbIFOff, __rnbIFUsed, __rnbIFEarly, __rnbSavedDmg
   int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
   uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
+  int8_t mh = 0;   // move.multihit set by an ability (Battle Bond's Water Shuriken, Parental Bond), 0: the move's own
   bool infiltrates = false, tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
   int soulSaved = 0;             // move.__rnbSoulSaved (S260)
   int8_t auraBooster = -1;       // move.auraBooster (Dark Aura / Fairy Aura)

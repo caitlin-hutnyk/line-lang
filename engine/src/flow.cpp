@@ -139,6 +139,7 @@ static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool d
       singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, r, -1, EffRef(), Relay::undef());
       if (p.formeRegression) { p.baseSpecies = p.setForm; p.baseAbility = p.setAbility; }   // (before clearing volatiles; Transform: not ported)
       clearVolatile(b, r, false);
+      if (p.formeRegression) if (const FormData* f = formOf(p, p.species)) p.maxhp = p.baseMaxhp = (int16_t)f->hp;   // updateMaxHp (Zygarde-Complete)
       p.fainted = true; b.rnbSoulDone &= (uint16_t)~(1u << r); p.isActive = false; p.isStarted = false; p.formeRegression = false;
       sd.faintedThisTurn = (int8_t)(r % 6);
       if (b.nfq >= left) doCheckWin = true;
@@ -528,7 +529,7 @@ epilogue_ret_false:
     const int q = act[i]; Mon& m = b.M(q);
     if (!m.rnbHasInherit) continue; m.rnbHasInherit = false;
     const bool wt = (m.rnbInheritWt != b.weather || m.rnbInheritTer != b.terrain) && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING ||
-      m.ability == A_ELECTRICSURGE || m.ability == A_PSYCHICSURGE || m.ability == A_GRASSYSURGE || m.ability == A_MISTYSURGE);   // S299
+      m.ability == A_ELECTRICSURGE || m.ability == A_PSYCHICSURGE || m.ability == A_GRASSYSURGE || m.ability == A_MISTYSURGE || m.ability == A_PRIMORDIALSEA || m.ability == A_DESOLATELAND);   // S299
     if ((!wt && (!m.rnbInheritItem || m.item == m.rnbInheritItem)) || !m.hp || m.rnbInheritIdx < 0) continue;
     if (m.rnbInheritIdx >= m.nmoves) continue;
     Action a = b.rnbInheritActs[b.bid(q)]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;

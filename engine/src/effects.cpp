@@ -821,12 +821,13 @@ static Relay focusBandDamage(Battle& b, HCtx& c) {   // 10% (rolled on every dam
     b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_FOCUSBAND); return Relay::num(T(b, c).hp - 1); }
   return U(); }
 static Relay drySkinSourceBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_FIRE) b.chainModifyF(1.25); return U(); }
-static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Utility Umbrella / Cloud Nine: not in the supported set)
+static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Cloud Nine: not in the supported set)
   if (!T(b, c).hp) return U();
-  if (b.weather == C_RAINDANCE) battleHeal(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), true, true, false, false);
-  else if (b.weather == C_SUNNYDAY) battleDamage(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), false, true, true, false);
+  const CondId w = effWeather(b, c.target);
+  if (rainy(w)) battleHeal(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), true, true, false, false);
+  else if (sunnyW(w)) battleDamage(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), false, true, true, false);
   return U(); }
-static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && b.weather == C_RAINDANCE) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
+static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && rainy(effWeather(b, c.target))) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
 
 // Curse: a non-Ghost user boosts itself (moves.cpp: ActiveMove.curseSelf); a Ghost user curses the target for half its own max HP
 static Relay curseTryHit(Battle& b, HCtx& c) {
@@ -873,13 +874,17 @@ static Relay fieldResidualWeather(Battle& b, HCtx& c) { (void)c; hkLogX(b, LX_WE
 static Relay weatherTick(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 16.0, -1, -1, EffRef(), false, false, false, false);
   if (b.rnbDeferFaint && !T(b, c).hp) { const Side& sd = b.side[c.target / 6]; bool out = true; for (int i = 0; i < sd.n; i++) out &= !sd.team[i].hp; if (out) faintMessages(b); }   // RNB_WEATHER_WIPE: a team wiped by the weather faints at once
   return U(); }
-static Relay rainModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_WATER) b.chainModifyF(1.5); else if (b.activeMove.type == T_FIRE) b.chainModifyF(0.5); } return U(); }
-static Relay sunModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_FIRE) b.chainModifyF(1.5); else if (b.activeMove.type == T_WATER) b.chainModifyF(0.5); } return U(); }
+static bool weatherOf(Battle& b, HCtx& c) { return effWeather(b, c.target) == b.weather; }   // (rnbmod: the attacker's Utility Umbrella)
+static Relay rainModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && weatherOf(b, c)) { if (b.activeMove.type == T_WATER) b.chainModifyF(1.5); else if (b.activeMove.type == T_FIRE) b.chainModifyF(0.5); } return U(); }
+static Relay sunModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && weatherOf(b, c)) { if (b.activeMove.type == T_FIRE) b.chainModifyF(1.5); else if (b.activeMove.type == T_WATER) b.chainModifyF(0.5); } return U(); }
 static Relay sandModifySpD(Battle& b, HCtx& c) { if (hasType(b, c.target, T_ROCK)) return Relay::num(b.modifyF((int)c.relay.n, 1.5)); return U(); }
-static Relay sunImmunity(Battle& b, HCtx& c) { (void)b; return c.typeArg && !strcmp(c.typeArg, "frz") ? Relay::f() : U(); }
+static Relay sunImmunity(Battle& b, HCtx& c) { return c.typeArg && !strcmp(c.typeArg, "frz") && sunnyW(effWeather(b, c.target)) ? Relay::f() : U(); }
+static Relay strongTryMove(Battle& b, HCtx& c) {   // Primordial Sea, Desolate Land: Fire / Water moves fizzle
+  if (!b.hasActiveMove || b.activeMove.category == STATUS || b.activeMove.type != (b.weather == C_PRIMORDIALSEA ? T_FIRE : T_WATER)) return U();
+  lxFail(b, c.target, LF2_PLAIN); lxAttr(b, LA_STILL); return Relay::nul(); }
 static Relay sandImmune(Battle& b, HCtx& c) { (void)b; return c.typeArg && !strcmp(c.typeArg, "sandstorm") ? Relay::f() : U(); }
 static Relay sandHailImmune(Battle& b, HCtx& c) { (void)b; return c.typeArg && (!strcmp(c.typeArg, "sandstorm") || !strcmp(c.typeArg, "hail")) ? Relay::f() : U(); }
-static Relay rainDishResidual(Battle& b, HCtx& c) { if (b.weather == C_RAINDANCE && T(b, c).hp) battleHeal(b, T(b, c).baseMaxhp / 16.0, c.target, c.target, EffRef(), true, true, false, false); return U(); }
+static Relay rainDishResidual(Battle& b, HCtx& c) { if (rainy(effWeather(b, c.target)) && T(b, c).hp) battleHeal(b, T(b, c).baseMaxhp / 16.0, c.target, c.target, EffRef(), true, true, false, false); return U(); }
 static Relay setsWeather(Battle& b, HCtx& c) {
   const AbilityId a = T(b, c).ability; const CondId w = a == A_DRIZZLE ? C_RAINDANCE : a == A_DROUGHT ? C_SUNNYDAY : a == A_SANDSTREAM ? C_SANDSTORM : C_HAIL;
   if ((a == A_DRIZZLE && T(b, c).species == S_KYOGRE && T(b, c).item == I_BLUEORB) || (a == A_DROUGHT && T(b, c).species == S_GROUDON && T(b, c).item == I_REDORB)) return U();
@@ -1171,8 +1176,9 @@ void registerHandlers() {
   A(A_REFRIGERATE, E_ModifyType, refrigerateModifyType); A(A_REFRIGERATE, E_BasePower, refrigerateBasePower);
   reg(EK_ABILITY, A_SOLIDROCK, E_ModifyDamage, PRE_SOURCE, solidRockSourceModifyDamage);
   A(A_POISONHEAL, E_Damage, poisonHealDamage);
-  for (CondId w : {C_RAINDANCE, C_SUNNYDAY, C_SANDSTORM, C_HAIL}) { V(w, E_FieldResidual, fieldResidualWeather); regUnreached(EK_COND, w, "onFieldStart"); regUnreached(EK_COND, w, "onFieldEnd"); }
+  for (CondId w : {C_RAINDANCE, C_SUNNYDAY, C_SANDSTORM, C_HAIL, C_PRIMORDIALSEA, C_DESOLATELAND}) { V(w, E_FieldResidual, fieldResidualWeather); regUnreached(EK_COND, w, "onFieldStart"); regUnreached(EK_COND, w, "onFieldEnd"); }
   V(C_RAINDANCE, E_WeatherModifyDamage, rainModifyDamage); V(C_SUNNYDAY, E_WeatherModifyDamage, sunModifyDamage); V(C_SUNNYDAY, E_Immunity, sunImmunity);
+  V(C_PRIMORDIALSEA, E_WeatherModifyDamage, rainModifyDamage); V(C_DESOLATELAND, E_WeatherModifyDamage, sunModifyDamage); V(C_DESOLATELAND, E_Immunity, sunImmunity); V(C_PRIMORDIALSEA, E_TryMove, strongTryMove); V(C_DESOLATELAND, E_TryMove, strongTryMove);
   V(C_SANDSTORM, E_ModifySpD, sandModifySpD); V(C_SANDSTORM, E_Weather, weatherTick); V(C_HAIL, E_Weather, weatherTick);
   for (AbilityId a : {A_DRIZZLE, A_DROUGHT, A_SANDSTREAM, A_SNOWWARNING}) A(a, E_Start, setsWeather);
   for (AbilityId a : {A_SWIFTSWIM, A_CHLOROPHYLL, A_SANDRUSH, A_SLUSHRUSH}) regUnreached(EK_ABILITY, a, "onModifySpe");   // (rnbmod's getStat: mons.cpp getStatSpe)
