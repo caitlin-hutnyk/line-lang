@@ -164,7 +164,8 @@ void registerMoveHandlers() {
   M(M_LEECHSEED, E_TryImmunity, leechSeedTryImmunity); V(MV(M_LEECHSEED), E_Start, startLog<VMOVE | M_LEECHSEED>); V(MV(M_LEECHSEED), E_Residual, leechSeedResidual);
   M(M_POLTERGEIST, E_Try, poltergeistTry); M(M_POLTERGEIST, E_TryHit, noopM);   // (its -activate line: readLog does not read it)
   M(M_MAGNETRISE, E_Try, magnetRiseTry); V(MV(M_MAGNETRISE), E_Start, startLog<VMOVE | M_MAGNETRISE>); V(MV(M_MAGNETRISE), E_End, endLog<VMOVE | M_MAGNETRISE>); V(MV(M_MAGNETRISE), E_Immunity, magnetRiseImmunity);
-  V(MV(M_LASERFOCUS), E_Start, startLog<VMOVE | M_LASERFOCUS>); regConst(EK_COND, MV(M_LASERFOCUS), E_Restart, PRE_ON, Relay::f()); regConst(EK_COND, MV(M_LASERFOCUS), E_ModifyCritRatio, PRE_ON, Relay::num(5)); V(MV(M_LASERFOCUS), E_End, laserFocusEnd);
+  V(MV(M_LASERFOCUS), E_Start, [](Battle& b, HCtx& c) -> Relay { const EffRef e = c.srcEff;   // [silent] when it is copied
+    if ((e.k == EK_MOVE && (e.id == M_PSYCHUP || e.id == M_TRANSFORM)) || (e.k == EK_ABILITY && (e.id == A_COSTAR || e.id == A_IMPOSTER))) return U(); return startLog<VMOVE | M_LASERFOCUS>(b, c); }); regConst(EK_COND, MV(M_LASERFOCUS), E_Restart, PRE_ON, Relay::f()); regConst(EK_COND, MV(M_LASERFOCUS), E_ModifyCritRatio, PRE_ON, Relay::num(5)); V(MV(M_LASERFOCUS), E_End, laserFocusEnd);
   V(MV(M_TAUNT), E_Start, tauntStart); V(MV(M_TAUNT), E_End, endLog<VMOVE | M_TAUNT>); V(MV(M_TAUNT), E_DisableMove, tauntDisableMove); V(MV(M_TAUNT), E_BeforeMove, tauntBeforeMove);
   V(MV(M_IMPRISON), E_Start, startLog<VMOVE | M_IMPRISON>); VF(MV(M_IMPRISON), E_DisableMove, imprisonFoeDisable); VF(MV(M_IMPRISON), E_BeforeMove, imprisonFoeBeforeMove);
   M(M_YAWN, E_TryHit, yawnTryHit); V(MV(M_YAWN), E_Start, startLog<VMOVE | M_YAWN>); V(MV(M_YAWN), E_End, yawnEnd);

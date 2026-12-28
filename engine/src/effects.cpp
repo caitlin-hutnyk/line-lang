@@ -158,7 +158,7 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
 static Relay downloadStart(Battle& b, HCtx& c) {   // the foes' boosted Def / SpD; rnbmod S174: no foe -> pending
   const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
   if (!nf) { b.M(pokemon).rnbDLPending = true; return U(); }
-  auto bst = [&](int r, int k) { static const double BT[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4}; const int bo = std::max(-6, std::min(6, (int)b.M(r).boosts[hasPseudo(b, M_WONDERROOM) ? (k == DEF ? SPD : DEF) : k])); const double st = b.M(r).stats[k];   // (Wonder Room: the other stat's stages)
+  auto bst = [&](int r, int k) { static const double BT[7] = {1, 1.5, 2, 2.5, 3, 3.5, 4}; const int bo = std::max(-6, std::min(6, modBoost(b, r, hasPseudo(b, M_WONDERROOM) ? (k == DEF ? SPD : DEF) : k, b.M(r).boosts[hasPseudo(b, M_WONDERROOM) ? (k == DEF ? SPD : DEF) : k]))); const double st = b.M(r).stats[k];   // (Wonder Room: the other stat's stages)
     return (int)(bo >= 0 ? std::floor(st * BT[bo]) : std::floor(st / BT[-bo])); };   // getStat(stat, false, true): boosted, unmodified (ModifyBoost: none supported)
   int td = 0, tsd = 0; for (int i = 0; i < nf; i++) { td += bst(fs[i], DEF); tsd += bst(fs[i], SPD); }
   Boosts bo; if (td && td >= tsd) bo.add(SPA, 1); else if (tsd) bo.add(ATK, 1); else return U();
@@ -167,18 +167,20 @@ static Relay downloadStart(Battle& b, HCtx& c) {   // the foes' boosted Def / Sp
 static Relay intimidateStart(Battle& b, HCtx& c) {
   const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
   if (!nf || intimDefer(b, pokemon)) { b.M(pokemon).rnbIntimPending = true; return U(); }   // S72, S218
-  Boosts carry;   // the first target's reaction carries over to the second one (S111, Contrary, S214)
+  bool rattled = false; Boosts carry;   // the first target's reaction carries over to the second one (S111, Contrary, S214)
   for (int i = 0; i < nf; i++) { const int f = fs[i];
     if (hasVol(b, f, V_SUBSTITUTE)) { b.logImmune++; lxImmune(b, f); continue; }
     Boosts bo; bo.add(ATK, -1); const AbilityId a = ignoringAbility(b, f) ? (AbilityId)0 : b.M(f).ability;
     const bool prevented = a == A_CLEARBODY || a == A_HYPERCUTTER || a == A_WHITESMOKE || a == A_INNERFOCUS || a == A_SCRAPPY || a == A_OWNTEMPO || a == A_OBLIVIOUS;
-    if (carry.n && !prevented) { battleBoost(b, carry, f, f, EffRef(), false, false, true, true, false);
+    if ((carry.n || rattled) && prevented) { battleBoost(b, bo, f, pokemon, EffRef(), true, false, true, true, false); continue; }
+    if (rattled) { Boosts sp; sp.add(SPE, a == A_RATTLED ? 2 : 1); battleBoost(b, sp, f, f, {EK_ABILITY, (uint16_t)A_RATTLED}, false, false, true, true, true); continue; }
+    if (carry.n) { battleBoost(b, carry, f, f, EffRef(), false, false, true, true, false);
       if (f >= 6 && (a == A_DEFIANT || a == A_COMPETITIVE)) { Boosts up; up.add(a == A_DEFIANT ? ATK : SPA, 2); battleBoost(b, up, f, f, {EK_ABILITY, (uint16_t)a}, false, false, true, true, true); }   // S165
       continue; }
-    const int atk0 = b.M(f).boosts[ATK], spa0 = b.M(f).boosts[SPA];
+    const int atk0 = b.M(f).boosts[ATK], spa0 = b.M(f).boosts[SPA]; const bool orb = hasItem(b, f, I_ADRENALINEORB);
     battleBoost(b, bo, f, pokemon, EffRef(), true, false, true, true, false);
     if (b.M(f).boosts[ATK] < 0) whiteHerbCheck(b, f);   // rnbmod S85: the herb right after each drop
-    if (carry.n) continue;
+    if ((a == A_RATTLED && b.M(f).boosts[ATK] < atk0) || (orb && !hasItem(b, f, I_ADRENALINEORB))) rattled = true;   // (w4 dbl_28, fresh dbl_10190)
     if (a == A_CONTRARY && b.M(f).boosts[ATK] > atk0) carry.add(ATK, 1);
     else if (f >= 6 && a == A_DEFIANT && b.M(f).boosts[ATK] == atk0 + 1) carry.add(ATK, 2);
     else if (f >= 6 && a == A_COMPETITIVE && b.M(f).boosts[SPA] == spa0 + 2) carry.add(SPA, 2); }
@@ -250,9 +252,9 @@ static Relay obliviousTryBoost(Battle& b, HCtx& c) {   // effect.name === 'Intim
   return U(); }
 // Own Tempo (abilities.js): no confusion (one it already has when it gets the ability is cured with rnbmod's Speed Boost bookkeeping, and a status
 // move that confuses says so: neither is ported, so that run goes to JS), Intimidate's Attack drop blocked
-static Relay ownTempoUpdate(Battle& b, HCtx& c) { if (hasVol(b, c.target, C_CONFUSION)) { b.errors++; b.unsupported = "Own Tempo curing confusion"; } return U(); }
+static Relay ownTempoUpdate(Battle& b, HCtx& c) { if (hasVol(b, c.target, C_CONFUSION)) removeVolatile(b, c.target, C_CONFUSION); return U(); }
 static Relay ownTempoTryAddVolatile(Battle& b, HCtx& c) { (void)b; if ((Vid)(int)c.relay.n == C_CONFUSION) return Relay::nul(); return U(); }
-static Relay ownTempoHit(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].volatileStatus == C_CONFUSION) { b.errors++; b.unsupported = "a confusing move into Own Tempo"; } return U(); }
+static Relay ownTempoHit(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && DEX.moves[b.activeMove.id].volatileStatus == C_CONFUSION) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)A_OWNTEMPO}); } return U(); }
 static Relay ownTempoTryBoost(Battle& b, HCtx& c) {
   Boosts* bo = (Boosts*)c.relay.p;
   if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE && bo && bo->get(ATK)) { bo->del(ATK); lxFail(b, c.target, LF2_UNBOOST_ATK, A_OWNTEMPO); }
@@ -281,7 +283,7 @@ static Relay waterVeilUpdate(Battle& b, HCtx& c) { return statusCureUpdate(b, c,
 static Relay limberUpdate(Battle& b, HCtx& c) { return statusCureUpdate(b, c, C_PAR); }
 static Relay blockStatus(Battle& b, HCtx& c, CondId st, AbilityId ab) {
   if ((CondId)(int)c.relay.n != st) return U();
-  if (c.srcEff.k == EK_MOVE && DEX.moves[c.srcEff.id].status) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)ab}); }
+  if (effStatus(c.srcEff)) { b.logImmune++; lxImmune(b, c.target, {EK_ABILITY, (uint16_t)ab}); }
   return Relay::f();
 }
 static Relay waterVeilSetStatus(Battle& b, HCtx& c) { return blockStatus(b, c, C_BRN, A_WATERVEIL); }
@@ -590,6 +592,7 @@ static Relay sitrusEat(Battle& b, HCtx& c) { battleHeal(b, T(b, c).baseMaxhp / 4
 // the Substitute and Disguise hits that would count are refused). (Its S132 / S193 / S184 cases need Symbiosis, Wandering Spirit, Ice Face.)
 static Relay lifeOrbModifyDamage(Battle& b, HCtx& c) { (void)c; b.chainModify(5324, 4096); return U(); }
 static Relay lifeOrbAfterMoveSecondarySelf(Battle& b, HCtx& c) {
+  if (b.hasActiveMove && (b.activeMove.rnbWS >= 0 || b.activeMove.rnbWSNoLO)) return U();   // S132, S193
   int user = c.target, target = c.source;   // runEvent('AfterMoveSecondarySelf', pokemon, target, move): onAfterMoveSecondarySelf(source, target, move)
   if (b.rnbPursuitIntercept || !b.hasActiveMove) return U();
   const ActiveMove& m = b.activeMove;
@@ -905,7 +908,7 @@ static Relay screenModifyDamage(Battle& b, HCtx& c) {   // Reflect / Light Scree
   const int src = c.target, tgt = c.source; if (!b.hasActiveMove || tgt < 0 || tgt == src || c.side != tgt / 6) return U();
   const bool phys = b.activeMove.category == PHYSICAL; const MoveId mv = (MoveId)(b.effect.id & ~VMOVE);   // getCategory(move): the active move's (Shell Side Arm)
   if (mv == M_REFLECT ? !phys : mv == M_LIGHTSCREEN ? b.activeMove.category != SPECIAL : hasSideCond(b, c.side, (Vid)(VMOVE | (phys ? M_REFLECT : M_LIGHTSCREEN)))) return U();
-  if (!b.activeMove.crit[tgt]) { if (b.dbl()) b.chainModify(2703, 4096); else b.chainModifyF(0.5); }   // (doubles: the ROM's 0xa8f)
+  if (!b.activeMove.crit[tgt] && !b.activeMove.infiltrates) { if (b.dbl()) b.chainModify(2703, 4096); else b.chainModifyF(0.5); }   // (doubles: the ROM's 0xa8f)
   return U(); }
 void breakScreens(Battle& b, int s) { for (MoveId m : {M_REFLECT, M_LIGHTSCREEN, M_AURORAVEIL}) removeSideCondition(b, s, (Vid)(VMOVE | m)); }
 static Relay itemTypeBasePower(Battle& b, HCtx& c) {   // the type items: x4915/4096
@@ -918,7 +921,7 @@ static Relay resistBerryModifyDamage(Battle& b, HCtx& c) {   // the resist berri
   const int h = c.source; const ItemId it = b.M(h).item; int t = 0;
   switch (b.effect.id) { case I_SHUCABERRY: t = T_GROUND; break; case I_CHOPLEBERRY: t = T_FIGHTING; break; case I_OCCABERRY: t = T_FIRE; break; case I_PASSHOBERRY: t = T_WATER; break; case I_WACANBERRY: t = T_ELECTRIC; break;
     case I_YACHEBERRY: t = T_ICE; break; case I_KEBIABERRY: t = T_POISON; break; case I_COBABERRY: t = T_FLYING; break; case I_PAYAPABERRY: t = T_PSYCHIC; break; case I_TANGABERRY: t = T_BUG; break;
-    case I_CHARTIBERRY: t = T_ROCK; break; case I_KASIBBERRY: t = T_GHOST; break; case I_HABANBERRY: t = T_DRAGON; break; case I_COLBURBERRY: t = T_DARK; break; case I_BABIRIBERRY: t = T_STEEL; break; default: break; }
+    case I_CHARTIBERRY: t = T_ROCK; break; case I_KASIBBERRY: t = T_GHOST; break; case I_HABANBERRY: t = T_DRAGON; break; case I_COLBURBERRY: t = T_DARK; break; case I_BABIRIBERRY: t = T_STEEL; break; case I_ROSELIBERRY: t = T_FAIRY; break; default: break; }
   if (t && b.hasActiveMove && b.activeMove.type == t && b.activeMove.typeMod[h] > 0 && eatItem(b, h)) { lxEndItem(b, h, it, LE_WEAKEN, -1); b.chainModifyF(0.5); }
   return U(); }
 static Relay doubleAtk(Battle& b, HCtx& c) { (void)c; b.chainModifyF(2); return U(); }
@@ -959,7 +962,7 @@ static Relay counterTry(Battle& b, HCtx& c) {
   const int src = c.target; const MoveId own = b.hasActiveMove ? b.activeMove.id : M_NONE;
   if (b.dbl() && src / 6 == 0) { const int aim = b.activeRef(1, 0);
     if (aim >= 0 && !b.M(aim).fainted && b.M(aim).hp) for (MoveId v : {M_PROTECT, M_DETECT, M_KINGSSHIELD, M_SPIKYSHIELD, M_BANEFULBUNKER, M_OBSTRUCT})
-      if (hasVol(b, aim, (Vid)(VMOVE | v))) { b.logProtect++; b.trace1("-activate " + monName(b, aim) + " move: Protect"); return Relay::nul(); } }
+      if (hasVol(b, aim, (Vid)(VMOVE | v))) { b.logProtect++; b.trace1("-activate " + monName(b, aim) + " move: Protect"); hkLogX(b, LX_ACTIVATE, hkRef(b, aim), LV_PROTECT); return Relay::nul(); } }
   const EffState* st = getVol(b, src, (Vid)(VMOVE | own));
   if (!st || st->ctrSlot < 0) return Relay::f();
   return U(); }
@@ -1190,7 +1193,7 @@ void registerHandlers() {
   for (AbilityId a : {A_DRIZZLE, A_DROUGHT, A_SANDSTREAM, A_SNOWWARNING}) A(a, E_Start, setsWeather);
   for (AbilityId a : {A_SWIFTSWIM, A_CHLOROPHYLL, A_SANDRUSH, A_SLUSHRUSH}) regUnreached(EK_ABILITY, a, "onModifySpe");   // (rnbmod's getStat: mons.cpp getStatSpe)
   for (ItemId it : {I_HARDSTONE, I_SILKSCARF, I_BLACKBELT, I_MAGNET, I_SILVERPOWDER, I_POISONBARB, I_SHARPBEAK, I_SPELLTAG, I_TWISTEDSPOON, I_BLACKGLASSES, I_DRAGONFANG, I_METALCOAT}) if (!hasHandler({EK_ITEM, (uint16_t)it}, E_BasePower, PRE_ON)) I(it, E_BasePower, itemTypeBasePower);
-  for (ItemId it : {I_SHUCABERRY, I_CHOPLEBERRY, I_OCCABERRY, I_PASSHOBERRY, I_WACANBERRY, I_YACHEBERRY, I_KEBIABERRY, I_COBABERRY, I_PAYAPABERRY, I_TANGABERRY, I_CHARTIBERRY, I_KASIBBERRY, I_HABANBERRY, I_COLBURBERRY, I_BABIRIBERRY})
+  for (ItemId it : {I_SHUCABERRY, I_CHOPLEBERRY, I_OCCABERRY, I_PASSHOBERRY, I_WACANBERRY, I_YACHEBERRY, I_KEBIABERRY, I_COBABERRY, I_PAYAPABERRY, I_TANGABERRY, I_CHARTIBERRY, I_KASIBBERRY, I_HABANBERRY, I_COLBURBERRY, I_BABIRIBERRY, I_ROSELIBERRY})
     if (!hasHandler({EK_ITEM, (uint16_t)it}, E_ModifyDamage, PRE_SOURCE)) { reg(EK_ITEM, it, E_ModifyDamage, PRE_SOURCE, resistBerryModifyDamage); I(it, E_Eat, noop); }
   A(A_HUGEPOWER, E_ModifyAtk, doubleAtk); A(A_PUREPOWER, E_ModifyAtk, doubleAtk); M(M_FACADE, E_BasePower, facadeBasePower); A(A_SERENEGRACE, E_ModifyMove, sereneGraceModifyMove);
   I(I_PECHABERRY, E_Update, pechaUpdate); I(I_PECHABERRY, E_Eat, pechaEat); I(I_ASPEARBERRY, E_Update, aspearUpdate); I(I_ASPEARBERRY, E_Eat, aspearEat);
@@ -1274,7 +1277,7 @@ void registerHandlers() {
   I(I_WEAKNESSPOLICY, E_DamagingHit, weaknessPolicyDamagingHit);
   I(I_CHESTOBERRY, E_Update, chestoUpdate); I(I_CHESTOBERRY, E_Eat, chestoEat);
   reg(EK_ABILITY, A_ICESCALES, E_ModifySpA, PRE_SOURCE, iceScalesSourceModifySpA); A(A_SNIPER, E_ModifyDamage, sniperModifyDamage); A(A_ROCKHEAD, E_Damage, rockHeadDamage);
-  A(A_UNNERVE, E_Start, unnerveStart); A(A_UNNERVE, E_End, unnerveEnd); reg(EK_ABILITY, A_UNNERVE, E_TryEatItem, PRE_FOE, unnerveFoeTryEatItem);
+  for (AbilityId a : {A_UNNERVE, A_ASONEGLASTRIER, A_ASONESPECTRIER}) { A(a, E_Start, unnerveStart); A(a, E_End, unnerveEnd); reg(EK_ABILITY, a, E_TryEatItem, PRE_FOE, unnerveFoeTryEatItem); }
   I(I_SCOPELENS, E_ModifyCritRatio, scopeLensCritRatio); reg(EK_ITEM, I_WIDELENS, E_ModifyAccuracy, PRE_SOURCE, wideLensSourceModifyAccuracy);
   V((Vid)(VMOVE | M_FOCUSENERGY), E_Start, focusEnergyStart); V((Vid)(VMOVE | M_FOCUSENERGY), E_ModifyCritRatio, focusEnergyCritRatio);
   for (int i = 1; i < I_COUNT; i++) if (DEX.items[i].isGem) { const std::string& id = DEX.itemIds[i - 1]; GEMTYPE[i] = (uint8_t)DEX.typeIndex(id.substr(0, id.size() - 3)); reg(EK_ITEM, (uint16_t)i, E_TryPrimaryHit, PRE_SOURCE, gemSourceTryPrimaryHit); }
@@ -1360,6 +1363,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     auto ia = std::lower_bound(DEX.abilityIds.begin(), DEX.abilityIds.end(), aid); if (ia != DEX.abilityIds.end() && *ia == aid) abs.push_back((int)(ia - DEX.abilityIds.begin()) + 1); }
   for (int a : abs) if (a) checkEffect({EK_ABILITY, (uint16_t)a}, DEX.abilities[a].cbNames, out);
   for (int i : items) if (i) checkEffect({EK_ITEM, (uint16_t)i}, DEX.items[i].cbNames, out);
+  for (int a : abs) { const MoveId need = a == A_CUTECHARM ? M_ATTRACT : a == A_PERISHBODY ? M_PERISHSONG : M_NONE; if (need) checkEffect(effCond((Vid)(VMOVE | need)), DEX.moves[need].condCbNames, out); }   // (the volatile the ability gives)
   // an ability's / item's own condition (a volatile under the ability's or item's id, exported into the conditions table)
   auto ownCond = [&](const std::string& id, const std::vector<std::string>& cbs, const std::string& key) { if (cbs.empty()) return;
     auto it = std::lower_bound(DEX.condIds.begin(), DEX.condIds.end(), id); const int ci = (it != DEX.condIds.end() && *it == id) ? (int)(it - DEX.condIds.begin()) + 1 : 0;

@@ -15,8 +15,78 @@ static bool seedOn(Battle& b, ItemId i) { return isTerrain(b, i == I_ELECTRICSEE
 static Relay seedStart(Battle& b, HCtx& c) { if (!ignoringItem(b, c.target) && seedOn(b, (ItemId)b.effect.id)) useItem(b, c.target); return U(); }
 static Relay seedTerrainChange(Battle& b, HCtx& c) { if (seedOn(b, (ItemId)b.effect.id)) useItem(b, c.target); return U(); }
 
+static Relay rockyHelmetDamagingHit(Battle& b, HCtx& c) {
+  if (c.source >= 0 && checkMoveMakesContact(b, b.hasActiveMove ? b.activeMove.flags : 0, c.source, c.target)) battleDamage(b, b.M(c.source).baseMaxhp / 6.0, c.source, c.target, EffRef(), false, true, true, false);
+  return U(); }
+// Adrenaline Orb: Intimidate's boost event (also a blocked one: atk absent), not when Attack could not change (atk 0)
+static Relay adrenalineOrbAfterBoost(Battle& b, HCtx& c) {
+  const Boosts* bo = (const Boosts*)c.relay.p; if (b.M(c.target).boosts[SPE] == 6) return U();
+  if (bo) for (int i = 0; i < bo->n; i++) if (bo->stat[i] == ATK && !bo->val[i]) return U();
+  if (c.srcEff.k == EK_ABILITY && c.srcEff.id == A_INTIMIDATE) useItem(b, c.target); return U(); }
+// ---------------------------------------------------------------- pinch stat berries (rnbmod 2392-2455: who gets the raise)
+static Relay pinchUpdate(Battle& b, HCtx& c) { const Mon& p = b.M(c.target); if (p.hp <= p.maxhp / 4.0 || (p.hp <= p.maxhp / 2.0 && hasAbility(b, c.target, A_GLUTTONY) && p.abilityState.gluttony)) eatItem(b, c.target); return U(); }
+static int pinchStat(int it) { switch (it) { case I_LIECHIBERRY: return ATK; case I_GANLONBERRY: return DEF; case I_SALACBERRY: return SPE; case I_PETAYABERRY: return SPA; case I_APICOTBERRY: return SPD; default: return -1; } }
+static Relay pinchTryEatItem(Battle& b, HCtx& c) { const Mon& p = b.M(c.target); const int st = pinchStat(b.effect.id); if (st >= 0) return p.boosts[st] >= 6 ? Relay::f() : U(); for (int k : {ATK, DEF, SPA, SPD, SPE}) if (p.boosts[k] < 6) return U(); return Relay::f(); }
+static int p1Lead(Battle& b) { const int q = b.activeRef(0, 0); return q >= 0 && !b.M(q).fainted ? q : -1; }
+// where the raise goes: -1 = the event's target (the eater), another mon, or -2 = the ROM raises nobody (the handler returns false)
+int pinchTarget(Battle& b, int hold, bool roomService) {
+  auto tgtMon = [&]() { return b.rnbTgt < 0 ? -1 : b.activeRef(b.rnbTgt & 1, b.rnbTgt >> 1); };
+  const int lead = p1Lead(b);
+  if (!roomService) {
+    if (b.turn == 0 && lead >= 0) return lead;   // C18
+    if (b.turn > 0 && hold >= 0 && (b.rnbDeferMask >> b.bid(hold) & 1)) {   // S116
+      if (b.rnbAction.choice == CH_MOVE && b.rnbTgt >= 0) { const int q = tgtMon(); return q; }
+      return lead >= 0 ? lead : -1; }
+    if (b.turn > 0 && b.rnbTgt >= 0 && hold >= 0 && b.M(hold).rnbSelfHurtAct == b.rnbActSeq) return lead >= 0 && b.M(lead).hp ? lead : -1;   // S95
+    if (b.turn > 0 && hold >= 0 && b.rnbDeferFaint && !b.hasActiveMove) { const int q = b.activeRef(0, 0); if (q >= 0 && q != hold) return !b.M(q).hp || b.M(q).fainted ? -2 : q; return -1; } }   // S200
+  if (b.turn > 0 && hold >= 6 && !b.hasActiveMove && b.rnbP1InstaTurn == b.turn && b.activeRef(0, 0) >= 0 && b.M(b.activeRef(0, 0)).hp && b.M(hold).activeTurns == 0) return b.activeRef(0, 0);   // S182, S248
+  if (!roomService && b.turn > 0 && hold >= 0 && b.hasActiveMove && b.activePokemon == hold && b.rnbTgt >= 0) { const int q = tgtMon(); if (q >= 0 && q != hold) return !b.M(q).hp || b.M(q).fainted ? -2 : q; }   // S177
+  return -1; }
+static Relay pinchEat(Battle& b, HCtx& c) {
+  int st = pinchStat(b.effect.id), n = 1;
+  if (st < 0) { int l[5], k = 0; for (int s : {ATK, DEF, SPA, SPD, SPE}) if (b.M(c.target).boosts[s] < 6) l[k++] = s; if (!k) return U(); st = l[b.random(k)]; n = 2; }
+  int hold = c.target; for (int r = 0; r < 12; r++) if (c.st == &b.M(r).itemState) hold = r;   // effectState.target: the holder (Bug Bite: the robbed mon)
+  int t = pinchTarget(b, hold, false); if (t == -2) return U();
+  const bool re = t >= 0; if (!re) t = c.target;
+  if (re && t != hold) { const bool hr = hasAbility(b, hold, A_RIPEN), tr = hasAbility(b, t, A_RIPEN); if (hr != tr) { if (hr) n *= 2; b.rnbNoRipen = tr; } }   // S156
+  Boosts bo; bo.add(st, n); battleBoost(b, bo, t, -1, EffRef(), false, false, true, false, false); b.rnbNoRipen = false; return U(); }
+// ---------------------------------------------------------------- held items that only name a species or a type
+static int itemType(int it) { const std::string& s = DEX.itemIds[it - 1]; static const char* const T_[][2] = {
+    {"bug", "insect"}, {"dark", "dread"}, {"dragon", "draco"}, {"electric", "zap"}, {"fairy", "pixie"}, {"fighting", "fist"}, {"fire", "flame"}, {"flying", "sky"}, {"ghost", "spooky"}, {"grass", "meadow"}, {"ground", "earth"},
+    {"ice", "icicle"}, {"poison", "toxic"}, {"psychic", "mind"}, {"rock", "stone"}, {"steel", "iron"}, {"water", "splash"}};
+  static const uint8_t TY[] = {T_BUG, T_DARK, T_DRAGON, T_ELECTRIC, T_FAIRY, T_FIGHTING, T_FIRE, T_FLYING, T_GHOST, T_GRASS, T_GROUND, T_ICE, T_POISON, T_PSYCHIC, T_ROCK, T_STEEL, T_WATER};
+  for (int i = 0; i < 17; i++) if (s == std::string(T_[i][1]) + "plate" || s == std::string(T_[i][0]) + "memory") return TY[i];
+  return 0; }
+static Relay plateBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == itemType(b.effect.id)) b.chainModify(4915, 4096); return U(); }
+static bool ofBase(Battle& b, int r, const char* n) { return r >= 0 && DEX.species[b.M(r).baseSpecies].baseSpecies == n; }
+static Relay formeItemTakeItem(Battle& b, HCtx& c) {   // plates (Arceus), memories (Silvally), Griseous Orb (Giratina): neither the holder nor the taker may be the species
+  const std::string& s = DEX.itemIds[b.effect.id - 1]; const char* n = b.effect.id == I_GRISEOUSORB ? "Giratina" : s.size() > 6 && s.compare(s.size() - 6, 6, "memory") == 0 ? "Silvally" : "Arceus";
+  return ofBase(b, c.source, n) || ofBase(b, c.target, n) ? Relay::f() : Relay::t(); }
+static Relay griseousOrbBasePower(Battle& b, HCtx& c) { if (ofBase(b, c.target, "Giratina") && b.hasActiveMove && (b.activeMove.type == T_GHOST || b.activeMove.type == T_DRAGON)) b.chainModify(4915, 4096); return U(); }
+static bool isLati(Battle& b, int r) { return ofBase(b, r, "Latios") || ofBase(b, r, "Latias"); }
+static Relay soulDewBasePower(Battle& b, HCtx& c) { if (b.hasActiveMove && isLati(b, c.target) && b.activeMove.category == SPECIAL) b.chainModifyF(1.5); return U(); }
+static Relay soulDewModifySpD(Battle& b, HCtx& c) { if (isLati(b, c.target)) b.chainModifyF(1.5); return U(); }
+static Relay thickClubModifyAtk(Battle& b, HCtx& c) { if (ofBase(b, c.target, "Cubone") || ofBase(b, c.target, "Marowak")) b.chainModifyF(2); return U(); }
+static Relay leekCritRatio(Battle& b, HCtx& c) { const std::string& s = DEX.species[b.M(c.target).baseSpecies].baseSpecies; return s.compare(0, 8, "Farfetch") == 0 || s.compare(0, 9, "Sirfetch") == 0 ? Relay::num(c.relay.n + 2) : U(); }
+static Relay stickyBarbResidual(Battle& b, HCtx& c) { battleDamage(b, b.M(c.target).baseMaxhp / 8.0, c.target, -1, EffRef(), false, true, false, false); return U(); }
+static Relay stickyBarbHit(Battle& b, HCtx& c) {   // onHit(target, source, move): a contact hit by an itemless mon takes the barb
+  const int t = c.target, s = c.source; if (!b.M(t).hp || s < 0 || s == t || b.M(s).item || !b.hasActiveMove || !checkMoveMakesContact(b, b.activeMove.flags, s, t)) return U();
+  const ItemId it = takeItem(b, t, -1); if (it) setItem(b, s, it); return U(); }
+static Relay safetyGogglesImmunity(Battle& b, HCtx& c) { (void)b; return c.typeArg && (!strcmp(c.typeArg, "sandstorm") || !strcmp(c.typeArg, "hail") || !strcmp(c.typeArg, "powder")) ? Relay::f() : U(); }
+static Relay safetyGogglesTryHit(Battle& b, HCtx& c) { return b.hasActiveMove && (b.activeMove.flags & F_POWDER) && c.target != c.source && !statusTypeImmune(b, c.target, "powder") ? Relay::nul() : U(); }
+static Relay berryJuiceUpdate(Battle& b, HCtx& c) { const Mon& p = b.M(c.target); if (p.hp <= p.maxhp / 2.0 && runEvent(b, E_TryHeal, c.target, -1, b.effect, Relay::num(20)).truthy() && useItem(b, c.target)) battleHeal(b, 20, c.target, -1, EffRef(), false, false, false); return U(); }
+static Relay covertCloakModifySecondaries(Battle& b, HCtx& c) { (void)b; (void)c; return Relay::obj(1); }
+
 void registerItems2() {
   auto I = [](ItemId i, Ev e, HFn f) { reg(EK_ITEM, i, e, PRE_ON, f); };
   for (ItemId i : {I_ELECTRICSEED, I_GRASSYSEED, I_MISTYSEED, I_PSYCHICSEED}) { I(i, E_Start, seedStart); I(i, E_TerrainChange, seedTerrainChange); }
+  for (ItemId i : {I_LIECHIBERRY, I_GANLONBERRY, I_SALACBERRY, I_PETAYABERRY, I_APICOTBERRY, I_STARFBERRY}) { I(i, E_Update, pinchUpdate); I(i, E_TryEatItem, pinchTryEatItem); I(i, E_Eat, pinchEat); }
+  for (int i = 1; i < I_COUNT; i++) if (DEX.items[i].exists && itemType(i)) { if (DEX.itemIds[i - 1].find("plate") != std::string::npos) I((ItemId)i, E_BasePower, plateBasePower); I((ItemId)i, E_TakeItem, formeItemTakeItem); }
+  I(I_GRISEOUSORB, E_BasePower, griseousOrbBasePower); I(I_GRISEOUSORB, E_TakeItem, formeItemTakeItem); I(I_SOULDEW, E_BasePower, soulDewBasePower); I(I_SOULDEW, E_ModifySpD, soulDewModifySpD);
+  I(I_THICKCLUB, E_ModifyAtk, thickClubModifyAtk); I(I_LEEK, E_ModifyCritRatio, leekCritRatio); I(I_STICKYBARB, E_Residual, stickyBarbResidual); I(I_STICKYBARB, E_Hit, stickyBarbHit);
+  I(I_SAFETYGOGGLES, E_Immunity, safetyGogglesImmunity); I(I_SAFETYGOGGLES, E_TryHit, safetyGogglesTryHit); I(I_BERRYJUICE, E_Update, berryJuiceUpdate);
+  for (ItemId i : {I_LAGGINGTAIL, I_FULLINCENSE}) regConst(EK_ITEM, i, E_FractionalPriority, PRE_ON, Relay::num(-0.1));
+  I(I_ADRENALINEORB, E_AfterBoost, adrenalineOrbAfterBoost);
+  I(I_ROCKYHELMET, E_DamagingHit, rockyHelmetDamagingHit); I(I_COVERTCLOAK, E_ModifySecondaries, covertCloakModifySecondaries);
 }
 }  // namespace rnb
