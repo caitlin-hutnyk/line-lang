@@ -13,8 +13,8 @@ module.exports = x => {
   const hull = (z, v) => (z ? [Math.min(z[0], v), Math.max(z[1], v)] : [v, v]);
   // ---------- what is known of a situation (its description d and the choice strings of our actions) and of a course of events; both are the start
   // position's, so an edit of the plan keeps them
-  let KEY = '', SITS = [], EVS = [], START = null, SITSTR = new Map(), EVKEY = new Map(), IOKEY = new Map();
-  const sitX = id => { let s = SITS[id]; if (s) return s; E.popSit(id); const b = ENG.popFacade(); x.setBAT(b); const d = x.descOf(b); s = SITS[id] = {id, d, act: new Map(), k: 0, pk: x.pairKey(d)}; const str = x.sitOf(d) + d.dead.map(v => +v).join(''); let k = SITSTR.get(str); if (k === undefined) SITSTR.set(str, k = SITSTR.size); s.k = k; return s; };
+  let KEY = '', SITS = [], EVS = [], START = null, EVKEY = new Map(), IOKEY = new Map();
+  const sitX = id => { let s = SITS[id]; if (s) return s; E.popSit(id); const b = ENG.popFacade(); x.setBAT(b); const d = x.descOf(b); s = SITS[id] = {id, d, act: new Map(), pk: x.pairKey(d)}; return s; };
   // a trust block where it is called, as pop.cpp trustEnd reads it (trust.js apply says the same on the JS battle)
   const trustOf = (T, b) => { const up = q => q.active.filter(p => p && p.hp > 0 && !p.fainted), mes = up(b.p1), foes = up(b.p2), all = mons(b), ix = p => { const i = all.indexOf(p), n = x.N1; return i < n ? i : 6 + i - n; }, bad = m => { throw new Error(`trust ${T.name}: ${m}`); };
     if (!mes.length || !foes.length) bad('needs our mon and the foe on the field'); const E = T.ends;
@@ -24,9 +24,11 @@ module.exports = x => {
       + Object.entries(m.pp).map(([mv, n]) => { const i = p.moveSlots.findIndex(y => y.id === mv); if (i < 0) bad(`${p.species.name} has no ${mv}`); return `:p${i}=${Math.min(n, p.moveSlots[i].maxpp)}`; }).join('');
     const clear = E.clear.map(f => { const y = /^(our|foe) (.+)$/.exec(f); return y ? `c${y[1] === 'our' ? 0 : 1}=${ENG.vidOf(LID(y[2]))}` : / terrain$/.test(f) ? 't' : f === 'trick room' ? 'p' : 'w'; }).join('');
     return `trust ${T.risk || 0};${ix(sets.length ? sets[0][1] : mes[0])};${gone.map(ix).join()};${sets.map(one).join('')};${clear}`; };
+  // "switch 3" as "switch @<team index>": the party's order differs between the fights of a situation (pop.cpp ourChoice)
+  const teamed = (b, s) => String(s).replace(/switch (\d+)/g, (m, n) => 'switch @' + mons(b).indexOf(b.p1.pokemon[n - 1]));
   // our action as the battle's choice string there; {err} when it cannot be made
   const choiceOf = (s, act) => { let c = s.act.get(act); if (c !== undefined) return c; if (s.id < 0) E.popState(0); else E.popSit(s.id); const b = ENG.popFacade(); x.setBAT(b);
-    try { const p = x.actOf(act, b); c = {s: p.trust ? trustOf(p.trust, b) : x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p)}; } catch (e) { c = {err: e.message}; } s.act.set(act, c); return c; };
+    try { const p = x.actOf(act, b); c = {s: p.trust ? trustOf(p.trust, b) : teamed(b, x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p))}; } catch (e) { c = {err: e.message}; } s.act.set(act, c); return c; };
   const evX = id => { let e = EVS[id]; if (e) return e; const lines = ENG.popLines(E.popEvents(id)), all = x.allMons(); const evt = stepEvents(lines, all), ev = REP.turnEvents(lines), k = evt.join();
     let kid = EVKEY.get(k); if (kid === undefined) EVKEY.set(k, kid = EVKEY.size); const inout = ev.filter(t => / fainted$| came in$/.test(t)).join(',');
     let io = IOKEY.get(inout); if (io === undefined) IOKEY.set(inout, io = IOKEY.size); return EVS[id] = {evt, kid, io, why: faintCauses(lines, all), ai: lines.filter(l => /^\|move\|p2/.test(l)).map(l => LID(l.split('|')[3])).join('+') || '-', ev}; };
@@ -37,31 +39,34 @@ module.exports = x => {
     const st = gz && gz.from ? gz.st : x.startState(); START = st; REP.setStart({mx: st.mx, hp: st.hp}); x.setMAXHP(st.mx);
     const op = gz && gz.from ? {id: gz.reg} : ENG.popOpen(st.snap); if (op.why) return {why: op.why};
     const usesPP = !!PLAN.foePP || (PLAN.cases || []).some(c => c.conds.some(q => q.pp || q.spare || q.foe)) || !!(PLAN.saves || []).length, key = st.id + '|' + (usesPP ? 1 : 0) + '|' + (PLAN.ready ? 1 : 0);
-    if (key !== KEY) { KEY = key; SITS = []; EVS = []; SITSTR = new Map(); EVKEY = new Map(); IOKEY = new Map(); }
+    if (key !== KEY) { KEY = key; SITS = []; EVS = []; EVKEY = new Map(); IOKEY = new Map(); }
     // plan-side interning: scopes, the line before, group classes; PIECE: what each native piece is
     const SCOPES = [[]], SCIX = new Map([['', 0]]), scopeId = a => { const k = a.join(); let i = SCIX.get(k); if (i === undefined) { SCIX.set(k, i = SCOPES.length); SCOPES.push(a); } return i; };
     const CASES = [null], CIX = new Map(), caseId = c => { if (!c) return 0; let i = CIX.get(c); if (i === undefined) { CIX.set(c, i = CASES.length); CASES.push(c); } return i; };
     const GIX = new Map(), grpId = k => { let i = GIX.get(k); if (i === undefined) GIX.set(k, i = GIX.size); return i; }, CHOS = [], choId = s => { const i = E.popChoice(s); CHOS[i] = s; return i; };
     const EVON = !!PLAN.events, PIECE = [], bits = f => NAMES.slice(0, N1).reduce((a, _, i) => a | (f(i) ? 1 << i : 0), 0); let evN = 0;
     E.popNew(x.ONCE ? 1 : 0, bits(npc), bits(i => sack[i]), NM, N1, o.keep ? 1 : 0);
+    // what the cases' conditions ask about: whose status and marks (item, confusion ...), which stat stages; the rest makes no new decision
+    { let sm = 0, mm = 0, bm = 0; const who = n => (n === 'me' ? 1 << 12 : n === 'foe' ? 1 << 13 : NAMES.reduce((a, _, i) => a | (x.nameIs(n, i) ? 1 << (i < N1 ? i : 6 + i - N1) : 0), 0) || ~0);
+      for (const c of PLAN.cases || []) for (const q of c.conds) { if (q.mk) mm |= who(q.n); else if (q.b) bm |= 1 << ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].indexOf(q.b); else if (q.s !== undefined) sm |= who(q.n); } E.popSee(sm, mm, bm); }
     const evInfo = n => { if (n <= evN) return; const v = new Int32Array(2 * (n - evN)); for (let i = evN; i < n; i++) { const e = evX(i); v[2 * (i - evN)] = EVON ? e.kid + 1 : 0; v[2 * (i - evN) + 1] = e.io; } E.popEvInfo(evN, v); evN = n; };
     // a decision: its pieces over the HP range seen there so far
     const decide = (id, sit, ev, sc, pv, box) => { const q = {s: sitX(sit), box}, evt = EVON && ev >= 0 ? evX(ev).evt : []; q.ps = x.pieces(q.s.d, box, SCOPES[sc], evt, CASES[pv]).map(p => ({p, q})); const v = [q.ps.length];
       for (const z of q.ps) { const p = z.p; z.c = p.c; z.scope = p.act ? scopeId(nextScope(SCOPES[sc], p.c, p.via)) : 0; z.err = p.err; if (p.act) { const c = choiceOf(q.s, p.act); if (c.err) z.err = c.err; else z.ch = c.s; } const ci = caseId(p.c), dims = []; let nd = 0; p.box.forEach((b, i) => { if (b[0] > box[i][0] || b[1] < box[i][1]) { nd++; dims.push(i, b[0], b[1]); } });
-        v.push(z.ch === undefined ? -1 : choId(z.ch), z.scope, ci, grpId([q.s.k, ci, p.act, sc].join('|')), grpId('~' + [q.s.pk, q.s.d.forced, ci, sc].join('|')), nd, ...dims); }
+        v.push(z.ch === undefined ? -1 : choId(z.ch), z.scope, ci, grpId([ci, p.act, sc].join('|')), grpId('~' + [q.s.pk, q.s.d.forced, ci, sc].join('|')), nd, ...dims); }
       const at = E.popPieces(id, Int32Array.from(v)); q.ps.forEach((z, i) => { PIECE[at + i] = z; }); };
     const T1 = T0 + (o.ms || 6000), threads = o.threads || Math.max(1, Math.min(6, os.cpus().length - 2)), maxT = x.horizon(), ISL = [], CARRY = [], S0S = []; let N = NG || 1000, W0 = 0;
     for (let isl = 0; isl < (gz && gz.K || o.islands || 4000); isl++) {
       const TP = Date.now(); if (isl >= CH0 && TP > T1 && !(gz && gz.K)) break; if (o.gone && o.gone()) return {gone: true};
-      E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0), st.ivs); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
+      E.popBegin(op.id, (usesPP ? 1 : 0) | (isl ? 2 : 0) | (PLAN.ready ? 4 : 0), st.ivs); if (!isl) { E.popState(0); x.setBAT(ENG.popFacade()); }
       const S0 = gz && gz.from ? gz.from[isl] : null, rs = Math.floor(x.rng() * 2 ** 48); S0S.push(S0); if (S0) { const n = S0.w.length; E.popStart(S0.reg, S0.hp, S0.pp, new Int32Array(n), new Int16Array(12 * n)); E.popPass(rs, S0.wt, S0.w, S0.hurt); } else E.popPass(rs, N / 1000);
       let runs = 0; for (let t = 1; t <= maxT; t++) { x.setTURN(t); const L = E.popAsk(t); for (let k = 0; k < L.length; k += 30) { const box = []; for (let i = 0; i < NM; i++) box.push([L[k + 6 + i], L[k + 18 + i]]); decide(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], box); }
         const r = E.popGo(t, N, threads); if (r[2]) return {why: r[2]}; evInfo(r[1]); runs += r[3]; if (!r[4]) break; }
       const R = E.popPassEnd(), wt = S0 ? S0.wt : N / 1000; W0 += wt;
       ISL.push({w: wt, any: R[0], win: R[1], loss: R[2]}); if (gz && gz.more) { const q = E.popWon(); CARRY.push({wt, w: q.w, hurt: q.hurt, v: [q.v]}); }
       if (isl + 1 >= 12 && isl % 2 && !(gz && gz.K)) { const se = seOf(ISL, 'any'), sw = seOf(ISL, 'win'); if (o.tick) o.tick(ISL.length, se); if (se <= (o.se || 0.0005) && sw <= 1.5 * (o.se || 0.0005)) break; }
-      // the first passes are small and slow (new situations): a pass grows until ~24 of them fit into the time that is left
-      if (!NG) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); N = Math.round(Math.max(500, Math.min(30000, 4 * N, Math.max(N / 2, N * left / 24 / dt)))); }
+      // the first passes are small and slow (new situations): a pass grows until it takes ~90 ms, or 24 of them fill the time that is left
+      if (!NG) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); N = Math.round(Math.max(500, Math.min(30000, 4 * N, Math.max(N / 2, N * Math.min(left / 24, 90) / dt)))); }
       if (o.breathe) await new Promise(r => setImmediate(r));
     }
     // ---------- the sums, back in the plan's words
@@ -76,9 +81,10 @@ module.exports = x => {
       for (let i = 0; i < N1; i++) if (died >> i & 1) { const nm = NAMES[i], cz = e.why.find(y => LID(sname(y.split(':')[0])) === LID(sname(nm))) || nm + ': ?', key = `${cz}, turn ${t}`; A.deaths[nm] = (A.deaths[nm] || 0) + W; let q = A.causes.get(key); if (!q) A.causes.set(key, q = {p: 0, n: 0, sack: sack[i], c, ways: new Map()}); q.p += W; q.n += n; if (!sack[i]) { way(q.ways, path + '|' + c.line + '|' + e.io, W, top, [isl, t, r]); cst(ownCase(PLAN, c)).death += W; } } }
     const SGR = new Map(); for (let k = 0; k < Z.steer.length; k += 28) { const row = Z.steer.subarray(k, k + 28), id = row[0], z = PIECE[id >> 1], hu = id & 1, p = z.p, d = z.q.s.d, W = row[1], bl = p.blocked ? {line: p.c.line, why: p.err, fits: p.fit ? p.fit.line : null} : null, err = z.err || null, key = [z.q.s.pk, d.forced, err || '', bl ? JSON.stringify(bl) : '', hu].join('|');
       let g = A.steer.get(key); if (!g) { const pl = /^steer by line (\d+)$/.exec(err || ''); A.steer.set(key, g = {d, top: 0, p: 0, box: NAMES.map(() => null), t: null, err, bl, planned: pl ? {line: +pl[1]} : null, hurt: !!hu, ds: new Map(), ways: new Map()}); }
-      SGR.set(id, g); g.p += W; g.t = hull(hull(g.t, row[2]), row[3]); for (let i = 0; i < NM; i++) g.box[i] = hull(hull(g.box[i], row[4 + i]), row[16 + i]); g.ds.set(z.q.s, (g.ds.get(z.q.s) || 0) + W); }
+      SGR.set(id, g); g.p += W; g.t = hull(hull(g.t, row[2]), row[3]); for (let i = 0; i < NM; i++) g.box[i] = hull(hull(g.box[i], row[4 + i]), row[16 + i]);  }
+    for (let k = 0; k < Z.steerSits.length; k += 3) { const g = SGR.get(Z.steerSits[k]), s = sitX(Z.steerSits[k + 1]); g.ds.set(s, (g.ds.get(s) || 0) + Z.steerSits[k + 2]); }
     for (let k = 0; k < Z.ways.length; k += 7) { const [id, path, w, top, isl, t, r] = Z.ways.subarray(k, k + 7); way(SGR.get(id).ways, path, w, top, [isl, t, r]); }
-    for (let k = 0; k < Z.kept.length; k += 16) { const g = SGR.get(2 * Z.kept[k + 1]); if (!g.planned) (g.kept = g.kept || []).push({id: Z.kept[k], w: Z.kept[k + 3], hp: Array.from(Z.kept.subarray(k + 4, k + 4 + NM)), d: PIECE[Z.kept[k + 1]].q.s.d, t: Z.kept[k + 2]}); }
+    for (let k = 0; k < Z.kept.length; k += 17) { const g = SGR.get(2 * Z.kept[k + 1]); if (!g.planned) (g.kept = g.kept || []).push({id: Z.kept[k], w: Z.kept[k + 3], hp: Array.from(Z.kept.subarray(k + 5, k + 5 + NM)), d: sitX(Z.kept[k + 4]).d, t: Z.kept[k + 2]}); }
 
     // ---------- the report: every sum over the passes / their number
     const K = A.isl.length, sc1 = 1 / W0, se = seOf(A.isl, 'any'), mean = f => A.isl.reduce((a, q) => a + f(q), 0) / W0; REP.setStart({mx: st.mx, hp: st.hp});
@@ -87,7 +93,7 @@ module.exports = x => {
     // the steps of a fight up to its run r of turn t (sample.js printWays' shape); say: the turn's text, by playing it again with the same dice
     const stepsOf = ([isl, t, r]) => { if (!t) return []; const L = E.popSteps(isl, t, r), q3 = new Int32Array(3 * t), ch = [], S0 = S0S[isl], r0 = L.start; for (let k = 0; k < t; k++) { q3.set(L.v.subarray(18 * k, 18 * k + 3), 3 * k); ch.push(CHOS[L.v[18 * k + 3]]); }
       const recs = x.DBL ? null : S0 ? E.popReplay(q3, ch, L.seeds, S0.reg[r0], S0.hp.slice(6 * r0, 6 * r0 + 6), S0.pp.slice(24 * r0, 24 * r0 + 24)) : E.popReplay(q3, ch, L.seeds), b = recs && ENG.popFacade(); if (b) { x.setBAT(b); REP.setB(b); }
-      return ch.map((_, k) => { const v = L.v.subarray(18 * k, 18 * k + 18), z = PIECE[v[4]], d = z.q.s.d, hp0 = Array.from(v.subarray(6, 6 + NM)), e = evX(v[5]);
+      return ch.map((_, k) => { const v = L.v.subarray(18 * k, 18 * k + 18), z = PIECE[v[4]], d = recs ? sitX(recs[t][k]).d : z.q.s.d, hp0 = Array.from(v.subarray(6, 6 + NM)), e = evX(v[5]);
         return {t: k + 1, line: z.c.line, text: z.c.text, mes: d.mes || [d.me], foes: d.foes || [d.foe], forced: !!d.forced, hp: hp0, ev: e.ev, say: recs ? REP.sayLines(ENG.popLines(recs[k]), hp0) : null, st: x.DBL ? null : {[d.me]: REP.monText(d, d.me, d.boosts.me), [d.foe]: REP.monText(d, d.foe, d.boosts.foe)}}; }); };
     const waysOf = M => { const L = [...M.values()].sort((a, b) => b.w - a.w), tot = L.reduce((a, e) => a + e.w, 0) || 1; return L.filter((e, i) => i === 0 || e.w / tot >= 0.01).slice(0, 2).map(e => ({share: e.w / tot, steps: stepsOf(e.at)})); };
     const waysText = M => { const out = []; if (o.ways) REP.printWays(l => out.push(l), waysOf(M)); return out; };
@@ -145,6 +151,6 @@ module.exports = x => {
         op.risk /= w; for (const D of [op.dead, op.ko]) for (const k of Object.keys(D)) D[k] /= w; for (const z of op.next.values()) z.p /= w; op.kos = Object.values(op.ko).reduce((a, b) => a + b, 0); } };
     measure(opts, 3000); const ok = opts.filter(q => !q.err).sort((a, b) => a.risk - b.risk || b.kos - a.kos); if (!ok.length) return {why: opts.length ? opts[0].err : 'no option there'};
     print('  ' + REP.aiText(aiW).trim()); REP.printTry(print, ok, o); print(`${opts.length} options, ${runs} turns played, ${((Date.now() - T0) / 1000).toFixed(2)} s`); return {}; }
-  const choiceAt = act => { try { const b = ENG.popFacade(); x.setBAT(b); const p = x.actOf(act, b); return {s: x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p)}; } catch (e) { return {err: e.message}; } };
+  const choiceAt = act => { try { const b = ENG.popFacade(); x.setBAT(b); const p = x.actOf(act, b); return {s: teamed(b, x.DBL ? SN.S2.toChoice(b, p, [null, null]) : S.toChoice(b, p))}; } catch (e) { return {err: e.message}; } };
   return {play, tryAll};
 };
