@@ -50,7 +50,7 @@ The extension walks up from the open `.line` file until it finds `tool/checker/p
 | Setting | Default | |
 |---|---|---|
 | `line.check.onType` | `true` | Check while typing, after a pause |
-| `line.check.debounceMs` | `1500` | Length of that pause, in ms |
+| `line.check.debounceMs` | `600` | Length of that pause, in ms |
 | `line.check.onSave` | `true` | Check on save |
 | `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]`. `["--final"]` takes up to 30 s for finer odds. While you type a check gets two seconds; a save gets the time the numbers need (about ±0.1%, 10 s at most) |
 | `line.check.tree` | `auto` | Build the branch tree after the report; `off` for the report only |

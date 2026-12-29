@@ -59,13 +59,21 @@ const OWN_TIME = ['--ms', '--final', '--prove'];
 const TYPING_TIME = ['--ms', '1800'];
 /** The tree request has a key of its own, so it never replaces the text request of its document in the scheduler. */
 const TREE_KEY_SUFFIX = '#tree';
+/**
+ * A saved check answers within ten seconds. Where that leaves an error bar over this share of the fights (long fights with hundreds of situations),
+ * the check goes on in the background, once its report and tree are shown, and the sharper numbers replace them. Anything else that is asked
+ * stops it at once.
+ */
+const REFINE_OVER = 0.001;
+const REFINE_ARGS = ['--ms', '30000', '--se', '0.0005'];
+const REFINE_KEY_SUFFIX = '#refine';
 const DEFAULT_SETTINGS = {
-  debounceMs: 1500,
+  debounceMs: 600,
   args: [],
   rootOverride: '',
   tree: 'auto',
-  /** The branch tree follows the text report this long after it, so an edit right after can still cancel it before it starts. */
-  treeDelayMs: 2500,
+  /** The branch tree follows the text report this long after it (it takes about a second: it is drawn from the fights the report played). */
+  treeDelayMs: 100,
   /**
    * A tree that has been running this long is stopped when another check needs the checker, so a save is checked at once: the editor's lock slot is
    * the tree client's until it ends. A younger tree is given the rest of the time to finish (a tree of a small plan takes a few seconds). The
@@ -211,6 +219,8 @@ class LineService extends EventEmitter {
     this.treeTimers = new Map();
     /** document key -> the branch tree being built now: {key, startedAt, controller, stopTimer} */
     this.treeRuns = new Map();
+    /** the checks that go on in the background for a smaller error bar (key -> run) */
+    this.refineRuns = new Map();
     /**
      * The Line document in front (null until the editor says: then every document is treated as in front). A tree of a file in the background
      * goes after the front file's, is stopped for it, and once stopped it waits until its file is in front again: Norman's six-minute tree in a
@@ -354,7 +364,10 @@ class LineService extends EventEmitter {
     const verdict = this.judge(outcome);
     const plan = verdict.clean ? this.planTree(root, reason, this.lastTreeSeconds(key)) : { status: TreeStatus.None, note: '' };
     const state = this.finish(snapshot, root, usedArgs, outcome, verdict, plan);
+    const error = verdict.clean && outcome.report.summary ? outcome.report.summary.deathError : null;
+    state.refine = Boolean(error) && error.value > REFINE_OVER && reason !== RunReason.Typing && !args.some(argument => OWN_TIME.includes(argument) || argument === '--sample');
     if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, args);
+    else this.requestRefine(key);
     return state;
   }
 
@@ -518,9 +531,55 @@ class LineService extends EventEmitter {
     if (isCurrent) Object.assign(next, status, tree ? { tree } : {});
     if (isGood && tree) next.good = { ...state.good, tree, treeSeconds: status.treeSeconds === undefined ? null : status.treeSeconds };
     // the last tree there was stays with the document, with the text it checked: until the tree of a newer text is done the panel keeps showing it
+    if (isCurrent && [TreeStatus.Done, TreeStatus.None].includes(status.treeStatus)) setImmediate(() => this.requestRefine(key));
     if (tree) next.lastTree = { tree, text: isCurrent ? state.text : state.good.text, version, seconds: status.treeSeconds === undefined ? null : status.treeSeconds, finishedAt: Date.now() };
     this.setState(key, next);
     return next;
+  }
+
+  /** The document's answer still has a wide error bar and its tree is shown: go on in the background (see REFINE_OVER). */
+  async requestRefine(key) {
+    const state = this.states.get(key);
+    if (this.disposed || !state || !state.refine || this.inBackground(key)) return;
+    try {
+      await this.scheduler.request(`${key}${REFINE_KEY_SUFFIX}`, () => this.executeRefine(key, state.version), { priority: -3 });
+    } catch (error) {
+      this.log(`refine: ${error.message}`);
+    }
+  }
+
+  async executeRefine(key, version) {
+    const state = this.states.get(key);
+    if (this.disposed || !state || !state.refine || state.version !== version || state.status !== RunStatus.Done) return;
+    const file = snapshotFileFor(`${key}${REFINE_KEY_SUFFIX}`);
+    fs.writeFileSync(file, state.text);
+    const run = { key, refine: true, startedAt: Date.now(), controller: new AbortController(), stopTimer: null };
+    this.refineRuns.set(key, run);
+    this.log(`refine  ${path.relative(state.root, state.fsPath) || state.fsPath}  +-${state.report.summary.deathError.text}: going on in the background`);
+    let result;
+    try {
+      result = await runProve({ root: state.root, file, args: [...state.args, '--ways', ...REFINE_ARGS], signal: run.controller.signal, planDir: planDirOf(state) });
+    } finally {
+      if (this.refineRuns.get(key) === run) this.refineRuns.delete(key);
+    }
+    const now = this.states.get(key);
+    if (this.disposed || !now || now.version !== version || now.status !== RunStatus.Done) return;
+    if (result.cancelled) {
+      // another document's check or tree came first: this one goes on after it
+      this.log(`refine: stopped after ${(result.ms / 1000).toFixed(1)} s to make way`);
+      setImmediate(() => this.requestRefine(key));
+      return;
+    }
+    const outcome = { report: parseReport(result.stdout), result };
+    now.refine = false;
+    if (!this.judge(outcome).clean) return;
+    const sharper = outcome.report.summary.deathError;
+    this.log(`refine: done ${(result.ms / 1000).toFixed(1)} s${sharper ? `  +-${sharper.text}` : ''}`);
+    const { report } = outcome;
+    // the tree shown is the first answer's until the new one's is there
+    const withTree = now.treeStatus === TreeStatus.Done;
+    this.setState(key, { ...now, report, good: now.good && now.good.version === version ? { ...now.good, report } : now.good, ...(withTree ? { treeStatus: TreeStatus.Waiting } : {}) });
+    if (withTree) this.followWithTree({ key, fsPath: now.fsPath, version, text: now.text }, now.root, now.args);
   }
 
   /** The branch tree of a document will not be built for the text it has now: clear its timer and, when asked, stop the run. */
@@ -530,6 +589,8 @@ class LineService extends EventEmitter {
     this.parkedTrees.delete(key);
     const run = this.treeRuns.get(key);
     if (run && stopRunning) run.controller.abort();
+    const refining = this.refineRuns.get(key);
+    if (refining) refining.controller.abort();
   }
 
   /** The file in front is the Line document `key` (the editor calls this; an editor that is not a Line file leaves the last one in front). */
@@ -541,6 +602,7 @@ class LineService extends EventEmitter {
       this.parkedTrees.delete(key);
       this.followWithTree(parked.snapshot, parked.root, parked.args);
     }
+    this.requestRefine(key);
     // a background file's tree that is running makes way for this file's tree when it is waiting
     this.makeWayForRequest();
   }
@@ -553,7 +615,7 @@ class LineService extends EventEmitter {
   /** The running tree `run` should stop: a text request is waiting, or it is a background file's tree and the front file's tree is waiting. */
   shouldYield(run) {
     const waiting = this.scheduler.waitingKeys;
-    if (waiting.some(waitingKey => !waitingKey.endsWith(TREE_KEY_SUFFIX))) return true;
+    if (waiting.some(waitingKey => !waitingKey.endsWith(TREE_KEY_SUFFIX) && !waitingKey.endsWith(REFINE_KEY_SUFFIX))) return true;
     return this.inBackground(run.key) && waiting.some(waitingKey => waitingKey.endsWith(TREE_KEY_SUFFIX) && !this.inBackground(waitingKey.slice(0, -TREE_KEY_SUFFIX.length)));
   }
 
@@ -563,6 +625,7 @@ class LineService extends EventEmitter {
    * follows the check is warm); a younger one is given the rest of that time to finish.
    */
   makeWayForRequest() {
+    for (const run of this.refineRuns.values()) run.controller.abort();
     for (const run of this.treeRuns.values()) {
       clearTimeout(run.stopTimer);
       const wait = Math.max(0, this.getSettings().treePreemptMs - (Date.now() - run.startedAt));
@@ -631,6 +694,8 @@ class LineService extends EventEmitter {
       run.controller.abort();
     }
     this.treeRuns.clear();
+    for (const run of this.refineRuns.values()) run.controller.abort();
+    this.refineRuns.clear();
     this.removeAllListeners();
   }
 }

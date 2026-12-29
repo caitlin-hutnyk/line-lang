@@ -11,7 +11,7 @@ const treeSetting = value => (value === 'off' ? 'off' : 'auto');
 const serviceSettings = () => {
   const config = section();
   return {
-    debounceMs: Math.max(300, Number(config.get('check.debounceMs', 1500))),
+    debounceMs: Math.max(300, Number(config.get('check.debounceMs', 600))),
     args: config.get('check.args', []).filter(argument => typeof argument === 'string' && argument.trim()),
     rootOverride: String(config.get('checkerRoot', '')).trim(),
     tree: treeSetting(config.get('check.tree', 'auto'))

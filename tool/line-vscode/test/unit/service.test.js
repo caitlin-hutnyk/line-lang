@@ -54,6 +54,11 @@ const text = file => {
     return out(fixture('roxanne_sampled_prove.txt').split('\\n').slice(1).join('\\n'));
   }
   if (env.FAKE_SAMPLED === '1') out('(too many branches to enumerate: sampled fights instead; --prove insists)\\n');
+  if (env.FAKE_WIDE) {
+    const refining = args.includes('--se');
+    if (refining) sleep(env.FAKE_REFINE_DELAY);
+    return out(fixture('brawly_prove.txt').replace(/^unplanned death .*$/m, 'unplanned death ' + (refining ? '19.4% (+-0.05%)' : '19.9% (+-' + env.FAKE_WIDE + '%)') + '   win 30.0%   planned steer 0%   unplanned steer 0%'));
+  }
   return out(fixture('brawly_prove.txt'));
 };
 ${treeBranch}text(args[0]);
@@ -75,6 +80,8 @@ const makeFakeRoot = ({ knowsTree = true } = {}) => {
   process.env.FAKE_SAMPLED = '';
   process.env.FAKE_BIG = '';
   process.env.FAKE_SAMPLE_FAIL = '';
+  process.env.FAKE_WIDE = '';
+  process.env.FAKE_REFINE_DELAY = '0';
   return {
     root,
     planPath,
@@ -167,9 +174,9 @@ test('service: typing is debounced into one run', async () => {
     service.schedule(() => snapshot(fake.planPath, text, version));
     await sleep(15);
   }
-  await sleep(600);
+  await waitFor(() => (service.state(`file://${fake.planPath}`) || {}).version === 4, 20000);
+  await sleep(200);
   assert.equal(fake.runs(), 1);
-  assert.equal(service.state(`file://${fake.planPath}`).version, 4);
   service.dispose();
 });
 
@@ -620,7 +627,7 @@ test('service: a tree that was stopped to make way for the check of another docu
   const fake = makeFakeRoot();
   process.env.FAKE_PROVE_DELAY = '0';
   process.env.FAKE_TREE = 'tree';
-  process.env.FAKE_TREE_DELAY = '1';
+  process.env.FAKE_TREE_DELAY = '3';
   const otherPath = path.join(fake.root, 'other.line');
   fs.writeFileSync(otherPath, 'trainer: y\n');
   const service = quickTree({ treePreemptMs: 100 });
@@ -632,7 +639,7 @@ test('service: a tree that was stopped to make way for the check of another docu
   const checked = await service.run(snapshot(otherPath, 'b\n', 1), { reason: RunReason.Save });
   assert.equal(checked.report.cases.length, 5, 'the other document was checked without waiting for the tree');
   // the first document's tree was stopped and is on its way again, and so is the other's
-  await waitFor(() => service.state(first).treeStatus === TreeStatus.Done && service.state(second).treeStatus === TreeStatus.Done, 9000);
+  await waitFor(() => service.state(first).treeStatus === TreeStatus.Done && service.state(second).treeStatus === TreeStatus.Done, 30000);
   assert.ok(fake.calls().filter(call => call.includes('--tree')).length >= 3, 'the stopped tree, the other document\'s, the first one again');
   service.dispose();
 });
@@ -705,5 +712,54 @@ test('service: closing the document stops its tree for good', async () => {
   await sleep(300);
   assert.equal(service.state(key), undefined);
   assert.ok(fake.calls().filter(call => call.includes('--tree')).length <= 1, 'no second tree for a document that is closed (the first may not have written its line before it was stopped)');
+  service.dispose();
+});
+
+test('service: an answer with a wide error bar goes on in the background: sharper numbers and their tree replace it', async () => {
+  const fake = makeFakeRoot();
+  process.env.FAKE_PROVE_DELAY = '0';
+  process.env.FAKE_TREE = 'tree';
+  process.env.FAKE_WIDE = '0.17';
+  const service = quickTree();
+  const key = keyOf(fake.planPath);
+  const first = await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Save });
+  assert.equal(first.report.summary.unplannedDeath.text, '19.9%', 'the first answer is there at once');
+  await waitFor(() => service.state(key).report.summary.unplannedDeath.text === '19.4%' && service.state(key).treeStatus === TreeStatus.Done, 9000);
+  assert.equal(service.state(key).good.report.summary.deathError.text, '0.05%');
+  await sleep(300);
+  const calls = fake.calls().map(call => (call.includes('--tree') ? 'tree' : call.includes('--se') ? 'refine' : 'check'));
+  assert.deepEqual(calls, ['check', 'tree', 'refine', 'tree']);
+  service.dispose();
+});
+
+test('service: no going on for a narrow error bar, while typing, or when the user set the time', async () => {
+  for (const [wide, reason, args] of [['0.09', RunReason.Save, undefined], ['0.17', RunReason.Typing, undefined], ['0.17', RunReason.Save, ['--final']]]) {
+    const fake = makeFakeRoot();
+    process.env.FAKE_PROVE_DELAY = '0';
+    process.env.FAKE_WIDE = wide;
+    const service = quickTree({ tree: 'off' });
+    await service.run(snapshot(fake.planPath, 'a\n', 1), { reason, args });
+    await sleep(300);
+    assert.equal(fake.runs(), 1, `${wide} ${reason} ${args}`);
+    service.dispose();
+  }
+});
+
+test('service: going on in the background stops at once for another check, and goes on after it', async () => {
+  const fake = makeFakeRoot();
+  process.env.FAKE_PROVE_DELAY = '0';
+  process.env.FAKE_WIDE = '0.17';
+  process.env.FAKE_REFINE_DELAY = '20';
+  const service = quickTree({ tree: 'off' });
+  const key = keyOf(fake.planPath);
+  await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Save });
+  await waitFor(() => fake.runs() === 2);
+  const asked = Date.now();
+  process.env.FAKE_REFINE_DELAY = '0';
+  const other = path.join(fake.root, 'other.line');
+  fs.writeFileSync(other, 'trainer: y\n');
+  await service.run(snapshot(other, 'b\n', 1), { reason: RunReason.Typing });
+  assert.ok(Date.now() - asked < 5000, 'the check did not wait for it');
+  await waitFor(() => service.state(key).report.summary.unplannedDeath.text === '19.4%', 9000);
   service.dispose();
 });

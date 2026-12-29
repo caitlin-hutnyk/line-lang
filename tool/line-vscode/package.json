@@ -128,7 +128,7 @@
         },
         "line.check.debounceMs": {
           "type": "number",
-          "default": 1500,
+          "default": 600,
           "minimum": 300,
           "description": "How long to wait after the last keystroke before running the checker."
         },
