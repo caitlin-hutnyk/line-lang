@@ -1516,7 +1516,7 @@ async function treeRun(print, plan) { if (TAG) return require('./tree')({DBL: tr
   try { await require('./tree')(Object.assign(r, {NAMES, N1, PLAN: plan, MODE, EPS, DBL, SN, mons, line, LID, sname, nameIs, monIx, isSack, sitOf, descMemo, replay, replayMany, factsMany, PARSED, ptsOf, OUT: OR}), print, TREE); } finally { RPC.on = false; WROOT.clear(); } }
 if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; started by tool/checker/prove, exits after 30 idle minutes
   LOCK.nice(); LOCK.register(); POOL = null; let busy = Promise.resolve(), idle; if (SN.setTplMax) SN.setTplMax(Math.max(300, Math.min(2500, Math.round(MEMCAP / 3e6))));   /* the main thread keeps a template per --tree node (~150 KB each) */ const arm = () => { clearTimeout(idle); idle = setTimeout(() => process.exit(0), 18e5); }; arm();
-  const RESP = new LogMap(), T00 = () => Date.now(), ENVTAG = Object.keys(process.env).filter(k => k.startsWith('RNB_')).sort().map(k => k + '=' + process.env[k]).join('\n'); let CURC = null;   // --tree answers by request (last 4)
+  const RESP = new LogMap(), T00 = () => Date.now(), ENVTAG = Object.keys(process.env).filter(k => k.startsWith('RNB_')).sort().map(k => k + '=' + process.env[k]).join('\n'); let CURC = null, SENT;   // --tree answers by request (last 4)
   // the player's part (pop.js): which plans it could not play and why, by what the fight is, not the cases
   const BIGTREE = new Set(), NOPOP = new Map(), PLAYED = new Map(), popFam = p => sha(JSON.stringify([p.trainer, p.party, p.start, p.live, p.box, p.edits, (p.fights || []).map(f => f.trainer)]));
   const out = async (plan, opts, w) => { const pj = JSON.stringify(plan), plan0 = () => JSON.parse(pj);
@@ -1527,7 +1527,7 @@ if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; sta
     const fam = popFam(plan), many = DBL || (plan.fights || []).length > 1, auto = !!ENG && !NOPOP.has(fam) && mode === 'model' && !!plan.cases && !opts.tree && (opts.pop || !opts.prove);
     // (the same text asked again has the same answer: the last few are kept)
     // a tree goes with the run its report came from: one of an older run of the plan (RUNOF) is made again
-    const player = async say => { ABORT = false; const ak = JSON.stringify([pj, opts]), a0 = PLAYED.get(ak); if (a0 && (!opts.tree || a0.run === RUNOF.get(PKEY))) { w(a0.buf); return true; } let buf = ''; const why = await popRun(z => { buf += z; }, PLAN, Object.assign({}, opts, {gone: () => ABORT}, opts.tree ? {ms: opts.ms || 2000} : {}), say);
+    const player = async say => { ABORT = false; const ak = JSON.stringify([pj, opts]), a0 = PLAYED.get(ak); if (a0 && (!opts.tree || a0.run === RUNOF.get(PKEY))) { w(a0.buf); return true; } let buf = ''; const why = await popRun(z => { buf += z; }, PLAN, Object.assign({}, opts, {gone: () => ABORT, t0: SENT}, opts.tree ? {ms: opts.ms || 2000} : {}), say);
       if (!why) { if (!ABORT) { if (buf) w(buf); PLAYED.delete(ak); PLAYED.set(ak, {buf, run: RUNOF.get(PKEY)}); if (PLAYED.size > 12) PLAYED.delete(PLAYED.keys().next().value); } return true; } if (process.env.RNB_PROVE_POPSTAT || opts.pop === 'only') w('(the fight player: ' + why + ')\n'); NOPOP.set(fam, why); return false; };
     if (opts.tree && !opts.exact && ENG && mode === 'model' && plan.cases && !opts.try && !TREEBY && !NOPOP.has(fam)) { if (await player('')) return; return out(plan0(), opts, w); }   // (its report's own fights, or 2 s of new ones; what it cannot play: the exact check's tree)
     if (auto) { if (await player('')) return; if (opts.pop) return w(opts.pop === 'only' ? '' : 'RESAMPLE\n'); return out(plan0(), Object.assign({}, opts), w); }
@@ -1618,7 +1618,7 @@ if (SERVE) {   // warm server: one JSON request per connection {plan, mode}; sta
     if (DYING || changed(manifest())) { c.done = 1; c.end('RESTART\n'); setTimeout(() => process.exit(0), 20); return; }
     busy = busy.then(async () => { if (DYING) { c.done = 1; c.end('RESTART\n'); return; }   // queued behind the request that retired this server
       if (c.gone) return; CURC = c; INREQ = 1; clearTimeout(MAINT); clearTimeout(MAINT2);   // a client that hung up while queued: nothing to do
-      QUICK = q.opts && q.opts.quick ? q.opts : null; let ok = true; const dog = watchdog(c); try { await (process.env.RNB_TEST_HANG ? new Promise(() => {}) : out(q.plan, q.opts, x => c.write(x))).catch(e => { ok = false; c.write('ERROR ' + (e && e.stack || e) + '\n'); }); } finally { clearInterval(dog); } if (ok && out.after) out.after();
+      SENT = q.t0; QUICK = q.opts && q.opts.quick ? q.opts : null; let ok = true; const dog = watchdog(c); try { await (process.env.RNB_TEST_HANG ? new Promise(() => {}) : out(q.plan, q.opts, x => c.write(x))).catch(e => { ok = false; c.write('ERROR ' + (e && e.stack || e) + '\n'); }); } finally { clearInterval(dog); } if (ok && out.after) out.after();
       CURC = null; INREQ = 0; c.done = 1; c.end('\u0004'); if (MEMLOG) await memLog('request'); maintIdle(); }); });
     // a client that hangs up (the editor stops a tree when a newer check arrives) used to end the server: the next check then started cold
     // (a4_roxanne's tree: 194 s cold, 3.7 s warm). Now its request is dropped and the server stays warm.

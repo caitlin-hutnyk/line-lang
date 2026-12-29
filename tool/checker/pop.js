@@ -115,13 +115,14 @@ module.exports = x => {
   }
   // the passes of a check, until the error bars are under the target or the time is up. one(N): one pass through the whole plan (a reason why not, or '')
   async function passes(o, ISL, one) {
-    const T0 = Date.now(), T1 = T0 + (o.ms || 8000); const fk = JSON.stringify([x.PLAN.trainer, x.PLAN.party]), warm = !o.popn && LASTN && LASTN.k === fk; let N = o.popn || (warm ? Math.max(500, Math.min(60000, Math.round(LASTN.n / 12))) : 1000), tot = 0;
+    // the time is the whole wait (o.t0: when the client asked; a new server starts for a second first), but never under half of it for the fights
+    const T0 = Date.now(), MS = o.ms || 8000, T1 = Math.max(T0 + MS / 2, Math.min(T0, o.t0 || T0) + MS + 300); const fk = JSON.stringify([x.PLAN.trainer, x.PLAN.party]), warm = !o.popn && LASTN && LASTN.k === fk; let N = o.popn || (warm ? Math.max(500, Math.min(60000, Math.round(LASTN.n / 12))) : Math.min(1000, Math.round(MS / 5))), tot = 0;
     const goal = o.se || 0.0005; for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; tot += N; const why = one(N); if (why) return {why};
       const L = ISL(), se = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5), W = L.reduce((a, q) => a + q.w, 0); if (o.tick) o.tick(L.length, se); if (isl + 1 >= 12 && se <= goal) break;
       // big passes tell more per fight than many small ones: about 12 of them, as big as the error bar so far asks for. The first four are small
       // (their situations are new); a pass takes at most a sixth of the time that is left
       if (!o.popn) { const left = Math.max(200, T1 - Date.now()), dt = Math.max(0.3, Date.now() - TP); let n = 2000; if (warm && isl < 3) n = N; else if (isl >= 3) n = 1000 * (W * (se / goal) ** 2 * 1.15 - W) / Math.max(isl < 12 ? 12 - isl - 1 : 4, 1);
-        N = Math.round(Math.max(500, Math.min(60000, 4 * N, n, N * left / 6 / dt))); }
+        N = Math.round(Math.max(left > 200 ? 500 : 200, Math.min(60000, 4 * N, n, N * left / 6 / dt))); }
       if (o.breathe) await new Promise(r => setImmediate(r)); }
     if (!o.popn) { const L = ISL(), r = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5) / goal; LASTN = {k: fk, n: tot * Math.max(0.2, Math.min(1.5, 1.3 * r * r))}; } return null; }
   async function fight(o) { const T0 = Date.now(), F = setup(o, null); if (F.why) return F; const e = await passes(o, () => F.ISL, N => F.pass(N, null)); return e || Object.assign(F.report(), {ms: Date.now() - T0}); }
