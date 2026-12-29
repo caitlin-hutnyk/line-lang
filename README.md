@@ -64,7 +64,7 @@ code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix
 ### 2. Open an example
 
 Reload the editor window (**Cmd/Ctrl+Shift+P**, "Developer: Reload Window"), open the `line-lang` folder, and open
-`examples/youtube/smallant-wattson/wattson.line`. The first check takes about a minute while the checker warms up; after that, each
+`examples/youtube/smallant-wattson/wattson.line`. The first check takes a few seconds longer while the checker starts; after that, each
 save takes a second or two. Keep your own lines anywhere inside the `line-lang` folder.
 
 ![How you get here: the route into an open situation, turn by turn](docs/images/editor-how-you-get-here.webp)
@@ -98,9 +98,9 @@ Real community lines, rebuilt from the videos and checked against the same AI. E
 
 | Fight | Runner | Format | Video | Checker says |
 |---|---|---|---|---|
-| [Leader Brawly](examples/youtube/smallant-brawly/) | SmallAnt | singles | [video](https://www.youtube.com/watch?v=evzmxKBEFp0) | wins 81%, someone dies in 91% of fights: his "three coin flips" |
-| [Leader Roxanne](examples/youtube/moxi-roxanne/) | Moxi | singles | [video](https://www.youtube.com/watch?v=Ywa7jOzVYCs) | wins 88%; the order he saw is rare under this AI |
-| [Leader Wattson](examples/youtube/smallant-wattson/) | SmallAnt | singles | [video](https://www.youtube.com/watch?v=3Xonx776LP4) | wins 96%, death 9.5% |
+| [Leader Brawly](examples/youtube/smallant-brawly/) | SmallAnt | singles | [video](https://www.youtube.com/watch?v=evzmxKBEFp0) | wins 82%, someone dies in 95% of fights: his "three coin flips" |
+| [Leader Roxanne](examples/youtube/moxi-roxanne/) | Moxi | singles | [video](https://www.youtube.com/watch?v=Ywa7jOzVYCs) | wins 87%; the order he saw is rare under this AI |
+| [Leader Wattson](examples/youtube/smallant-wattson/) | SmallAnt | singles | [video](https://www.youtube.com/watch?v=3Xonx776LP4) | wins 96%, death 10% |
 | [Leader Flannery](examples/youtube/pchal-flannery/) | pChal | doubles | [video](https://www.youtube.com/watch?v=JzD9Uc7bRK0) | wins >99.9%, death 0.02% |
 
 Plus a [step-by-step tutorial](examples/tutorial/) and short [feature examples](examples/features/).

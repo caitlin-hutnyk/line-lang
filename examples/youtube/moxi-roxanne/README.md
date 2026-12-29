@@ -14,7 +14,7 @@ Each of Roxanne's mons has one answer, and that answer comes in on a hit it take
 
 ## What the checker says
 
-The line covers every spot. It wins about **88%** of fights, and something dies in about **67%** of them. That's much riskier than it looked on stream. The order of Roxanne's mons depends on Bisharp's Iron Head roll and on Hariyama's exact HP after Lunatone, and the order Moxi got is one of the kinder ones. The biggest single cause is a late Carracosta: Breloom's Mega Drain plan loses to Zen Headbutt and Aqua Jet. Once someone has fallen, the deaths after it are spread across the whole team.
+The line covers every spot. It wins about **87%** of fights, and something dies in about **71%** of them. That's much riskier than it looked on stream. The order of Roxanne's mons depends on Bisharp's Iron Head roll and on Hariyama's exact HP after Lunatone, and the order Moxi got is one of the kinder ones. The biggest single cause is a late Carracosta: Breloom's Mega Drain plan loses to Zen Headbutt and Aqua Jet. Once someone has fallen, the deaths after it are spread across the whole team.
 
 ## What was guessed
 

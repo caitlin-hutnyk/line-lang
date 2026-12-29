@@ -14,9 +14,9 @@ Each line is rebuilt from a community run's video and checked against the same A
 
 | Fight | Runner | Shows | Checker |
 |---|---|---|---|
-| [Leader Brawly](youtube/smallant-brawly/) | SmallAnt | a full six-mon line, pivots, send ladder | wins 81%, someone dies in 91% of fights |
-| [Leader Roxanne](youtube/moxi-roxanne/) | Moxi | one answer per foe, `if foe par`, Payback timing | wins 88%, death 67% |
-| [Leader Wattson](youtube/smallant-wattson/) | SmallAnt | a long stall, PP conditions, a Mega | wins 96%, death 9.5% |
+| [Leader Brawly](youtube/smallant-brawly/) | SmallAnt | a full six-mon line, pivots, send ladder | wins 82%, someone dies in 95% of fights |
+| [Leader Roxanne](youtube/moxi-roxanne/) | Moxi | one answer per foe, `if foe par`, Payback timing | wins 87%, death 71% |
+| [Leader Wattson](youtube/smallant-wattson/) | SmallAnt | a long stall, PP conditions, a Mega | wins 96%, death 10% |
 | [Leader Flannery](youtube/pchal-flannery/) | pChal | **doubles**, Protect bait, `> target` | wins >99.9%, death 0.02% |
 
 ## Tutorial

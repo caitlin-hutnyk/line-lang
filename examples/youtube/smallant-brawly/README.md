@@ -18,7 +18,7 @@
 tool/checker/prove examples/youtube/smallant-brawly/brawly.line --final
 ```
 
-The line covers the whole fight (no open spots). It wins about **81%** of fights, but something dies in about **91%** of them. Most of that is Ponyta, which dies to Combusken's Double Kick on turn 8 in about two fights out of three. In the video, SmallAnt says they won "like three coin flips in a row". The checker agrees, and the [tutorial](../../../docs/tutorial.md) uses this fight to show how you'd find that.
+The line covers the whole fight (no open spots). It wins about **82%** of fights, but something dies in about **95%** of them. Most of that is Ponyta, which dies to Combusken's Double Kick on turn 8 in about two fights out of three. In the video, SmallAnt says they won "like three coin flips in a row". The checker agrees, and the [tutorial](../../../docs/tutorial.md) uses this fight to show how you'd find that.
 
 ## What was guessed
 

@@ -2,7 +2,7 @@
 # risky it is": the checker takes that as written and checks everything after it, and the report marks the trusted
 # share as not checked. It is meant for long grinds that would take pages of cases; here it stands in for the
 # Togedemaru vs Rotom-Fan matchup so you can compare with wattson.line. The checker can't check your risk number:
-# with 1% here the whole line shows about 3% death, against about 9.5% for the written-out wattson.line, so the
+# with 1% here the whole line shows about 3% death, against about 10% for the written-out wattson.line, so the
 # written Rotom-Fan cases are in fact riskier than 1%.
 trainer: Leader Wattson
 box: ../youtube/smallant-wattson/box.txt

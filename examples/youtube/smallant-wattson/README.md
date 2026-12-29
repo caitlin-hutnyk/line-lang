@@ -15,7 +15,7 @@ Torterra is immune to Electric, and it has to still be standing when Mega Amphar
 
 ## What the checker says
 
-The line covers every spot. It wins about **96%** of fights, and something dies in about **9.5%** of them (`--final`). Most of that is Rotom's Air Slash on whoever is low late in the fight, plus Meganium in the long Eelektross stall. The file needs `turns: 80`, because the stall makes this a long fight.
+The line covers every spot. It wins about **96%** of fights, and something dies in about **10%** of them (`--final`). Most of that is Rotom's Air Slash on whoever is low late in the fight, plus Meganium in the long Eelektross stall. The file needs `turns: 80`, because the stall makes this a long fight.
 
 This file shows matchup blocks (`Hitmonlee vs Magnezone:` with `first turn -> Fake Out`), a multi-turn stall, and `vs Ampharos-Mega`.
 

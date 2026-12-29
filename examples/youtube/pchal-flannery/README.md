@@ -13,7 +13,7 @@ The whole line is built on Protect bait.
 
 ## What the checker says
 
-Doubles are sampled. With `--final`, it wins **>99.9%** of fights, with an unplanned death chance of about **0.02%**. This file also shows the doubles syntax: `A + B vs X + Y -> move | move`, `> target`, and `if Protect ready`.
+It wins **>99.9%** of fights, with an unplanned death chance of about **0.02%**. This file also shows the doubles syntax: `A + B vs X + Y -> move | move`, `> target`, and `if Protect ready`.
 
 `tool/checker/card flannery.line` turns it into a card you can play from.
 
