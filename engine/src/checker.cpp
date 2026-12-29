@@ -161,7 +161,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
       if (low || p.atkBy[0].src >= 0 || p.atkBy[1].src >= 0 || p.rnbHasInherit) x |= 1;
       int32_t* q = v + XM_OFF + r * XM_SZ; q[0] = low; for (int k = 0; k < 2; k++) { q[1 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].slot + 1 : 0; q[2 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].dmg : 0; } q[5] = p.rnbHasInherit ? p.rnbInheritIdx + 2 : 0;
       q[6] = b.turn > 0 && p.rnbRaisedTurn == b.turn; q[7] = p.weighthg != DEX.species[p.species].weighthg ? p.weighthg : 0; bool sd = false; for (int k = 0; k < 5; k++) sd |= p.stats[k] != p.baseStats[k];
-      if (sd) for (int k = 0; k < 5; k++) q[8 + k] = p.stats[k]; q[13] = p.ltm; for (int k = 0; k < 4; k++) q[14 + k] = p.ltmFrom[k];
+      for (int k = 0; k < 5; k++) q[8 + k] = sd ? p.stats[k] : 0; q[13] = p.ltm; for (int k = 0; k < 4; k++) q[14 + k] = p.ltmFrom[k];
       for (int k = 6; k < 18; k++) if (q[k]) x |= 1; }
     v[H_XTRA] = x | b.rnbLastUsedMove << 2;
     v[XS_OFF] = b.nslotc; for (int i = 0; i < b.nslotc; i++) { const SlotCond& s = b.slotc[i]; int32_t* q = v + XS_OFF + 1 + i * XS_SZ;
