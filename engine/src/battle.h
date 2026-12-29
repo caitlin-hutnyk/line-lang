@@ -121,7 +121,7 @@ inline EffRef effCond(Vid v) { return {EK_COND, v}; }
 
 // ---------------------------------------------------------------- dice: the checker's choose() kinds (tool/checker/prove.js PRNG patch)
 enum DieKind : uint8_t { DK_ROLL, DK_SEC, DK_CHANCE, DK_DIE };
-struct DieRec { DieKind kind; uint8_t n; float w0; int16_t v; };   // w0 = weight of outcome 0 (sec/chance), -1 for unweighted
+struct DieRec { DieKind kind; uint16_t n; float w0; int16_t v; };   // w0 = weight of outcome 0 (sec/chance), -1 for unweighted
 struct Tape {
   const int16_t* vals = nullptr; int nvals = 0; int pos = 0;
   bool record = true; std::vector<DieRec> rec;
@@ -131,7 +131,7 @@ struct Tape {
     if (pos < nvals) v = vals[pos]; else exhausted = true;
     if (v < 0 || v >= n) { v = 0; exhausted = true; }
     pos++;
-    if (record) rec.push_back({k, (uint8_t)n, w0, (int16_t)v});
+    if (record) rec.push_back({k, (uint16_t)n, w0, (int16_t)v});
     return v;
   }
 };
@@ -312,7 +312,8 @@ struct Battle {
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
-  SlotCond slotc[MAXSL]; uint8_t nslotc = 0; bool rnbFSRun = false;   // side.slotConditions of all slots; __rnbFSRun
+  SlotCond slotc[MAXSL]; uint8_t nslotc = 0; bool rnbFSRun = false; struct { int8_t src = -1; bool live = false; int8_t boosts[7] = {}; uint8_t types[2] = {}, ntypes = 0; CondId status = C_NONE; int16_t hp = 0; ItemId item = I_NONE; } fut;   // a Future Sight hit in progress (S267): the user's own state, put back after it (restoreFutureUser)
+    // side.slotConditions of all slots; __rnbFSRun
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
   Vid terrain = 0; EffState terrainState;           // field.terrain (VMOVE | the terrain move: its condition) / terrainState (duration 0: permanent)
   FaintEntry faintQueue[12]; uint8_t nfq = 0;

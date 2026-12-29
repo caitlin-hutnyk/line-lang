@@ -5,7 +5,7 @@
 'use strict';
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
 const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14,
-  END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21, FIELD: 22, FIELDEND: 30, ANIM: 31, PERISH: 32};   // hooks.h LogX
+  END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21, FIELD: 22, FIELDEND: 30, ANIM: 31, PERISH: 32, CLEARALL: 33};   // hooks.h LogX
 const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw', 'move: Destiny Bond'];   // hooks.h LV_*
 const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow'};
 const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop', 'ability: Queenly Majesty', 'ability: Truant', 'ability: Dazzling'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
@@ -60,7 +60,7 @@ function renderX(k, p, ctx) {
     case LX.CANT: if (CANT2[p[2]]) return `|cant|${who}|${CANT2[p[2]]}${p[3] && p[2] !== 25 ? '|' + N.move[p[3] - 1] : p[2] === 25 ? '|Focus Punch' : ''}`; return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 || p[2] === 9 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 || p[2] === 9 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;
-      if (f & 1) s += `|[from] ${from}|[partiallytrapped]`; else if (f & 2) s += '|[silent]'; else if (f & 4) s += '|[from] confusion'; else if (f & 8) s += `|[from] drain|[of] ${monX(p[6], ctx)}`;
+      if (f & 1) s += `|[from] ${from}|[partiallytrapped]`; else if (f & 2) s += '|[silent]'; else if (f & 4) s += '|[from] confusion'; else if (f & 16) s += '|[from] recoil'; else if (f & 8) s += `|[from] drain|[of] ${monX(p[6], ctx)}`;
       else if (from) s += `|[from] ${k === LX.DAMAGE && from === 'tox' ? 'psn' : from}${p[6] >= 0 ? '|[of] ' + monX(p[6], ctx) : ''}`;
       return s; }
     case LX.SWITCH: return `|${p[7] ? 'drag' : 'switch'}|${who}|${ctx.mons[p[1] & 0xff].details}|${hp(p[3], p[4], p[5])}${p[6] ? '|[from] ' + effX(p[6], ctx).name : ''}`;
@@ -79,6 +79,7 @@ function renderX(k, p, ctx) {
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
     // the battle events (2026-12-20): a condition's name as its -start / -end line says it (readView compares it without "move: " / "ability: ")
     case LX.END: return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
+    case LX.CLEARALL: return '|-clearallboost';
     case LX.PERISH: return `|-start|${who}|perish${p[2]}${p[3] ? '|[silent]' : ''}`;
     case LX.START2: return `|-start|${who}|${condName(p[2], ctx)}${p[3] ? '|' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.ACTIVATE: return `|-activate|${who}|${ACTIVATES[p[2]]}`;

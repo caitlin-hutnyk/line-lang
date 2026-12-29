@@ -8,6 +8,7 @@
 //          (a mon mid-Fly / Dig: the snapshot check refuses that state, or the engine refuses the locked move)
 //   --restore: before every compared step the JS battle is a snapshot restore of itself (tool/checker/snap.js), as each of the checker's runs
 //          starts: rnbmod's per-battle hooks are installed again at the step's first action, not before (the engine gets that as rnb.hooks)
+//   --low-pp: every mon starts with 0-2 PP a move (walks reach Struggle)
 //   --where: print where in the JS each die is rolled (with --seed0 S --seeds 1)
 //   --log: the engine also writes the full log (hooked like a --tree replay) and every line tool/checker/tree.js readLog reads must match the
 //          JS log (logx.js readView: the fields it reads; a difference in the rest of those lines' text is counted, not failed)
@@ -20,6 +21,7 @@ const ENG = require(path.join(__dirname, '..', 'build', 'rnb_engine.node'));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const flag = k => process.argv.includes(k);
 ENG.load(path.join(__dirname, '..', 'data', 'dex.json'));
+const LOWPP = flag('--low-pp');
 const LOG = flag('--log'), LAY = LOG ? ENG.ckLayout() : null, DEXJ = LOG ? require(path.join(__dirname, '..', 'data', 'dex.json')) : null;
 const IDS = LOG ? Object.fromEntries(['moves', 'items', 'abilities', 'conditions'].map(k => [k, Object.keys(DEXJ[k]).sort()])) : null; let NAMESX = null, LOGTEXT = 0, LOGLINES = 0;
 const {Battle} = F;
@@ -80,7 +82,7 @@ function legalChoices(b, s) {
   if (req.forceSwitch) return sw;
   const a = req.active[0]; const mv = [];
   a.moves.forEach((m, i) => { if (!m.disabled && m.id !== 'struggle' && !(USED && s === 0 && !USED.has(m.id))) { mv.push('move ' + (i + 1)); if (a.canMegaEvo) mv.push('move ' + (i + 1) + ' mega'); } });
-  if (a.moves.length === 1 && a.moves[0].id === 'struggle') return ['STRUGGLE'];
+  if (a.moves.length === 1 && a.moves[0].id === 'struggle') mv.push('move 1');
   if (USED && s === 0 && !mv.length && (a.trapped || !sw.length)) return ['NOPLAN'];
   return {moves: mv, switches: a.trapped || side.active[0].trapped ? [] : sw};
 }
@@ -96,7 +98,6 @@ function choice2(b, s, r) {
     return req.forceSwitch.map((f, i) => (f && at[i]) || 'pass').join(', '); }
   for (let pos = 0; pos < n; pos++) {
     const p = side.active[pos], a = req.active[pos]; if (!p || p.fainted) { out.push('pass'); continue; }
-    if (a.moves.length === 1 && a.moves[0].id === 'struggle') return 'STRUGGLE';
     const mv = []; a.moves.forEach((m, i) => { if (!m.disabled && !(USED && s === 0 && !USED.has(m.id))) mv.push([i, m]); });
     const can = !a.trapped && !p.trapped && bench(pos).length;
     if (can && (!mv.length || r() < 0.15)) { out.push(go(pos)); continue; }
@@ -242,6 +243,7 @@ function schemaOf(b) { const prim = o => Object.keys(o).filter(k => ['number', '
 function runSeed(seed, steps, opt) {
   const r = mulberry(seed * 7919 + 13);
   let b = F.makeBattle([seed, 7, 13, 101]);
+  if (LOWPP && b.requestState === 'move') { for (const sd of b.sides) for (const p of sd.pokemon) for (const m of p.baseMoveSlots) m.pp = Math.floor(r() * 3); b.makeRequest('move'); }   // --low-pp: 0-2 PP a move, so Struggle comes soon
   let compared = 0, unsupported = 0;
   for (let step = 0; step < steps && !b.ended; step++) {
     if (F.DBL && step < opt.jsFirst) { const choices = choicesFor(b, r); if (typeof choices === 'string' || !choices.length) break; const js = stepJS(b, choices, seed * 100003 + step); if (js.err) return {seed, compared, stop: js.err}; continue; }

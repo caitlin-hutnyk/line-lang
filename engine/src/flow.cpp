@@ -303,7 +303,7 @@ void fillMoveRequest(Battle& b, int s) {
     Side::Req& q = sd.req[p]; q = Side::Req();
     int r = b.activeRef(s, p); if (r < 0) continue;
     bool tr; std::vector<int> slots; MoveId l = M_NONE; getMoveRequestData(b, r, &tr, &slots, &l);
-    q.locked = l != M_NONE; q.lockedMove = l; q.trapped = tr; q.canMega = !q.locked && b.M(r).megaSpecies;
+    q.locked = l != M_NONE; q.lockedMove = l; q.trapped = tr; q.canMega = !q.locked && !slots.empty() && b.M(r).megaSpecies;
     for (int i = 0; i < (int)slots.size() && i < 4; i++) q.slot[q.nMoves++] = (int8_t)slots[i];
   }
 }
@@ -363,7 +363,7 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
     if (*e == '-' || *e == '+' || (*e >= '0' && *e <= '9')) { loc = (int)strtol(e, &e, 10); while (*e == ' ') e++; }
     bool mega = false; if (!strcmp(e, "mega")) mega = true; else if (*e) return false;
     bool tr; std::vector<int> slots; MoveId locked; getMoveRequestData(*this, r, &tr, &slots, &locked);
-    if (slots.empty()) { errors++; unsupported = "Struggle"; return false; }
+    if (slots.empty()) { if (n != 0 || loc) return false; a.choice = CH_MOVE; a.pokemon = (int8_t)r; a.move = M_STRUGGLE; return true; }   // the request's one entry is Struggle (no target choice, no mega evolution)
     if (n < 0 || n >= (int)slots.size()) return false;
     Mon& m = M(r);
     MoveId lockedMove = getLockedMove(*this, r);

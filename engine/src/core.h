@@ -140,6 +140,7 @@ bool setTerrain(Battle& b, Vid t, int source, EffRef srcEff);   // Field.setTerr
 bool clearTerrain(Battle& b);
 inline bool isTerrain(const Battle& b, MoveId t) { return b.terrain == (Vid)(VMOVE | t); }   // Field.isTerrain (no TryTerrain handler exists)
 bool semiInvulnerable(const Battle& b, int r);   // Pokemon.isSemiInvulnerable
+void restoreFutureUser(Battle& b);   // Future Sight's hit is over (or the step stops inside it: JS's finally): the user's own boosts, types, status, HP, item
 void directDamage(Battle& b, double d, int target, int source, EffRef eff);   // battle.directDamage (no Damage event)
 int calcRecoilDamage(Battle& b, int dealt, const ActiveMove& move, int pokemon);
 bool hasDamageCallback(MoveId id);

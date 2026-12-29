@@ -175,6 +175,8 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
       double bp = (double)move.basePower * b.M(source).hp / b.M(source).maxhp; return bp > 0 ? std::max(1, (int)std::floor(bp)) : 0; }
     case M_RETURN: case M_FRUSTRATION: return 102;
     case M_ECHOEDVOICE: { const EffState* st = getPseudo(b, M_ECHOEDVOICE); return st ? move.basePower * (int)st->multiplier : move.basePower; }
+    case M_PUNISHMENT: { int k = 0; for (int i = 0; i < 7; i++) k += std::max<int>(0, b.M(target).boosts[i]); return std::min(200, 60 + 20 * k); }
+    case M_FURYCUTTER: { const Vid v = (Vid)(VMOVE | M_FURYCUTTER); if (!hasVol(b, source, v) || move.hit == 1) addVolatile(b, source, v); const EffState* st = getVol(b, source, v); return std::max(1, std::min(160, move.basePower * (st ? (int)st->multiplier : 1))); }
     case M_BEATUP: { if (move.iAlly >= move.nAllies) { b.errors++; b.unsupported = "Beat Up: more hits than mons"; return 1; } const Mon& a = b.M(move.allies[move.iAlly++]); return 5 + DEX.species[a.setForm ? a.setForm : a.baseSpecies].baseAtk / 10; }
     case M_ROUND: return move.sourceEffect.k == EK_MOVE && move.sourceEffect.id == M_ROUND ? move.basePower * 2 : move.basePower;
     case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: { const EffRef o = move.sourceEffect; return o.k == EK_MOVE && o.id != move.id && (o.id == M_GRASSPLEDGE || o.id == M_WATERPLEDGE || o.id == M_FIREPLEDGE) ? 150 : move.basePower; }
@@ -201,7 +203,7 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     default: (void)source; return move.basePower;
   }
 }
-bool hasBasePowerCallback(MoveId id) { return id == M_ECHOEDVOICE || id == M_BEATUP || id == M_ROUND || id == M_GRASSPLEDGE || id == M_WATERPLEDGE || id == M_FIREPLEDGE || id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
+bool hasBasePowerCallback(MoveId id) { return id == M_ECHOEDVOICE || id == M_BEATUP || id == M_PUNISHMENT || id == M_FURYCUTTER || id == M_ROUND || id == M_GRASSPLEDGE || id == M_WATERPLEDGE || id == M_FIREPLEDGE || id == M_WAKEUPSLAP || id == M_LOWKICK || id == M_PURSUIT || id == M_ROLLOUT || id == M_GRASSKNOT || id == M_STOREDPOWER || id == M_STOMPINGTANTRUM ||
   id == M_ERUPTION || id == M_WATERSPOUT || id == M_PAYBACK || id == M_ACROBATICS || id == M_HEX || id == M_HEAVYSLAM || id == M_HEATCRASH || id == M_TRIPLEKICK || id == M_TRIPLEAXEL || id == M_ASSURANCE || id == M_BOLTBEAK || id == M_FISHIOUSREND || id == M_FLAIL || id == M_REVERSAL ||
   id == M_RETURN || id == M_FRUSTRATION || id == M_GYROBALL || id == M_ELECTROBALL || id == M_REVENGE || id == M_AVALANCHE || id == M_WRINGOUT || id == M_CRUSHGRIP || id == M_SMELLINGSALTS || id == M_WATERSHURIKEN || id == M_POWERTRIP || id == M_RISINGVOLTAGE; }
 // rnbmod's Metal Burst pick: the last physical, else the last special hit of this turn whose battler slot now holds a live foe (index in atkBy, -1)
@@ -233,7 +235,8 @@ static int getDamage0(Battle& b, int source, int target, ActiveMove& move, bool 
   // the checker: a crit against Shell / Battle / Magma Armor (the raw ability) is no crit, so there is no die for it (prove.js NOCRIT)
   const AbilityId rawAb = b.M(target).ability; const bool noCrit = b.hooks && b.hooks->forcing < 0 && (rawAb == A_SHELLARMOR || rawAb == A_BATTLEARMOR || rawAb == A_MAGMAARMOR);
   if (DEX.moves[move.id].willCrit < 0 && !noCrit) { if (critRatio) { const int den = critMult[critRatio] == 24 ? 16 : critMult[critRatio], cd = den > 1 ? critDie(b, source, target, move, den) : -1; crit = cd >= 0 ? cd == 1 : b.randomChance(1, critMult[critRatio]); } }
-  if (crit) { Relay c = runEvent(b, E_CriticalHit, target, -1, effMove(move.id), Relay::undef()); crit = c.truthy(); }
+  if (crit) { Relay c = runEvent(b, E_CriticalHit, target, -1, effMove(move.id), Relay::undef()); crit = c.truthy();
+    if (crit && (rawAb == A_SHELLARMOR || rawAb == A_BATTLEARMOR || rawAb == A_MAGMAARMOR) && ignoringAbility(b, target)) crit = false; }   // S301: Gastro Acid (Neutralizing Gas) does not lift the block
   move.crit[target] = crit;
   { Relay r = runEvent(b, E_BasePower, source, target, effMove(move.id), Relay::num(basePower), true); basePower = r.k == Relay::NUM ? (int)r.n : (r.truthy() ? basePower : 0); }
   if (!basePower) return 0;
@@ -283,6 +286,7 @@ static int romAccuracy(Battle& b, int pokemon, int target, const ActiveMove& mov
   int acc = u.boosts[ACC], eva = t.boosts[EVA];
   if (ab == A_UNAWARE || ab == A_KEENEYE || move.ignoreEvasion) eva = 0;
   if (dab == A_UNAWARE) acc = 0;
+  if (t.nvol && (hasVol(b, target, (Vid)(VMOVE | M_FORESIGHT)) || hasVol(b, target, (Vid)(VMOVE | M_MIRACLEEYE)))) eva = 0;
   int buff = acc - eva; buff = std::max(-6, std::min(6, buff));
   int mAcc = move.accuracy;
   if (dab == A_WONDERSKIN && move.category == STATUS && mAcc > 50) mAcc = 50;
@@ -771,6 +775,11 @@ static void hitStepMoveHitLoop(Battle& b, int* targets, int n, int pokemon, Acti
     battleDamage(b, calcRecoilDamage(b, move.totalDamage, move, pokemon), pokemon, pokemon, {EK_PSEUDO, PS_RECOIL}, false, true, true, true);
     if (u.hp <= u.maxhp / 2.0 && hpBefore > u.maxhp / 2.0) runEvent(b, E_EmergencyExit, pokemon, pokemon, EffRef(), Relay::undef());
   }
+  if (move.id == M_STRUGGLE) {   // struggleRecoil: directDamage (no Damage event), effect {id: 'strugglerecoil'}
+    Mon& u = b.M(pokemon); const int hpBefore = u.hp;
+    if (u.hp) { monDamage(b, pokemon, std::max(1, (int)std::floor(u.baseMaxhp / 4.0 + 0.5)), pokemon, EffRef()); lxHP(b, LX_DAMAGE, pokemon, EffRef(), -1, LF_STRUGGLE); }
+    if (u.hp <= u.maxhp / 2.0 && hpBefore > u.maxhp / 2.0) runEvent(b, E_EmergencyExit, pokemon, pokemon, EffRef(), Relay::undef());
+  }
   for (int i = 0; i < n; i++) { int t = tc[i]; if (t < 0 || t == pokemon) continue;   // target.gotAttacked + timesAttacked
     if (moveDamage[i].k == Relay::NUM && moveDamage[i].n > 0 && d.category != STATUS) { Mon::AtkBy& a = b.M(t).atkBy[d.category == PHYSICAL ? 0 : 1]; a.src = (int8_t)pokemon; a.slot = (int8_t)(b.bid(pokemon) <= 5 ? b.bid(pokemon) : -1); a.dmg = (int32_t)moveDamage[i].n; }
     if (moveDamage[i].k == Relay::NUM) b.M(t).timesAttacked += hit - 1; }
@@ -987,7 +996,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
 // actions.useMove(move, pokemon, {target}) from inside a running move (Me First): a new ActiveMove with the running move's priority and
 // pranksterBoosted; the caller's flow goes on with its own move object, while battle.activeMove stays the called move (runMove0 reads it back)
 bool useMoveNested(Battle& b, MoveId moveId, int pokemon, int target, EffRef sourceEffect) {
-  if ((moveId == M_SURGINGSTRIKES || moveId == M_DOUBLEIRONBASH) && b.hasActiveMove && b.activeMove.id == M_MIRRORMOVE) { b.errors++; b.unsupported = "Mirror Move calls Surging Strikes: the ROM freezes"; return false; }   // rnbmod S261b
+  if ((moveId == M_SURGINGSTRIKES || moveId == M_DOUBLEIRONBASH) && b.hasActiveMove && (b.activeMove.id == M_MIRRORMOVE || b.activeMove.id == M_METRONOME || b.activeMove.id == M_COPYCAT || b.activeMove.id == M_ASSIST)) { b.errors++; b.unsupported = "a move that calls Surging Strikes: the ROM freezes"; return false; }   // rnbmod S261b
   ActiveMove outer = b.activeMove; const bool had = b.hasActiveMove;
   ActiveMove inner = makeActiveMove(moveId);
   if (had) { inner.priority = outer.priority; inner.pranksterBoosted = outer.pranksterBoosted; }
