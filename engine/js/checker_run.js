@@ -405,13 +405,14 @@ let PLANK = null, PLANOK = false, PLANWHY = '';
 // the RNB_* variables the engine runs with (any other, such as rnbmod's rule switches or the forced branches, keeps a plan on JS): the engine's
 // own (RNB_ENGINE*), the checker's controls (RNB_PROVE*), the box (RNB_BOX), the fixtures (RNB_FIX_*: engine/js/fixture.js and diff.js, not on
 // prove.js's load path) and v2's session variables, which only its hooks read: RNB_FIGHT_DIR, RNB_HANDOFF and RNB_HANDOFF_TOKENS (plan_launch.sh
-// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js)
-const ENVOK = k => /^RNB_(ENGINE|PROVE|FIX_|(BOX|FIGHT_DIR|HANDOFF|HANDOFF_TOKENS|FIXER|RUN)$)/.test(k);
+// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js);
+// RNB_TEST_PART: test.js --quick / --only
+const ENVOK = k => /^RNB_(ENGINE|PROVE|FIX_|(BOX|FIGHT_DIR|HANDOFF|HANDOFF_TOKENS|FIXER|RUN|TEST_PART)$)/.test(k);
 function planOK() {
   if (P.PLAN === PLANK) return PLANOK; PLANK = P.PLAN; PLANWHY = '';
   const bad = Object.keys(process.env).filter(k => k.startsWith('RNB_') && !ENVOK(k));
   if (!(P.PLAN && P.PLAN.cases)) PLANWHY = 'JSON rule plans are not ported (only .line plans)';
-  else if (P.line._tag) PLANWHY = 'a tag battle (the partner is an NPC)';
+  else if (P.line._tag && !P.POPOPEN) PLANWHY = 'a tag battle (the partner is an NPC)';   // (the fight player plays them: popTag)
   else if (bad.length) PLANWHY = bad[0] + ' is set (it changes the simulator)';
   else if (process.argv.includes('--slow-events')) PLANWHY = 'off with --slow-events';
   else if (stale()) PLANWHY = 'engine/data/dex.json is older than tool/sim/rnbmod.js or tool/lib/data.js (rebuild: cd engine && make)';
@@ -611,9 +612,9 @@ function shadow(run0, snap, hp, tape, rollv, wantSnap, setEng) {
 // ---------------------------------------------------------------- the native fight player (engine/src/pop.cpp, tool/checker/pop.js)
 // popOpen: the start snapshot's state id, or why the engine cannot start there; popFacade: the facade over the checker's current engine state
 // (after popSit / popState / popReplay); popLines: a record list (popEvents, popReplay) as battle.log lines
-function popOpen(snap) { if (!planOK()) return {why: PLANWHY}; if (!INIT && !DEX0) prep(snap, null); const e = prep(snap, null); if (!e) { let y = ''; try { y = stateOf(P.SN.restoreFast(snap)).why || ''; } catch (e2) { y = e2.message; } return {why: 'the start position has an effect the engine lacks' + (y ? ' (' + y + ')' : '')}; } POPE = e; setup(e); return {id: e.id}; }
+function popOpen(snap) { P.POPOPEN = true; PLANK = null; const okd = planOK(); P.POPOPEN = false; PLANK = null; if (!okd) return {why: PLANWHY}; if (!INIT && !DEX0) prep(snap, null); const e = prep(snap, null); if (!e) { let y = ''; try { y = stateOf(P.SN.restoreFast(snap)).why || ''; } catch (e2) { y = e2.message; } return {why: 'the start position has an effect the engine lacks' + (y ? ' (' + y + ')' : '')}; } POPE = e; setup(e); return {id: e.id}; }
 let POPE = null; const vidOf = id => { const c = IDS.conditions.indexOf(id); return c >= 0 ? c + 1 : L.VMOVE | (IDS.moves.indexOf(id) + 1); };
-function popFacade() { setup(POPE); for (const p of FB.monsByIdx) p.__vb = undefined; refresh(); return FB; }
+function popFacade() { setup(POPE); FB.rnbTag = !!P.line._tag; for (const p of FB.monsByIdx) p.__vb = undefined; refresh(); return FB; }
 function popLines(rec) { const L2 = []; for (let i = 0; i < rec.length;) { if (rec[i] === L.O_LOG) { L2.push([rec[i + 1], rec[i + 2], rec[i + 3]]); i += 4; } else { const q = Array.from(rec.subarray(i + 1, i + 2 + L.LX_N)); q[0] += LOGX.LXB; L2.push(q); i += 2 + L.LX_N; } } return renderLines(L2); }
 
 // ---------------------------------------------------------------- binding (called once by prove.js)
