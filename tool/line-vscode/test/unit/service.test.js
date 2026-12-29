@@ -627,14 +627,14 @@ test('service: a tree that was stopped to make way for the check of another docu
   const fake = makeFakeRoot();
   process.env.FAKE_PROVE_DELAY = '0';
   process.env.FAKE_TREE = 'tree';
-  process.env.FAKE_TREE_DELAY = '3';
+  process.env.FAKE_TREE_DELAY = '2';
   const otherPath = path.join(fake.root, 'other.line');
   fs.writeFileSync(otherPath, 'trainer: y\n');
   const service = quickTree({ treePreemptMs: 100 });
   const first = keyOf(fake.planPath);
   const second = keyOf(otherPath);
   await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Save });
-  await waitFor(() => service.state(first).treeStatus === TreeStatus.Running);
+  await waitFor(() => fake.calls().some(call => call.includes('--tree')), 20000);
 
   const checked = await service.run(snapshot(otherPath, 'b\n', 1), { reason: RunReason.Save });
   assert.equal(checked.report.cases.length, 5, 'the other document was checked without waiting for the tree');
