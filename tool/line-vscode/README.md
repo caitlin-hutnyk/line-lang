@@ -52,7 +52,7 @@ The extension walks up from the open `.line` file until it finds `tool/checker/p
 | `line.check.onType` | `true` | Check while typing, after a pause |
 | `line.check.debounceMs` | `1500` | Length of that pause, in ms |
 | `line.check.onSave` | `true` | Check on save |
-| `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]`. The editor follows branches down to 0.01% of fights (0.1% when a plan is too big for that); `["--eps", "1e-3"]` keeps every check at 0.1% |
+| `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]`. `["--final"]` takes up to 30 s for finer odds. While you type a check gets two seconds; a save gets the time the numbers need (about ±0.1%, 10 s at most) |
 | `line.check.tree` | `auto` | Build the branch tree after the report; `off` for the report only |
 | `line.coverage.severity` | `warning` | How open spots are marked in the editor |
 | `line.checkerRoot` | empty | Use this checkout instead of the file's |

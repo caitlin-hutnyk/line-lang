@@ -1,6 +1,5 @@
 'use strict';
 
-process.env.LINE_FINE_CUT = '1';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -54,7 +53,6 @@ const text = file => {
     if (env.FAKE_SAMPLE_FAIL === '1') return process.stderr.write('ERROR: the sampled engine broke\\n');
     return out(fixture('roxanne_sampled_prove.txt').split('\\n').slice(1).join('\\n'));
   }
-  if (env.FAKE_COARSE === '1' && args.includes('--eps-fallback')) out('(coarser cut: branches under 0.1% of fights not followed; under 0.01% did not finish in time)\\n');
   if (env.FAKE_SAMPLED === '1') out('(too many branches to enumerate: sampled fights instead; --prove insists)\\n');
   return out(fixture('brawly_prove.txt'));
 };
@@ -75,7 +73,6 @@ const makeFakeRoot = ({ knowsTree = true } = {}) => {
   process.env.FAKE_TREE = '';
   process.env.FAKE_TREE_DELAY = '0';
   process.env.FAKE_SAMPLED = '';
-  process.env.FAKE_COARSE = '';
   process.env.FAKE_BIG = '';
   process.env.FAKE_SAMPLE_FAIL = '';
   return {
@@ -233,7 +230,7 @@ test('service: the text report is published first; the branch tree follows on th
   assert.equal(done.tree.cases.length, 5);
   assert.equal(done.good.tree.goals.length, 3);
   assert.equal(done.good.report.cases.length, 5);
-  assert.match(fake.calls()[1], /--tree --json --eps 1e-4/);
+  assert.match(fake.calls()[1], /--tree --json$/);
   assert.deepEqual(seen, ['running/-/no tree', 'done/waiting/no tree', 'done/running/no tree', 'done/done/tree']);
   // the tree request is the same kind of client as the text request: the editor's own lock slot, so it reaches the same warm server
   assert.deepEqual([...new Set(fake.interactiveValues())], ['1']);
@@ -519,50 +516,20 @@ test('service: the tree attaches to the last good result when a newer run failed
 
 /* ---------- the cut: 0.01% of fights, 0.1% for a plan too big for that ---------- */
 
-test('service: checks and trees follow branches down to 0.01%; a cut or an engine named in the settings wins', async () => {
+test('service: a check while typing has a time limit; a save, and a time the settings name, do not get it', async () => {
   const fake = makeFakeRoot();
   process.env.FAKE_PROVE_DELAY = '0';
-  process.env.FAKE_TREE = 'tree';
-  const service = quickTree();
-  const key = keyOf(fake.planPath);
-  const state = await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Save });
-  assert.match(fake.calls()[0], /--eps 1e-4 --eps-fallback 1e-3 --ways$/);
-  assert.deepEqual(state.args, [], 'the cut is not one of the user\'s flags');
-  await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
-  assert.match(fake.calls()[1], /--tree --json --eps 1e-4/);
-  for (const args of [['--final'], ['--prove'], ['--sample'], ['--eps', '1e-3']]) {
-    const before = fake.runs();
-    await service.run(snapshot(fake.planPath, `${args}\n`, before + 2), { args, reason: RunReason.Typing });
-    assert.ok(fake.calls()[before].endsWith(` ${args.join(' ')} --ways`), fake.calls()[before]);
-  }
-  service.dispose();
-});
-
-test('service: a plan too big for the fine cut keeps its tree and its next checks at the coarser one, until a check is asked for', async () => {
-  const fake = makeFakeRoot();
-  process.env.FAKE_PROVE_DELAY = '0';
-  process.env.FAKE_COARSE = '1';
-  process.env.FAKE_TREE = 'tree';
-  const service = quickTree();
-  const key = keyOf(fake.planPath);
-  const state = await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Save });
-  assert.equal(state.report.coarse, true);
-  assert.equal(state.report.sampled, false);
-  await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
-  assert.ok(!fake.calls()[1].includes('--eps'), 'the tree');
+  const settings = { tree: 'off', args: [] };
+  const service = new LineService({ getSettings: () => settings });
+  await service.run(snapshot(fake.planPath, 'a\n', 1), { reason: RunReason.Typing });
   await service.run(snapshot(fake.planPath, 'b\n', 2), { reason: RunReason.Save });
-  assert.ok(!fake.calls()[2].includes('--eps'), 'the next check');
-  await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
-  assert.ok(!fake.calls()[3].includes('--eps'), 'and its tree');
-  process.env.FAKE_COARSE = '';
-  await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Explicit });
-  assert.ok(fake.calls()[4].includes('--eps 1e-4'));
-  await waitFor(() => service.state(key).treeStatus === TreeStatus.Done);
-  assert.ok(fake.calls()[5].includes('--eps 1e-4'), 'it fits again');
+  settings.args = ['--final'];
+  await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Typing });
+  assert.match(fake.calls()[0], /--ms 1800 --ways$/);
+  assert.ok(!fake.calls()[1].includes('--ms'));
+  assert.match(fake.calls()[2], /--final --ways$/);
   service.dispose();
 });
-
-/* ---------- the report that leaves most of the fights out ---------- */
 
 test('service: an exact report that leaves most of the fights out is followed by the sampled one, and the next checks go to the sampled engine at once', async () => {
   const fake = makeFakeRoot();
@@ -588,7 +555,7 @@ test('service: an exact report that leaves most of the fights out is followed by
   // the automatic checks that follow skip the exact attempt
   await service.run(snapshot(fake.planPath, 'b\n', 2), { reason: RunReason.Typing });
   assert.equal(fake.runs(), 3);
-  assert.match(fake.calls()[2], /--sample --ways$/);
+  assert.match(fake.calls()[2], /--sample --ms 1800 --ways$/);
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Save });
   assert.equal(fake.runs(), 4);
   // a check she asks for is the plain CLI again (a plan that got smaller is exact again)
