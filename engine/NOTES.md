@@ -666,3 +666,21 @@ Surge / Glide, Switcheroo, Last Resort.
 - A step stopped at a die inside a Future Sight hit puts the user's own HP back (restoreFutureUser), as the JS finally does.
 - Refused: Mirror Move / Metronome calling Surging Strikes or Double Iron Bash (the ROM freezes), Secret Power in a terrain, Baton Pass of Power Trick,
   Copycat (needs battle.lastMove).
+
+## The fight player (pop.cpp, popai.cpp, poptree.inc, tool/checker/pop.js; 2026-12-28)
+The check of every plan it can play: singles, doubles, tag battles, gauntlets, `--try`, and the branch tree. The branch search (`--prove`) is only
+for `--ai any`, rules (JSON) plans and what the player refuses.
+- **What it does.** Whole fights are played, weighted, in independent passes. Fights in the same situation (a native group hash: statuses, items,
+  boosts, case) are one stratum: a rare branch keeps a few fights of small weight, so its odds are measured, not cut. Dice inside a stratum are a
+  Kronecker sequence, not random numbers. Fights per stratum follow what the passes before learnt (weight x spread of the outcome).
+- **Error bar.** The +- is one standard error over the passes. It stops at 0.05% of fights or at `--ms` (6 s; `--final`: 0.02%, 30 s).
+- **A check after an edit** starts from the last one's allocation (same trainer and party); the same check asked again answers from memory.
+- **Why not the branch search.** That one carried each path's HP as a few resampled points, so rare paths had few, and the error was not in its
+  report: jared 0.06% (at the editor's cut) for a true 0.43%, mho13 0.6% for 2.0% (JS simulator, 12,000 fights: 2.0% +-0.06).
+- **JS decides only new situations** (which case fires, texts); every per-fight loop is C++. A plan's conditions tell the engine which facts to read
+  (popSee masks), so a decision is looked up by those facts alone.
+- **The AI's answers are remembered** (popai.cpp `answer`): the key is everything the AI reads except HP, the value a list of HP boxes with the
+  answer. A new state field the AI reads must go into `keyOf`; `RNB_PROVE_AIVERIFY=1` computes every remembered answer again and reports a mismatch.
+- **Hooks for tests:** `RNB_PROVE_POPSTAT=1` (a STAT line: ms, turns, passes, errors), `RNB_PROVE_NOLEARN=1`, `RNB_PROVE_UNIFORM_AI=1`,
+  `RNB_PROVE_JSSAMPLE=1` with `RNB_ENGINE=0` (the JS simulator plays the fights: the independent reference). A server keeps the environment it started
+  with: another one needs its own (short) TMPDIR, a Unix socket's path has at most 104 characters.

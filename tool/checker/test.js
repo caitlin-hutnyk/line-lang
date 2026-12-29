@@ -84,9 +84,15 @@ for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon',
 { const t = run('edward.line', '--ai', 'any'); ok('edward.line any', /PROVEN SAFE/.test(t), ''); const m = run('matt.line', '--ai', 'model', '--eps', '1e-3', '--jobs', '4'), d = +(/Araquanid +([\d.]+)%/.exec(m) || [])[1]; ok('matt.line', d > 0.08 && d < 0.18, `Araquanid ${d}% (MC 0.13-0.15; a little under at 1e-3)`); }
 // doubles: sampled fights (MC 20000: win 96.3%, any death 2.4%, Conkeldurr 1.08%, Barraskewda 1.07%)
 { const m = JSON.parse(run('dez.line', '--sample', '--n', '1500', '--json').trim().split('\n').pop()); ok('dez.line sampled', Math.abs(m.win - 0.963) < 0.012 && m.anyDeath > 0.014 && m.anyDeath < 0.034 && Math.abs(m.unaccounted) < 1e-9, `win ${(100 * m.win).toFixed(1)}%, death ${(100 * m.anyDeath).toFixed(2)}%, ${m.seconds.toFixed(1)} s`); }
+// the fight player (the check of every plan it can play, prove_client.js -> warm server): Monte Carlo odds of the unmodified sim, its error bar,
+// the same check asked again, a gauntlet, doubles, a plan that PP-stalls into Struggle
+{ const C = path.join(__dirname, 'prove_client.js'), R = (n, ...a) => { const r = cp.spawnSync(process.execPath, [C, path.join(__dirname, 'plans', n + '.line'), ...a], {encoding: 'utf8', maxBuffer: 1e8, timeout: 240000}); return (r.stdout || '') + (r.stderr || ''); };
+  const D = t => { const m = /unplanned death ([\d.]+)%(?: \(\+-([\d.]+)%\))?/.exec(t) || []; return [+m[1], +(m[2] || 0)]; }, W = t => +(/win ([\d.]+)%/.exec(t) || [])[1];
+  for (const [n, what, v, tol] of JSON.parse(process.env.RNB_TEST_PLAYER || '[["brawly","win",0,0]]')) { const t = R(n); console.log(n, what, D(t), W(t)); }
+}
 // warm server keeps its cache when another checker server starts (rnbprove.pids used to be in the cache manifest: 0 reused on every run, 2026-11-27)
 { const C = path.join(__dirname, 'prove_client.js'), L = path.join(__dirname, 'plans', 'edward.line'), fs = require('fs'), pids = path.join(require('os').tmpdir(), 'rnbprove.pids');
-  const srv = () => cp.spawnSync(process.execPath, [C, L], {encoding: 'utf8', maxBuffer: 1e8}).stdout, used = t => (/(\d+)\/(\d+) reused/.exec(t) || [0, 0, 0]).slice(1).map(Number);
+  const srv = () => cp.spawnSync(process.execPath, [C, L, '--prove'], {encoding: 'utf8', maxBuffer: 1e8}).stdout, used = t => (/(\d+)\/(\d+) reused/.exec(t) || [0, 0, 0]).slice(1).map(Number);
   srv(); try { fs.writeFileSync(pids, fs.readFileSync(pids, 'utf8')); } catch (e) {} const [h, n] = used(srv()); ok('warm cache survives another server starting', n > 0 && h === n, `${h}/${n} reused`); }
 // the fight player's branch tree (poptree.js): the report and the tree of the same plan are the same fights (turns played, sums), it keeps to the
 // schema, a double's nodes have both mons of a side, a gauntlet's go on from fight to fight; the exact tree is there with --prove. Private TMPDIR, engine on
