@@ -10,7 +10,7 @@
 //   popTreeStarts(pass) -> Int32Array: the rows the pass's fights started in; (-1): [the longest pass's turns]
 //   popWonRuns(pass) -> Int32Array [turns played, run] of its won fights, in popWon's order;   popOrigin(fights: Int32Array n x 3) -> Int32Array: which start each came from
 //   popRetell(fights: Int32Array n x 3 [pass, turns played, run], threads, starts | null) -> {sit: Int32Array n (the situation after it, SM_FULL; -1 over),
-//                                             off: Int32Array n + 1, rec: Int32Array (the records of its last turn), rolls: Int32Array m x 5 [fight, target, attacker, lowest, highest roll of the hit], bad: fights that came out differently}
+//                                             off: Int32Array n + 1, rec: Int32Array (the records of its last turn), rolls: Int32Array m x 5 [fight, target, attacker, lowest, highest roll of the hit], hp: Int16Array n x 12 (before its last turn), bad: fights that came out differently}
 //   popTreePaths(fights: Int32Array n x 3) -> Int32Array: the rows each fight stood at, turn by turn
 //   popFacts(sits: Int32Array) -> Int32Array n x 5 [turn, the Speeds of our active mon, the foe's, our second one, the foe's second (-1 none)]
 struct TRow { double w = 0, top = -1; int32_t t = 0, cls = 0, hurt = 0, isl = 0, r = 0; uint64_t gh = 0; int16_t lo[12], hi[12]; };
@@ -60,7 +60,8 @@ napi_value PopRetell(napi_env env, napi_callback_info info) {
   if (vt == napi_object) for (int k = 0; k < K; k++) { napi_value e; napi_get_element(env, a[2], k, &e); size_t m; if (!typed(env, prop(env, e, "reg"), &S0[k].reg, &m) || !typed(env, prop(env, e, "hp"), &S0[k].hp, &m) || !typed(env, prop(env, e, "pp"), &S0[k].pp, &m)) return fail(env, "popRetell: starts"); }
   std::vector<std::vector<int>> by(K); for (size_t i = 0; i < n; i++) { const int k = q[3 * i], t = q[3 * i + 1], r = q[3 * i + 2]; if (k < 0 || k >= K || t < 0 || t > (int)Q.lin[k].size() || r < 0 || (t && r >= (int)Q.lin[k][t - 1].from.size())) return fail(env, "popRetell: no such fight"); by[k].push_back((int)i); }
   std::map<int, const Battle*> regs;
-  std::vector<int32_t> sit(n, -1); std::vector<std::vector<int32_t>> rec(n), roll(n); std::atomic<int> off{0}; std::vector<std::unique_ptr<Ctx>> cx(std::max(1, nt)); for (auto& c : cx) { c.reset(new Ctx()); initCtx(*c, env); c->hk.evOn = true; c->hk.die = retellDie; }
+  std::vector<int32_t> sit(n, -1); std::vector<int16_t> hpb(12 * n, 0); for (size_t i = 0; i < n; i++) if (const int t = q[3 * i + 1]) { const LinT& L = Q.lin[q[3 * i]][t - 1]; std::memcpy(&hpb[12 * i], &L.hp0[12 * L.from[q[3 * i + 2]]], 24); }
+  std::vector<std::vector<int32_t>> rec(n), roll(n); std::atomic<int> off{0}; std::vector<std::unique_ptr<Ctx>> cx(std::max(1, nt)); for (auto& c : cx) { c.reset(new Ctx()); initCtx(*c, env); c->hk.evOn = true; c->hk.die = retellDie; }
   if (vt == napi_object) for (int k = 0; k < K; k++) for (int i : by[k]) { int r = q[3 * i + 2]; for (int t = q[3 * i + 1]; t > 0; t--) r = Q.lin[k][t - 1].from[r]; const int id = S0[k].reg[r]; if (!regs.count(id)) { const Battle* b = popReg(env, id); if (!b) return fail(env, "popRetell: bad state id"); regs[id] = b; } }
   perPass(std::max(1, nt), [&](int th, int k) { if (by[k].empty()) return; Ctx& c = *cx[th]; Slab sl; auto f = std::make_unique<Full>(); int T = 0; for (int i : by[k]) T = std::max(T, q[3 * i + 1]);
     std::vector<std::vector<int32_t>> need(T + 1); std::vector<std::vector<int>> out(T + 1); for (int i : by[k]) { need[q[3 * i + 1]].push_back(q[3 * i + 2]); out[q[3 * i + 1]].push_back(i); }
@@ -75,7 +76,7 @@ napi_value PopRetell(napi_env env, napi_callback_info info) {
         give(t, at, r, e); cur.push_back(t < T ? pack(sl, P.base.data(), *f) : nullptr); }
       prev.swap(cur); } });
   std::vector<int32_t> of(n + 1, 0), all, rl; for (size_t i = 0; i < n; i++) { all.insert(all.end(), rec[i].begin(), rec[i].end()); of[i + 1] = (int32_t)all.size(); rl.insert(rl.end(), roll[i].begin(), roll[i].end()); }
-  napi_value o; napi_create_object(env, &o); napi_set_named_property(env, o, "sit", i32(env, sit)); napi_set_named_property(env, o, "off", i32(env, of)); napi_set_named_property(env, o, "rec", i32(env, all)); napi_set_named_property(env, o, "rolls", i32(env, rl)); napi_value v; napi_create_int32(env, off.load(), &v); napi_set_named_property(env, o, "bad", v); return o;
+  napi_value o; napi_create_object(env, &o); napi_set_named_property(env, o, "sit", i32(env, sit)); napi_set_named_property(env, o, "off", i32(env, of)); napi_set_named_property(env, o, "rec", i32(env, all)); napi_set_named_property(env, o, "rolls", i32(env, rl)); napi_set_named_property(env, o, "hp", arr(env, napi_int16_array, hpb.data(), hpb.size())); napi_value v; napi_create_int32(env, off.load(), &v); napi_set_named_property(env, o, "bad", v); return o;
 }
 napi_value PopFacts(napi_env env, napi_callback_info info) {
   ARGS(1); int32_t* q; size_t n; if (!typed(env, a[0], &q, &n)) return fail(env, "popFacts"); std::vector<int32_t> o; auto f = std::make_unique<Full>(); RunHooks h = popHooks(env);

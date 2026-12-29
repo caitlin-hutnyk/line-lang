@@ -6,7 +6,7 @@
 // x = pop.js's context, P = pop.js's exports, L = prove.js LASTPOP: {r: a fight()'s result, plan, warn}, o = {eps, v, json, file, threads}.
 'use strict';
 const os = require('os'), LIN = require('./line');
-const ROW = 31, EDGE = 84, REPS = 2;   // stride of popTreeRows / popTreeEdges; fights told again of an edge's commonest course
+const ROW = 31, EDGE = 84;   // stride of popTreeRows / popTreeEdges
 
 module.exports = function poptree(x, P, L, print, o) {
   const T0 = Date.now(), T = L.r, STAT = process.env.RNB_PROVE_POPSTAT ? [] : null, mark = k => { if (STAT) STAT.push(k + ' ' + (Date.now() - T0)); }, by = (a, b) => b.p - a.p;
@@ -102,7 +102,7 @@ function build(x, P, part, next, traces, o, mark) {
   // ---------- a few of the fights told again: each node's heaviest, the commonest courses of each edge, the ones with a death, the deaths' ways
   const ask = [], tell = f => ask.push(f) - 1;
   for (const n of nodes) n.told = tell(fightOf(n.row));
-  for (const e of edges) { if (e.rare) continue; let k = 0; for (const q of e.L) { q.x = P.evX(q.ev); q.dead = q.x.evt.filter(t => t[0] === 'k' && +t.slice(1) < N1 && !x.npc(+t.slice(1))).map(t => +t.slice(1)); if (k++ < (e.p >= o.eps ? 3 : 1) || (q.dead.length && k < 12)) q.told = q.ats.slice(0, k === 1 && e.p >= 10 * o.eps ? REPS : 1).map(tell); } }
+  for (const e of edges) { if (e.rare) continue; let k = 0; for (const q of e.L) { q.x = P.evX(q.ev); q.dead = q.x.evt.filter(t => t[0] === 'k' && +t.slice(1) < N1 && !x.npc(+t.slice(1))).map(t => +t.slice(1)); if (k++ < (e.p >= 5 * o.eps ? 3 : e.p >= o.eps ? 2 : 1) || (q.dead.length && k < 12)) q.told = tell(q.ats[0]); } }
   const chains = traces.map((tr, i) => { const [isl, t, r] = tr.at, S = E.popSteps(isl, t, r).v; return Array.from({length: t}, (_, k) => ({n: ways[i][k], to: ways[i][k + 1], hp: Array.from(S.subarray(18 * k + 6, 18 * k + 6 + NM)), told: tell([isl, k + 1, S[18 * k]])})); });
   const r2 = retell(ask); mark('retold ' + ask.length);
 
@@ -129,7 +129,7 @@ function build(x, P, part, next, traces, o, mark) {
       else if (t === 'switch' || t === 'drag') { const i = whoIs(p[2]); if (isFoe(i)) add(`${tail} sends ${nm(i)}`); mv = null; } }
     return {ev: out, ai: foeMv}; };
   // a told turn's beats, its damage as the range over the rolls: the sixteen's, no wider than what the fights that went this way lost
-  const read = (k, q) => { const [isl, t, r] = ask[k], lines = linesOf(r2.recOf(k)), hp0 = q.hp0 || Array.from(E.popSteps(isl, t, r).v.subarray(18 * (t - 1) + 6, 18 * (t - 1) + 6 + NM)), rd = readLog({log: lines, bat: FB, ev: r2.roll.get(k) || []}, hp0); rd.lines = lines;
+  const read = (k, q) => { const lines = linesOf(r2.recOf(k)), hp0 = q.hp0 || Array.from(r2.hp.subarray(12 * k, 12 * k + NM)), rd = readLog({log: lines, bat: FB, ev: r2.roll.get(k) || []}, hp0); rd.lines = lines;
     // a multi-hit's rolls are one die for the total, told with its first hit: lowest hit to lowest hit + what all of them can add
     rd.beats.forEach((b, i, L) => { if (b.k !== 'hit' || b.lo === undefined || (i && L[i - 1].k === 'hit')) return; let n = 1; while (L[i + n] && L[i + n].k === 'hit' && L[i + n].move === b.move && L[i + n].target === b.target) n++; const H = L.slice(i, i + n), add = (b.hi - b.lo) / n; if (n < 2 || H.slice(1).some(h => h.lo !== undefined || h.crit !== b.crit) || add % 1) return; for (const h of H) { h.lo = b.lo; h.hi = b.lo + add; } });
     if (q.b !== undefined) for (const b of rd.beats) if (b.k === 'hit' && b.lo !== undefined && b.hp > 0) { const m = b.target; if (rd.beats.some(z => z !== b && z.k === 'hit' && z.target === m)) continue;
@@ -140,7 +140,7 @@ function build(x, P, part, next, traces, o, mark) {
   for (const e of edges) { e.reads = []; e.sends = []; e.deaths = []; e.picks = []; e.paths = []; e.events = []; e.hits = []; e.first = null; e.after = null; if (e.rare) { e.text = 'rarer branches: played, not drawn'; continue; }
     const f = n => n / e.w, W1 = new Map(), A = new Map(), S = new Map(), D = new Map(); let hb = null, ha = null, sum = 0, w1 = null;
     // (the last hundredth of an edge's fights, when it takes many courses: with its likeliest way, unread)
-    for (const q of e.L) { const tiny = !q.told && !q.dead.length && sum > 0.99 * e.w && W1.size >= 8; sum += q.w; if (tiny) { const a = box(q.b, 1); ha = ha.map((r, i) => hull(r, a[i])); w1.w += q.w; continue; } const rds = (q.told || []).map(k => read(k, q)), v = rds.length ? eventsOf(rds[0].lines) : course(q.ev), k = v.ev.join('|'); q.rd = rds[0] || null; e.reads.push(...rds);
+    for (const q of e.L) { const tiny = q.told === undefined && !q.dead.length && sum > 0.99 * e.w && W1.size >= 8; sum += q.w; if (tiny) { const a = box(q.b, 1); ha = ha.map((r, i) => hull(r, a[i])); w1.w += q.w; continue; } const rd = q.told === undefined ? null : read(q.told, q), v = rd ? eventsOf(rd.lines) : course(q.ev), k = v.ev.join('|'); q.rd = rd; if (rd) e.reads.push(rd);
       for (const a of v.ai) put(A, a, q.w); for (const t of q.x.evt) if (t[0] === 'i' && isFoe(+t.slice(1))) S.set(+t.slice(1), (S.get(+t.slice(1)) || 0) + q.w);
       for (const m of q.dead) { let z = D.get(m); const y = q.x.why.find(s => x.LID(x.sname(s.split(':')[0])) === x.LID(x.sname(nm(m)))) || '', c = / \(crit\)$/.test(y); if (!z) D.set(m, z = {mon: m, name: nm(m), by: y.replace(/^[^:]*: /, '').replace(/ \(crit\)$/, '') || 'unknown', crit: c, sack: x.isSack(nm(m))}); }
       const a = box(q.b, 1), z = box(q.b, 2); ha = ha ? ha.map((r, i) => hull(r, a[i])) : a; let w = W1.get(k); if (!w) W1.set(k, w = {w: 0, events: v.ev, rd: null, from: null, hp: null}); w1 = w1 || w; w.w += q.w; w.rd = w.rd || q.rd; w.from = w.from ? w.from.map((r, i) => hull(r, z[i])) : z; w.hp = w.hp ? w.hp.map((r, i) => hull(r, a[i])) : a; }
