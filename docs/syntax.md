@@ -389,7 +389,7 @@ any fainted + any vs any + any if Skuntank alive -> send Skuntank
 - The partner is taken to pick moves the way enemy trainers do. That, and the order Chelle sends her mons in (her party order), are
   assumptions, not measured in the game.
 
-Not in doubles yet: gauntlets, and the branch tree (the editor shows the likeliest ways into each open spot instead).
+Not in doubles yet: gauntlets.
 
 
 ## Gauntlets

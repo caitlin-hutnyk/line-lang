@@ -414,30 +414,16 @@ the AI's turn-start move pick and native steps; at a plain turn start (both side
 5. Never hand-adjust data; re-run `engine/gen/export.js` (the Makefile does) when `tool/sim/rnbmod.js` changes.
 
 ### 7. Known gaps
-- Phase 2 needs a move-level list in the capability rule: `rnbmod.js` special-cases 23 moves by id (`move.id === '...'`: Burn Up, Flare
-  Blitz, Fling, Mirror Move, Psych Up, Shell Smash, Spit Up, Struggle, Thunder Wave...), and a pure-data move it special-cases would pass the
-  callback check. The Brawly moves are covered by their own differential runs.
-- Not built: Struggle, side conditions / weather / terrain (refused), charge / recharge moves, doubles, megas,
-  Transform / Illusion, `attackedBy` (Revenge, Avalanche, Counter, Metal Burst, Assurance).
-- The facade renders the log lines the checker reads (`stepEvents`, `movedFirstLast`); for `--tree`'s replays it renders every line
-  `tree.js` `readLog` reads, from LOGX records (`hooks.h` LogX, `js/logx.js`; `RNB_ENGINE_LOGCHECK=1` and `diff.js --log` compare them with the
-  JS log). The death traces' walks of snapshot replays run on the engine with walk tokens (the engine state after a step instead of a
-  Showdown snapshot; `engine/NOTES.md`); the `RNB_SIM_AFTER_EXPLOSION` and forcing env options run on JS.
-- `Iapapa` and the other confusion berries: the R&B path that confuses the move's target when the holder's nature lowers the berry's stat is not
-  ported; the capability rule refuses that combination (Kubfu is Jolly, so Brawly is fine).
-- Marked unreachable instead of ported (the capability rule accepts them): Swift Swim's onModifySpe (rnbmod's speed formula replaces the event and
-  its x2 needs rain, which is refused), Suction Cups' onDragOut (only forced switches run DragOut: Roar, Dragon Tail, Red Card are refused),
-  Helping Hand's onTryHit and volatile (an adjacent-ally move: in singles it ends with `-fail [notarget]` before any hit step). Porting
-  forced switches or doubles must port these first. Knock Off's onAfterSubDamage is ported but only Substitute (not built) fires it.
-- Refused by the capability rule since the Roxanne port (they passed it before and the engine got them wrong; no native fight used them):
-  `move.damage` data (Seismic Toss, Night Shade, Dragon Rage, Sonic Boom: no damage at all), `overrideOffensiveStat` (Body Press), `selfBoost`
-  (Clanging Scales), `slotCondition` (Wish), a single-target `pseudoWeather` (Plasma Fists), `smartTarget` (Dragon Darts), `multiaccuracy`
-  (Population Bomb). Since modelled in getDamage (2026-11-29, the planner's Mary and Edward fights): `ignoreDefensive` (Sacred Sword, Chip Away,
-  Darkest Lariat), `overrideDefensiveStat` def / spd (Psyshock, Psystrike, Secret Sword), `overrideOffensivePokemon` 'target' (Foul Play).
-
-- Our side's moves count only when the plan names them (checker_run.js partyProblems, the used-moves rule; engine/NOTES.md "Engine coverage"):
-  a move the engine lacks is refused when a run chooses it (Battle::choose, a per-move table from capabilityProblems), and that run falls back
-  to JS; tryAt's goal options are sent to JS before they start. Flare Blitz stays refused (rnbmod thaws a frozen target before its burn roll).
+(2026-12-28: every ability, item and move of every trainer mon is modelled, singles, doubles and tag battles; the walks behind that are in NOTES.md
+and `engine/js/diff.js`.) What is refused is named in the report ("the fight player: ... the engine lacks (x)"), and that plan runs on the old path:
+- **A few of our own mons' choices**: 72 abilities, 132 items and 146 moves that no trainer has (Rivalry, Damp, Stakeout, Cloud Nine, Transistor,
+  Pickpocket, Copycat, Assist, Lock-On ...). `capability.js` lists them for a fight.
+- **Cases inside ported moves**: Secret Power in a terrain or with Parental Bond, Transform into a mon under Roost or Dragon Cheer, Baton Pass of
+  Power Trick / Power Shift, Metronome drawing one of the pool's moves above (Lass Tiana), Mirror Move or Metronome calling Surging Strikes or
+  Double Iron Bash (the game freezes), Mirror Move against a last Mirror Move (endless in the JS AI too).
+- **Plans**: `--ai any`, JSON rule plans, `--prove`.
+- **Known differences of the JS simulator from the game, copied as they are** (the engine mirrors the simulator): Tri Attack's freeze does not
+  cancel Bide or Outrage; a failed, choice-locked Triple Kick loses 1 PP; an Eject Pack on turn 0 can swallow a later Intimidate.
 
 ### 8. Files
 - `engine/gen/export.js` -> `engine/data/dex.json`, `engine/src/ids.h` (generated, not committed; `make` regenerates them). `engine/gen/census.js`: the usage census.
