@@ -103,6 +103,8 @@ static int reqEntries(const rnb::Side::Req& rq, const Mon& m, bool last, int* id
 // romAiPlayerState(foe) and the volatiles / last move / revealed moves next to it
 static bool foeState(const Battle& b, int rp, SState& st, const char** why) {
   const Mon& foe = b.M(rp); const Maps& M = MAPS; st.playerLastMove = foe.lastMove ? M.mv[foe.lastMove] : 0; if (st.playerLastMove < 0) NO("a last move the AI's dex does not have");
+  { const auto copies = [](MoveId m) { return m == rnb::M_MIRRORMOVE || m == rnb::M_COPYCAT || m == rnb::M_MEFIRST; };   // (ai.js cbmRecurse: one of these against one of these never ends)
+    if (copies(foe.lastMove)) for (int j = 0; j < b.nAct; j++) { const int q = b.activeRef(1 - rp / 6, j); if (q >= 0) for (int i = 0; i < b.M(q).nmoves; i++) if (copies(b.M(q).moves[i].id)) NO("Mirror Move against a last Mirror Move: the AI's check does not end"); } }
   st.nRevealed = 0; for (int i = 0; i < foe.nmoves; i++) if (foe.moves[i].used) st.revealed[st.nRevealed++] = slotName(foe, i);
   st.plVol = volsOf(foe); st.playerLocked = choiceLock(foe); st.playerEncored = lockName(foe, volOf(foe, mvVol(rnb::M_ENCORE))); st.playerDisabled = lockName(foe, volOf(foe, mvVol(rnb::M_DISABLE)));
   st.nPlayerPP = foe.nmoves; for (int i = 0; i < foe.nmoves; i++) st.playerPP[i] = foe.moves[i].pp;
@@ -110,10 +112,12 @@ static bool foeState(const Battle& b, int rp, SState& st, const char** why) {
   return true;
 }
 // what the AI knows of its own mon: first turn, last move, volatiles, Perish count, Protect uses, romAiSelfState
-static bool selfState(const Mon& me, const AiExtra& x, SState& st, const char** why) {
+static bool wishOn(const Battle& b, int r) { for (int i = 0; i < b.nslotc; i++) if (b.slotc[i].st.id == mvVol(rnb::M_WISH) && b.slotc[i].bid == b.bid(r)) return true; return false; }
+static bool selfState(const Battle& b, int r, SState& st, const char** why) {
+  const Mon& me = b.M(r);
   const Maps& M = MAPS; st.aiFirstTurn = me.activeTurns <= 1; st.aiLastMove = me.lastMove ? M.mv[me.lastMove] : 0; if (st.aiLastMove < 0) NO("a last move the AI's dex does not have");
   st.aiAteBerry = me.ateBerry; st.aiVol = volsOf(me); st.aiProtectCount = me.rnbProtUses; if (const EffState* s = volOf(me, mvVol(rnb::M_STOCKPILE))) st.aiStockpile = s->layers;
-  st.aiUsedItem = me.lastItem ? M.it[me.lastItem] : 0; st.aiWish = x.aiWish; st.aiChoiceLocked = choiceLock(me); return true;
+  st.aiUsedItem = me.lastItem ? M.it[me.lastItem] : 0; st.aiWish = wishOn(b, r); st.aiChoiceLocked = choiceLock(me); return true;
 }
 static void usedMoves(const Mon& me, SState& st) { st.nAiUsed = 0; for (int i = 0; i < me.nmoves; i++) if (me.moves[i].used) st.aiUsed[st.nAiUsed++] = slotName(me, i); }
 // only the usable moves are scored (when some, but not all, are)
@@ -126,7 +130,7 @@ bool moveInputs(const Battle& b, const AiExtra& x, MoveInputs& in, const char** 
   const Mon &me = b.M(ra), &foe = b.M(rp); const rnb::Side &p1 = b.side[0], &p2 = b.side[1];
   if (!monView(b, ra, 1, x, in.ai, why, 0) || !monView(b, rp, 2, x, in.player, why, 1)) return false;
   SState& st = in.st = SState(); st.f = fieldView(b);
-  if (!foeState(b, rp, st, why) || !selfState(me, x, st, why)) return false; usedMoves(me, st);
+  if (!foeState(b, rp, st, why) || !selfState(b, ra, st, why)) return false; usedMoves(me, st);
   st.aiAliveDef = st.playerAliveDef = true; for (int t = 0; t < p2.n; t++) st.aiAlive += live(b, 1, t); for (int t = 0; t < p1.n; t++) st.playerAlive += live(b, 0, t);
   if (const EffState* ps = volOf(me, mvVol(rnb::M_PERISHSONG))) st.perishCount = ps->duration - 1;
   st.lmfDefined = true; st.aiLastMoveFailed = me.rnbLMF;
@@ -210,7 +214,7 @@ bool slotInputs(const Battle& b, const AiExtra& x, const AiMem& mem, int slot, c
   else if (mem.nLast[1 - slot]) { if (mem.nLast[1 - slot] > 2) NO("three types"); db.partnerDead = true; db.nDead = mem.nLast[1 - slot]; for (int k = 0; k < db.nDead; k++) db.deadTypes[k] = M.ty[mem.lastTypes[1 - slot][k]]; }
   SState& st = d.base; st.f = fieldView(b);
   if (b.turn == 1 && b.weather && ((up(b, b.activeRef(1, 0)) && M.mega[b.M(b.activeRef(1, 0)).species]) || (up(b, b.activeRef(1, 1)) && M.mega[b.M(b.activeRef(1, 1)).species])) && b.weatherState.source >= 0 && M.mega[b.M(b.weatherState.source).species]) st.f.weather = WEATHER_NONE;   // the mega's own Drought / Drizzle is not up yet
-  if (!selfState(me, x, st, why)) return false; for (int t = 0; t < p2.n; t++) st.aiAlive += up(b, 6 + t); for (int t = 0; t < p1.n; t++) st.playerAlive += up(b, t); st.aiAliveDef = st.playerAliveDef = true;
+  if (!selfState(b, ra, st, why)) return false; for (int t = 0; t < p2.n; t++) st.aiAlive += up(b, 6 + t); for (int t = 0; t < p1.n; t++) st.playerAlive += up(b, t); st.aiAliveDef = st.playerAliveDef = true;
   if (const EffState* ps = volOf(me, mvVol(rnb::M_PERISHSONG))) st.perishCount = ps->duration - 1;
   if (!monView(b, ra, 1, x, d.ai, why, 0)) return false;
   if (M.mega[me.species] && !(mem.megaSeen >> ra & 1)) {   // a mega's first decision: its base form (and its view's plain meta)
@@ -288,7 +292,7 @@ bool partnerInputs(const Battle& b, const AiExtra& x, SlotInputs& in, const char
   const Maps& M = MAPS; if (!M.ok) NO("initFromBattle was not called"); if (!b.dbl()) NO("singles"); const int ra = b.activeRef(0, 1), rq = b.activeRef(0, 0); if (!up(b, ra)) NO("no active mon");
   const Mon& me = b.M(ra); const rnb::Side &p1 = b.side[0], &p2 = b.side[1]; DScoreIn& d = in.score = DScoreIn(); DblIn& db = d.base.dbl; db.set = true; db.hasBattlers = true; db.bMe = 2; db.bPartner = 0; db.bT[0] = 1; db.bT[1] = 3;
   if (up(b, rq)) { const MoveId lm = b.M(rq).lastMove; db.partnerMove = lm ? M.mv[lm] : 0; if (db.partnerMove < 0) NO("a last move the AI's dex does not have"); d.hasPartner = true; if (!monView(b, rq, 1, x, d.partner, why, 1)) return false; }
-  SState& st = d.base; st.f = fieldView(b); std::swap(st.f.player, st.f.ai); AiExtra x2 = x; x2.aiWish = false; if (!selfState(me, x2, st, why)) return false; if (me.rnbProtTry) st.aiProtectCount = 0; usedMoves(me, st);
+  SState& st = d.base; st.f = fieldView(b); std::swap(st.f.player, st.f.ai); if (!selfState(b, ra, st, why)) return false; if (me.rnbProtTry) st.aiProtectCount = 0; usedMoves(me, st);
   for (int t = 0; t < p1.n; t++) st.aiAlive += up(b, t) && npcMon(b, t); for (int t = 0; t < p2.n; t++) st.playerAlive += up(b, 6 + t); st.aiAliveDef = st.playerAliveDef = true;
   if (!monView(b, ra, 1, x, d.ai, why, 0)) return false; { int ids[4]; bool off[4], str; const int n = reqEntries(p1.req[1], me, true, ids, off, &str); keepUsable(d.ai, n, ids, off); }
   for (int j = 0; j < 2; j++) { d.st[j] = st; const int r = b.activeRef(1, j); if (r < 0) continue; if (!foeState(b, r, d.st[j], why)) return false; if (up(b, r)) { d.hasT[j] = true; if (!monView(b, r, 2, x, d.t[j], why, 2 + j)) return false; } }

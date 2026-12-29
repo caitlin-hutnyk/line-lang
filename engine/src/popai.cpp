@@ -20,7 +20,8 @@ ai::AiExtra X;   // the sets' IVs (popIvs): set before a step, only read while i
 }  // namespace
 static inline uint64_t mixh(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; return x ^ (x >> 31); }
 uint64_t popFieldHash(uint64_t h, const Battle& b, bool turns) { h ^= (uint64_t)b.terrain * 0x9E3779B97F4A7C15ull; if (turns) h ^= (uint64_t)(uint16_t)b.terrainState.duration * 0xC2B2AE3D27D4EB4Full;
-  for (int i = 0; i < b.npseudo; i++) h += mixh((uint64_t)b.pseudo[i].id | (turns ? (uint64_t)(uint16_t)b.pseudo[i].duration << 32 : 0)); return h; }
+  for (int i = 0; i < b.npseudo; i++) h += mixh((uint64_t)b.pseudo[i].id | (turns ? (uint64_t)(uint16_t)b.pseudo[i].duration << 32 : 0));
+  for (int i = 0; i < b.nslotc; i++) h += mixh((uint64_t)b.slotc[i].st.id << 8 | (uint64_t)(uint8_t)b.slotc[i].bid << 24 | 1ull << 33 | (turns ? (uint64_t)(uint8_t)(b.slotc[i].st.time - b.turn) << 40 : 0)); return h; }   // Wish (the AI looks for its own), Future Sight, Healing Wish
 const char* popAiInit() { static std::string err; static bool ok = ai::initFromBattle(&err); return ok ? nullptr : err.c_str(); }
 namespace {
 // ---------------- the AI's answers, remembered: a fight player asks the same question hundreds of thousands of times. The key is everything the
