@@ -649,3 +649,14 @@ Surge / Glide, Switcheroo, Last Resort.
   aidiff.js all --stamp on 22,125 records of this fight and brawly2. diff.js now sets what prove.js changes in the simulator (no Illusion; with --log also
   the late Focus Band and no crit die against Shell Armor and the like), which it had not since those landed.
 - Left: Eruption / Water Spout after a hit that does not kill (their power reads the user's HP, so every HP pair is run on its own): about 270k runs a step.
+
+## The move handlers (eff_moves.cpp; 2026-12-28)
+- eff_moves.cpp holds the ports of the moves trainers and boxes use: pseudo-weather, terrain moves, charge moves, Future Sight / Wish / Healing Wish
+  (slot conditions), Baton Pass, Dragon Darts, the pledges, side guards, Fling, Natural Gift, Nature Power, Sleep Talk, Mirror Move, Focus Punch, Perish
+  Song, Beat Up, the one-hit KO moves and so on. The code in the shared files is only the hooks they need (moves.cpp, mons.cpp, flow.cpp).
+- What a move changes on itself (Showdown's ActiveMove fields) is in ActiveMove: multiOver (-1 none, 0 a called multi-hit move hits once, S261),
+  smartTarget / smartOff, forceSTAB, sideCondOver, selfSideCond, flingItem / flingSec, volDeleted, selfSwitchOff, the Beat Up list.
+- Focus Punch's charge is a queue action (CH_PRIORITYCHARGE, order 107); it draws a random target in resolveAction, as in Showdown.
+- The structure key (prove.js xtra) reads what the older key had no part for: slot conditions, attackedBy, a stat lowered / raised this turn, stats and a
+  weight that are not the mon's own, Mirror Move's record. The view's XM block (18 ints a mon) carries it to the facade.
+- Refused: Mirror Move calling Surging Strikes or Double Iron Bash (the ROM freezes), Metronome (its pool has moves outside the engine's dex).

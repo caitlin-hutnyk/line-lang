@@ -1388,7 +1388,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // refused on its own (Rock Head, Shell Bell, Life Orb, Disguise, Soul-Heart, Flash Fire, Substitute, Emergency Exit / Wimp Out). Flare Blitz
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
-    if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && m != M_HEALBELL && m != M_AROMATHERAPY && m != M_PERISHSONG && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
+    if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && m != M_HEALBELL && m != M_AROMATHERAPY && m != M_PERISHSONG && m != M_HAZE && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
     if ((d.selfSwitchCopy && m != M_BATONPASS) || (d.flags & F_RECHARGE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
