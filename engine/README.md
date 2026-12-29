@@ -23,7 +23,7 @@ From `engine/`:
 ../tools/node/bin/node js/diff.js --case build/diff_cases/<file>.json          # replay a mismatch
 ../tools/node/bin/node js/capability.js brawly --party "Masquerain@Oran Berry" # can the engine play this fight?
 ../tools/node/bin/node js/capability.js --survey                               # every trainer
-../tools/node/bin/node js/aidiff.js                                            # the native AI against tool/lib/ai.js
+../tools/node/bin/node js/aifuzz.js view                                     # the native AI's damage view against tool/lib/ai.js (also: calc)
 ```
 
 `RNB_BOX`, `RNB_FIX_PARTY`, `RNB_FIX_TRAINER` and `RNB_FIX_FOE` choose the fight `diff.js` walks (`js/fixture.js`).
