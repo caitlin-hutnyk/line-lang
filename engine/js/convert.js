@@ -44,7 +44,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   return o;
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
-const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm', 'safeguard', 'grasspledge', 'waterpledge', 'firepledge', 'quickguard', 'matblock', 'wideguard', 'luckychant']);
+const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm', 'safeguard', 'grasspledge', 'waterpledge', 'firepledge', 'quickguard', 'matblock', 'wideguard', 'luckychant', 'mist']);
 const SLOTCONDS = new Set(['futuremove', 'wish', 'healingwish']);
 const PSEUDO = new Set(['trickroom', 'gravity', 'magicroom', 'wonderroom', 'iondeluge', 'echoedvoice']);   // field.pseudoWeather the engine has
 const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
