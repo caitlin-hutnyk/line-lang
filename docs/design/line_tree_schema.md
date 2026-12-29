@@ -201,7 +201,8 @@ Same fields, same meaning, read off sampled fights. What is different, and the f
 - `nodes[].p` = the share of the fights that stood there (exact for that run); its out edges add up to it. `ai` = what the AI did there: a foe that
   fell or flinched before its move shows none. `turn`, Speeds, items and abilities are those of the node's heaviest fight.
 - `goals[]`: every open spot counts in `p`, also in fights too rare to draw (`nodes`: the drawn ones). `versions` (only when more than 1): very rare spots with
-  other statuses or stages counted in this one; its `conds` are the likeliest one's. `ai` is `null` (not worked out) or `[]` at a send-in.
+  other statuses or stages counted in this one; its `conds` are the likeliest one's. `ai`: the AI's exact odds, from up to 1200 of the fights
+  that ended there; `[]` at a send-in, `null` when the player kept none of them.
 - `edges[].paths[].text`: that way told like `text` (when a fight of it was told again). Damage ranges are the sixteen rolls' range, no wider than what
   the fights of that way lost.
 - **Doubles**: `me` / `foe` are the first mon of a side that still stands; nodes add `mes` / `foes` (one object like `me` per active mon), goals `mes` / `foes`
