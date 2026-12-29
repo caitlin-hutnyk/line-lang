@@ -293,7 +293,7 @@ function refresh() {
   FB.winner = w === 0 ? FB.p1.name : w === 1 ? FB.p2.name : w === 2 ? '' : undefined;
   { const wi = v[L.H_WEATHER], w0 = wi ? IDS.conditions[wi - 1] : '', ws = {id: w0}; if (v[L.H_WFLAGS] & 1) ws.effectOrder = v[L.H_WORDER]; if (v[L.H_WSLOT] >= 0) ws.sourceSlot = slotName(v[L.H_WSLOT]);
     if (v[L.H_WDUR] >= 0) ws.duration = v[L.H_WDUR]; FB.field.weather = w0; FB.field.weatherState = ws; }
-  { const np = v[L.PW_OFF], pw = {}; for (let k = 0, q = L.PW_OFF + 1; k < np; k++, q += L.PW_SZ) { const id = volName(v[q]).id, c = {id, effectOrder: v[q + 1]}; if (v[q + 2] >= 0) c.duration = v[q + 2]; if (v[q + 3] >= 0) c.sourceSlot = slotName(v[q + 3]); pw[id] = c; }
+  { const np = v[L.PW_OFF], pw = {}; for (let k = 0, q = L.PW_OFF + 1; k < np; k++, q += L.PW_SZ) { const id = volName(v[q]).id, c = {id, effectOrder: v[q + 1]}; if (v[q + 2] >= 0) c.duration = v[q + 2]; if (v[q + 3] >= 0) c.sourceSlot = slotName(v[q + 3]); if (v[q + 4]) c.multiplier = v[q + 4]; pw[id] = c; }
     FB.field.pseudoWeather = pw; }
   { const ti = v[L.H_TERRAIN], t0 = ti ? IDS.moves[ti - 1] : '', ts = {id: t0, effectOrder: 0}; if (ti && v[L.H_TDUR] >= 0) ts.duration = v[L.H_TDUR]; FB.field.terrain = t0; FB.field.terrainState = ts; }
   FB.requestState = ['', 'move', 'switch'][v[L.H_REQSTATE]]; FB.mfl = v[L.H_MFL];
@@ -314,7 +314,8 @@ function refresh() {
   }
   { const x = v[L.H_XTRA], lu = x >> 2; FB.__rnbLastUsedMove = lu ? IDS.moves[lu - 1] : '';   // what the structure key also reads (prove.js xtra) and the AI (Wish pending)
     if ((x & 1) || FB.__xm) { FB.__xm = !!(x & 1); FB.monsByIdx.forEach((p, i) => { const q = L.XM_OFF + p.side.s * 6 * L.XM_SZ + p.ti * L.XM_SZ; p.__rnbLoweredTurn = v[q] ? FB.turn : -1; p.__atk = [1, 3].map(k => (v[q + k] || v[q + k + 1] ? [v[q + k] - 1, v[q + k + 1]] : null));
-      p.__rnbInherit = v[q + 5] ? {idx: v[q + 5] - 2} : undefined; }); }
+      p.__rnbInherit = v[q + 5] ? {idx: v[q + 5] - 2} : undefined;
+      p.__x2 = {raised: !!v[q + 6], wt: v[q + 7], st: v[q + 8] ? [0, 1, 2, 3, 4].map(k => v[q + 8 + k]).join('.') : '', ltm: [0, 1, 2, 3, 4].map(k => idOf(IDS.moves, v[q + 13 + k]))}; }); }
     if ((x & 2) || FB.__xs) { FB.__xs = !!(x & 2); const pend = []; for (const sd of FB.sides) sd.slotConditions = [{}, {}];
       for (let i = 0, q = L.XS_OFF + 1; i < v[L.XS_OFF]; i++, q += L.XS_SZ) { const id = volName(v[q]).id, bid = v[q + 1], c = {id, effectOrder: v[q + 19], source: FB.sides[(v[q + 3] / 6) | 0].mons[v[q + 3] % 6]};
         if (id === 'futuremove') c.endingTurn = v[q + 4]; if (id === 'wish') { c.startingTurn = v[q + 4]; c.hp = v[q + 5] / 2; } if (v[q + 6]) c.move = IDS.moves[v[q + 6] - 1];
@@ -375,7 +376,7 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
       if (nmx.id === 'counter' || nmx.id === 'mirrorcoat') { o.damage = v[q + L.V_TOTAL]; o.slot = (vf >> 8) > 0 ? slotName((vf >> 8) - 1) : null; }
       if (nmx.id === 'metronome') { o.numConsecutive = v[q + L.V_HITS]; o.lastMove = v[q + L.V_MOVE] ? IDS.moves[v[q + L.V_MOVE] - 1] : ''; if (v[q + L.V_CHITS] >= 0) o.lastTurn = v[q + L.V_CHITS]; }
       if (nmx.id === 'lockedmove') o.trueDuration = v[q + L.V_CHITS];
-      if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE] && nmx.id !== 'metronome') o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC];
+      if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE] && nmx.id !== 'metronome') o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC]; if (vf & 64) o.lostFocus = true;
       if (vf & 8) { o.hitCount = v[q + L.V_HITS]; o.contactHitCount = v[q + L.V_CHITS]; }   // Rollout
       vol[nmx.id] = o; }
     p.volatiles = vol; }

@@ -16,13 +16,15 @@ int getTypes(const Battle& b, int r, uint8_t* out) { const Mon& m = b.M(r); int 
 bool setType(Battle& b, int r, const uint8_t* types, int n) { Mon& m = b.M(r); const std::string& bs = DEX.species[m.species].baseSpecies; if (bs == "Arceus" || bs == "Silvally") return false;
   m.ntypes = (uint8_t)std::min(n, 2); for (int i = 0; i < 2; i++) m.types[i] = i < n ? types[i] : 0; return true; }
 bool hasType(const Battle& b, int r, int type) { uint8_t t[3]; int n = getTypes(b, r, t); for (int i = 0; i < n; i++) if (t[i] == type) return true; return false; }
-bool ignoringAbility(const Battle& b, int r) { const Mon& m = b.M(r); if (!m.isActive) return true; if (m.transformed && (DEX.abilities[m.ability].flags & AF_NOTRANSFORM)) return true; if (!b.gas) return false;   // Neutralizing Gas
-  if ((DEX.abilities[m.ability].flags & AF_CANTSUPPRESS) || m.ability == A_NEUTRALIZINGGAS || (m.item == I_ABILITYSHIELD && hasItem(b, r, I_ABILITYSHIELD))) return false;
-  int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { const Mon& q = b.M(act[i]); if (q.ability == A_NEUTRALIZINGGAS && !q.transformed && !q.abilityState.ending) return true; } return false; }
+static bool volIs(const Mon& m, Vid v) { for (int i = 0; i < m.nvol; i++) if (m.vol[i].id == v) return true; return false; }
+bool ignoringAbility(const Battle& b, int r) { const Mon& m = b.M(r); if (!m.isActive) return true; if (m.transformed && (DEX.abilities[m.ability].flags & AF_NOTRANSFORM)) return true; if (!b.gas && !m.nvol) return false;
+  if (DEX.abilities[m.ability].flags & AF_CANTSUPPRESS) return false; if (m.nvol && volIs(m, (Vid)(VMOVE | M_GASTROACID))) return true; if (!b.gas) return false;   // Neutralizing Gas
+  if (m.ability == A_NEUTRALIZINGGAS || (m.item == I_ABILITYSHIELD && hasItem(b, r, I_ABILITYSHIELD))) return false;
+  int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) { const Mon& q = b.M(act[i]); if (q.ability == A_NEUTRALIZINGGAS && !q.transformed && !q.abilityState.ending && !volIs(q, (Vid)(VMOVE | M_GASTROACID))) return true; } return false; }
 bool suppressingAbility(const Battle& b, int r) {   // (gen 9: not the user itself)
   const int ap = b.activePokemon; return ap >= 0 && b.M(ap).isActive && ap != r && b.hasActiveMove && b.activeMove.ignoreAbility && !(r >= 0 && b.M(r).item == I_ABILITYSHIELD); }
 bool ignoringItem(const Battle& b, int r) { const Mon& m = b.M(r); if (m.item == I_BLUEORB || m.item == I_REDORB) return false;
-  return !m.isActive || (b.npseudo && hasPseudo(b, M_MAGICROOM)) || (m.ability == A_KLUTZ && !DEX.items[m.item].ignoreKlutz && hasAbility(b, r, A_KLUTZ)); }
+  return !m.isActive || (m.nvol && volIs(m, (Vid)(VMOVE | M_EMBARGO))) || (b.npseudo && hasPseudo(b, M_MAGICROOM)) || (m.ability == A_KLUTZ && !DEX.items[m.item].ignoreKlutz && hasAbility(b, r, A_KLUTZ)); }
 bool hasAbility(const Battle& b, int r, AbilityId a) { if (ignoringAbility(b, r)) return false; return b.M(r).ability == a; }
 bool hasItem(const Battle& b, int r, ItemId it) { if (b.M(r).item != it) return false; return !ignoringItem(b, r); }
 
@@ -181,13 +183,14 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
     case M_TAILWIND: st.duration = source >= 0 && hasAbility(b, source, A_PERSISTENT) ? 6 : 4; break;
     case M_SAFEGUARD: st.duration = source >= 0 && hasAbility(b, source, A_PERSISTENT) ? 7 : 5; break;
     case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: st.duration = 4; break;
-    case M_QUICKGUARD: case M_MATBLOCK: st.duration = 1; break;
+    case M_QUICKGUARD: case M_MATBLOCK: case M_WIDEGUARD: st.duration = 1; break;
+    case M_LUCKYCHANT: st.duration = 5; break;
     default: break; }
   return Relay::t();
 }
 bool removeSideCondition(Battle& b, int s, Vid v) {
   Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--;
-    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND || mv == M_SAFEGUARD || mv == M_MIST || mv == M_GRASSPLEDGE || mv == M_WATERPLEDGE || mv == M_FIREPLEDGE) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
+    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND || mv == M_SAFEGUARD || mv == M_MIST || mv == M_LUCKYCHANT || mv == M_GRASSPLEDGE || mv == M_WATERPLEDGE || mv == M_FIREPLEDGE) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
     return true; }
   return false;
 }
@@ -460,7 +463,8 @@ void copyVolatileFrom(Battle& b, int r, int from) {
   Mon& m = b.M(r); Mon& o = b.M(from);
   for (int i = 0; i < 7; i++) m.boosts[i] = o.boosts[i];
   for (int i = 0; i < o.nvol; i++) { EffState& e = o.vol[i]; if (noCopy(e.id)) continue; EffState& n = m.vol[m.nvol++]; n = e; n.effectOrder = 0; n.instance = b.instanceCounter++;   // (not active yet: no effect order)
-    if (e.id == (Vid)(VMOVE | M_POWERTRICK) || e.id == (Vid)(VMOVE | M_POWERSHIFT) || e.id == (Vid)(VMOVE | M_GASTROACID)) { b.errors++; b.unsupported = "Baton Pass with a volatile that has onCopy"; }
+    if (e.id == (Vid)(VMOVE | M_POWERTRICK) || e.id == (Vid)(VMOVE | M_POWERSHIFT)) { b.errors++; b.unsupported = "Baton Pass with a volatile that has onCopy"; }
+    if (e.id == (Vid)(VMOVE | M_GASTROACID) && (DEX.abilities[m.ability].flags & AF_CANTSUPPRESS)) { m.nvol--; continue; }   // its onCopy
     if (e.linkStatus) { for (int k = 0; k < e.nLinked; k++) if (e.linked[k] >= 0) if (EffState* q = getVol(b, e.linked[k], e.linkStatus)) for (int j = 0; j < q->nLinked; j++) if (q->linked[j] == from) q->linked[j] = (int8_t)r; e.linkStatus = 0; e.nLinked = 0; } }
   clearVolatile(b, from, true);
 }
@@ -477,6 +481,7 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.lastDamage = 0; m.hurtThisTurn = -1; m.newlySwitched = true; m.beingCalledBack = false;
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
+  const bool pirouette = m.species == S_MELOETTAPIROUETTE && m.hp > 0 && !m.fainted && !tf;   // rnbmod S211: Meloetta keeps that forme when it switches out
   if (m.forms && (tf || m.species != m.baseSpecies) && formOf(m, m.baseSpecies)) setSpecies(b, r, m.baseSpecies);
   else if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
     for (int k = 0; k < 5; k++) m.baseStats[k] = set ? m.setStats[k] : m.megaStats[k]; }
@@ -484,6 +489,7 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   const SpeciesData& sp = DEX.species[m.baseSpecies];
   m.ntypes = sp.ntypes; m.types[0] = sp.types[0]; m.types[1] = sp.types[1]; m.weighthg = (int16_t)sp.weighthg;
   m.speed = m.stats[SPE];
+  if (pirouette && m.species != S_MELOETTAPIROUETTE) setSpecies(b, r, S_MELOETTAPIROUETTE);
 }
 // ---------------------------------------------------------------- items
 // the R&B berry hold (rnbmod S160 / S181, set by a recoil move: holdBerries): a held mon eats nothing at this move's end, except a resist / damaging-hit /

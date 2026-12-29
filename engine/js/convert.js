@@ -45,7 +45,7 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   return o;
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
-const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail', 'primordialsea', 'desolateland']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm', 'safeguard', 'grasspledge', 'waterpledge', 'firepledge', 'quickguard', 'matblock']);
+const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail', 'primordialsea', 'desolateland']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm', 'safeguard', 'grasspledge', 'waterpledge', 'firepledge', 'quickguard', 'matblock', 'wideguard', 'luckychant']);
 const SLOTCONDS = new Set(['futuremove', 'wish', 'healingwish']);
 const PSEUDO = new Set(['trickroom', 'gravity', 'magicroom', 'wonderroom', 'iondeluge', 'echoedvoice']);   // field.pseudoWeather the engine has
 const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
@@ -70,7 +70,7 @@ function formOf(p, name) { const b = p.battle, sp = b.dex.species.get(name), st 
 // the formes a mon can take in a battle beside its mega (Disguise, Ice Face, a Primal orb, Shields Down, ...): species -> what setSpecies gives it
 const FORMES = {Mimikyu: ['mimikyu', 'mimikyubusted'], Eiscue: ['eiscue', 'eiscuenoice'], Kyogre: ['kyogre', 'kyogreprimal'], Groudon: ['groudon', 'groudonprimal'], Minior: ['minior', 'miniormeteor'], Aegislash: ['aegislash', 'aegislashblade'],
   Greninja: ['greninjabond', 'greninjaash'], Zygarde: ['zygardecomplete'], Cramorant: ['cramorant', 'cramorantgulping', 'cramorantgorging'], Morpeko: ['morpeko', 'morpekohangry'], Cherrim: ['cherrim', 'cherrimsunshine'],
-  Wishiwashi: ['wishiwashi', 'wishiwashischool']};
+  Wishiwashi: ['wishiwashi', 'wishiwashischool'], Meloetta: ['meloetta', 'meloettapirouette']};
 function formNames0(p) { const dex = p.battle.dex, base = dex.species.get(p.set.species || p.set.name), L = FORMES[base.baseSpecies];
   return !L ? null : [...new Set([base.id, p.species.id, p.baseSpecies.id, ...(base.id === 'mimikyutotem' || base.id === 'mimikyubustedtotem' ? ['mimikyutotem', 'mimikyubustedtotem'] : L)])]; }
 // Imposter / Transform: every species a mon of this battle has or can take (transformInto's setSpecies gives it that species' stats on its own set)

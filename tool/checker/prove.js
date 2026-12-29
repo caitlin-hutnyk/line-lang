@@ -437,7 +437,7 @@ const ppKeep = () => (PLAN && (PLAN.__ppk || Object.defineProperty(PLAN, '__ppk'
 const LASTMOVE_READERS = new Set(['encore', 'disable', 'torment', 'instruct', 'copycat', 'mirrormove', 'mimic', 'sketch', 'spite', 'eeriespell', 'grudge', 'gigatonhammer', 'bloodmoon', 'transform']), PP_DRAINERS = new Set(['spite', 'eeriespell', 'grudge']);
 const keyMode = b => (PLAN && PLAN.__km) || (() => { const all = [...b.p1.pokemon, ...b.p2.pokemon], ids = new Set(all.flatMap(p => [...p.moveSlots, ...(p.baseMoveSlots || [])].map(m => m.id))), abil = new Set(all.flatMap(p => [toID(p.ability), toID(p.baseAbility || '')])), line = !!(PLAN && PLAN.cases);
   const km = {lastMove: !line || DBL || abil.has('dancer') || abil.has('imposter') || [...ids].some(i => LASTMOVE_READERS.has(i)), ppNear: line && ![...ids].some(i => PP_DRAINERS.has(i)),
-    fusion: ids.has('fusionflare') || ids.has('fusionbolt'), lashout: ids.has('lashout'), hitBy: ['revenge', 'avalanche', 'metalburst', 'comeuppance'].some(i => ids.has(i)), burst: ids.has('metalburst') || ids.has('comeuppance')}; if (PLAN) Object.defineProperty(PLAN, '__km', {value: km, configurable: true}); return km; })();
+    fusion: ids.has('fusionflare') || ids.has('fusionbolt'), lashout: ids.has('lashout'), raised: ids.has('burningjealousy'), mirror: ids.has('mirrormove'), hitBy: ['revenge', 'avalanche', 'metalburst', 'comeuppance'].some(i => ids.has(i)), burst: ids.has('metalburst') || ids.has('comeuppance')}; if (PLAN) Object.defineProperty(PLAN, '__km', {value: km, configurable: true}); return km; })();
 const SKC = new WeakMap();   // a facade mon (engine) -> its part of skey at a version of its fields, for a plan and mode
 // which PP the state key keeps apart is part of a stored step: its outs are grouped by that key, so a step stored for a plan without a PP
 // condition is no answer once the plan has one (the warm editor checker, cristin.line, 2026-12-23)
@@ -452,14 +452,18 @@ const xmon = p => { let x = p.__xb, mv = p.__xm; if (x === undefined) { const i 
   const ty = p.types, st = p.species.types; let own = ty.length === st.length; for (let k = 0; own && k < st.length; k++) own = ty[k] === st[k];
   return !x && !mv && own ? '' : '|x' + x + '.' + mv + (x & 32768 ? '.' + p.ability : '') + (own ? '' : '.' + ty.join('/')) + (x & 4096 ? '.' + p.moveSlots.map(m => m.id).join('/') : ''); };
 // more a later step reads, only where the fight has what reads it: slot conditions (Future Sight, Wish, Healing Wish), who hit a mon this turn
-// (Revenge, Avalanche, Metal Burst), a stat lowered this turn (Lash Out), the last move used by anyone (the Fusion moves), rnbmod S83's pending action
+// (Revenge, Avalanche, Metal Burst), a stat lowered this turn (Lash Out) or raised (Burning Jealousy), stats or a weight that are not the mon's own (Power Split, Autotomize), Mirror Move's record, the last move used by anyone (the Fusion moves), rnbmod S83's pending action
 const atkOf = p => p.__atk || ['Physical', 'Special'].map(c => { let r = null; for (const a of p.attackedBy || []) if (a.thisTurn && a.damage > 0 && p.battle.dex.moves.get(a.move).category === c) r = [/^p[12][a-c]$/.test(a.slot) ? (a.slot[1] === '1' ? 0 : 1) + 2 * (a.slot.charCodeAt(2) - 97) : -1, a.damage]; return r; });
+const STATK = ['atk', 'def', 'spa', 'spd', 'spe'];
+const x2Of = (b, p) => p.__ver !== undefined ? p.__x2 || {raised: false, wt: 0, st: '', ltm: null} : {raised: b.turn > 0 && p.__rnbRaisedTurn === b.turn, wt: p.weighthg !== p.species.weighthg ? p.weighthg : 0,
+  st: p.baseStoredStats && STATK.some(k => p.storedStats[k] !== p.baseStoredStats[k]) ? STATK.map(k => p.storedStats[k]).join('.') : '', ltm: [p.__rnbLTM || '', ...[0, 1, 2, 3].map(i => (p.__rnbLTMFrom && p.__rnbLTMFrom[i]) || '')]};
 function xtra(b, km) { const out = [], sides = [b.p1, b.p2], ix = p => (p ? (p.side === b.p2 ? 6 : 0) + p.side.team.indexOf(p.set) : -1);
   const slot = (s, bid, w) => { const t = s.endingTurn !== undefined ? s.endingTurn : s.startingTurn, n = s.__rnbSnap; out.push([w, s.id, bid, t === undefined ? '' : t - b.turn, ix(s.source), s.hp || '', s.move || '', n ? [JSON.stringify(n.boosts), n.types.join('/'), n.status || '', n.item || ''].join('.') : ''].join(':')); };
   for (const sd of sides) (sd.slotConditions || []).forEach((sc, p) => { for (const id in sc) slot(sc[id], (sd === b.p2 ? 1 : 0) + 2 * p, 'slot'); });
   for (const x of b.__rnbFSPending || []) slot(x.state, (x.side === b.p2 ? 1 : 0) + 2 * x.pos, 'pend');
   if (km.fusion && b.__rnbLastUsedMove && /^fusion/.test(b.__rnbLastUsedMove)) out.push('last ' + b.__rnbLastUsedMove);
   for (const sd of sides) for (const p of sd.pokemon) { if (p.hp <= 0) continue; if (p.__rnbInherit) out.push('inherit ' + ix(p) + '.' + p.__rnbInherit.idx);
+    { const x = x2Of(b, p); if (x.wt) out.push('wt ' + ix(p) + '.' + x.wt); if (x.st) out.push('st ' + ix(p) + '.' + x.st); if (km.mirror && x.ltm && x.ltm.some(Boolean)) out.push('ltm ' + ix(p) + '.' + x.ltm.join('.')); if (km.raised && b.midTurn && p.isActive && x.raised) out.push('raised ' + ix(p)); }
     if (!b.midTurn || !p.isActive) continue; if (km.lashout && b.turn > 0 && p.__rnbLoweredTurn === b.turn) out.push('low ' + ix(p));
     if (km.hitBy) atkOf(p).forEach((a, i) => { if (a) out.push('hit ' + ix(p) + '.' + i + '.' + a[0] + (km.burst ? '.' + a[1] : '')); }); }
   return out.join('\n'); }

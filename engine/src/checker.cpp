@@ -115,7 +115,7 @@ int ckDie(RunHooks* h, Battle& b, int kind, int n, int a, int bb) {
 
 // ---------------- view layout (int32 slots; ckLayout exports these)
 enum { H_TURN, H_MIDTURN, H_ENDED, H_WINNER, H_REQSTATE, H_MFL, H_NQ, H_EFFORDER, H_WEATHER, H_WORDER, H_WDUR, H_WSLOT, H_WFLAGS, H_TERRAIN, H_TDUR, H_XTRA, H_SIZE = 24 };   // H_TERRAIN: the terrain's move id
-constexpr int PW_OFF = H_SIZE, PW_SZ = 4;                              // field.pseudoWeather: the count, then id, effectOrder, duration (-1 none), sourceSlot each
+constexpr int PW_OFF = H_SIZE, PW_SZ = 5;                              // field.pseudoWeather: the count, then id, effectOrder, duration (-1 none), sourceSlot, multiplier (Echoed Voice) each
 constexpr int Q_OFF = PW_OFF + 1 + MAXPW * PW_SZ, Q_SZ = 4;                                // choice, move, pokemon ref, targetLoc
 enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_LAST, S_RETAL, S_REQ, S_REQ_LOCKED, S_REQ_N, S_REQ_SLOT,
        S_REQ_DIS = S_REQ_SLOT + 4, S_REQ_TRAPPED = S_REQ_DIS + 4, S_REQ_MAYBETRAPPED, S_REQ_LOCKEDMOVE, S_REQ_CANMEGA, S_NCOND, S_CONDS,
@@ -126,8 +126,9 @@ enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTE
 enum { M_SPECIES, M_BASESPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
        M_ABILITY, M_LASTITEM, M_XFLAGS, M_IGN, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
        M_MOVES, M_NVOL = M_MOVES + 20, M_ETYPES, M_VOLS = M_ETYPES + 3, M_SIZE = M_VOLS + MAXV * V_SIZE };   // M_ETYPES: n, t0, t1 = getTypes() (Type event)
-constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, XM_OFF = DIRTY_OFF + 12, XM_SZ = 6, XS_OFF = XM_OFF + 12 * XM_SZ, XS_SZ = 20, VIEW_SIZE = XS_OFF + 1 + MAXSL * XS_SZ;
+constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, XM_OFF = DIRTY_OFF + 12, XM_SZ = 18, XS_OFF = XM_OFF + 12 * XM_SZ, XS_SZ = 20, VIEW_SIZE = XS_OFF + 1 + MAXSL * XS_SZ;
 // H_XTRA: 1 the XM block is set (per mon: loweredTurn == turn, attackedBy slot + 1 / damage of the physical and the special hit, __rnbInherit idx + 1),
+// a stat raised this turn, the weight if it is not the species', the 5 stats if they are not the mon's own (Power Split), __rnbLTM / __rnbLTMFrom (Mirror Move)),
 // 2 the XS block (slot conditions: the count, then id, battler id, pending, source, turn, hp x2, move, snap, boosts 7, types 2, status, item), 4 up: __rnbLastUsedMove << 2
 // a mon's field groups: DIRTY_OFF + mon slot = the groups whose ints changed since the view before (checker_run.js refreshMon rewrites only
 // those). A block that did not change is not rewritten in the view either (it still holds the same ints)
@@ -144,7 +145,7 @@ int mflCode(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'you',
 }
 void writeEff(const EffState& s, int32_t* v) {
   v[V_ID] = s.id; v[V_ORDER] = s.effectOrder; v[V_DUR] = s.duration; v[V_SLOT] = s.sourceSlot;
-  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0) | ((s.ctrSlot + 1) << 8);
+  v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0) | (s.lostFocus ? 64 : 0) | ((s.ctrSlot + 1) << 8);
   v[V_SUBHP] = s.subHp; v[V_MOVE] = s.move; v[V_LOC] = s.targetLoc;
   v[V_LINK] = s.linkStatus ? (int32_t)(s.linkStatus | (s.nLinked << 12) | ((s.linked[0] + 1) << 16) | ((s.linked[1] + 1) << 22)) : 0;   // linkedStatus / linkedPokemon (trapped <-> trapper)
   v[V_HITS] = s.id == C_METRONOME ? s.num : s.hitCount; v[V_CHITS] = s.id == C_METRONOME ? s.lastTurn : s.id == C_LOCKEDMOVE ? s.trueDuration : s.contactHitCount;
@@ -158,11 +159,14 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
   v[H_WEATHER] = b.weather; v[H_WORDER] = b.weatherState.effectOrder; v[H_WDUR] = b.weatherState.duration; v[H_WSLOT] = b.wHasSlot ? b.weatherState.sourceSlot : -1; v[H_WFLAGS] = b.wHasOrder; v[H_TERRAIN] = b.terrain & ~VMOVE; v[H_TDUR] = b.terrainState.duration;
   { int x = b.nslotc ? 2 : 0; for (int r = 0; r < 12; r++) { const Mon& p = b.side[r / 6].team[r % 6]; const bool low = b.turn > 0 && p.rnbLoweredTurn == b.turn;
       if (low || p.atkBy[0].src >= 0 || p.atkBy[1].src >= 0 || p.rnbHasInherit) x |= 1;
-      int32_t* q = v + XM_OFF + r * XM_SZ; q[0] = low; for (int k = 0; k < 2; k++) { q[1 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].slot + 1 : 0; q[2 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].dmg : 0; } q[5] = p.rnbHasInherit ? p.rnbInheritIdx + 2 : 0; }
+      int32_t* q = v + XM_OFF + r * XM_SZ; q[0] = low; for (int k = 0; k < 2; k++) { q[1 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].slot + 1 : 0; q[2 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].dmg : 0; } q[5] = p.rnbHasInherit ? p.rnbInheritIdx + 2 : 0;
+      q[6] = b.turn > 0 && p.rnbRaisedTurn == b.turn; q[7] = p.weighthg != DEX.species[p.species].weighthg ? p.weighthg : 0; bool sd = false; for (int k = 0; k < 5; k++) sd |= p.stats[k] != p.baseStats[k];
+      if (sd) for (int k = 0; k < 5; k++) q[8 + k] = p.stats[k]; q[13] = p.ltm; for (int k = 0; k < 4; k++) q[14 + k] = p.ltmFrom[k];
+      for (int k = 6; k < 18; k++) if (q[k]) x |= 1; }
     v[H_XTRA] = x | b.rnbLastUsedMove << 2;
     v[XS_OFF] = b.nslotc; for (int i = 0; i < b.nslotc; i++) { const SlotCond& s = b.slotc[i]; int32_t* q = v + XS_OFF + 1 + i * XS_SZ;
       q[0] = s.st.id; q[1] = s.bid; q[2] = s.pend; q[3] = s.st.source; q[4] = s.st.time; q[5] = s.st.subHp; q[6] = s.st.move; q[7] = s.snap; for (int k = 0; k < 7; k++) q[8 + k] = s.boosts[k]; q[15] = s.ntypes > 0 ? s.types[0] : 0; q[16] = s.ntypes > 1 ? s.types[1] : 0; q[17] = s.status; q[18] = s.item; q[19] = s.st.effectOrder; } }
-  v[PW_OFF] = b.npseudo; for (int i = 0; i < b.npseudo; i++) { int32_t* q = v + PW_OFF + 1 + i * PW_SZ; const EffState& e = b.pseudo[i]; q[0] = e.id; q[1] = e.effectOrder; q[2] = e.duration; q[3] = e.sourceSlot; }
+  v[PW_OFF] = b.npseudo; for (int i = 0; i < b.npseudo; i++) { int32_t* q = v + PW_OFF + 1 + i * PW_SZ; const EffState& e = b.pseudo[i]; q[0] = e.id; q[1] = e.effectOrder; q[2] = e.duration; q[3] = e.sourceSlot; q[4] = (int32_t)e.multiplier; }
   for (int i = 0; i < b.nq; i++) { int32_t* q = v + Q_OFF + i * Q_SZ; q[0] = b.queue[i].choice; q[1] = b.queue[i].move; q[2] = b.queue[i].pokemon; q[3] = b.queue[i].targetLoc; }
   for (int s = 0; s < 2; s++) {
     const Side& sd = b.side[s]; int32_t* o = v + SIDE_OFF + s * S_SIZE;
@@ -317,6 +321,7 @@ napi_value CkStep(napi_env env, napi_callback_info info) {
   Battle& b = I->cur; b.hooks = &h; bool ok = false, aborted = false;
   try { ok = b.choose(side, buf); } catch (JsAbort&) { aborted = true; }
   if (I->stopped) { I->cur = I->frozen; h.len = I->frozenLen; h.overflow = I->frozenOverflow; h.pos = I->frozenPos; }   // the state at the die
+  if (I->stopped || aborted) restoreFutureUser(I->cur);
   b.hooks = nullptr; b.tape = nullptr; h.out[h.len] = O_END; I->out[0] = h.len; I->out[1] = h.pos;
   if (aborted) return nullptr;   // the dice callback's exception is pending: it is thrown in JS
   if (I->stopped && !I->cur.errors && !I->cur.unsupported) return num(env, 4);

@@ -158,9 +158,11 @@ static Relay futureTry(Battle& b, HCtx& c) {   // onTry(source, target)
   hkLogX(b, LX_START2, hkRef(b, user), hkEff(effCond(MV(b.activeMove.id))), 0, -1);
   s->snap = true; for (int i = 0; i < 7; i++) s->boosts[i] = m.boosts[i]; s->types[0] = m.types[0]; s->types[1] = m.types[1]; s->ntypes = m.ntypes; s->status = m.status; s->hp = m.hp; s->item = m.item;   // S267
   return NOTFAIL(); }
+void restoreFutureUser(Battle& b) { auto& cur = b.fut; if (cur.src < 0) return; Mon& u = b.M(cur.src); for (int i = 0; i < 7; i++) u.boosts[i] = cur.boosts[i]; u.types[0] = cur.types[0]; u.types[1] = cur.types[1]; u.ntypes = cur.ntypes;
+  if (cur.live) { u.status = cur.status; u.hp = cur.hp; u.item = cur.item; } cur.src = -1; }
 static void futureEndCore(Battle& b, int target, const SlotCond& s) {   // the condition's onEnd
   const int src = s.st.source; Mon& u = b.M(src); Mon& t = b.M(target);
-  const Mon cur = u; const bool live = u.hp > 0 && u.isActive;   // S267: the use-time state for the hit
+  const bool live = u.hp > 0 && u.isActive; { auto& f = b.fut; f.src = (int8_t)(s.snap ? src : -1); f.live = live; for (int i = 0; i < 7; i++) f.boosts[i] = u.boosts[i]; f.types[0] = u.types[0]; f.types[1] = u.types[1]; f.ntypes = u.ntypes; f.status = u.status; f.hp = u.hp; f.item = u.item; }   // S267: the use-time state for the hit
   if (s.snap) { for (int i = 0; i < 7; i++) u.boosts[i] = s.boosts[i]; u.types[0] = s.types[0]; u.types[1] = s.types[1]; u.ntypes = s.ntypes;
     if (live) { u.status = s.status; if (s.hp) u.hp = s.hp; if (!(u.usedItemThisTurn && u.lastItem == s.item)) u.item = s.item; } }
   if (!(t.fainted || target == src)) {
@@ -169,8 +171,7 @@ static void futureEndCore(Battle& b, int target, const SlotCond& s) {   // the c
     futureMoveHit(b, src, target, s.st.move, hasAbility(b, src, A_INFILTRATOR), hasAbility(b, src, A_NORMALIZE));
     // (the Life Orb singleEvent passes the item as `move`: rnbmod S237's check, no totalDamage, ends it: no recoil)
     b.hasActiveMove = false; checkWin(b, -1); }
-  if (s.snap) { for (int i = 0; i < 7; i++) u.boosts[i] = cur.boosts[i]; u.types[0] = cur.types[0]; u.types[1] = cur.types[1]; u.ntypes = cur.ntypes;
-    if (live) { u.status = cur.status; u.hp = cur.hp; u.item = cur.item; } }
+  restoreFutureUser(b);
 }
 static SlotCond* slotOf(Battle& b, EffState* st) { for (int i = 0; st && i < b.nslotc; i++) if (b.slotc[i].st.instance == st->instance) return &b.slotc[i]; return nullptr; }
 static Relay futureResidual(Battle& b, HCtx& c) { if ((b.turn - 1) % 256 < c.st->time) return U(); SlotCond* s = slotOf(b, c.st); if (s) removeSlotCondition(b, s->bid, (Vid)C_FUTUREMOVE); return U(); }
@@ -226,7 +227,12 @@ static Relay rolePlayHit(Battle& b, HCtx& c) { const AbilityId a = b.M(c.target)
 static Relay entrainmentTryHit(Battle& b, HCtx& c) { const AbilityId t = b.M(c.target).ability, s = b.M(c.source).ability;
   return c.target == c.source || t == s || (DEX.abilities[t].flags & AF_CANTSUPPRESS) || t == A_TRUANT || (DEX.abilities[s].flags & AF_NOENTRAIN) ? Relay::f() : U(); }
 static Relay entrainmentHit(Battle& b, HCtx& c) { const int r = setAbility(b, c.target, b.M(c.source).ability, c.source); return r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
-static Relay relicSongSelf(Battle& b, HCtx& c) { for (auto s : {b.M(c.target).baseSpecies, b.M(c.target).species}) if (s && std::string(DEX.speciesIds[s - 1]).rfind("meloetta", 0) == 0) { b.errors++; b.unsupported = "Relic Song: Meloetta's formes"; } return U(); }
+static Relay transformHit(Battle& b, HCtx& c) { return transformInto(b, c.source, c.target, EffRef()) ? U() : Relay::f(); }
+static bool isMeloetta(int s) { return s == S_MELOETTA || s == S_MELOETTAPIROUETTE; }
+static void relicSongForme(Battle& b, int r) { formeChange(b, r, b.M(r).species == S_MELOETTAPIROUETTE ? S_MELOETTA : S_MELOETTAPIROUETTE, effMove(M_RELICSONG), false); }
+void relicSongTarget(Battle& b, int r, ActiveMove& m) {   // rnbmod S89: a spread Relic Song changes the forme after each target's damage
+  if (!m.spreadHit || !isMeloetta(b.M(r).baseSpecies) || b.M(r).transformed || hasAbility(b, r, A_SHEERFORCE)) return; m.relicN++; relicSongForme(b, r); }
+static Relay relicSongSelf(Battle& b, HCtx& c) { if ((b.hasActiveMove && b.activeMove.relicN) || !isMeloetta(b.M(c.target).baseSpecies) || b.M(c.target).transformed) return U(); relicSongForme(b, c.target); return U(); }
 static Relay octolockResidual(Battle& b, HCtx& c) { Boosts bo; bo.add(DEF, -1); bo.add(SPD, -1); battleBoost(b, bo, c.target, c.st->source, effMove(M_OCTOLOCK), false, false, true, true, true); return U(); }
 static Relay octolockTrap(Battle& b, HCtx& c) { if (c.st->source >= 0 && b.M(c.st->source).isActive && runStatusImmunity(b, c.target, "trapped", false)) b.M(c.target).trapped = 1; return U(); }
 static bool sgPass(Battle& b, HCtx& c) { return c.srcEff.none() || c.source < 0 || (c.srcEff.k == EK_MOVE && b.hasActiveMove && b.activeMove.id == c.srcEff.id && b.activeMove.infiltrates && c.target / 6 != c.source / 6); }
@@ -256,7 +262,7 @@ static Relay trickTryHit(Battle& b, HCtx& c) { return b.M(c.source).rnbKnockedOf
 static Relay trickTryImmunity(Battle& b, HCtx& c) { return Relay::b(!hasAbility(b, c.target, A_STICKYHOLD)); }
 // King's Shield / Obstruct (status moves go through) and Baneful Bunker
 static void shieldBlocked(Battle& b, HCtx& c) {
-  const MoveId own = (MoveId)(c.st->id & ~VMOVE); b.logProtect++; if (own != M_QUICKGUARD && own != M_MATBLOCK) hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_PROTECT);   // (readLog reads the Protect line only)
+  const MoveId own = (MoveId)(c.st->id & ~VMOVE); b.logProtect++; if (own != M_QUICKGUARD && own != M_MATBLOCK && own != M_WIDEGUARD) hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_PROTECT);   // (readLog reads the Protect line only)
   if (c.source >= 0) { EffState* lm = getVol(b, c.source, C_LOCKEDMOVE); if (lm && lm->duration == 2) deleteVol(b, c.source, C_LOCKEDMOVE); } }
 static Relay shieldTryHit(Battle& b, HCtx& c) {
   const MoveId own = (MoveId)(c.st->id & ~VMOVE); if (!b.hasActiveMove || !(b.activeMove.flags & F_PROTECT) || (own != M_BANEFULBUNKER && b.activeMove.category == STATUS)) return U();
@@ -274,7 +280,7 @@ static Relay matBlockTry(Battle& b, HCtx& c) { return b.M(c.target).activeMoveAc
 static Relay quickGuardHitSide(Battle& b, HCtx& c) { addVolatile(b, c.source, C_STALL); return U(); }
 static Relay guardTryHit(Battle& b, HCtx& c) {
   const bool mat = c.st->id == MV(M_MATBLOCK); if (!b.hasActiveMove) return U(); const ActiveMove& m = b.activeMove;
-  if (mat ? m.target == TG_SELF || m.category == STATUS : m.priority < 1) return U();
+  if (c.st->id == MV(M_WIDEGUARD) ? (m.target != TG_ALLADJ && m.target != TG_ALLADJFOES) || m.id == M_EXPANDINGFORCE : mat ? m.target == TG_SELF || m.category == STATUS : m.priority < 1) return U();
   if (!(m.flags & F_PROTECT)) return U();
   shieldBlocked(b, c); return NOTFAIL(); }
 // Round and the pledges: a partner's queued one goes next
@@ -335,6 +341,11 @@ static Relay mirrorMoveTryHit(Battle& b, HCtx& c) {   // rnbmod S220
   if (!m) { MoveId l[4]; int n = 0; for (MoveId x : p.ltmFrom) if (x) l[n++] = x; if (!n) return Relay::f(); m = n == 1 ? l[0] : l[b.random(n)]; }
   if (!moveSupported(m)) { b.errors++; b.unsupported = "Mirror Move copies a move the engine lacks"; return U(); }
   useMoveNested(b, m, c.source, -1, EffRef()); return Relay::nul(); }
+#include "metronome_pool.inc"
+static Relay metronomeHit(Battle& b, HCtx& c) { const MoveId m = METRONOME_POOL[b.random((int)(sizeof METRONOME_POOL / sizeof METRONOME_POOL[0]))];
+  if (!moveSupported(m)) { b.errors++; b.unsupported = "Metronome calls a move the engine lacks"; return U(); }
+  useMoveNested(b, m, c.target, -1, EffRef()); return U(); }
+static Relay struggleModifyMove(Battle& b, HCtx& c) { (void)c; b.activeMove.type = 0; return U(); }   // '???'
 // Focus Punch (the charge action: flow.cpp; the lost focus: moves.cpp runMove0)
 static Relay focusPunchCondHit(Battle& b, HCtx& c) { if (b.hasActiveMove && b.activeMove.category != STATUS) c.st->lostFocus = true; return U(); }
 static Relay focusPunchTryAddVolatile(Battle& b, HCtx& c) { (void)b; return (Vid)c.relay.n == C_FLINCH ? Relay::nul() : U(); }
@@ -369,6 +380,24 @@ static Relay perishHitField(Battle& b, HCtx& c) {
 static Relay perishResidual(Battle& b, HCtx& c) { const EffState* st = getVol(b, c.target, MV(M_PERISHSONG)); hkLogX(b, LX_PERISH, hkRef(b, c.target), st ? st->duration : 0, 0); return U(); }
 static Relay perishEnd(Battle& b, HCtx& c) { hkLogX(b, LX_PERISH, hkRef(b, c.target), 0, 0); pokemonFaint(b, c.target, -1, EffRef()); return U(); }
 static Relay echoedVoiceTryMove(Battle& b, HCtx& c) { addPseudoWeather(b, M_ECHOEDVOICE, c.target, EffRef()); return U(); }
+// Embargo / Gastro Acid (read in ignoringItem / ignoringAbility, mons.cpp)
+static Relay embargoStart(Battle& b, HCtx& c) { hkLogX(b, LX_START2, hkRef(b, c.target), hkEff(effCond(MV(M_EMBARGO))), 0, -1); Mon& m = b.M(c.target); if (m.item) singleEvent(b, E_End, {EK_ITEM, m.item}, &m.itemState, c.target, -1, EffRef(), Relay::undef()); return U(); }
+static Relay gastroTryHit(Battle& b, HCtx& c) { if (DEX.abilities[b.M(c.target).ability].flags & AF_CANTSUPPRESS) return Relay::f(); return hasItem(b, c.target, I_ABILITYSHIELD) ? Relay::nul() : U(); }
+static Relay gastroStart(Battle& b, HCtx& c) { if (hasItem(b, c.target, I_ABILITYSHIELD)) return Relay::f(); Mon& m = b.M(c.target); if (m.ability) singleEvent(b, E_End, {EK_ABILITY, m.ability}, &m.abilityState, c.target, c.target, EffRef(), Relay::undef()); return U(); }
+static Relay flameBurstHit(Battle& b, HCtx& c) { if (!b.dbl()) return U(); const int a = b.partner(c.target); if (a >= 0 && !b.M(a).fainted) battleDamage(b, b.M(a).baseMaxhp / 16.0, a, c.source, effCond(MV(M_FLAMEBURST))); return U(); }
+static Relay sparklingAfterMove(Battle& b, HCtx& c) {
+  const ActiveMove& m = b.activeMove; const Vid v = MV(M_SPARKLINGARIA);
+  if (b.M(c.target).fainted || m.nHitTg < 0 || m.hasSheerForce) { int act[4]; const int n = b.allActive(act, true); for (int i = 0; i < n; i++) deleteVol(b, act[i], v); return U(); }
+  const int n = m.nHitTg; int8_t l[4]; memcpy(l, m.hitTg, 4);
+  for (int i = 0; i < n; i++) { const int p = l[i]; if (p != c.target && b.M(p).isActive && (removeVolatile(b, p, v) || n > 1) && b.M(p).status == C_BRN) cureStatus(b, p); }
+  return U(); }
+static Relay hazeHitField(Battle& b, HCtx& c) { (void)c; hkLogX(b, LX_CLEARALL, 0); int act[4]; const int n = b.allActive(act); for (int i = 0; i < n; i++) for (int k = 0; k < 7; k++) b.M(act[i]).boosts[k] = 0; return U(); }
+static Relay falseSwipeDamage(Battle& b, HCtx& c) { const int hp = b.M(c.target).hp; return c.relay.n >= hp ? Relay::num(hp - 1) : U(); }
+static Relay tormentDisable(Battle& b, HCtx& c) { Mon& p = b.M(c.target); if (p.lastMove && p.lastMove != M_STRUGGLE) for (int i = 0; i < p.nmoves; i++) if (p.moves[i].id == p.lastMove && p.moves[i].disabled != 1) p.moves[i].disabled = 1; return U(); }
+static Relay furyCutterStart(Battle& b, HCtx& c) { (void)b; c.st->multiplier = 1; return U(); }
+static Relay furyCutterRestart(Battle& b, HCtx& c) { (void)b; if (c.st->multiplier < 4) c.st->multiplier *= 2; c.st->duration = 2; return U(); }
+static Relay foresightTryHit(Battle& b, HCtx& c) { return hasVol(b, c.target, MV(M_MIRACLEEYE)) ? Relay::f() : U(); }
+static Relay foresightNegate(Battle& b, HCtx& c) { const int t = (int)c.relay.n; return (t == T_NORMAL || t == T_FIGHTING) && hasType(b, c.target, T_GHOST) ? Relay::f() : U(); }
 void registerMoveHandlers() {
   auto M = [](MoveId id, Ev e, HFn f) { reg(EK_MOVE, id, e, PRE_ON, f); }; (void)M;
   auto V = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_ON, f); };
@@ -379,6 +408,7 @@ void registerMoveHandlers() {
   // cures, abilities, stats, side of the field
   M(M_HEALBELL, E_Hit, healBellHit); M(M_AROMATHERAPY, E_Hit, healBellHit); M(M_AUTOTOMIZE, E_TryHit, autotomizeTryHit); M(M_AUTOTOMIZE, E_Hit, autotomizeHit);
   M(M_DEFOG, E_Hit, defogHit); M(M_POWERSPLIT, E_Hit, powerSplitHit); M(M_ROLEPLAY, E_TryHit, rolePlayTryHit); M(M_ROLEPLAY, E_Hit, rolePlayHit); M(M_ENTRAINMENT, E_TryHit, entrainmentTryHit); M(M_ENTRAINMENT, E_Hit, entrainmentHit);
+  M(M_TRANSFORM, E_Hit, transformHit);
   M(M_RELICSONG, E_AfterMoveSecondarySelf, relicSongSelf); V(MV(M_OCTOLOCK), E_Start, startLog<VMOVE | M_OCTOLOCK>); V(MV(M_OCTOLOCK), E_Residual, octolockResidual); V(MV(M_OCTOLOCK), E_TrapPokemon, octolockTrap);
   V(MV(M_SAFEGUARD), E_SetStatus, safeguardSetStatus); V(MV(M_SAFEGUARD), E_TryAddVolatile, safeguardTryAddVolatile); for (const char* k : {"onSideStart", "onSideEnd"}) regUnreached(EK_COND, MV(M_SAFEGUARD), k); regInline(EK_COND, MV(M_SAFEGUARD), "durationCallback");
   for (MoveId m : {M_TRICK, M_SWITCHEROO}) { M(m, E_TryImmunity, trickTryImmunity); M(m, E_TryHit, trickTryHit); M(m, E_Hit, trickHit); }
@@ -391,7 +421,7 @@ void registerMoveHandlers() {
   V(MV(M_WATERPLEDGE), E_ModifyMove, rainbowModifyMove); V(MV(M_FIREPLEDGE), E_Residual, firePledgeResidual);
   M(M_AURAWHEEL, E_Try, auraWheelTry); M(M_AURAWHEEL, E_ModifyType, auraWheelType);
   M(M_FLING, E_PrepareHit, flingPrepare); M(M_FLING, E_Hit, flingHit); V(MV(M_FLING), E_Update, flingUpdate); M(M_NATURALGIFT, E_ModifyType, naturalGiftType); M(M_NATURALGIFT, E_PrepareHit, naturalGiftPrepare);
-  M(M_NATUREPOWER, E_TryHit, naturePowerTryHit); M(M_SLEEPTALK, E_Try, sleepTalkTry); M(M_SLEEPTALK, E_Hit, sleepTalkHit); M(M_MIRRORMOVE, E_TryHit, mirrorMoveTryHit);
+  M(M_NATUREPOWER, E_TryHit, naturePowerTryHit); M(M_SLEEPTALK, E_Try, sleepTalkTry); M(M_SLEEPTALK, E_Hit, sleepTalkHit); M(M_MIRRORMOVE, E_TryHit, mirrorMoveTryHit); M(M_METRONOME, E_Hit, metronomeHit); M(M_STRUGGLE, E_ModifyMove, struggleModifyMove);
   for (const char* k : {"priorityChargeCallback", "beforeMoveCallback"}) regInline(EK_MOVE, M_FOCUSPUNCH, k);
   V(MV(M_FOCUSPUNCH), E_Start, noopM); V(MV(M_FOCUSPUNCH), E_Hit, focusPunchCondHit); V(MV(M_FOCUSPUNCH), E_TryAddVolatile, focusPunchTryAddVolatile);
   M(M_STUFFCHEEKS, E_DisableMove, stuffCheeksDisable); M(M_STUFFCHEEKS, E_Try, stuffCheeksTry); M(M_STUFFCHEEKS, E_Hit, stuffCheeksHit);
@@ -402,6 +432,15 @@ void registerMoveHandlers() {
   M(M_PERISHSONG, E_HitField, perishHitField); V(MV(M_PERISHSONG), E_Residual, perishResidual); V(MV(M_PERISHSONG), E_End, perishEnd);
   M(M_ECHOEDVOICE, E_TryMove, echoedVoiceTryMove); regInline(EK_MOVE, M_ECHOEDVOICE, "basePowerCallback"); for (const char* k : {"onFieldStart", "onFieldRestart"}) regInline(EK_COND, MV(M_ECHOEDVOICE), k);
   M(M_HYPERSPACEFURY, E_Try, hyperspaceFuryTry);
+  V(MV(M_EMBARGO), E_Start, embargoStart); V(MV(M_EMBARGO), E_End, endLog<VMOVE | M_EMBARGO>); M(M_GASTROACID, E_TryHit, gastroTryHit); V(MV(M_GASTROACID), E_Start, gastroStart); regInline(EK_COND, MV(M_GASTROACID), "onCopy");
+  M(M_FLAMEBURST, E_Hit, flameBurstHit); M(M_FLAMEBURST, E_AfterSubDamage, flameBurstHit); M(M_SPARKLINGARIA, E_AfterMove, sparklingAfterMove); M(M_HAZE, E_HitField, hazeHitField);
+  for (MoveId m : {M_FALSESWIPE, M_HOLDBACK}) M(m, E_Damage, falseSwipeDamage);
+  M(M_SNORE, E_Try, sleepTalkTry); V(MV(M_AQUARING), E_Start, startLog<VMOVE | M_AQUARING>); V(MV(M_AQUARING), E_Residual, ingrainResidual); for (MoveId m : {M_PUNISHMENT, M_FURYCUTTER}) regInline(EK_MOVE, m, "basePowerCallback");
+  V(MV(M_FURYCUTTER), E_Start, furyCutterStart); V(MV(M_FURYCUTTER), E_Restart, furyCutterRestart);
+  V(MV(M_TORMENT), E_Start, startLog<VMOVE | M_TORMENT>); V(MV(M_TORMENT), E_End, endLog<VMOVE | M_TORMENT>); V(MV(M_TORMENT), E_DisableMove, tormentDisable);
+  for (MoveId m : {M_FORESIGHT, M_ODORSLEUTH}) M(m, E_TryHit, foresightTryHit); V(MV(M_FORESIGHT), E_Start, startLog<VMOVE | M_FORESIGHT>); V(MV(M_FORESIGHT), E_NegateImmunity, foresightNegate); V(MV(M_FORESIGHT), E_ModifyBoost, noopM);
+  M(M_WIDEGUARD, E_Try, quickGuardTry); M(M_WIDEGUARD, E_HitSide, quickGuardHitSide); V(MV(M_WIDEGUARD), E_TryHit, guardTryHit); regUnreached(EK_COND, MV(M_WIDEGUARD), "onSideStart");
+  regConst(EK_COND, MV(M_LUCKYCHANT), E_CriticalHit, PRE_ON, Relay::f()); for (const char* k : {"onSideStart", "onSideEnd"}) regUnreached(EK_COND, MV(M_LUCKYCHANT), k);
   // slot conditions
   for (MoveId m : {M_FUTURESIGHT, M_DOOMDESIRE}) reg(EK_MOVE, m, E_Try, PRE_ON, futureTry);
   const Vid FM = (Vid)C_FUTUREMOVE, WI = MV(M_WISH), HW = MV(M_HEALINGWISH);
