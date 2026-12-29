@@ -409,9 +409,9 @@ function toChoice(battle, acts, pendingOut) {
   for (let i = 0; i < side.active.length; i++) {
     const a = acts[i];
     const need = req.forceSwitch ? req.forceSwitch[i] : req.active && req.active[i] && alive(side.active[i]);
+    if (tag && i === 1 && pendingOut && pendingOut.oursOnly) continue;   // (the fight player's engine draws the partner's own pick, or passes)
     if (!need) { parts.push('pass'); continue; }
     if (tag && i === 1) {   // NPC partner slot: never the player's choice
-      if (pendingOut.oursOnly) continue;   // (the fight player's engine draws the partner's own pick)
       if (req.forceSwitch) { const k = partnerSwitchChoice(battle, battle.rnbMem, switched); if (k === null) { parts.push('pass'); continue; } pendingOut[1] = side.pokemon[k]; parts.push(`switch ${k + 1}`); }
       else parts.push(partnerMoveChoice(battle, battle.rnbMem, null));
       continue;
