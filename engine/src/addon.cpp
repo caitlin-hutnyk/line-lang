@@ -98,7 +98,7 @@ static napi_value Capability(napi_env env, napi_callback_info info) {
   auto names = [&](napi_value arr) { std::vector<std::string> v; uint32_t n = 0; napi_get_array_length(env, arr, &n); for (uint32_t i = 0; i < n; i++) { napi_value e; napi_get_element(env, arr, i, &e); v.push_back(argStr(env, e)); } return v; };
   std::vector<int> ab, it, mv;
   std::vector<std::string> unknown;
-  for (auto& s : names(argv[0])) { int i = idOf(DEX.abilityIds, s); if (!i) unknown.push_back("ability " + s); ab.push_back(i); }
+  for (auto& s : names(argv[0])) { int i = idOf(DEX.abilityIds, s); if (!i && !s.empty()) unknown.push_back("ability " + s); ab.push_back(i); }
   for (auto& s : names(argv[1])) { int i = idOf(DEX.itemIds, s); if (!i && !s.empty()) unknown.push_back("item " + s); it.push_back(i); }
   for (auto& s : names(argv[2])) { int i = idOf(DEX.moveIds, s); if (!i) unknown.push_back("move " + s); mv.push_back(i); }
   auto probs = capabilityProblems({}, ab, it, mv);

@@ -256,7 +256,7 @@ const prepare = async (options = {}) => {
 };
 
 const buildWithMake = () => {
-  const args = ['-C', ENGINE, '-B', 'build/rnb_engine.node', 'data/aidex.json', `NODE=${process.execPath}`];
+  const args = ['-C', ENGINE, '-B', `-j${Math.max(1, Math.min(4, require('os').cpus().length - 2))}`, 'build/rnb_engine.node', 'data/aidex.json', `NODE=${process.execPath}`];
   if (!fs.existsSync(path.join(bundledHeaders(), 'node_api.h'))) args.push(`NODE_INC=${nodeDevelopment().include}`);
   return run('make', args, { missing: 'install the Xcode command line tools: xcode-select --install' });
 };
