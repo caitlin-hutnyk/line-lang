@@ -57,7 +57,7 @@ The report has three parts.
 | `--final` | Tighter odds: up to 30 seconds for an error bar under half the usual one. |
 | `--tree` | Prints one node per decision (HP ranges, who moves first, the AI's odds) and the likeliest route into each open spot. |
 | `--tree --json` | The same tree as JSON (schema in [design/line_tree_schema.md](design/line_tree_schema.md)). |
-| `--json` | The report as JSON. |
+| `--json` | The report as JSON (with `--prove`, the branch check's). |
 | `--ai any` | A strict proof: the AI may click any legal move, not just what the AI model would pick. It answers PROVEN SAFE, or replays a counterexample. |
 | `--prove` | Works through the fight by branches instead of playing it (singles; slower, and its odds are rougher). |
 | `--horizon N` | Turns to follow per fight. Overrides the file's `turns:` header (default 40). |

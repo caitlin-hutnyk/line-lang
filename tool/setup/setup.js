@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 process.env.PATH = path.dirname(process.execPath) + path.delimiter + (process.env.PATH || '');
 const TOOL = path.join(ROOT, 'tool'), EXTENSION = path.join(TOOL, 'line-vscode'), TOOLS = path.join(ROOT, 'tools');
 const EXTENSION_RECORD = path.join(TOOLS, '.line-extension.json');
-const SAMPLE_PLAN = path.join(ROOT, 'tool', 'checker', 'plans', 'brawly2.line');
+const SAMPLE_PLAN = path.join(ROOT, 'tool', 'checker', 'plans', 'dez.line');
 const HOOK_MARK = 'rnb-line-setup';
 // what the extension package holds (.vscodeignore leaves out the rest): a pull that changes any of it reinstalls the extension
 const EXTENSION_PARTS = ['package.json', 'language-configuration.json', 'media', 'src', 'syntaxes'];
