@@ -1,4 +1,4 @@
-// Spike: VS Code's workbench in the page (monaco-vscode-api), a test extension in the web-worker extension host, the Line grammar.
+// The playground page: VS Code's workbench (monaco-vscode-api) with the Line extension in the web-worker extension host.
 import { initialize, LogLevel } from '@codingame/monaco-vscode-api'
 import { registerExtension, ExtensionHostKind } from '@codingame/monaco-vscode-api/extensions'
 import getWorkbenchServiceOverride from '@codingame/monaco-vscode-workbench-service-override'
@@ -69,7 +69,7 @@ await initialize({
 }, document.getElementById('workbench'), {
   enableWorkspaceTrust: false,
   workspaceProvider: { trusted: true, async open() { return false }, workspace: { folderUri: vscode.Uri.file('/workspace') } },
-  defaultLayout: { editors: [{ uri: vscode.Uri.file('/workspace/examples/tutorial/1-header.line'), viewColumn: 1 }] },   // the first visit; later ones restore what was open
+  defaultLayout: { views: [{ id: 'workbench.explorer.fileView' }], editors: [{ uri: vscode.Uri.file('/workspace/examples/tutorial/1-header.line'), viewColumn: 1 }] },   // the first visit; later ones restore what was open
   developmentOptions: { logLevel: LogLevel.Info },
   productConfiguration: { nameShort: 'Line', nameLong: 'Line playground' }
 }, { userHome: vscode.Uri.file('/') })
