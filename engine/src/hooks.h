@@ -52,7 +52,7 @@ enum LogX : int32_t {
   LX_FIELDEND = 30,   // move (a field condition)                          |-fieldend|move: Trick Room
   LX_ANIM,            // who, move, target                                  |-anim|who|Move|target   (battle.addMove: later attributes go on this line)
 };
-enum : int32_t { LV_CONFUSION = 1, LV_PROTECT, LV_ENDURE, LV_FOCUSBAND, LV_QUICKCLAW, LV_DESTINYBOND };
+enum : int32_t { LV_CONFUSION = 1, LV_PROTECT, LV_ENDURE, LV_FOCUSBAND, LV_QUICKCLAW, LV_DESTINYBOND, LV_DISGUISE, LV_ICEFACE };
 enum : int32_t { LW_SET = 0, LW_UPKEEP, LW_ABILITY };
 constexpr int32_t LX_INACTIVE = 0x100, LX_SLOTB = 0x200, LX_N = 7;   // ref bits: not active ('p1: X'), in the second slot ('p1b: X'; LOG records too)
 enum : int32_t { LA_MISS = 1, LA_STILL = 2, LA_NOTARGET = 3, LA_RETARGET = 4, LA_SPREAD = 5 };   // RETARGET: p1 = the new target (battle.retargetLastMove); SPREAD: p1 = count, p2.. = the targets hit

@@ -149,6 +149,7 @@ static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool d
       singleEvent(b, E_End, {EK_ITEM, p.item}, &p.itemState, r, -1, EffRef(), Relay::undef());
       if (p.formeRegression) { p.baseSpecies = p.setForm; p.baseAbility = p.setAbility; }   // (before clearing volatiles; Transform: not ported)
       clearVolatile(b, r, false);
+      if (p.formeRegression) if (const FormData* f = formOf(p, p.species)) p.maxhp = p.baseMaxhp = (int16_t)f->hp;   // updateMaxHp (Zygarde-Complete)
       p.fainted = true; b.rnbSoulDone &= (uint16_t)~(1u << r); p.isActive = false; p.isStarted = false; p.formeRegression = false;
       sd.faintedThisTurn = (int8_t)(r % 6);
       if (b.nfq >= left) doCheckWin = true;
@@ -244,6 +245,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
       int idx = -1; for (int k = 0; k < b.M(old).nmoves; k++) if (b.M(old).moves[k].id == b.queue[i].move) { idx = k; break; }
       np.rnbInheritIdx = (int8_t)idx; b.rnbInheritActs[pokemon] = b.queue[i]; break; }
   }
+  if (b.M(pokemon).species == S_EISCUENOICE && b.M(pokemon).forms) { formeChange(b, pokemon, S_EISCUE, EffRef(), true); b.M(pokemon).abilityState.busted = false; }   // S76
   b.M(pokemon).rnbSwIn = true;
   Relay result;
   {
@@ -290,7 +292,7 @@ after:
 }
 
 // actions.dragIn: a random benched mon (one die, even for a single one)
-static bool dragIn(Battle& b, int s, int pos) {
+static bool dragIn0(Battle& b, int s, int pos) {
   Side& sd = b.side[s]; if (!sd.pokemonLeft) return false;
   int c[6], n = 0; for (int i = b.nAct; i < sd.n; i++) { const int r = s * 6 + sd.pokemon[i]; if (!b.M(r).fainted) c[n++] = r; }
   if (!n) return false;
@@ -299,6 +301,16 @@ static bool dragIn(Battle& b, int s, int pos) {
   if (!runEvent(b, E_DragOut, old, -1, EffRef(), Relay::undef()).truthy()) return false;
   return switchIn(b, in, pos, EffRef(), true).truthy();
 }
+static bool dragIn(Battle& b, int s, int pos) {   // + rnbmod S262 / S268: after a Red Card
+  const int old = b.activeRef(s, pos); bool info = false; int h = -1, dmg = 0; if (old >= 0) { info = b.M(old).rcDrag; h = b.M(old).rcHolder; dmg = b.M(old).rcDmg; b.M(old).rcDrag = false; b.M(old).rcHolder = -1; b.M(old).rcDmg = 0; }
+  ItemId it0[6]; for (int i = 0; i < 6; i++) it0[i] = b.side[s].team[i].item;
+  const bool r = dragIn0(b, s, pos); if (!info) return r; const int np = b.activeRef(s, pos);
+  if (h >= 0) { const ItemId i0 = np >= 0 ? it0[np % 6] : I_NONE; const bool ate = r && np >= 0 && np != old && ((i0 && !b.M(np).item && DEX.items[i0].isBerry) || !b.M(np).hp || b.M(np).fainted);
+    if (!ate && b.M(h).item == I_REDCARD) useItem(b, h, old >= 0 && old != np ? old : -1); }
+  if (r && np >= 0 && np != old && b.M(np).hp > 0) { const Mon& n = b.M(np);
+    if (n.item == I_LIFEORB && !hasAbility(b, np, A_MAGICGUARD)) battleDamage(b, std::floor(n.baseMaxhp / 10.0), np, np, {EK_ITEM, (uint16_t)I_LIFEORB}, false, true, true, true);
+    else if (n.item == I_SHELLBELL && dmg > 0 && n.hp < n.maxhp) battleHeal(b, std::max(1.0, std::floor(dmg / 8.0)), np, np, {EK_ITEM, (uint16_t)I_SHELLBELL}, true, true, true); }
+  return r; }
 // ---------------------------------------------------------------- requests / choices
 void fillMoveRequest(Battle& b, int s) {
   Side& sd = b.side[s];
@@ -408,7 +420,8 @@ void endTurn(Battle& b) {
       int act[4]; const int n = b.allActive(act, true); bool go = false; for (int i = 0; i < n; i++) go |= b.M(act[i]).fainted && canSwitch(b, act[i] / 6);
       if (go) { for (int i = 0; i < n; i++) if (b.M(act[i]).fainted && canSwitch(b, act[i] / 6)) b.M(act[i]).switchFlag = 1; makeRequest(b, RQ_SWITCH); return; } } }
   b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
-  b.turn++;
+  b.turn++; for (int s = 0; s < 2; s++) for (int i = 0; i < b.side[s].n; i++) b.side[s].team[i].rnbFatigue = b.side[s].team[i].rnbEEOut = false;   // (__rnbFatigue === turn)
+ 
   b.lastSuccessfulMoveThisTurn = M_NONE;
   for (int s = 0; s < 2; s++) {
     for (int pos = 0; pos < b.nAct; pos++) {
@@ -437,16 +450,22 @@ static void inheritAfterRunSwitch(Battle& b, const Action& action) {   // rnbmod
     const int q = act[i]; Mon& m = b.M(q);
     if (!m.rnbHasInherit) continue; m.rnbHasInherit = false;
     const bool wt = (m.rnbInheritWt != b.weather || m.rnbInheritTer != b.terrain) && (m.ability == A_DRIZZLE || m.ability == A_DROUGHT || m.ability == A_SANDSTREAM || m.ability == A_SNOWWARNING ||
-      m.ability == A_ELECTRICSURGE || m.ability == A_PSYCHICSURGE || m.ability == A_GRASSYSURGE || m.ability == A_MISTYSURGE);   // S299
+      m.ability == A_ELECTRICSURGE || m.ability == A_PSYCHICSURGE || m.ability == A_GRASSYSURGE || m.ability == A_MISTYSURGE || m.ability == A_PRIMORDIALSEA || m.ability == A_DESOLATELAND);   // S299
     if ((!wt && (!m.rnbInheritItem || m.rnbInheritItem == I_AIRBALLOON || m.item == m.rnbInheritItem)) || !m.hp || m.rnbInheritIdx < 0) continue;
     if (m.rnbInheritIdx >= m.nmoves) continue;
     Action a = b.rnbInheritActs[q]; a.pokemon = (int8_t)q; a.move = m.moves[m.rnbInheritIdx].id;
     getActionSpeedA(b, a); if (b.nq < MAXQ) b.queue[b.nq++] = a; queueSort(b);
   } }
 }
+static bool runAction0(Battle& b, Action action);
 bool runAction(Battle& b, Action action) {
   struct CurAct { Battle& b; Choice c; int8_t p, l; CurAct(Battle& x, const Action& a) : b(x), c(x.curActChoice), p(x.curActPk), l(x.curActLoc) { b.curActChoice = a.choice; b.curActPk = a.pokemon; b.curActLoc = a.targetLoc; }
     ~CurAct() { b.curActChoice = c; b.curActPk = p; b.curActLoc = l; } } curAct(b, action);   // __rnbAction
+  const bool r = runAction0(b, action);
+  if (action.choice == CH_RESIDUAL) fatigueConfusion(b);
+  if ((action.choice == CH_MOVE || action.choice == CH_SWITCH || action.choice == CH_INSTASWITCH) && !(action.choice != CH_MOVE && b.rnbIgnDisgEOT == b.turn)) b.rnbIgnDisg = false;   // S82
+  return r; }
+static bool runAction0(Battle& b, Action action) {
   b.rnbHooks = true;   // rnbmod: installActionHooks on the first runAction
   // ---- rnbmod prototype runAction wrapper (prologue)
   if (action.choice == CH_MOVE && action.pokemon >= 0) {

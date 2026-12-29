@@ -38,6 +38,7 @@ static Relay frzBeforeMove(Battle& b, HCtx& c) {
   if (b.hasActiveMove && (b.activeMove.flags & F_DEFROST) && !(b.activeMove.id == M_BURNUP && !hasType(b, c.target, T_FIRE))) return U();
   if (b.randomChance(1, 5)) { cureStatus(b, c.target); return U(); }
   b.logCant++; b.trace1("cant " + monName(b, c.target) + " frz"); lxCant(b, c.target, LC_FRZ);
+  if (b.hasActiveMove && (b.activeMove.flags & F_SOUND) && hasItem(b, c.target, I_THROATSPRAY)) useItem(b, c.target);   // rnbmod: a frozen mon's sound move still sets off its Throat Spray
   return Relay::f();
 }
 static Relay frzModifyMove(Battle& b, HCtx& c) { if (b.hasActiveMove && (b.activeMove.flags & F_DEFROST)) { lxCure(b, c.target, C_FRZ, effMove(b.activeMove.id), false); clearStatus(b, c.target); } return U(); }   // -curestatus|X|frz|[from] move: X
@@ -136,6 +137,7 @@ static Relay pursuitBeforeSwitchOut(Battle& b, HCtx& c) {
   if (b.rnbSwitchSrcMove) return U();
   Mon& p = b.M(pokemon);
   if (p.switchFlag == 2 && DEX.moves[p.switchFlagMove].selfSwitch) return U();
+  if (p.switchFlag == 1 && p.rnbEEOut) return U();   // S172
   // rnbmod: the intercepting Pursuit runs outside the ROM's normal move path (no gem, no Life Orb recoil): battle.__rnbPursuitIntercept
   const bool prev = b.rnbPursuitIntercept; b.rnbPursuitIntercept = true;
   removeVolatile(b, pokemon, V_DESTINYBOND);
@@ -165,7 +167,14 @@ static Relay downloadStart(Battle& b, HCtx& c) {   // the foes' boosted Def / Sp
   Boosts bo; if (td && td >= tsd) bo.add(SPA, 1); else if (tsd) bo.add(ATK, 1); else return U();
   battleBoost(b, bo, -1, -1, EffRef(), false, false, false, false, false);
   return U(); }
-static Relay intimidateStart(Battle& b, HCtx& c) {
+static Relay intimidateStart0(Battle& b, HCtx& c);
+static Relay intimidateStart(Battle& b, HCtx& c) {   // S273b: Eject Pack on turn 0
+  const int p = c.target; Side& sd = b.side[p / 6]; if (b.turn == 0 && b.M(p).rnbEPOut) return U();
+  if (sd.rnbEPMon >= 0 && sd.rnbEPMon != p % 6 && !sd.team[sd.rnbEPMon].isActive && sd.rnbEPPos == b.M(p).position) { sd.rnbEPMon = -1; return U(); }
+  const Relay r = intimidateStart0(b, c);
+  if (b.turn == 0) { int fs[2]; const int n = b.foes(p, fs); for (int i = 0; i < n; i++) if (hasItem(b, fs[i], I_EJECTPACK) && b.M(fs[i]).boosts[ATK] < 0 && canSwitch(b, fs[i] / 6)) b.M(fs[i]).rnbEPOut = true; }
+  return r; }
+static Relay intimidateStart0(Battle& b, HCtx& c) {
   const int pokemon = c.target; int fs[2]; const int nf = b.foes(pokemon, fs);
   if (!nf || intimDefer(b, pokemon)) { b.M(pokemon).rnbIntimPending = true; return U(); }   // S72, S218
   bool rattled = false; Boosts carry;   // the first target's reaction carries over to the second one (S111, Contrary, S214)
@@ -376,11 +385,12 @@ static bool isChoiceItem(ItemId it) { return it == I_CHOICEBAND || it == I_CHOIC
 static Relay choiceStart(Battle& b, HCtx& c) { removeVolatile(b, c.target, C_CHOICELOCK); return U(); }
 static Relay choiceModifyMove(Battle& b, HCtx& c) { addVolatile(b, c.target, C_CHOICELOCK); return U(); }
 static Relay choiceBandAtk(Battle& b, HCtx& c) { (void)c; b.chainModifyF(1.5); return U(); }
-static Relay choiceLockStart(Battle& b, HCtx& c) { if (!b.hasActiveMove || !b.activeMove.id) return Relay::f(); c.st->move = b.activeMove.id; return U(); }   // (hasBounced / Snatch: not ported)
-static Relay choiceLockBeforeMove(Battle& b, HCtx& c) { const int p = c.target; const Mon& m = b.M(p);
+static Relay choiceLockStart(Battle& b, HCtx& c) { if (!b.hasActiveMove || !b.activeMove.id || b.activeMove.hasBounced) return Relay::f(); c.st->move = b.activeMove.id; return U(); }   // (hasBounced / Snatch: not ported)
+static Relay choiceLockBeforeMove(Battle& b, HCtx& c) { const int p = c.target; if (b.dancing >> p & 1) return U();   // S291
+  const Mon& m = b.M(p);
   if (!isChoiceItem(m.item)) { removeVolatile(b, p, C_CHOICELOCK); return U(); }
   if (!ignoringItem(b, p) && b.hasActiveMove && b.activeMove.id != c.st->move && b.activeMove.id != M_STRUGGLE) {
-    b.logMoveLine = true; hkLog(b, LG_MOVE, p, b.activeMove.id); lxMove(b, p, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL);
+    b.logMoveLine = true; b.rnbLastUsedNext = b.activeMove.id; if (!b.rnbMLFound && b.activeMove.id == b.rnbMLWant && c.target == b.rnbMLUser) { b.rnbMLFound = true; b.rnbMLTgt = -1; } hkLog(b, LG_MOVE, p, b.activeMove.id); lxMove(b, p, b.activeMove.id, -1, EffRef()); lxAttr(b, LA_STILL);
     b.trace1("-fail " + monName(b, p)); lxFail(b, p, LF2_PLAIN); return Relay::f(); }
   return U(); }
 static Relay choiceLockDisableMove(Battle& b, HCtx& c) { const int p = c.target; Mon& m = b.M(p); bool has = false; for (int k = 0; k < m.nmoves; k++) has |= m.moves[k].id == c.st->move;
@@ -558,6 +568,7 @@ static Relay lumAfterSetStatus(Battle& b, HCtx& c) { eatItem(b, c.target); retur
 static Relay lumUpdate(Battle& b, HCtx& c) { Mon& p = T(b, c); if (p.status || hasVol(b, c.target, C_CONFUSION)) eatItem(b, c.target); return U(); }
 static Relay lumEat(Battle& b, HCtx& c) { cureStatus(b, c.target); removeVolatile(b, c.target, C_CONFUSION); return U(); }
 static Relay ejectButtonAMS(Battle& b, HCtx& c) {
+  if (b.hasActiveMove && (b.activeMove.disg >> b.bid(c.target) & 1)) return U();   // S289
   int target = c.target, source = c.source;
   if (source >= 0 && (b.M(source).hp <= 0 || b.M(source).fainted)) return U();   // rnbmod R6 S254
   if (!b.hasActiveMove) return U();
@@ -598,7 +609,8 @@ static Relay lifeOrbAfterMoveSecondarySelf(Battle& b, HCtx& c) {
   if (b.rnbPursuitIntercept || !b.hasActiveMove) return U();
   const ActiveMove& m = b.activeMove;
   switch (m.id) { case M_SUPERFANG: case M_NATURESMADNESS: case M_RUINATION: case M_GUILLOTINE: case M_HORNDRILL: case M_FISSURE: case M_SHEERCOLD: return U(); default: break; }
-  if (!m.totalDamage && !m.rnbHitsAny) return U();   // (a Substitute took it: __rnbHits has the damage, totalDamage does not)
+  if (!m.totalDamage && m.iceFace) return U();   // S184
+  if (!m.totalDamage && !m.rnbHitsAny && !m.disg) return U();   // (a Substitute took it: __rnbHits has the damage, totalDamage does not)
   if (user < 0 || user == target || m.category == STATUS || b.M(user).forceSwitchFlag) return U();
   battleDamage(b, b.M(user).baseMaxhp / 10.0, user, user, {EK_ITEM, (uint16_t)I_LIFEORB});
   return U(); }
@@ -666,9 +678,9 @@ static Relay suckerPunchTry(Battle& b, HCtx& c) {
   int target = c.source;   // onTry(source, target): singleEvent('Try', move, null, pokemon, targets[0]) -> source arg = targets[0]
   int qi = willMove(b, target);
   if (qi < 0) return Relay::f();
+  if (hasVol(b, target, C_MUSTRECHARGE)) return b.M(target).lastMove && DEX.moves[b.M(target).lastMove].category != STATUS ? U() : Relay::f();   // R7 S264: a recharging mon still holds its last move
   const Action& a = b.queue[qi];
   if (DEX.moves[a.move].category == STATUS && a.move != M_MEFIRST) return Relay::f();
-  if (hasVol(b, target, C_MUSTRECHARGE)) return Relay::f();
   return U();
 }
 static Relay retaliateBasePower(Battle& b, HCtx& c) { if (b.side[c.target / 6].retalTimer == 1) b.chainModify(2); return U(); }
@@ -748,7 +760,7 @@ static Relay worrySeedTryImmunity(Battle& b, HCtx& c) { AbilityId a = b.M(c.targ
 static Relay worrySeedTryHit(Battle& b, HCtx& c) { if (DEX.abilities[b.M(c.target).ability].flags & AF_CANTSUPPRESS) return Relay::f(); return U(); }
 static Relay worrySeedHit(Battle& b, HCtx& c) {
   int target = c.target; int old = setAbility(b, target, A_INSOMNIA);
-  if (old < 0) return Relay::f();
+  if (old < 0) return old == -2 ? Relay::nul() : Relay::f();
   if (old == 0) return Relay::notFail();   // return oldAbility ('' : a falsy string)
   if (b.M(target).status == C_SLP) cureStatus(b, target);
   return U(); }
@@ -824,12 +836,13 @@ static Relay focusBandDamage(Battle& b, HCtx& c) {   // 10% (rolled on every dam
     b.trace1("-activate " + monName(b, c.target) + " item: Focus Band"); hkLogX(b, LX_ACTIVATE, hkRef(b, c.target), LV_FOCUSBAND); return Relay::num(T(b, c).hp - 1); }
   return U(); }
 static Relay drySkinSourceBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == T_FIRE) b.chainModifyF(1.25); return U(); }
-static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Utility Umbrella / Cloud Nine: not in the supported set)
+static Relay drySkinResidual(Battle& b, HCtx& c) {   // rnbmod S190: onWeather as an end-of-turn ability (Cloud Nine: not in the supported set)
   if (!T(b, c).hp) return U();
-  if (b.weather == C_RAINDANCE) battleHeal(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), true, true, false, false);
-  else if (b.weather == C_SUNNYDAY) battleDamage(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), false, true, true, false);
+  const CondId w = effWeather(b, c.target);
+  if (rainy(w)) battleHeal(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), true, true, false, false);
+  else if (sunnyW(w)) battleDamage(b, T(b, c).baseMaxhp / 8.0, c.target, c.target, EffRef(), false, true, true, false);
   return U(); }
-static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && b.weather == C_RAINDANCE) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
+static Relay hydrationResidual(Battle& b, HCtx& c) { if (T(b, c).status && rainy(effWeather(b, c.target))) { b.trace1("-activate " + monName(b, c.target) + " ability: Hydration"); cureStatus(b, c.target); } return U(); }
 
 // Curse: a non-Ghost user boosts itself (moves.cpp: ActiveMove.curseSelf); a Ghost user curses the target for half its own max HP
 static Relay curseTryHit(Battle& b, HCtx& c) {
@@ -878,13 +891,17 @@ static Relay fieldResidualWeather(Battle& b, HCtx& c) { (void)c; hkLogX(b, LX_WE
 static Relay weatherTick(Battle& b, HCtx& c) { battleDamage(b, T(b, c).baseMaxhp / 16.0, -1, -1, EffRef(), false, false, false, false);
   if (b.rnbDeferFaint && !T(b, c).hp) { const Side& sd = b.side[c.target / 6]; bool out = true; for (int i = 0; i < sd.n; i++) out &= !sd.team[i].hp; if (out) faintMessages(b); }   // RNB_WEATHER_WIPE: a team wiped by the weather faints at once
   return U(); }
-static Relay rainModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_WATER) b.chainModifyF(1.5); else if (b.activeMove.type == T_FIRE) b.chainModifyF(0.5); } return U(); }
-static Relay sunModifyDamage(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove) { if (b.activeMove.type == T_FIRE) b.chainModifyF(1.5); else if (b.activeMove.type == T_WATER) b.chainModifyF(0.5); } return U(); }
+static bool weatherOf(Battle& b, HCtx& c) { return effWeather(b, c.target) == b.weather; }   // (rnbmod: the attacker's Utility Umbrella)
+static Relay rainModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && weatherOf(b, c)) { if (b.activeMove.type == T_WATER) b.chainModifyF(1.5); else if (b.activeMove.type == T_FIRE) b.chainModifyF(0.5); } return U(); }
+static Relay sunModifyDamage(Battle& b, HCtx& c) { if (b.hasActiveMove && weatherOf(b, c)) { if (b.activeMove.type == T_FIRE) b.chainModifyF(1.5); else if (b.activeMove.type == T_WATER) b.chainModifyF(0.5); } return U(); }
 static Relay sandModifySpD(Battle& b, HCtx& c) { if (hasType(b, c.target, T_ROCK)) return Relay::num(b.modifyF((int)c.relay.n, 1.5)); return U(); }
-static Relay sunImmunity(Battle& b, HCtx& c) { (void)b; return c.typeArg && !strcmp(c.typeArg, "frz") ? Relay::f() : U(); }
+static Relay sunImmunity(Battle& b, HCtx& c) { return c.typeArg && !strcmp(c.typeArg, "frz") && sunnyW(effWeather(b, c.target)) ? Relay::f() : U(); }
+static Relay strongTryMove(Battle& b, HCtx& c) {   // Primordial Sea, Desolate Land: Fire / Water moves fizzle
+  if (!b.hasActiveMove || b.activeMove.category == STATUS || b.activeMove.type != (b.weather == C_PRIMORDIALSEA ? T_FIRE : T_WATER)) return U();
+  lxFail(b, c.target, LF2_PLAIN); lxAttr(b, LA_STILL); return Relay::nul(); }
 static Relay sandImmune(Battle& b, HCtx& c) { (void)b; return c.typeArg && !strcmp(c.typeArg, "sandstorm") ? Relay::f() : U(); }
 static Relay sandHailImmune(Battle& b, HCtx& c) { (void)b; return c.typeArg && (!strcmp(c.typeArg, "sandstorm") || !strcmp(c.typeArg, "hail")) ? Relay::f() : U(); }
-static Relay rainDishResidual(Battle& b, HCtx& c) { if (b.weather == C_RAINDANCE && T(b, c).hp) battleHeal(b, T(b, c).baseMaxhp / 16.0, c.target, c.target, EffRef(), true, true, false, false); return U(); }
+static Relay rainDishResidual(Battle& b, HCtx& c) { if (rainy(effWeather(b, c.target)) && T(b, c).hp) battleHeal(b, T(b, c).baseMaxhp / 16.0, c.target, c.target, EffRef(), true, true, false, false); return U(); }
 static Relay setsWeather(Battle& b, HCtx& c) {
   const AbilityId a = T(b, c).ability; const CondId w = a == A_DRIZZLE ? C_RAINDANCE : a == A_DROUGHT ? C_SUNNYDAY : a == A_SANDSTREAM ? C_SANDSTORM : C_HAIL;
   if ((a == A_DRIZZLE && T(b, c).species == S_KYOGRE && T(b, c).item == I_BLUEORB) || (a == A_DROUGHT && T(b, c).species == S_GROUDON && T(b, c).item == I_REDORB)) return U();
@@ -1087,6 +1104,7 @@ static Relay substituteTryPrimaryHit(Battle& b, HCtx& c) {
   runEvent(b, E_AfterSubDamage, target, source, effMove(move.id), Relay::num(dmg));
   if (broke && d.recoilN && b.M(target).hp > 0) for (const SecData& s : d.secondaries) if (s.status) { if (b.random(100) < s.chance) trySetStatus(b, target, s.status, source, effMove(move.id)); break; }   // S226
   if (dmg > 0) move.rnbHitsAny = true;   // __rnbHits
+  recordHit(move, b.bid(target), dmg);
   b.rnbHpDealt = 0; b.rnbHitReset = true;   // S187
   return Relay::num(0); }   // HIT_SUBSTITUTE
 // two-turn moves (Bounce, Fly, Dig; conditions.js twoturnmove)
@@ -1094,7 +1112,7 @@ static Relay chargeTryMove(Battle& b, HCtx& c) {
   if (!b.hasActiveMove) return U();
   if (removeVolatile(b, c.target, (Vid)(VMOVE | b.activeMove.id))) return U();
   const MoveId id = b.activeMove.id;   // '-prepare'
-  if ((id == M_SOLARBEAM || id == M_SOLARBLADE) && b.weather == C_SUNNYDAY) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), id, hkRef(b, c.source)); return U(); }
+  if ((id == M_SOLARBEAM || id == M_SOLARBLADE) && sunnyW(effWeather(b, c.target))) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), id, hkRef(b, c.source)); return U(); }
   if (id == M_METEORBEAM || id == M_SKULLBASH) { Boosts up; up.add(id == M_METEORBEAM ? SPA : DEF, 1); battleBoost(b, up, c.target, c.target, effMove(id), false, false, true, true, true); }
   if (!runEvent(b, E_ChargeMove, c.target, c.source, effMove(id), U()).truthy()) return U();   // Power Herb
   addVolatile(b, c.target, C_TWOTURNMOVE, c.source);
@@ -1113,7 +1131,7 @@ static Relay twoTurnStart(Battle& b, HCtx& c) {
   runEvent(b, E_PrepareHit, r, c.source, effMove(mv), U());
   return U(); }
 static Relay powerHerbChargeMove(Battle& b, HCtx& c) { if (useItem(b, c.target)) { lxAttr(b, LA_STILL); hkLogX(b, LX_ANIM, hkRef(b, c.target), b.activeMove.id, hkRef(b, c.source)); return Relay::f(); } return U(); }
-static Relay solarBasePower(Battle& b, HCtx& c) { (void)c; if (b.weather == C_RAINDANCE || b.weather == C_SANDSTORM || b.weather == C_HAIL) b.chainModifyF(0.5); return U(); }
+static Relay solarBasePower(Battle& b, HCtx& c) { const CondId w = effWeather(b, c.target); if (rainy(w) || w == C_SANDSTORM || w == C_HAIL) b.chainModifyF(0.5); return U(); }
 static Relay underwaterInvulnerability(Battle& b, HCtx& c) { (void)c; return b.hasActiveMove && (b.activeMove.id == M_SURF || b.activeMove.id == M_WHIRLPOOL) ? U() : Relay::f(); }
 static Relay underwaterSource2x(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && (b.activeMove.id == M_SURF || b.activeMove.id == M_WHIRLPOOL)) b.chainModifyF(2); return U(); }
 static Relay twoTurnEnd(Battle& b, HCtx& c) { if (c.st && c.st->move) removeVolatile(b, c.target, (Vid)(VMOVE | c.st->move)); return U(); }
@@ -1189,8 +1207,9 @@ void registerHandlers() {
   A(A_REFRIGERATE, E_ModifyType, refrigerateModifyType); A(A_REFRIGERATE, E_BasePower, refrigerateBasePower);
   reg(EK_ABILITY, A_SOLIDROCK, E_ModifyDamage, PRE_SOURCE, solidRockSourceModifyDamage);
   A(A_POISONHEAL, E_Damage, poisonHealDamage);
-  for (CondId w : {C_RAINDANCE, C_SUNNYDAY, C_SANDSTORM, C_HAIL}) { V(w, E_FieldResidual, fieldResidualWeather); regUnreached(EK_COND, w, "onFieldStart"); regUnreached(EK_COND, w, "onFieldEnd"); }
+  for (CondId w : {C_RAINDANCE, C_SUNNYDAY, C_SANDSTORM, C_HAIL, C_PRIMORDIALSEA, C_DESOLATELAND}) { V(w, E_FieldResidual, fieldResidualWeather); regUnreached(EK_COND, w, "onFieldStart"); regUnreached(EK_COND, w, "onFieldEnd"); }
   V(C_RAINDANCE, E_WeatherModifyDamage, rainModifyDamage); V(C_SUNNYDAY, E_WeatherModifyDamage, sunModifyDamage); V(C_SUNNYDAY, E_Immunity, sunImmunity);
+  V(C_PRIMORDIALSEA, E_WeatherModifyDamage, rainModifyDamage); V(C_DESOLATELAND, E_WeatherModifyDamage, sunModifyDamage); V(C_DESOLATELAND, E_Immunity, sunImmunity); V(C_PRIMORDIALSEA, E_TryMove, strongTryMove); V(C_DESOLATELAND, E_TryMove, strongTryMove);
   V(C_SANDSTORM, E_ModifySpD, sandModifySpD); V(C_SANDSTORM, E_Weather, weatherTick); V(C_HAIL, E_Weather, weatherTick);
   for (AbilityId a : {A_DRIZZLE, A_DROUGHT, A_SANDSTREAM, A_SNOWWARNING}) A(a, E_Start, setsWeather);
   for (AbilityId a : {A_SWIFTSWIM, A_CHLOROPHYLL, A_SANDRUSH, A_SLUSHRUSH}) regUnreached(EK_ABILITY, a, "onModifySpe");   // (rnbmod's getStat: mons.cpp getStatSpe)
@@ -1336,7 +1355,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
 // move whenever a run would still choose it (a goal option, a replay, anything), so that run falls back to JS.
 static std::vector<uint8_t> MOVEOK;
 void computeMoveSupport() { MOVEOK.assign(M_COUNT, 0); for (int m = 1; m < M_COUNT; m++) if (DEX.moves[m].exists) MOVEOK[m] = capabilityProblems({}, {}, {}, {m}).empty() ? 1 : 0; }
-bool moveSupported(MoveId m) { return m < MOVEOK.size() && MOVEOK[m]; }
+bool moveSupported(MoveId m) { if (m == M_RECHARGE) return true; return m < MOVEOK.size() && MOVEOK[m]; }
 // a state's volatiles (a snapshot handed to the engine): each one's condition callbacks must be implemented (a mon mid-Fly / Dig, locked into a
 // charge, a recharge or Outrage, a volatile from a move nobody in the parties has). The id resolves as Showdown's dex.conditions.getByID does: a
 // condition, else a move's condition, an ability's, an item's (the Metronome item's volatile: the move has no condition). No ability / item
@@ -1389,7 +1408,7 @@ std::vector<std::string> capabilityProblems(const std::vector<int>& species, con
     // (rnbmod S135: thaws a frozen target before its burn roll) is ported in moves.cpp secondaries
     if (d.weather) conds.push_back(d.weather);
     if ((d.target == TG_ALL || d.target == TG_FOESIDE || d.target == TG_ALLYSIDE || d.target == TG_ALLYTEAM) && m != M_HEALBELL && m != M_AROMATHERAPY && m != M_PERISHSONG && m != M_HAZE && !d.sideCondition && !d.weather && !d.terrain && !d.pseudoWeather) out.push_back(effKey(effMove(m)) + " field/side target");
-    if ((d.selfSwitchCopy && m != M_BATONPASS) || (d.flags & F_RECHARGE)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
+    if ((d.selfSwitchCopy && m != M_BATONPASS)) out.push_back(effKey(effMove(m)) + " switch/recharge/ohko/future");   // (a charge move's onTryMove and condition say whether it is ported)   // (a plain selfSwitch, U-turn, is ported)
     if (d.unmodelledData) out.push_back(effKey(effMove(m)) + " unmodelled move data");   // Body Press, Psyshock, Foul Play, Chip Away, Clanging Scales, Wish...
     if (m == M_WORRYSEED) checkEffect({EK_ABILITY, (uint16_t)A_INSOMNIA}, DEX.abilities[A_INSOMNIA].cbNames, out);   // the ability it gives
     if (d.flags & F_FUTUREMOVE) conds.push_back(C_FUTUREMOVE);

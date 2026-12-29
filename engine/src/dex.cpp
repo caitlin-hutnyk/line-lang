@@ -14,8 +14,8 @@ int Dex::typeIndex(const std::string& name) const { std::string id = toID(name);
 static int statIndex(const std::string& s) { if (s == "atk") return ATK; if (s == "def") return DEF; if (s == "spa") return SPA; if (s == "spd") return SPD; if (s == "spe") return SPE; if (s == "accuracy") return ACC; if (s == "evasion") return EVA; return -1; }
 static Boosts boostsOf(const json::Value& v) { Boosts b; if (v.kind != json::Value::Obj) return b; for (auto& p : *v.o) { int s = statIndex(p.first); if (s >= 0) b.add(s, p.second.int_or(0)); } return b; }
 static Tgt tgtOf(const std::string& t) {
-  static const char* names[] = {"normal", "any", "self", "adjacentFoe", "allAdjacentFoes", "allAdjacent", "all", "foeSide", "allySide", "allyTeam", "allies", "adjacentAlly", "adjacentAllyOrSelf", "randomNormal", "scripted"};
-  for (int i = 0; i < 15; i++) if (t == names[i]) return (Tgt)i; return TG_NORMAL; }
+  static const char* names[] = {"normal", "any", "self", "adjacentFoe", "allAdjacentFoes", "allAdjacent", "all", "foeSide", "allySide", "allyTeam", "allies", "adjacentAlly", "adjacentAllyOrSelf", "randomNormal", "scripted", "none"};
+  for (int i = 0; i < 16; i++) if (t == names[i]) return (Tgt)i; return TG_NORMAL; }
 static uint64_t flagOf(const std::string& f) {
   static const std::pair<const char*, uint64_t> F[] = {{"contact", F_CONTACT}, {"protect", F_PROTECT}, {"mirror", F_MIRROR}, {"punch", F_PUNCH}, {"bite", F_BITE}, {"sound", F_SOUND},
     {"powder", F_POWDER}, {"bypasssub", F_BYPASSSUB}, {"heal", F_HEAL}, {"defrost", F_DEFROST}, {"pulse", F_PULSE}, {"slicing", F_SLICING}, {"wind", F_WIND}, {"distance", F_DISTANCE},
@@ -113,12 +113,12 @@ bool loadDex(const std::string& path, std::string* err) {
   for (auto& id : DEX.abilityIds) { int ai = indexIn(DEX.abilityIds, id); const auto& a = d["abilities"][id]; NamedData& nd = DEX.abilities[ai];
     nd.exists = true; nd.name = a["name"].str_or(id); nd.switchInPriority = a["switchInPriority"].num_or(0); meta("a:" + id, a["callbacks"], &nd.cbNames);
     if (a["condition"].kind == json::Value::Obj) { nd.hasCondition = true; for (auto& p : *a["condition"].o) nd.condCbNames.push_back(p.first); }
-    for (size_t i = 0; i < a["flags"].size(); i++) { std::string f = a["flags"][i].str_or(""); if (f == "cantsuppress") nd.flags |= AF_CANTSUPPRESS; else if (f == "breakable") nd.flags |= AF_BREAKABLE; else if (f == "failskillswap") nd.flags |= AF_FAILSKILLSWAP; else if (f == "noreceiver") nd.flags |= AF_NORECEIVER; else if (f == "notrace") nd.flags |= AF_NOTRACE; else if (f == "failroleplay") nd.flags |= AF_FAILROLEPLAY; else if (f == "noentrain") nd.flags |= AF_NOENTRAIN; } }
+    for (size_t i = 0; i < a["flags"].size(); i++) { std::string f = a["flags"][i].str_or(""); if (f == "cantsuppress") nd.flags |= AF_CANTSUPPRESS; else if (f == "breakable") nd.flags |= AF_BREAKABLE; else if (f == "failskillswap") nd.flags |= AF_FAILSKILLSWAP; else if (f == "noreceiver") nd.flags |= AF_NORECEIVER; else if (f == "notrace") nd.flags |= AF_NOTRACE; else if (f == "failroleplay") nd.flags |= AF_FAILROLEPLAY; else if (f == "notransform") nd.flags |= AF_NOTRANSFORM; else if (f == "noentrain") nd.flags |= AF_NOENTRAIN; } }
   DEX.items.resize(I_COUNT);
   for (auto& id : DEX.itemIds) { int ii = indexIn(DEX.itemIds, id); const auto& it = d["items"][id]; NamedData& nd = DEX.items[ii];
-    nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.isGem = it["isGem"].truthy();
+    nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.ignoreKlutz = it["ignoreKlutz"].truthy(); nd.isGem = it["isGem"].truthy();
     if (it["megaStone"].kind == json::Value::Obj) for (auto& kv : *it["megaStone"].o) { nd.megaFrom.push_back(kv.first); nd.megaTo.push_back(kv.second.str_or("")); } meta("i:" + id, it["callbacks"], &nd.cbNames);
-    nd.flingBP = (int16_t)it["fling"]["basePower"].int_or(0); nd.giftBP = (int16_t)it["naturalGift"]["basePower"].int_or(0); if (nd.giftBP) nd.giftType = (uint8_t)DEX.typeIndex(it["naturalGift"]["type"].str_or(""));
+    nd.flingBP = (int16_t)(it["fling"].kind == json::Value::Obj ? it["fling"]["basePower"].int_or(0) : -1); nd.giftBP = (int16_t)it["naturalGift"]["basePower"].int_or(0); if (nd.giftBP) nd.giftType = (uint8_t)DEX.typeIndex(it["naturalGift"]["type"].str_or(""));
     if (it["condition"].kind == json::Value::Obj) { nd.hasCondition = true; for (auto& p : *it["condition"].o) nd.condCbNames.push_back(p.first); }
     if (it["boosts"].kind == json::Value::Obj) { nd.hasBoosts = true; nd.boosts = boostsOf(it["boosts"]); } }
   DEX.conds.resize(C_COUNT);

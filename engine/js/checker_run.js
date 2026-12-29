@@ -141,8 +141,8 @@ class FMon {
   getStatus() { return this.battle.dex.conditions.getByID(this.status); }
   getTypes() { return this.etypes.slice(); }   // Pokemon.getTypes(): the Type event's result (Roost drops Flying); .types = the stored types
   hasType(t) { const ty = this.etypes; if (typeof t === 'string') return ty.includes(t); for (const x of t) if (ty.includes(x)) return true; return false; }
-  ignoringAbility() { return !this.isActive; }   // gen >= 5 inactive (no Gastro Acid / Neutralizing Gas / transform in the supported set)
-  ignoringItem() { return !this.isActive; }
+  ignoringAbility() { return this.__ignA; }   // (checker.cpp M_IGN: the engine's answers)
+  ignoringItem() { return this.__ignI; }
   hasAbility(a) { if (this.ignoringAbility()) return false; return Array.isArray(a) ? a.map(toID).includes(this.ability) : toID(a) === this.ability; }
   hasItem(i) { if (Array.isArray(i) ? !i.map(toID).includes(this.item) : toID(i) !== this.item) return false; return !this.ignoringItem(); }
   getSlot() { return this.side.id + (DBLF && this.position === 1 ? 'b' : 'a'); }
@@ -351,7 +351,8 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
     if (sf & 2) ss.startTime = v[m + L.M_ST_START]; if (sf & 1) ss.time = v[m + L.M_ST_TIME]; if (sf & 4) ss.stage = v[m + L.M_ST_STAGE]; if (v[m + L.M_ST_DUR] >= 0) ss.duration = v[m + L.M_ST_DUR];
     p.statusState = ss; }
   if (d & G_BOOSTS) for (let k = 0; k < 7; k++) p.boosts[BOOSTS[k]] = v[m + L.M_BOOSTS + k];
-  if (d & G_ITEMS) { p.item = idOf(IDS.items, v[m + L.M_ITEM]); p.ability = idOf(IDS.abilities, v[m + L.M_ABILITY]); p.lastItem = idOf(IDS.items, v[m + L.M_LASTITEM]); }
+  if (d & G_ITEMS) { p.item = idOf(IDS.items, v[m + L.M_ITEM]); p.ability = idOf(IDS.abilities, v[m + L.M_ABILITY]); p.lastItem = idOf(IDS.items, v[m + L.M_LASTITEM]);
+    const x = v[m + L.M_XFLAGS]; p.__xb = x & 0xffff; p.__xm = x >> 16 ? IDS.moves[(x >> 16) - 1] : ''; const g = v[m + L.M_IGN]; p.__ignA = !!(g & 1); p.__ignI = !!(g & 2); }   // prove.js xmon
   if (d & G_FLAGS) { const f = v[m + L.M_FLAGS]; p.usedItemThisTurn = !!(f & 1); p.ateBerry = !!(f & 2); p.isActive = !!(f & 4); p.fainted = !!(f & 8); p.__rnbLMF = !!(f & 16);
     p.__rnbProtTry = !!(f & 64); p.__rnbLastProt = !!(f & 128); p.__rnbProtUses = f >>> 8;   // sim.js e2e E-04 (prove.js skey reads the count)
     p.activeTurns = v[m + L.M_ACTTURNS]; p.activeMoveActions = v[m + L.M_ACTMOVES];
@@ -363,7 +364,7 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
     if (!et) { et = []; for (let k = 0; k < ne; k++) et.push(NAMES.type[v[m + L.M_ETYPES + 1 + k] - 1]); TYPES.set(ek, et); } p.etypes = et; }
   if (d & G_MOVES) { const nm = v[m + L.M_NMOVES]; p.moveSlots.length = nm;
     for (let k = 0; k < nm; k++) { const q = m + L.M_MOVES + k * 5, mo = moveOf(v[q]); let ms = p.moveSlots[k];
-      if (!ms || ms.id !== mo.id) ms = p.moveSlots[k] = {move: mo.name, id: mo.id, pp: 0, maxpp: 0, target: mo.target, disabled: false, used: false};
+      if (!ms || ms.id !== mo.id) ms = p.moveSlots[k] = {move: p.__xb & 4096 && mo.id === 'hiddenpower' ? 'Hidden Power ' + p.hpType : mo.name, id: mo.id, pp: 0, maxpp: 0, target: mo.target, disabled: false, used: false};
       ms.pp = v[q + 1]; ms.maxpp = v[q + 2]; ms.disabled = !!v[q + 3]; ms.used = !!v[q + 4]; } }
   if (d & G_VOLS) { const nv = v[m + L.M_NVOL], vol = {};
     for (let k = 0; k < nv; k++) { const q = m + L.M_VOLS + k * L.V_SIZE, vid = v[q + L.V_ID], nmx = volName(vid), o = {id: nmx.id, name: nmx.name, effectOrder: v[q + L.V_ORDER]};
@@ -373,7 +374,9 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
       if (v[q + L.V_BOUND]) o.boundDivisor = v[q + L.V_BOUND]; if (nmx.id === 'bide') o.totalDamage = v[q + L.V_TOTAL];
       { const lk = v[q + L.V_LINK]; if (lk) { const ls = volName(lk & 0xfff).id; o.linkedStatus = nmx.id === 'trapped' ? ls : {id: ls}; } }   // (prove.js skey: the string on trapped, Showdown's condition object on trapper)
       if (nmx.id === 'counter' || nmx.id === 'mirrorcoat') { o.damage = v[q + L.V_TOTAL]; o.slot = (vf >> 8) > 0 ? slotName((vf >> 8) - 1) : null; }
-      if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE]) o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC]; if (vf & 64) o.lostFocus = true;
+      if (nmx.id === 'metronome') { o.numConsecutive = v[q + L.V_HITS]; o.lastMove = v[q + L.V_MOVE] ? IDS.moves[v[q + L.V_MOVE] - 1] : ''; if (v[q + L.V_CHITS] >= 0) o.lastTurn = v[q + L.V_CHITS]; }
+      if (nmx.id === 'lockedmove') o.trueDuration = v[q + L.V_CHITS];
+      if (nmx.id === 'substitute') o.hp = v[q + L.V_SUBHP]; if (v[q + L.V_MOVE] && nmx.id !== 'metronome') o.move = IDS.moves[v[q + L.V_MOVE] - 1]; if (vf & 32) o.targetLoc = v[q + L.V_LOC]; if (vf & 64) o.lostFocus = true;
       if (vf & 8) { o.hitCount = v[q + L.V_HITS]; o.contactHitCount = v[q + L.V_CHITS]; }   // Rollout
       vol[nmx.id] = o; }
     p.volatiles = vol; }
@@ -405,8 +408,8 @@ let PLANK = null, PLANOK = false, PLANWHY = '';
 // the RNB_* variables the engine runs with (any other, such as rnbmod's rule switches or the forced branches, keeps a plan on JS): the engine's
 // own (RNB_ENGINE*), the checker's controls (RNB_PROVE*), the box (RNB_BOX), the fixtures (RNB_FIX_*: engine/js/fixture.js and diff.js, not on
 // prove.js's load path) and v2's session variables, which only its hooks read: RNB_FIGHT_DIR, RNB_HANDOFF and RNB_HANDOFF_TOKENS (plan_launch.sh
-// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js);
-// RNB_TEST_PART: test.js --quick / --only
+// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js); RNB_TEST_PART is
+// test.js --only / --quick
 const ENVOK = k => /^RNB_(ENGINE|PROVE|FIX_|(BOX|FIGHT_DIR|HANDOFF|HANDOFF_TOKENS|FIXER|RUN|TEST_PART)$)/.test(k);
 function planOK() {
   if (P.PLAN === PLANK) return PLANOK; PLANK = P.PLAN; PLANWHY = '';

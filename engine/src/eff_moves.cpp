@@ -50,13 +50,13 @@ static Relay fellStingerSelf(Battle& b, HCtx& c) {   // rnbmod S292: a hit redir
 static Relay lastResortTry(Battle& b, HCtx& c) { const Mon& p = b.M(c.target); if (p.nmoves < 2) return Relay::f(); bool has = false;
   for (int i = 0; i < p.nmoves; i++) { if (p.moves[i].id == M_LASTRESORT) { has = true; continue; } if (!p.moves[i].used) return Relay::f(); }
   return Relay::b(has); }
-static Relay growthModifyMove(Battle& b, HCtx& c) { (void)c; if (b.weather == C_SUNNYDAY) b.activeMove.boostMul = 2; return U(); }
+static Relay growthModifyMove(Battle& b, HCtx& c) { if (sunnyW(effWeather(b, c.target))) b.activeMove.boostMul = 2; return U(); }
 static Relay howlHit(Battle& b, HCtx& c) {   // rnbmod: the user first, then a live ally
   Boosts bo; bo.add(ATK, 1); const Relay r = battleBoost(b, bo, c.target, c.target, effMove(M_HOWL), false, false, true, true, true);
   int al[2]; const int n = b.alliesAndSelf(c.target / 6, al); for (int i = 0; i < n; i++) if (al[i] != c.target && !b.M(al[i]).fainted && b.M(al[i]).hp) battleBoost(b, bo, al[i], c.target, effMove(M_HOWL), false, false, true, true, true);
   return r; }
 static Relay multiAttackType(Battle& b, HCtx& c) { if (ignoringItem(b, c.target)) return U(); int t = T_NORMAL;   // runEvent('Memory', ..., 'Normal'): the held memory's type
-  const ItemId it = b.M(c.target).item; if (it && itemHasCb(it, "onMemory")) { std::string n = DEX.itemIds[it - 1]; n = n.substr(0, n.size() - 6); n[0] = (char)toupper(n[0]); t = DEX.typeIndex(n); }
+  const ItemId it = b.M(c.target).item; if (const int mt = memoryType(it)) t = mt;
   b.activeMove.type = (uint8_t)t; return U(); }
 static Relay revelationDanceType(Battle& b, HCtx& c) { uint8_t ty[3]; const int n = getTypes(b, c.target, ty); b.activeMove.type = !ty[0] && n > 1 ? ty[1] : ty[0]; return U(); }
 static Relay auraWheelTry(Battle& b, HCtx& c) { if (DEX.species[b.M(c.target).species].baseSpecies == "Morpeko") return U(); return plainFail(b, c.target); }
@@ -223,11 +223,16 @@ static Relay rolePlayTryHit(Battle& b, HCtx& c) {   // rnbmod S130: the ROM's ow
   for (AbilityId a : {A_TRACE, A_WONDERGUARD, A_FORECAST, A_FLOWERGIFT, A_MULTITYPE, A_ILLUSION, A_ZENMODE, A_IMPOSTER, A_STANCECHANGE, A_POWEROFALCHEMY, A_RECEIVER, A_SCHOOLING, A_COMATOSE, A_SHIELDSDOWN, A_DISGUISE, A_RKSSYSTEM, A_BATTLEBOND, A_POWERCONSTRUCT, A_ICEFACE, A_HUNGERSWITCH, A_GULPMISSILE}) if (t == a) return Relay::f();
   for (AbilityId a : {A_MULTITYPE, A_ZENMODE, A_STANCECHANGE, A_SCHOOLING, A_COMATOSE, A_SHIELDSDOWN, A_DISGUISE, A_RKSSYSTEM, A_BATTLEBOND, A_POWERCONSTRUCT, A_ICEFACE, A_GULPMISSILE}) if (s == a) return Relay::f();
   return U(); }
-static Relay rolePlayHit(Battle& b, HCtx& c) { const AbilityId a = b.M(c.target).ability; int r = setAbility(b, c.source, a, c.target); if (r <= 0) r = setAbility(b, c.source, a, c.target, {}, true); return r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
+static Relay rolePlayHit(Battle& b, HCtx& c) { const AbilityId a = b.M(c.target).ability; int r = setAbility(b, c.source, a, c.target); if (r <= 0) r = setAbility(b, c.source, a, c.target, {}, true); return r == -2 ? Relay::nul() : r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
 static Relay entrainmentTryHit(Battle& b, HCtx& c) { const AbilityId t = b.M(c.target).ability, s = b.M(c.source).ability;
   return c.target == c.source || t == s || (DEX.abilities[t].flags & AF_CANTSUPPRESS) || t == A_TRUANT || (DEX.abilities[s].flags & AF_NOENTRAIN) ? Relay::f() : U(); }
-static Relay entrainmentHit(Battle& b, HCtx& c) { const int r = setAbility(b, c.target, b.M(c.source).ability, c.source); return r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
-static Relay relicSongSelf(Battle& b, HCtx& c) { for (auto s : {b.M(c.target).baseSpecies, b.M(c.target).species}) if (s && std::string(DEX.speciesIds[s - 1]).rfind("meloetta", 0) == 0) { b.errors++; b.unsupported = "Relic Song: Meloetta's formes"; } return U(); }
+static Relay entrainmentHit(Battle& b, HCtx& c) { const int r = setAbility(b, c.target, b.M(c.source).ability, c.source); return r == -2 ? Relay::nul() : r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
+static Relay transformHit(Battle& b, HCtx& c) { return transformInto(b, c.source, c.target, EffRef()) ? U() : Relay::f(); }
+static bool isMeloetta(int s) { return s == S_MELOETTA || s == S_MELOETTAPIROUETTE; }
+static void relicSongForme(Battle& b, int r) { formeChange(b, r, b.M(r).species == S_MELOETTAPIROUETTE ? S_MELOETTA : S_MELOETTAPIROUETTE, effMove(M_RELICSONG), false); }
+void relicSongTarget(Battle& b, int r, ActiveMove& m) {   // rnbmod S89: a spread Relic Song changes the forme after each target's damage
+  if (!m.spreadHit || !isMeloetta(b.M(r).baseSpecies) || b.M(r).transformed || hasAbility(b, r, A_SHEERFORCE)) return; m.relicN++; relicSongForme(b, r); }
+static Relay relicSongSelf(Battle& b, HCtx& c) { if ((b.hasActiveMove && b.activeMove.relicN) || !isMeloetta(b.M(c.target).baseSpecies) || b.M(c.target).transformed) return U(); relicSongForme(b, c.target); return U(); }
 static Relay octolockResidual(Battle& b, HCtx& c) { Boosts bo; bo.add(DEF, -1); bo.add(SPD, -1); battleBoost(b, bo, c.target, c.st->source, effMove(M_OCTOLOCK), false, false, true, true, true); return U(); }
 static Relay octolockTrap(Battle& b, HCtx& c) { if (c.st->source >= 0 && b.M(c.st->source).isActive && runStatusImmunity(b, c.target, "trapped", false)) b.M(c.target).trapped = 1; return U(); }
 static bool sgPass(Battle& b, HCtx& c) { return c.srcEff.none() || c.source < 0 || (c.srcEff.k == EK_MOVE && b.hasActiveMove && b.activeMove.id == c.srcEff.id && b.activeMove.infiltrates && c.target / 6 != c.source / 6); }
@@ -303,7 +308,7 @@ static Relay firePledgeResidual(Battle& b, HCtx& c) { if (!hasType(b, c.target, 
 static Relay flingPrepare(Battle& b, HCtx& c) {
   const int s = c.source; if (ignoringItem(b, s) || hasAbility(b, s, A_KLUTZ)) return Relay::f(); const ItemId it = b.M(s).item;
   if (it && !singleEvent(b, E_TakeItem, {EK_ITEM, it}, &b.M(s).itemState, s, s, effMove(M_FLING), Relay::obj(it)).truthy()) return Relay::f();
-  if (!it || DEX.items[it].flingBP <= 0) return Relay::f();
+  if (!it || DEX.items[it].flingBP < 0) return Relay::f();
   ActiveMove& m = b.activeMove; m.basePower = DEX.items[it].flingBP; m.flingItem = it;
   if (!DEX.items[it].isBerry) switch (it) {
     case I_FLAMEORB: m.flingSec = C_BRN; break; case I_TOXICORB: m.flingSec = C_TOX; break; case I_POISONBARB: m.flingSec = C_PSN; break; case I_LIGHTBALL: m.flingSec = C_PAR; break;
@@ -393,7 +398,7 @@ static Relay furyCutterStart(Battle& b, HCtx& c) { (void)b; c.st->multiplier = 1
 static Relay furyCutterRestart(Battle& b, HCtx& c) { (void)b; if (c.st->multiplier < 4) c.st->multiplier *= 2; c.st->duration = 2; return U(); }
 static Relay foresightTryHit(Battle& b, HCtx& c) { return hasVol(b, c.target, MV(M_MIRACLEEYE)) ? Relay::f() : U(); }
 static Relay foresightNegate(Battle& b, HCtx& c) { const int t = (int)c.relay.n; return (t == T_NORMAL || t == T_FIGHTING) && hasType(b, c.target, T_GHOST) ? Relay::f() : U(); }
-static Relay skillSwapHit(Battle& b, HCtx& c) { return Relay::b(skillSwap(b, c.source, c.target)); }
+static Relay skillSwapHit(Battle& b, HCtx& c) { return skillSwap(b, c.source, c.target); }
 static Relay spiteHit(Battle& b, HCtx& c) { Mon& t = b.M(c.target); if (!t.lastMove) return Relay::f(); for (int i = 0; i < t.nmoves; i++) if (t.moves[i].id == t.lastMove) { const int d = std::min<int>(4, t.moves[i].pp); t.moves[i].used = true; if (d <= 0) return Relay::f(); t.moves[i].pp = (decltype(t.moves[i].pp))(t.moves[i].pp - d); return U(); } return Relay::f(); }
 static Relay recycleHit(Battle& b, HCtx& c) { Mon& p = b.M(c.target); if (p.item || !p.lastItem) return Relay::f(); const ItemId it = p.lastItem; p.lastItem = I_NONE; setItem(b, c.target, it, c.source, effMove(M_RECYCLE)); return U(); }
 static Relay mistTryBoost(Battle& b, HCtx& c) { if (c.srcEff.k == EK_MOVE && b.hasActiveMove && b.activeMove.infiltrates && c.target / 6 != c.source / 6) return U(); if (c.source < 0 || c.target == c.source) return U();
@@ -410,6 +415,7 @@ void registerMoveHandlers() {
   // cures, abilities, stats, side of the field
   M(M_HEALBELL, E_Hit, healBellHit); M(M_AROMATHERAPY, E_Hit, healBellHit); M(M_AUTOTOMIZE, E_TryHit, autotomizeTryHit); M(M_AUTOTOMIZE, E_Hit, autotomizeHit);
   M(M_DEFOG, E_Hit, defogHit); M(M_POWERSPLIT, E_Hit, powerSplitHit); M(M_ROLEPLAY, E_TryHit, rolePlayTryHit); M(M_ROLEPLAY, E_Hit, rolePlayHit); M(M_ENTRAINMENT, E_TryHit, entrainmentTryHit); M(M_ENTRAINMENT, E_Hit, entrainmentHit);
+  M(M_TRANSFORM, E_Hit, transformHit);
   M(M_RELICSONG, E_AfterMoveSecondarySelf, relicSongSelf); V(MV(M_OCTOLOCK), E_Start, startLog<VMOVE | M_OCTOLOCK>); V(MV(M_OCTOLOCK), E_Residual, octolockResidual); V(MV(M_OCTOLOCK), E_TrapPokemon, octolockTrap);
   V(MV(M_SAFEGUARD), E_SetStatus, safeguardSetStatus); V(MV(M_SAFEGUARD), E_TryAddVolatile, safeguardTryAddVolatile); for (const char* k : {"onSideStart", "onSideEnd"}) regUnreached(EK_COND, MV(M_SAFEGUARD), k); regInline(EK_COND, MV(M_SAFEGUARD), "durationCallback");
   for (MoveId m : {M_TRICK, M_SWITCHEROO}) { M(m, E_TryImmunity, trickTryImmunity); M(m, E_TryHit, trickTryHit); M(m, E_Hit, trickHit); }

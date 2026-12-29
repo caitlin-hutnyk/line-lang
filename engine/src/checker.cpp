@@ -124,7 +124,7 @@ enum { S_N, S_ACTIVE, S_ORDER, S_LEFT = S_ORDER + 6, S_FAINTED_THIS, S_FAINTED_L
 constexpr int SIDE_OFF = Q_OFF + MAXQ * Q_SZ;
 enum { V_ID, V_ORDER, V_DUR, V_SLOT, V_FLAGS, V_TIME, V_START, V_STAGE, V_COUNTER, V_BOUND, V_TOTAL, V_SOURCE, V_HITS, V_CHITS, V_SUBHP, V_MOVE, V_LOC, V_LINK, V_SIZE };
 enum { M_SPECIES, M_BASESPECIES, M_HP, M_MAXHP, M_STATUS, M_ST_ORDER, M_ST_FLAGS, M_ST_TIME, M_ST_START, M_ST_STAGE, M_ST_DUR, M_BOOSTS, M_ITEM = M_BOOSTS + 7,
-       M_ABILITY, M_LASTITEM, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
+       M_ABILITY, M_LASTITEM, M_XFLAGS, M_IGN, M_FLAGS, M_ACTTURNS, M_ACTMOVES, M_LASTMOVE, M_MOVETHISTURN, M_POSITION, M_TYPES, M_NTYPES = M_TYPES + 2, M_NMOVES,
        M_MOVES, M_NVOL = M_MOVES + 20, M_ETYPES, M_VOLS = M_ETYPES + 3, M_SIZE = M_VOLS + MAXV * V_SIZE };   // M_ETYPES: n, t0, t1 = getTypes() (Type event)
 constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE, XM_OFF = DIRTY_OFF + 12, XM_SZ = 18, XS_OFF = XM_OFF + 12 * XM_SZ, XS_SZ = 20, VIEW_SIZE = XS_OFF + 1 + MAXSL * XS_SZ;
 // H_XTRA: 1 the XM block is set (per mon: loweredTurn == turn, attackedBy slot + 1 / damage of the physical and the special hit, __rnbInherit idx + 1),
@@ -135,7 +135,7 @@ constexpr int MON_OFF = SIDE_OFF + 2 * S_SIZE, DIRTY_OFF = MON_OFF + 12 * M_SIZE
 enum { G_SPEC = 1, G_HP = 2, G_STATUS = 4, G_BOOSTS = 8, G_ITEMS = 16, G_FLAGS = 32, G_TYPES = 64, G_MOVES = 128, G_VOLS = 256 };
 struct GRange { int g, lo, hi; };
 constexpr GRange GRANGES[] = {{G_SPEC, M_SPECIES, M_BASESPECIES + 1}, {G_HP, M_HP, M_HP + 1}, {G_SPEC, M_MAXHP, M_MAXHP + 1}, {G_STATUS, M_STATUS, M_ST_DUR + 1},
-  {G_BOOSTS, M_BOOSTS, M_BOOSTS + 7}, {G_ITEMS, M_ITEM, M_LASTITEM + 1}, {G_FLAGS, M_FLAGS, M_POSITION + 1}, {G_TYPES, M_TYPES, M_NTYPES + 1},
+  {G_BOOSTS, M_BOOSTS, M_BOOSTS + 7}, {G_ITEMS, M_ITEM, M_IGN + 1}, {G_FLAGS, M_FLAGS, M_POSITION + 1}, {G_TYPES, M_TYPES, M_NTYPES + 1},
   {G_MOVES, M_NMOVES, M_NVOL}, {G_VOLS, M_NVOL, M_NVOL + 1}, {G_TYPES, M_ETYPES, M_ETYPES + 3}, {G_VOLS, M_VOLS, M_SIZE}};
 constexpr bool gTiles() { int at = 0; for (const GRange& g : GRANGES) { if (g.lo != at || g.hi <= g.lo) return false; at = g.hi; } return at == M_SIZE; }
 static_assert(gTiles(), "the field groups must cover a mon's block in order, once");
@@ -148,7 +148,7 @@ void writeEff(const EffState& s, int32_t* v) {
   v[V_FLAGS] = (s.hasTime ? 1 : 0) | (s.hasStartTime ? 2 : 0) | (s.hasStage ? 4 : 0) | (s.hasHitCount ? 8 : 0) | (s.hasCounter ? 16 : 0) | (s.hasTargetLoc ? 32 : 0) | (s.lostFocus ? 64 : 0) | ((s.ctrSlot + 1) << 8);
   v[V_SUBHP] = s.subHp; v[V_MOVE] = s.move; v[V_LOC] = s.targetLoc;
   v[V_LINK] = s.linkStatus ? (int32_t)(s.linkStatus | (s.nLinked << 12) | ((s.linked[0] + 1) << 16) | ((s.linked[1] + 1) << 22)) : 0;   // linkedStatus / linkedPokemon (trapped <-> trapper)
-  v[V_HITS] = s.hitCount; v[V_CHITS] = s.contactHitCount;
+  v[V_HITS] = s.id == C_METRONOME ? s.num : s.hitCount; v[V_CHITS] = s.id == C_METRONOME ? s.lastTurn : s.id == C_LOCKEDMOVE ? s.trueDuration : s.contactHitCount;
   v[V_TIME] = s.time; v[V_START] = s.startTime; v[V_STAGE] = s.stage; v[V_COUNTER] = s.counter; v[V_BOUND] = s.boundDivisor; v[V_TOTAL] = s.totalDamage; v[V_SOURCE] = s.source;
 }
 void writeMon(const Battle& b, int s, int i, int32_t* m);
@@ -161,7 +161,7 @@ void writeView(const Battle& b, int32_t* v, int32_t* last) {   // last: the view
       if (low || p.atkBy[0].src >= 0 || p.atkBy[1].src >= 0 || p.rnbHasInherit) x |= 1;
       int32_t* q = v + XM_OFF + r * XM_SZ; q[0] = low; for (int k = 0; k < 2; k++) { q[1 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].slot + 1 : 0; q[2 + 2 * k] = p.atkBy[k].src >= 0 ? p.atkBy[k].dmg : 0; } q[5] = p.rnbHasInherit ? p.rnbInheritIdx + 2 : 0;
       q[6] = b.turn > 0 && p.rnbRaisedTurn == b.turn; q[7] = p.weighthg != DEX.species[p.species].weighthg ? p.weighthg : 0; bool sd = false; for (int k = 0; k < 5; k++) sd |= p.stats[k] != p.baseStats[k];
-      if (sd) for (int k = 0; k < 5; k++) q[8 + k] = p.stats[k]; q[13] = p.ltm; for (int k = 0; k < 4; k++) q[14 + k] = p.ltmFrom[k];
+      for (int k = 0; k < 5; k++) q[8 + k] = sd ? p.stats[k] : 0; q[13] = p.ltm; for (int k = 0; k < 4; k++) q[14 + k] = p.ltmFrom[k];
       for (int k = 6; k < 18; k++) if (q[k]) x |= 1; }
     v[H_XTRA] = x | b.rnbLastUsedMove << 2;
     v[XS_OFF] = b.nslotc; for (int i = 0; i < b.nslotc; i++) { const SlotCond& s = b.slotc[i]; int32_t* q = v + XS_OFF + 1 + i * XS_SZ;
@@ -195,6 +195,11 @@ void writeMon(const Battle& b, int s, int i, int32_t* m) {   // a mon's view blo
   m[M_ST_TIME] = p.statusState.time; m[M_ST_START] = p.statusState.startTime; m[M_ST_STAGE] = p.statusState.stage; m[M_ST_DUR] = p.statusState.duration;
   for (int k = 0; k < 7; k++) m[M_BOOSTS + k] = p.boosts[k];
   m[M_ITEM] = p.item; m[M_ABILITY] = p.ability; m[M_LASTITEM] = p.lastItem;
+  // M_XFLAGS: what else a later step reads (prove.js xmon has the same bits), + 1 << 15 when the ability is not the base one, Gorilla Tactics' move << 16
+  m[M_XFLAGS] = p.hp <= 0 ? 0 : (p.itemState.eject ? 1 : 0) | (p.abilityState.ending ? 2 : 0) | (p.abilityState.busted ? 4 : 0) | (p.abilityState.seek ? 8 : 0) | (p.rnbHoldEOT ? 16 : 0) | (p.rnbStoleBlock ? 32 : 0) | (p.rnbMoxieDone ? 64 : 0) |
+    (p.bondTriggered ? 128 : 0) | (p.rnbFatigue ? 256 : 0) | (p.rnbEEPend ? 512 : 0) | (p.rnbEEOut ? 1024 : 0) | (p.itemState.eject && p.rnbEPOwnDrop ? 2048 : 0) | (p.transformed ? 4096 : 0) | (p.rnbIntimPending ? 8192 : 0) | (p.rnbDLPending ? 16384 : 0) |
+    (p.ability != p.baseAbility ? 32768 : 0) | (p.ability == A_GORILLATACTICS ? (int32_t)p.abilityState.move << 16 : 0);
+  m[M_IGN] = (ignoringAbility(b, s * 6 + i) ? 1 : 0) | (ignoringItem(b, s * 6 + i) ? 2 : 0);   // Gastro Acid, Neutralizing Gas, a transformed mon; Embargo, Klutz, Magic Room
   m[M_FLAGS] = (p.usedItemThisTurn ? 1 : 0) | (p.ateBerry ? 2 : 0) | (p.isActive ? 4 : 0) | (p.fainted ? 8 : 0) | (p.rnbLMF ? 16 : 0) | (p.statusFnt ? 32 : 0) |
     (p.rnbProtTry ? 64 : 0) | (p.rnbLastProt ? 128 : 0) | (int32_t)((uint32_t)p.rnbProtUses << 8);   // (protectUses: bits 8 up)
   m[M_ACTTURNS] = p.activeTurns; m[M_ACTMOVES] = p.activeMoveActions; m[M_LASTMOVE] = p.lastMove; m[M_MOVETHISTURN] = p.moveThisTurn; m[M_POSITION] = p.position;
@@ -248,7 +253,7 @@ napi_value CkLayout(napi_env env, napi_callback_info) {
   set("V_STAGE", V_STAGE); set("V_COUNTER", V_COUNTER); set("V_BOUND", V_BOUND); set("V_TOTAL", V_TOTAL); set("V_SOURCE", V_SOURCE); set("V_HITS", V_HITS); set("V_CHITS", V_CHITS);
   set("M_SPECIES", M_SPECIES); set("M_BASESPECIES", M_BASESPECIES); set("M_HP", M_HP); set("M_MAXHP", M_MAXHP); set("M_STATUS", M_STATUS); set("M_ST_ORDER", M_ST_ORDER); set("M_ST_FLAGS", M_ST_FLAGS);
   set("M_ST_TIME", M_ST_TIME); set("M_ST_START", M_ST_START); set("M_ST_STAGE", M_ST_STAGE); set("M_ST_DUR", M_ST_DUR); set("M_BOOSTS", M_BOOSTS); set("M_ITEM", M_ITEM);
-  set("M_ABILITY", M_ABILITY); set("M_LASTITEM", M_LASTITEM); set("M_FLAGS", M_FLAGS); set("M_ACTTURNS", M_ACTTURNS); set("M_ACTMOVES", M_ACTMOVES); set("M_LASTMOVE", M_LASTMOVE);
+  set("M_ABILITY", M_ABILITY); set("M_LASTITEM", M_LASTITEM); set("M_XFLAGS", M_XFLAGS); set("M_IGN", M_IGN); set("M_FLAGS", M_FLAGS); set("M_ACTTURNS", M_ACTTURNS); set("M_ACTMOVES", M_ACTMOVES); set("M_LASTMOVE", M_LASTMOVE);
   set("M_MOVETHISTURN", M_MOVETHISTURN); set("M_POSITION", M_POSITION); set("M_TYPES", M_TYPES); set("M_NTYPES", M_NTYPES); set("M_NMOVES", M_NMOVES); set("M_MOVES", M_MOVES);
   set("M_NVOL", M_NVOL); set("M_ETYPES", M_ETYPES); set("M_VOLS", M_VOLS); set("VMOVE", VMOVE); set("DIRTY_OFF", DIRTY_OFF);
   set("O_END", O_END); set("O_DMG", O_DMG); set("O_HEAL", O_HEAL); set("O_STOP", O_STOP); set("O_ROLL", O_ROLL); set("O_ACT", O_ACT); set("O_FRD", O_FRD); set("O_LOG", O_LOG); set("O_LOGX", O_LOGX); set("O_DIE", O_DIE); set("O_DIEW", O_DIEW); set("LX_N", LX_N); set("LX_INACTIVE", LX_INACTIVE);

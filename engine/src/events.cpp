@@ -16,7 +16,7 @@ static const char* EVN[E_COUNT] = {"BeforeMove", "MoveAborted", "AfterMove", "Mo
   "BeforeSwitchIn", "BeforeSwitchOut", "SwitchOut", "DragOut", "Faint", "BeforeFaint", "AfterFaint", "Flinch", "TrapPokemon", "MaybeTrapPokemon",
   "DisableMove", "LockMove", "SemiLockMove", "DeductPP", "FractionalPriority", "ModifyPriority", "ModifyTarget", "RedirectTarget", "OverrideAction",
   "BeforeTurn", "EatItem", "TryEatItem", "Eat", "UseItem", "AfterUseItem", "Use", "TakeItem", "AfterTakeItem", "ModifyWeight", "EmergencyExit", "Type",
-  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "AfterMega", "Weather", "WeatherChange", "FieldResidual", "SideResidual", "TerrainChange", "ChargeMove", "HitField", "HitSide", "Swap", "Attract"};
+  "MoveFail", "TryHitSide", "TryHitField", "AfterSubDamage", "TryImmunity", "SetAbility", "StallMove", "AfterMega", "Weather", "WeatherChange", "FieldResidual", "SideResidual", "TerrainChange", "ChargeMove", "HitField", "HitSide", "Swap", "Attract", "SetWeather", "PseudoWeatherChange"};
 const char* evName(Ev e) { return e < E_COUNT ? EVN[e] : "?"; }
 static const char* PREN[PRE_COUNT] = {"on", "onAlly", "onFoe", "onAny", "onSource"};
 
@@ -212,6 +212,7 @@ static void resolvePriority(Battle& b, RH& h, Ev ev, Pre pre, const HEntry* meta
   if (switchIn) { EffState* s = h.stKind == 0 ? nullptr : (h.stKind == 2 || h.stKind >= 5 ? &h.tmp : stateOf(b, h.holder, h.eff)); h.effectOrder = s ? s->effectOrder : 0; }
   if (h.holder >= 0) {   // (the speedOrder fraction: SwitchIn only; RedirectTarget takes effectOrder alone)
     h.speed = holderSpeed(b, h.holder);
+    if (ev == E_TryHitSide && pre == PRE_ALLY && h.eff.k == EK_ABILITY && h.eff.id == A_MAGICBOUNCE) h.speed = b.M(h.holder).stats[SPE];   // (battle.js resolvePriority: Magic Bounce goes by the plain Speed)
     if (switchIn && ev == E_SwitchIn) { const int fpv = b.bid(h.holder); int idx = -1; for (int i = 0; i < 2 * b.nAct; i++) if (b.speedOrder[i] == fpv) idx = i; h.speed -= idx / (b.nAct * 2.0); }
   }
 }
@@ -347,6 +348,7 @@ Relay runEvent(Battle& b, Ev ev, int target, int source, EffRef srcEff, Relay re
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
+    if (ev == E_DamagingHit && h.eff.k == EK_ITEM && h.he->pre == PRE_ON && b.hasActiveMove && b.activeMove.disg && (b.activeMove.disg >> b.bid(h.holder) & 1)) continue;   // rnbmod S189: no "when hit" item on a Disguise-absorbed hit
     HCtx c; c.relay = relay; c.hasRelay = hasRelay; c.target = target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev; c.typeArg = typeArg;
     EffRef pe = b.effect; EffState* ps = b.effectState;
     b.effect = h.eff; c.st = liveState(b, h); b.effectState = c.st; if (h.stKind == 7) c.st->fieldTgt = true;
@@ -372,6 +374,7 @@ void runEventArr(Battle& b, Ev ev, const int* targets, int n, int source, EffRef
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && (DEX.abilities[h.eff.id].flags & AF_BREAKABLE) && suppressingAbility(b, h.holder)) continue;   // suppressed by Mold Breaker
     if (h.eff.k == EK_ITEM && h.holder >= 0 && ev != E_Start && ev != E_SwitchIn && ev != E_TakeItem && ignoringItem(b, h.holder)) continue;
     if (h.eff.k == EK_ABILITY && h.holder >= 0 && ev != E_End && ignoringAbility(b, h.holder)) continue;
+    if (ev == E_DamagingHit && h.eff.k == EK_ITEM && h.he->pre == PRE_ON && b.hasActiveMove && b.activeMove.disg && (b.activeMove.disg >> b.bid(h.holder) & 1)) continue;   // rnbmod S189: no "when hit" item on a Disguise-absorbed hit
     HCtx c; c.relay = hasRelay ? relays[h.index] : Relay::t(); c.hasRelay = hasRelay; c.target = h.target; c.source = source; c.srcEff = srcEff; c.holder = h.holder; c.side = h.side; c.ev = ev;
     b.frames[b.eventDepth - 1].target = h.target;
     EffRef pe = b.effect; EffState* ps = b.effectState;

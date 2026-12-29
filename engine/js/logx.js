@@ -6,8 +6,8 @@
 const LXB = 100;   // a LOGX record is kept as [100 + kind, p0..p6]; a LOG record as [kind, mon, extra]
 const LX = {MOVE: 1, ATTR: 2, CANT: 3, MISS: 4, DAMAGE: 5, HEAL: 6, SWITCH: 7, STATUS: 8, CURE: 9, BOOST: 10, ENDITEM: 11, START: 12, FAIL: 13, IMMUNE: 14,
   END: 15, ACTIVATE: 16, ABILITY: 17, SIDEEND: 18, WEATHER: 19, MEGA: 20, START2: 21, FIELD: 22, FIELDEND: 30, ANIM: 31, PERISH: 32, CLEARALL: 33};   // hooks.h LogX
-const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw', 'move: Destiny Bond'];   // hooks.h LV_*
-const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow'};
+const ACTIVATES = ['', 'confusion', 'move: Protect', 'move: Endure', 'item: Focus Band', 'item: Quick Claw', 'move: Destiny Bond', 'ability: Disguise', 'ability: Ice Face'];   // hooks.h LV_*
+const WEATHERS = {raindance: 'RainDance', sunnyday: 'SunnyDay', sandstorm: 'Sandstorm', hail: 'Hail', snow: 'Snow', primordialsea: 'PrimordialSea', desolateland: 'DesolateLand'};
 const ATTRS = ['', '[miss]', '[still]', '[notarget]'], CANTS = ['', 'slp', 'par', 'frz', 'nopp', 'Disable', 'move: Throat Chop', 'ability: Queenly Majesty', 'ability: Truant', 'ability: Dazzling'], BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 const CANT2 = {20: 'move: Gravity', 21: 'move: Taunt', 22: 'move: Imprison', 23: 'recharge', 24: 'Attract', 25: 'Focus Punch'};   // hooks.h LC_* from 20 (eff_moves.cpp)
 // the records in order; an attribute record goes on the last |move| line rendered so far (battle.attrLastMove; [still] also blanks its target)
@@ -20,11 +20,12 @@ function renderLines(recs, ctx) {
       if (x[1] === 4) { const q = out[mv].split('|'); q[4] = monX(x[2], ctx); out[mv] = q.join('|'); continue; }   // battle.retargetLastMove
       if (x[1] === 5) { out[mv] += '|[spread] ' + x.slice(3, 3 + x[2]).map(r => ctx.mons[r & 0xff].side.id + (r & 0x200 ? 'b' : 'a')).join(','); continue; }
       const a = ATTRS[x[1]]; if (a === '[still]') { const q = out[mv].split('|'); q[4] = ''; out[mv] = q.join('|'); } out[mv] += '|' + a; continue; }
-    if (k === LX.MOVE || k === LX.ANIM) mv = out.length;
+    if (k === LX.MOVE && !p5(x) || k === LX.ANIM) mv = out.length;
     out.push(renderX(k, x, ctx));
   }
   return out;
 }
+const p5 = x => x[5] === 1;   // a |move| line of battle.add (Wandering Spirit): its [still] keeps the target, and it is not the last move line
 function renderLine([kind, idx, extra], ctx) {   // LOG records (hooks.h LogKind)
   const p = idx >= 0 ? ctx.mons[idx & 0xff] : null, who = p ? p.side.id + (idx & 0x200 ? 'b: ' : 'a: ') + p.name : '';
   switch (kind) {
@@ -56,7 +57,7 @@ function renderX(k, p, ctx) {
   const who = k === LX.SIDEEND || k === LX.WEATHER || k === LX.FIELD || k === LX.FIELDEND ? '' : monX(p[1], ctx), N = ctx.names, st = c => (c < 0 ? 'fnt' : ctx.ids.conditions[c - 1]), hp = (h, max, s) => (!h ? '0 fnt' : `${h}/${max}${s ? ' ' + st(s) : ''}`);   // Pokemon.getHealth (secret)
   const fe = c => effX(c, ctx).fullname;
   switch (k) {
-    case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}`;
+    case LX.MOVE: return `|move|${who}|${N.move[p[2] - 1]}|${monX(p[3], ctx)}${p[4] ? '|[from] ' + fe(p[4]) : ''}${p[5] === 1 ? '|[still]' : ''}`;
     case LX.CANT: if (CANT2[p[2]]) return `|cant|${who}|${CANT2[p[2]]}${p[3] && p[2] !== 25 ? '|' + N.move[p[3] - 1] : p[2] === 25 ? '|Focus Punch' : ''}`; return `|cant|${who}|${CANTS[p[2]]}${p[2] >= 4 && p[2] <= 5 || p[2] === 7 || p[2] === 9 ? '|' + N.move[p[3] - 1] : ''}${p[2] === 7 || p[2] === 9 ? '|[of] ' + monX(p[4], ctx) : ''}`;
     case LX.MISS: return `|-miss|${who}${p[2] >= 0 ? '|' + monX(p[2], ctx) : ''}`;
     case LX.DAMAGE: case LX.HEAL: { const f = p[7], from = p[5] ? fe(p[5]) : ''; let s = `|${k === LX.DAMAGE ? '-damage' : '-heal'}|${who}|${hp(p[2], p[3], p[4])}`;
@@ -78,7 +79,7 @@ function renderX(k, p, ctx) {
       default: return `|-fail|${who}`; }
     case LX.IMMUNE: return `|-immune|${who}${p[2] ? '|[from] ' + fe(p[2]) : ''}${p[3] ? '|[ohko]' : ''}`;
     // the battle events (2026-12-20): a condition's name as its -start / -end line says it (readView compares it without "move: " / "ability: ")
-    case LX.END: return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
+    case LX.END: if (p[3] === 2) return `|-end|${who}|ability: ${N.ability[p[2] - 1]}`; return `|-end|${who}|${p[3] ? effX(p[2], ctx).name : condName(p[2], ctx)}${p[3] ? '|[partiallytrapped]' : ''}`;
     case LX.CLEARALL: return '|-clearallboost';
     case LX.PERISH: return `|-start|${who}|perish${p[2]}${p[3] ? '|[silent]' : ''}`;
     case LX.START2: return `|-start|${who}|${condName(p[2], ctx)}${p[3] ? '|' + N.move[p[3] - 1] : ''}${p[4] >= 0 ? '|[of] ' + monX(p[4], ctx) : ''}`;

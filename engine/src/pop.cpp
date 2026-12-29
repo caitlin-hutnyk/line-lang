@@ -65,11 +65,11 @@ struct Hole { size_t a, z; };   // [a, z) in words
 int holesOf(const Battle& b, Hole* H) {
   const char* o = (const char*)&b; int n = 0; auto add = [&](const void* from, const void* to) { const size_t a = ((const char*)from - o + 7) / 8, z = ((const char*)to - o) / 8; if (z > a) H[n++] = {a, z}; };
   for (int s = 0; s < 2; s++) { const Side& sd = b.side[s]; for (int i = 0; i < 6; i++) { const Mon& m = sd.team[i]; add(&m.vol[m.nvol], &m.vol[MAXV]); } add(&sd.cond[sd.ncond], &sd.cond[MAXSC]); }
-  add(&b.queue[b.nq], &b.queue[MAXQ]); add(&b.pseudo[b.npseudo], &b.pseudo[MAXPW]); if (!b.eventDepth) add(&b.frames[0], &b.frames[16]); if (!b.dfr.on) add(&b.dfr.tg, &b.dfr + 1);
+  add(&b.queue[b.nq], &b.queue[MAXQ]); add(&b.pseudo[b.npseudo], &b.pseudo[MAXPW]); add(&b.slotc[b.nslotc], &b.slotc[MAXSL]); if (!b.eventDepth) add(&b.frames[0], &b.frames[16]); if (!b.dfr.on) add(&b.dfr.tg, &b.dfr + 1);
   for (int i = 1; i < n; i++) for (int k = i; k > 0 && H[k].a < H[k - 1].a; k--) std::swap(H[k], H[k - 1]); return n;
 }
 const uint64_t* pack(Slab& s, const uint64_t* __restrict base, const Full& f) {   // [bitmap words, changed words]
-  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}, ch[FW]; size_t n = 0; const uint64_t* __restrict w = words(f); Hole H[20]; const int nh = holesOf(f.b, H);
+  constexpr size_t BM = (FW + 63) / 64; uint64_t bm[BM] = {}, ch[FW]; size_t n = 0; const uint64_t* __restrict w = words(f); Hole H[24]; const int nh = holesOf(f.b, H);
   auto one = [&](size_t i) { if (w[i] != base[i]) { ch[n++] = w[i]; bm[i >> 6] |= 1ull << (i & 63); } };
   size_t i = 0; for (int k = 0; k <= nh; k++) { const size_t z = k < nh ? H[k].a : FW; for (; i < z && (i & 7); i++) one(i);
     for (; i + 8 <= z; i += 8) { uint64_t d = 0; for (int q = 0; q < 8; q++) d |= w[i + q] ^ base[i + q]; if (!d) continue;
@@ -136,7 +136,7 @@ uint64_t sitHash(const Battle& b, int flags, int mode) {   // flags: 1 exact PP,
     { uint64_t c = 0; for (int i = 0; i < sd.ncond; i++) c += effH(7, sd.cond[i], fine); h = hcomb(h, c); }   // (their order does not matter)
     h = hcomb(h, sd.reqForceSwitch | sd.reqWait << 1 | sd.reqMove << 2);
     for (int i = 0; i < sd.n; i++) { const Mon& m = sd.team[i]; const int bit = s * 6 + i; const bool act = m.isActive; auto seen = [&](uint32_t mask) { return !ask || (mask >> bit & 1) || (act && (mask >> (12 + s) & 1)); };
-      const bool st = seen(SEE.st), mk = seen(SEE.mk); uint64_t q = (m.hp <= 0) << 9 | m.isActive << 11 | (uint64_t)m.species << 16 | (uint64_t)m.ability << 32; if (st) q |= m.status | m.statusFnt << 8; if (mk) q |= (m.item == I_NONE) << 10; h = hcomb(h, q);
+      const bool st = seen(SEE.st), mk = seen(SEE.mk); uint64_t q = (m.hp <= 0) << 9 | m.isActive << 11 | m.transformed << 12 | (uint64_t)m.species << 16 | (uint64_t)m.ability << 32; if (st) q |= m.status | m.statusFnt << 8; if (mk) q |= (m.item == I_NONE) << 10; h = hcomb(h, q);
       if (s && ask && !SEE.pp.empty()) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, ppAsked(1, m.moves[k]));
       if (s && fine && (flags & 1)) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, (uint8_t)m.moves[k].pp);
       if (!act) continue;

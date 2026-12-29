@@ -18,7 +18,6 @@ bool initFromBattle(std::string* err);   // the id maps between the two dexes (b
 // What the AI reads that rnb::Battle does not hold. sim.js keeps nothing else for the singles AI (its `mem` holds only messages there).
 struct AiExtra {
   int8_t ivs[12][6];             // per mon ref (side * 6 + team index): the set's IVs, hp atk def spa spd spe (the engine keeps final stats only)
-  bool aiWish = false;           // a Wish is pending on the AI's slot (rnb::Battle has no slot conditions: it refuses Wish, so false until it does)
   AiExtra() { for (auto& m : ivs) for (int8_t& x : m) x = 31; }
 };
 

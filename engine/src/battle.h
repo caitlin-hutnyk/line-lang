@@ -23,7 +23,7 @@ namespace rnb {
 // ---------------------------------------------------------------- data (loaded from engine/data/dex.json)
 enum Cat : uint8_t { PHYSICAL, SPECIAL, STATUS };
 enum Tgt : uint8_t { TG_NORMAL, TG_ANY, TG_SELF, TG_ADJFOE, TG_ALLADJFOES, TG_ALLADJ, TG_ALL, TG_FOESIDE, TG_ALLYSIDE, TG_ALLYTEAM,
-  TG_ALLIES, TG_ADJALLY, TG_ADJALLYORSELF, TG_RANDOMNORMAL, TG_SCRIPTED };
+  TG_ALLIES, TG_ADJALLY, TG_ADJALLYORSELF, TG_RANDOMNORMAL, TG_SCRIPTED, TG_NONE };   // TG_NONE: the pseudo move recharge
 enum MoveFlag : uint64_t {
   F_CONTACT = 1ull << 0, F_PROTECT = 1ull << 1, F_MIRROR = 1ull << 2, F_PUNCH = 1ull << 3, F_BITE = 1ull << 4, F_SOUND = 1ull << 5,
   F_POWDER = 1ull << 6, F_BYPASSSUB = 1ull << 7, F_HEAL = 1ull << 8, F_DEFROST = 1ull << 9, F_PULSE = 1ull << 10, F_SLICING = 1ull << 11,
@@ -87,9 +87,12 @@ struct MoveData {
   bool breaksProtect = false;            // move.breaksProtect (Feint, Hyperspace Hole): hitStepBreakProtect
 };
 struct SpeciesData { std::string ability0; bool exists = false; std::string name; uint8_t types[2] = {0, 0}; uint8_t ntypes = 0; int weighthg = 0; bool nfe = false; std::string baseSpecies; int16_t baseAtk = 0; };
-enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6 };
-struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
-  int16_t flingBP = 0, giftBP = 0; uint8_t giftType = 0;   // items: fling.basePower, naturalGift
+enum AbilityFlag : uint32_t { AF_CANTSUPPRESS = 1u << 0, AF_BREAKABLE = 1u << 1, AF_FAILSKILLSWAP = 1u << 2, AF_NORECEIVER = 1u << 3, AF_NOTRACE = 1u << 4, AF_FAILROLEPLAY = 1u << 5, AF_NOENTRAIN = 1u << 6, AF_NOTRANSFORM = 1u << 7 };
+struct FormData { uint16_t species = 0, ability = 0; int16_t hp = 0, stats[5] = {0, 0, 0, 0, 0}; };
+struct FormSet { std::vector<FormData> f; };
+const FormSet* internForms(const FormSet& s);   // eff_abil.cpp
+struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false, ignoreKlutz = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
+  int16_t flingBP = -1 /* no item.fling */, giftBP = 0; uint8_t giftType = 0;   // items: fling.basePower, naturalGift
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -157,10 +160,15 @@ struct EffState {   // Showdown effectState (status, volatile, ability or item)
   int8_t ctrSlot = -1;                                                               // Counter / Mirror Coat: effectState.slot (battler id; -1 = null); .damage = totalDamage
   bool lostFocus = false;                                                            // Focus Punch: effectState.lostFocus
   int8_t gemTarget = -1;                                                             // gem: effectState.gemTarget (the mon its boost went to)
+  bool eject = false;                                                                // Eject Pack: itemState.eject
+  bool ending = false;                                                               // Neutralizing Gas: abilityState.ending
+  bool busted = false;                                                               // Disguise, Ice Face: abilityState.busted
   bool seek = false;                                                                 // Trace: abilityState.seek
   bool berryWeaken = false;                                                          // Ripen: abilityState.berryWeaken (set and used within one ModifyDamage event)
   bool gluttony = false;                                                             // Gluttony: abilityState.gluttony (pinch berries at 1/2)
   int32_t totalDamage = 0; int8_t lastDamageSource = -1;
+  int16_t num = 0, lastTurn = -1;                                                    // Metronome (item): numConsecutive, lastTurn (.move = lastMove)
+  int16_t trueDuration = 0;                                                          // Thrash / Outrage: lockedmove's effectState.trueDuration
   double multiplier = 0;                                                             // Helping Hand: effectState.multiplier
   uint8_t nSources = 0; int8_t sources[4] = {-1, -1, -1, -1};
   bool hasTime = false, hasStartTime = false, hasStage = false;
@@ -219,6 +227,15 @@ struct Mon {
   // Pokemon.canMegaEvo: the mega species (S_NONE: cannot), and what setSpecies gives it (battle.spreadModify of the set, made by convert.js)
   SpeciesId megaSpecies = S_NONE; int16_t megaHp = 0, megaStats[5] = {0, 0, 0, 0, 0}; AbilityId megaAbility = A_NONE;
   SpeciesId megaForm = S_NONE;   // the mega's species (kept after canMegaEvo goes)
+  bool rnbEEPend = false;       // __rnbEEPend: an Explosion's Emergency Exit waits for the next move's end (S119)
+  bool rnbEEOut = false;        // __rnbEEOutTurn === turn: leaving by Emergency Exit (no Pursuit intercept, S172)
+  bool rnbEPOwnDrop = false, rnbEPSelf = false, rnbEPOut = false;   // Eject Pack: __rnbEPOwnDrop / __rnbEPSelf / __rnbEPOut (S273)
+  bool rcDrag = false; int8_t rcHolder = -1; int32_t rcDmg = 0;     // __rnbRCDrag (Red Card, S262 / S268)
+  bool rnbOozeHit = false;      // __rnbOozeHit: Liquid Ooze hurt this mover (an Eject Button then goes off)
+  bool rnbFatigue = false;      // __rnbFatigue === turn: the confusion a Thrash / Outrage ends in, given at the end of the turn
+  bool bondTriggered = false;   // Battle Bond
+  bool transformed = false; uint8_t nbase = 0;   // Pokemon.transformed; baseMoves = baseMoveSlots while it is
+  const struct FormSet* forms = nullptr;   // the other formes this mon can take in a battle (convert.js formsOf), shared by all copies
   SpeciesId setForm = S_NONE; int16_t setHp = 0, setStats[5] = {0, 0, 0, 0, 0}; AbilityId setAbility = A_NONE; bool formeRegression = false;   // the set's own forme
 };
 struct Side {
@@ -229,6 +246,7 @@ struct Side {
   int32_t pokemonLeft = 0, totalFainted = 0;
   int8_t faintedLastTurn = -1, faintedThisTurn = -1;
   EffState cond[MAXSC]; uint8_t ncond = 0;  // side.sideConditions, in the order they were set (id = VMOVE | move)
+  int8_t rnbEPMon = -1, rnbEPPos = 0;       // __rnbEPEntry: who left by Eject Pack on turn 0, and from which slot
   bool rnbEjectPend = false;                // __rnbEjectPend: an Eject Button went off during a move (rnbmod S221)
   // R&B retaliate timer (rnbmod: __rnbRetalTimer / __rnbRetal2 / __rnbRetalPending); retalTimer -128 = undefined
   int16_t retalTimer = -128; bool retal2 = false, retalPending = false;
@@ -284,8 +302,13 @@ struct ActiveMove {
   int32_t rnbSavedDmg = 0; bool rnbHasSavedDmg = false;
   int32_t rnbFirstHit[4] = {0, 0, 0, 0};   // __rnbHits (first nonzero damage per battler id)
   bool rnbHitsAny = false;
+  uint8_t disg = 0, iceFaceT = 0; bool iceFace = false, ifOff = false, ifUsed = false; int8_t ifEarly = -1; int32_t savedDmg = 0;   // __rnbDisg / __rnbIceFaceT (battler ids), __rnbIceFace, __rnbIFOff, __rnbIFUsed, __rnbIFEarly, __rnbSavedDmg
   int8_t rnbWS = -1; bool rnbWSIn = false, rnbWSShown = false, rnbWSNoLO = false;   // __rnbWS (S132): the later hits strike the holder itself; __rnbWSNoLO (S193): no Life Orb recoil
+  bool hasBounced = false;       // move.hasBounced (Magic Bounce)
+  uint8_t eeSet = 0; int16_t eeStart[4] = {0, 0, 0, 0};   // __eeMove / __eeStart: the HP before a multi-hit move
   uint8_t cdDone = 0; bool magDone = false; int8_t nHitTg = -1, hitTg[4] = {-1, -1, -1, -1};   // __rnbCDDone (battler ids), __rnbMagDone, move.hitTargets
+  bool noMultiAcc = false, pbond = false; uint8_t relicN = 0 /* __rnbRelicN */; uint8_t hitKeys = 0;   // Loaded Dice deleted move.multiaccuracy; multihitType parentalbond; which keys __rnbHits has
+  int8_t mh = 0;   // move.multihit set by an ability (Battle Bond's Water Shuriken, Parental Bond), 0: the move's own
   bool tracksTarget = false;   // (tracksTarget: only Stalwart / Propeller Tail set it here; the move's own is MoveData's)
   int soulSaved = 0;             // move.__rnbSoulSaved (S260)
   int8_t auraBooster = -1;       // move.auraBooster (Dark Aura / Fairy Aura)
@@ -303,6 +326,7 @@ struct ActiveMove {
 
 struct Battle {
   Side side[2];
+  bool rnbIgnDisg = false; int32_t rnbIgnDisgEOT = -1;   // HITMARKER_IGNORE_DISGUISE (S82)
   int8_t wsT = -1, wsS = -1; AbilityId wsTA = (AbilityId)0; int8_t symb[4][2], nSymb = 0;   // __rnbWSPend, __rnbSymbPend
   uint16_t rnbSoulDone = 0, rnbSoulBy = 0; bool rnbNoRipen = false;   // __rnbSoulDone (targets; who already reacted), a pinch berry's redirected raise skips the receiver's Ripen
   bool rnbSB0 = false; int32_t rnbActSeq = 0, rnbP1InstaTurn = -1; uint8_t rnbDeferMask = 0;   // __rnbActSeq, __rnbP1InstaTurn, __rnbDeferEat (battler ids)
@@ -312,6 +336,8 @@ struct Battle {
   Action queue[MAXQ]; uint8_t nq = 0;
   CondId weather = C_NONE; EffState weatherState;   // field.weather / weatherState (duration 0: permanent)
   EffState pseudo[MAXPW]; uint8_t npseudo = 0;      // field.pseudoWeather, in the order they were set (id = VMOVE | move)
+  uint16_t dancing = 0;         // __rnbDancing: the mons using a Dancer copy now (S291)
+  bool gas = false;             // some mon has Neutralizing Gas: ignoringAbility has to look
   SlotCond slotc[MAXSL]; uint8_t nslotc = 0; bool rnbFSRun = false; struct { int8_t src = -1; bool live = false; int8_t boosts[7] = {}; uint8_t types[2] = {}, ntypes = 0; CondId status = C_NONE; int16_t hp = 0; ItemId item = I_NONE; } fut;   // a Future Sight hit in progress (S267): the user's own state, put back after it (restoreFutureUser)
     // side.slotConditions of all slots; __rnbFSRun
   bool wHasOrder = false, wHasSlot = false;         // which keys Showdown's weatherState object has (prove.js skey prints them)
@@ -359,7 +385,7 @@ struct Battle {
   // moves.cpp deferHit (prove.js): a multi-hit move's damage rolls, deferred to one weighted total on its last hit (checker runs only)
   struct Dfr { bool on = false, sec = false, critOn = false, critMore = false; int8_t tg = -1, n = 0, k = 0, critTg = -1; int16_t tab[5][16]; int32_t tail[6]; } dfr;   // sec: its flinch chance is one die on the last hit; crit*: the crits drawn as a count (moves.cpp critDie)
   // log facts the R&B layer reads from battle.log (runMove segment flags)
-  int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
+  int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0; uint8_t logMissBy[4] = {0, 0, 0, 0};   // (logMissBy: -miss lines per battler id)
   bool logMoveLine = false;
   bool rnbHasPrioNext = false; int rnbPrioNext = 0;   // the running move action's move.priority after ModifyPriority (runMove0: Psychic Terrain, Quick Guard... read it)
   bool rnbPrankSet = false, rnbPrankNext = false;   // Prankster: set by its ModifyPriority handler / the running move action's flag (flow.cpp, moves.cpp runMove0)

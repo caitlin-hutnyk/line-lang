@@ -32,7 +32,7 @@ enum Ev : uint8_t {
   E_ModifyPriority, E_ModifyTarget, E_RedirectTarget, E_OverrideAction, E_BeforeTurn, E_EatItem, E_TryEatItem, E_Eat, E_UseItem, E_AfterUseItem,
   E_Use, E_TakeItem, E_AfterTakeItem, E_ModifyWeight, E_EmergencyExit, E_Type, E_MoveFail, E_TryHitSide, E_TryHitField, E_AfterSubDamage,
   E_TryImmunity, E_SetAbility, E_StallMove, E_AfterMega,
-  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_ChargeMove, E_HitField, E_HitSide, E_Swap, E_Attract, E_COUNT };
+  E_Weather, E_WeatherChange, E_FieldResidual, E_SideResidual, E_TerrainChange, E_ChargeMove, E_HitField, E_HitSide, E_Swap, E_Attract, E_SetWeather, E_PseudoWeatherChange, E_COUNT };
 enum Pre : uint8_t { PRE_ON, PRE_ALLY, PRE_FOE, PRE_ANY, PRE_SOURCE, PRE_COUNT };
 const char* evName(Ev e);
 constexpr Vid V_SUBSTITUTE = VMOVE | M_SUBSTITUTE, V_DESTINYBOND = VMOVE | M_DESTINYBOND, V_BIDE = VMOVE | M_BIDE, V_PURSUIT = VMOVE | M_PURSUIT;
@@ -102,10 +102,18 @@ int getStatSpe(Battle& b, int r);   // R&B getStat('spe')
 int getActionSpeed(Battle& b, int r);
 void updateSpeed(Battle& b);
 void initAbilityState(Battle& b, int r);   // abilityState = initEffectState({id: ability, target})
-bool skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
+Relay skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
 bool setType(Battle& b, int r, int type);            // Pokemon.setType(type) (eff_abil.cpp)
 void wanderingSpiritKO(Battle& b); void cottonDownNow(Battle& b, int t, int source); void magicianEarly(Battle& b, const int* tg, int n, int pokemon); void symbiosisPending(Battle& b);
-bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
+const FormData* formOf(const Mon& m, int sp); bool setSpecies(Battle& b, int r, int sp); bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent);   // eff_abil.cpp
+bool disguiseHeal(Battle& b, int t, EffRef e); void iceFaceStart(Battle& b, int pokemon, int t); bool iceFaceExplode(Battle& b, int pokemon);
+inline bool rainy(int w) { return w == C_RAINDANCE || w == C_PRIMORDIALSEA; } inline bool sunnyW(int w) { return w == C_SUNNYDAY || w == C_DESOLATELAND; }
+CondId effWeather(const Battle& b, int r); Relay setWeatherR(Battle& b, CondId w, int source, EffRef srcEff);   // Pokemon.effectiveWeather; Field.setWeather (null: a strong weather holds)
+int memoryType(int item); int plateType(int item);   // item.onPlate (eff_items.cpp)
+inline int multihitOf(const ActiveMove& m) { return m.multiOver >= 0 ? m.multiOver : m.mh ? m.mh : DEX.moves[m.id].multihit; } inline int mhOf(const ActiveMove& m) { return multihitOf(m); } inline int mhMax(const ActiveMove& m) { return m.mh ? m.mh : DEX.moves[m.id].multihitMax; }   // move.multihit
+void fatigueConfusion(Battle& b);   // the end of the residual action (eff_abil.cpp)
+inline void recordHit(ActiveMove& m, int bid, int d) { const uint8_t k = (uint8_t)(1u << bid); if (!(m.hitKeys & k) || !m.rnbFirstHit[bid]) m.rnbFirstHit[bid] = d; m.hitKeys |= k; }   // rnbmod rnbRecHit
+bool eeCanSwitch(const Battle& b, int r); void eePending(Battle& b, MoveId id); int pinchTarget(Battle& b, int hold, bool roomService); bool isMoxie(int a); void spreadKO(Battle& b, int target, int source, MoveId move);   // eff_abil.cpp
 bool setItem(Battle& b, int r, ItemId it, int source = -1, EffRef srcEff = {});   // Pokemon.setItem (+ rnbmod S243, S275)
 int modBoost(Battle& b, int r, int stat, int stage);   // runEvent('ModifyBoost')
 int calculateStat(Battle& b, int r, int stat, int boost, int statUser);
@@ -168,7 +176,7 @@ inline bool hasPseudo(const Battle& b, MoveId m) { for (int i = 0; i < b.npseudo
 Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff);
 bool removePseudoWeather(Battle& b, MoveId m);
 int isGrounded(Battle& b, int r, bool negateImmunity = false);   // 1 true, 0 false, -1 null (Levitate)
-int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false);
+int setAbility(Battle& b, int r, AbilityId ab, int source = -1, EffRef srcEff = {}, bool fromForme = false, bool transform = false); bool transformInto(Battle& b, int r, int target, EffRef eff);
 bool runMegaEvo(Battle& b, int r);   // BattleActions.runMegaEvo (mons.cpp)   // Pokemon.setAbility: -1 false, else the old ability id
 int getLocOf(const Battle& b, int user, int target);
 int getAtLoc(const Battle& b, int user, int loc);
@@ -185,7 +193,7 @@ void fillMoveRequest(Battle& b, int s);   // side.reqLocked / reqSlot / reqTrapp
 // ---------------- moves (moves.cpp)
 void runMove(Battle& b, MoveId move, int pokemon, int targetLoc, EffRef sourceEffect, int originalTarget, bool externalMove);
 bool useMove(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);
-bool useMoveNested(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect);   // actions.useMove from a move's handler
+bool useMoveNested(Battle& b, MoveId move, int pokemon, int target, EffRef sourceEffect, bool bounced = false);   // actions.useMove from a move's handler
 Relay tryMoveHitBide(Battle& b, int target, int pokemon, int fixedDamage);
 int getDamage(Battle& b, int source, int target, ActiveMove& move, bool suppress, bool* undefinedOut);
 int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove& move, bool suppress, int forceRoll, int* randBase = nullptr);   // randBase: the damage the randomizer is given
@@ -193,7 +201,6 @@ void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target);
 void clearActiveMove(Battle& b, bool failed);
 ActiveMove makeActiveMove(MoveId id);
 void copyVolatileFrom(Battle& b, int r, int from);
-inline int multihitOf(const ActiveMove& m) { return m.multiOver >= 0 ? m.multiOver : DEX.moves[m.id].multihit; }   // move.multihit (0: none)
 SlotCond* getSlotCond(Battle& b, int bid, Vid v);   // side.slotConditions[slot][v]
 bool addSlotCondition(Battle& b, int bid, Vid v, int source, EffRef srcEff);
 bool removeSlotCondition(Battle& b, int bid, Vid v);

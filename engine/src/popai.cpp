@@ -20,7 +20,8 @@ ai::AiExtra X;   // the sets' IVs (popIvs): set before a step, only read while i
 }  // namespace
 static inline uint64_t mixh(uint64_t x) { x += 0x9E3779B97F4A7C15ull; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; return x ^ (x >> 31); }
 uint64_t popFieldHash(uint64_t h, const Battle& b, bool turns) { h ^= (uint64_t)b.terrain * 0x9E3779B97F4A7C15ull; if (turns) h ^= (uint64_t)(uint16_t)b.terrainState.duration * 0xC2B2AE3D27D4EB4Full;
-  for (int i = 0; i < b.npseudo; i++) h += mixh((uint64_t)b.pseudo[i].id | (turns ? (uint64_t)(uint16_t)b.pseudo[i].duration << 32 : 0)); return h; }
+  for (int i = 0; i < b.npseudo; i++) h += mixh((uint64_t)b.pseudo[i].id | (turns ? (uint64_t)(uint16_t)b.pseudo[i].duration << 32 : 0));
+  for (int i = 0; i < b.nslotc; i++) h += mixh((uint64_t)b.slotc[i].st.id << 8 | (uint64_t)(uint8_t)b.slotc[i].bid << 24 | 1ull << 33 | (turns ? (uint64_t)(uint8_t)(b.slotc[i].st.time - b.turn) << 40 : 0)); return h; }   // Wish (the AI looks for its own), Future Sight, Healing Wish
 const char* popAiInit() { static std::string err; static bool ok = ai::initFromBattle(&err); return ok ? nullptr : err.c_str(); }
 namespace {
 // ---------------- the AI's answers, remembered: a fight player asks the same question hundreds of thousands of times. The key is everything the
@@ -34,7 +35,7 @@ struct H { uint64_t h = 0x51ED27; void a(uint64_t v) { h = (h ^ v) * 0x9FB21C651
 uint64_t IVH[12];
 void hashMon(H& k, const Battle& b, int ref, bool act, bool foeSide) {
   const Mon& m = b.M(ref); uint64_t bo = 0; for (int i = 0; i < 7; i++) bo = bo * 16 + (uint64_t)(m.boosts[i] + 6);
-  k.a((uint64_t)ref | (uint64_t)m.species << 8 | (uint64_t)m.ability << 24 | (uint64_t)m.item << 40 | (uint64_t)m.level << 56); k.a((uint64_t)m.status | (uint64_t)m.statusFnt << 16 | (uint64_t)m.nature << 24 | (uint64_t)(uint8_t)m.gender << 32 | (uint64_t)m.hpType << 40 | (uint64_t)m.nmoves << 48);
+  k.a((uint64_t)ref | (uint64_t)m.species << 8 | (uint64_t)m.ability << 24 | (uint64_t)m.item << 40 | (uint64_t)m.level << 56); k.a((uint64_t)m.status | (uint64_t)m.statusFnt << 16 | (uint64_t)m.nature << 24 | (uint64_t)(uint8_t)m.gender << 32 | (uint64_t)m.hpType << 40 | (uint64_t)m.nmoves << 48 | (uint64_t)m.transformed << 56);
   k.a((m.statusState.hasStage ? (uint64_t)(uint16_t)m.statusState.stage : 0xFFFF) | (uint64_t)m.types[0] << 16 | (uint64_t)m.types[1] << 24 | (uint64_t)m.ntypes << 32 | (uint64_t)(m.abilityState.hasCounter && m.abilityState.counter) << 40 | (uint64_t)(uint8_t)m.position << 48 | (uint64_t)(uint8_t)m.rnbProtUses << 56); k.a(bo + IVH[ref]);
   for (int i = 0; i < m.nmoves; i++) k.a(m.moves[i].id | (uint64_t)m.moves[i].disabled << 16 | (uint64_t)(m.moves[i].pp > 0) << 17 | (uint64_t)m.moves[i].used << 18); if (!act) return;
   k.a((uint64_t)(m.activeTurns <= 1) | (uint64_t)m.ateBerry << 1 | (uint64_t)m.rnbLMF << 2 | (uint64_t)(uint8_t)m.trapped << 8 | (uint64_t)(uint8_t)m.maybeTrapped << 16 | (uint64_t)m.lastMove << 24 | (uint64_t)m.lastItem << 40 | (uint64_t)(m.moveThisTurn != M_NONE) << 56 | (uint64_t)m.fainted << 57);
