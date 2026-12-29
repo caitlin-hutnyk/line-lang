@@ -363,7 +363,7 @@ function refreshMon(p, m, d) {   // d: the changed groups (-1 all); the fields o
     if (!et) { et = []; for (let k = 0; k < ne; k++) et.push(NAMES.type[v[m + L.M_ETYPES + 1 + k] - 1]); TYPES.set(ek, et); } p.etypes = et; }
   if (d & G_MOVES) { const nm = v[m + L.M_NMOVES]; p.moveSlots.length = nm;
     for (let k = 0; k < nm; k++) { const q = m + L.M_MOVES + k * 5, mo = moveOf(v[q]); let ms = p.moveSlots[k];
-      if (!ms || ms.id !== mo.id) ms = p.moveSlots[k] = {move: mo.name, id: mo.id, pp: 0, maxpp: 0, target: mo.target, disabled: false, used: false};
+      if (!ms || ms.id !== mo.id) ms = p.moveSlots[k] = {move: p.__xb & 4096 && mo.id === 'hiddenpower' ? 'Hidden Power ' + p.hpType : mo.name, id: mo.id, pp: 0, maxpp: 0, target: mo.target, disabled: false, used: false};
       ms.pp = v[q + 1]; ms.maxpp = v[q + 2]; ms.disabled = !!v[q + 3]; ms.used = !!v[q + 4]; } }
   if (d & G_VOLS) { const nv = v[m + L.M_NVOL], vol = {};
     for (let k = 0; k < nv; k++) { const q = m + L.M_VOLS + k * L.V_SIZE, vid = v[q + L.V_ID], nmx = volName(vid), o = {id: nmx.id, name: nmx.name, effectOrder: v[q + L.V_ORDER]};

@@ -50,7 +50,8 @@ int movedFirst(const Battle& b) {   // rnbmod movedFirstLast: 0 undefined, 1 'yo
 int retaliate1(const Battle& b, const rnb::Side& s) {   // sim.js retaliateTimer1
   if (s.retalTimer != -128) return s.retalTimer == 1; const bool eot = !b.midTurn || !b.nq; return eot ? s.faintedThisTurn >= 0 : (s.faintedThisTurn < 0 && s.faintedLastTurn >= 0); }
 bool live(const Battle& b, int s, int t) { const Mon& m = b.side[s].team[t]; return m.hp > 0; }
-int lockName(const Mon& m, const EffState* v) { if (!v || !v->move) return 0; for (int i = 0; i < m.nmoves; i++) if (m.moves[i].id == v->move) return MAPS.mv[v->move]; return 0; }   // the slot's name, undefined when no slot has the move
+int slotName(const Mon& m, int i) { const MoveId id = m.moves[i].id; return m.transformed && id == rnb::M_HIDDENPOWER ? MAPS.hp[m.hpType] : MAPS.mv[id]; }   // moveSlots[i].move (transformInto writes a copied Hidden Power with its type)
+int lockName(const Mon& m, const EffState* v) { if (!v || !v->move) return 0; for (int i = 0; i < m.nmoves; i++) if (m.moves[i].id == v->move) return slotName(m, i); return 0; }   // the slot's name, undefined when no slot has the move
 int choiceLock(const Mon& m) { const EffState* v = volOf(m, rnb::C_CHOICELOCK); return v && m.item && MAPS.choice[m.item] ? lockName(m, v) : 0; }
 struct TrackOn { HPTrack* prev; TrackOn(HPTrack* t) : prev(HPT) { if (t) HPT = t; } ~TrackOn() { HPT = prev; } };
 void trackSet(HPTrack* T, int s, const AMon& p) { if (!T) return; const int hp = p.c.hp_, mx = p.maxHP(); if (hp >= 1 && hp <= mx) { T->lo[s] = 1; T->hi[s] = mx; } else T->lo[s] = T->hi[s] = hp; }
@@ -102,7 +103,7 @@ static int reqEntries(const rnb::Side::Req& rq, const Mon& m, bool last, int* id
 // romAiPlayerState(foe) and the volatiles / last move / revealed moves next to it
 static bool foeState(const Battle& b, int rp, SState& st, const char** why) {
   const Mon& foe = b.M(rp); const Maps& M = MAPS; st.playerLastMove = foe.lastMove ? M.mv[foe.lastMove] : 0; if (st.playerLastMove < 0) NO("a last move the AI's dex does not have");
-  st.nRevealed = 0; for (int i = 0; i < foe.nmoves; i++) if (foe.moves[i].used) st.revealed[st.nRevealed++] = M.mv[foe.moves[i].id];
+  st.nRevealed = 0; for (int i = 0; i < foe.nmoves; i++) if (foe.moves[i].used) st.revealed[st.nRevealed++] = slotName(foe, i);
   st.plVol = volsOf(foe); st.playerLocked = choiceLock(foe); st.playerEncored = lockName(foe, volOf(foe, mvVol(rnb::M_ENCORE))); st.playerDisabled = lockName(foe, volOf(foe, mvVol(rnb::M_DISABLE)));
   st.nPlayerPP = foe.nmoves; for (int i = 0; i < foe.nmoves; i++) st.playerPP[i] = foe.moves[i].pp;
   st.playerAteBerry = foe.ateBerry; st.playerRecharging = volOf(foe, rnb::C_MUSTRECHARGE) != nullptr; st.playerTruantLoafing = volOf(foe, rnb::C_TRUANT) && rnb::hasAbility(b, rp, rnb::A_TRUANT);
@@ -114,7 +115,7 @@ static bool selfState(const Mon& me, const AiExtra& x, SState& st, const char** 
   st.aiAteBerry = me.ateBerry; st.aiVol = volsOf(me); st.aiProtectCount = me.rnbProtUses; if (const EffState* s = volOf(me, mvVol(rnb::M_STOCKPILE))) st.aiStockpile = s->layers;
   st.aiUsedItem = me.lastItem ? M.it[me.lastItem] : 0; st.aiWish = x.aiWish; st.aiChoiceLocked = choiceLock(me); return true;
 }
-static void usedMoves(const Mon& me, SState& st) { st.nAiUsed = 0; for (int i = 0; i < me.nmoves; i++) if (me.moves[i].used) st.aiUsed[st.nAiUsed++] = MAPS.mv[me.moves[i].id]; }
+static void usedMoves(const Mon& me, SState& st) { st.nAiUsed = 0; for (int i = 0; i < me.nmoves; i++) if (me.moves[i].used) st.aiUsed[st.nAiUsed++] = slotName(me, i); }
 // only the usable moves are scored (when some, but not all, are)
 static void keepUsable(AMon& ai, int n, const int* ids, const bool* off) { int keep[4], k = 0;
   for (int i = 0; i < ai.nmoves; i++) { bool u = false; for (int j = 0; j < n; j++) if (!off[j] && ids[j] == ai.moves[i].calc) u = true; if (u) keep[k++] = i; }
