@@ -14,6 +14,8 @@ const { splitLines } = require('./core/viewmodel');
  *   - an unknown condition the checker has a guess for (kind "unknown-condition": `if Torterra def -1` -> did you mean "me def -1"?): one fix per
  *     guess, replacing the condition.
  *   - a near-miss key in a trust block (kind "trust-key": `end:` -> did you mean "ends:"?): the key is replaced.
+ *   - a `-> send X` case that matches a turn where our mon is still in (kind "blocked": `Conkeldurr is still in (write "switch Roserade")`):
+ *     that `send` becomes `switch`.
  * Each fix only ever touches what its diagnostic was about, checked against the text as it is now.
  */
 
@@ -33,6 +35,16 @@ const rewritableRange = text => {
   const indent = code.length - code.trimStart().length;
   const keyword = /^(?:if|then)\s+/i.exec(code.slice(indent));
   return { start: indent + (keyword ? keyword[0].length : 0), end: code.trimEnd().length };
+};
+
+/** The word `send` of `send <mon>` in the code of a statement (lines `first` to `last`), or null. */
+const findSend = (document, first, last, mon) => {
+  const name = mon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (let line = first; line <= last; line += 1) {
+    const found = new RegExp(`\\bsend(?=\\s+${name}(?![\\w-]))`, 'i').exec(stripComment(document.lineAt(line).text));
+    if (found) return new vscode.Range(line, found.index, line, found.index + 4);
+  }
+  return null;
 };
 
 const fixOf = (title, diagnostic, edit) => {
@@ -74,6 +86,13 @@ class LineCodeActions {
         const match = /^([A-Za-z]+): a trust block's keys are plan, ends and risk: did you mean "([a-z]+):"\?$/.exec(diagnostic.message || '');
         if (!match || text.slice(diagnostic.range.start.character, diagnostic.range.end.character) !== match[1]) continue;
         actions.push(fixOf(`Write "${match[2]}:"`, diagnostic, edit => edit.replace(document.uri, diagnostic.range, match[2])));
+      } else if (diagnostic.code === 'blocked') {
+        const wanted = [...new Set([...(diagnostic.message || '').matchAll(/ is still in \(write "switch ([^"]+)"\)/g)].map(found => found[1]))];
+        const last = wanted.length ? statements(splitLines(document.getText())).end[line] : line;
+        for (const mon of wanted) {
+          const at = findSend(document, line, last, mon);
+          if (at) actions.push(fixOf(`Write "switch ${mon}" instead of "send ${mon}"`, diagnostic, edit => edit.replace(document.uri, at, 'switch')));
+        }
       } else if (diagnostic.code === 'own-fainted') {
         const suggestion = /write a send-in as "(.+)", not with "if .+ fainted"$/.exec(diagnostic.message || '');
         if (!suggestion || !/\bfainted\b/i.test(stripComment(text))) continue;

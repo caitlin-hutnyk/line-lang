@@ -396,6 +396,7 @@ const warnText = plan => [...(plan.shadowed || []), ...(plan.selfSwitch || [])].
 const PLANNED_WHAT = 'you steer here on purpose', UNPLANNED_WHAT = "no case covers this, or the case that matches can't act";
 // a goal where a case matched but couldn't act: b = {line, why, fits} (prove.js steerGroups; fits = the line that would act there, or null)
 const blockedText = (plan, b) => { const at = l => plan.cases.find(c => c.line === l), A = at(b.line), F = b.fits == null ? null : at(b.fits), same = A && F && (A.then == null ? F.then == null : A.then === F.then);
+  if (/ is still in \(write "switch /.test(b.why)) return `line ${b.line} matches but can't act: ${b.why}`;   // a send on a move turn (prove.js sendMeant)
   return `line ${b.line} matches but can't act: ${b.why}; ${F ? `line ${b.fits} fits this spot${same ? ` (put it above line ${b.line})` : ''}` : 'no case after it fits this spot'}`; };
 // a case row's note in the reports: how often it matched but couldn't act (by reason), and how much it fits where another line matched first
 // (prove.js tallies c.bp / c.bwhy / c.cp / c.cby; pc formats a share, null for --ai any)
@@ -533,4 +534,4 @@ function resolvePaths(plan, planFile, root) {
   if (plan.ownedFile === undefined) { const o = findUp('docs/owned_items.txt', dir, root) || findUp('owned_items.txt', dir, root); if (o) plan.ownedFile = o; }
   return box;
 }
-module.exports = {skipTally, tagOf, maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};
+module.exports = {PIVOTS, skipTally, tagOf, maskBlocks, ownCase, foeNames, nameKey, plainName, within, startStatus, hzTags, fieldTags, findUp, resolvePaths, joinLines, continues, trustSig, trustRows, trustText, endsOf, parse, id, ordered, nextScope, helperCases, evTests, stepEvents, perishCause, faintCauses, evHolds, evParse, evText, range, shadowed, selfSwitch, warnJson, warnText, PLANNED_WHAT, UNPLANNED_WHAT, blockedText, caseNote};

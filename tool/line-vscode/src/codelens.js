@@ -5,6 +5,9 @@ const { splitLines, buildViewModel } = require('./core/viewmodel');
 const { firstContentLine } = require('./core/lines');
 const { flag } = require('./settings');
 
+/** A case that matches spots but acts in none of them (a sampled report counts those spots as its usage, the other one says unused). */
+const neverActs = entry => Boolean(entry.blocked && entry.blocked.why.length && !entry.deathValue && (entry.unused || (entry.usageKind === 'share' && entry.blocked.p >= entry.usageValue * 0.999)));
+
 const caseTitle = entry => {
   if (entry.shadowedBy) {
     const first = entry.shadowedBy.line === null ? 'an earlier case' : `line ${entry.shadowedBy.line + 1}`;
@@ -16,6 +19,8 @@ const caseTitle = entry => {
   }
   // a `-> steer` case: the plan stops here on purpose, and that is how often
   if (entry.planned) return entry.planned.pText ? `$(milestone) planned steer: ${entry.planned.pText} of fights` : '$(milestone) planned steer';
+  // it cannot act anywhere it matches ("Conkeldurr is still in (write "switch Roserade")"): say why, not "unused" or how often it is reached
+  if (neverActs(entry)) return `$(circle-slash) can't act: ${entry.blocked.why[0].why}`;
   if (entry.unused) return '$(circle-slash) unused: nothing reaches this case';
   const icon = entry.deathValue > 0 ? '$(warning)' : '$(check)';
   const death = entry.death ? ` · death ${entry.death}` : ' · no death';

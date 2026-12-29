@@ -182,6 +182,9 @@ Format and conditions: top of `line.js`; example: `plans/matt.line`.
   is an unplanned steer. Its row says `line 17 matches but can't act: Paras is already in; line 19 fits this spot (put it above line 17)` (`fits` = the
   first case after it that matches and can act, or `no case after it fits this spot`); the case list adds `can't act 96.9%: <reasons>` on the line that
   matched and `fits 58.0% where line 17 matches first` on the line that fits. JSON: `goals[].blocked`, `nodes[].blocked`, `cases[].blocked`, `cases[].caughtBy` (docs/design/line_tree_schema.md).
+- **`send` on a turn:** `send` answers the game's "who comes in?" (after a faint or a pivot); on a turn of your own it is `switch`. A named mon's
+  `-> send X` that would fit an uncovered turn if it said switch is told so instead of `unused`: `line 17 matches but can't act: Conkeldurr is
+  still in (write "switch Roserade")`. The spot stays an unplanned steer. Not for `any ... -> send X` or for a step under a pivot move.
 - **Coverage errors:** a steer at 0.1% of fights or more is a coverage error, planned or not: an unplanned row says
   `ERROR`, a planned one says `planned, line N`, and the summary counts both (`COVERAGE ERRORS 3 (1 planned)`); `g1`, `g2`... = the goals of `--tree`.
 - Odds are sampled: on a ~30%-risk fight one run is within about 1 point (5 seeds, 2026-11-24).

@@ -120,9 +120,22 @@ function pieces(d, box, scope, evt, prev) {   // [{box, c, act|err, via}] coveri
   const skips = [], out = [], walk = (list, rest, via) => { for (const c of candOf(list, d)) { if (c.once && c.once !== TURN) continue; for (const b of boxesOf(c, d, scope, evt)) { if (!b) continue; const nx = []; for (let r of rest) { const it = r.map((x, i) => [Math.max(x[0], b[i][0]), Math.min(x[1], b[i][1])]); if (it.some(x => x[0] > x[1])) { nx.push(r); continue; }
       for (let i = 0; i < r.length; i++) { if (r[i][0] < it[i][0]) { const [a, z] = splitBox(r, i, it[i][0]); nx.push(a); r = z; } if (r[i][1] > it[i][1]) { const [a, z] = splitBox(r, i, it[i][1] + 1); nx.push(z); r = a; } }
       if (c.acts.some(a => a.kind === 'steer')) out.push({box: r, c, via, err: 'steer by line ' + c.line}); else if (c.act.kind !== 'def') { const a = caseAct(c, d, r); if (a.act) out.push({box: r, c, via, act: a.act}); else if (c.seq) { skips.push({box: r, c, why: a.err}); nx.push(r); } else for (const f of fitsOf(d, r, scope, evt)) out.push({box: f.box, c, via, err: a.err, blocked: true, fit: f.fit && ([...f.fit.via, f.fit.c].find(q => (q.then == null ? c.then == null : q.then === c.then)) || f.fit.c)}); } else if (via.includes(c) || via.length > 8) out.push({box: r, c, via, err: `helper ${c.act.name} calls itself`}); else nx.push(...walk(LIN.helperCases(PLAN, c.act.line), [r], [...via, c])); } rest = nx; } } return rest; };
-  for (const r of walk(ORDER(PLAN, scope), [box], [])) out.push({box: r, c: null});
+  for (const r of walk(ORDER(PLAN, scope), [box], [])) out.push(...(d.forced ? [{box: r, c: null}] : sendMeant(d, r, scope, evt)));
   // a step (then -> a, then -> b) that can't act ends the steps: the cases after it decide, and its row says how often (skips)
   if (skips.length) for (const q of out) { const s = skips.filter(k => k.box.every((x, i) => x[0] <= q.box[i][0] && q.box[i][1] <= x[1])); if (s.length) q.skips = s; } return out; }
+// a move turn no case covers, where a `-> send X` case would fit if it said switch ("Conkeldurr vs Lanturn -> send Roserade" with Conkeldurr
+// standing; it read "unused: nothing reaches this case", 2026-12-29): the spot stays unplanned, blamed on that line with what to write. A case
+// for any mon is left out (a send-in for after a faint, not a slip), and so is a step under a U-turn-like move (its send-in after the pivot). [{box, c, ...}] covering r, c null where no such case fits
+const ASSW = new WeakMap(), SLIPS = new WeakMap(), slip = c => !c.once && !c.pivot && c.our.length > 0 && c.our.every(q => q.n !== '*') && c.acts.some(a => a && a.kind === 'send')
+  && !(c.then != null && PLAN.cases.some(q => q.line === c.then && q.acts.some(a => a && a.kind === 'move' && LIN.PIVOTS.has(LID(a.move)))));
+const asSwitch = c => { let q = ASSW.get(c); if (!q) { const sw = a => (a && a.kind === 'send' ? Object.assign({}, a, {kind: 'switch'}) : a); ASSW.set(c, q = Object.assign({}, c, {act: sw(c.act), acts: c.acts.map(sw)})); } return q; };
+function sendMeant(d, r, scope, evt) {
+  let L = SLIPS.get(PLAN); if (!L) SLIPS.set(PLAN, L = new Set((PLAN.cases || []).filter(slip))); if (!L.size) return [{box: r, c: null}];
+  const out = [], walk = (list, rest, via) => { for (const c of list) { if (!rest.length) break; const def = c.act.kind === 'def'; if (!def && !L.has(c)) continue; const w = def ? c : asSwitch(c), b = caseBox(w, d, evt); if (!b) continue; const nx = [];
+    for (let q of rest) { if (q.some((x, i) => Math.max(x[0], b[i][0]) > Math.min(x[1], b[i][1]))) { nx.push(q); continue; }
+      for (let i = 0; i < q.length; i++) { if (q[i][0] < b[i][0]) { const [a, z] = splitBox(q, i, b[i][0]); nx.push(a); q = z; } if (q[i][1] > b[i][1]) { const [a, z] = splitBox(q, i, b[i][1] + 1); nx.push(z); q = a; } }
+      if (def) nx.push(...(via.includes(c) || via.length > 8 ? [q] : walk(LIN.helperCases(PLAN, c.act.line), [q], [...via, c]))); else if (caseAct(w, d, q).act) { const k = c.acts.findIndex(a => a && a.kind === 'send'), to = c.acts[k].to; out.push({box: q, c, via, err: `${c.our[k].n} is still in (write "switch ${to}")`, blocked: true, fit: null}); } else nx.push(q); } rest = nx; } return rest; };
+  for (const q of walk(ORDER(PLAN, scope), [r], [])) out.push({box: q, c: null}); return out; }
 // a spot where the case that matches can't act ("Paras is already in"): which case after it would act there, sub-box by sub-box. It is the
 // walk of pieces() with every case that can't act there seen through (another blocked case, -> steer, a helper calling itself): [{box, fit}]
 // covering r, fit = {c, via} for the case that acts (via = the helper calls on the way), null where none does. The cases before the blocked one
