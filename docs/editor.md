@@ -36,8 +36,9 @@ code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix      # or: cur
   - a clickable fight tree from turn 1
   - a table of all cases. Click a row to jump to that line.
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
-  Some fights split too finely for the branch tree (a Glalie with Moody: 42 possible stat changes every turn). Where the tree follows less than a tenth of a
-  spot's fights, you see one of the checker's sampled fights instead, the most common way in, marked **One sampled fight**. Each death cause of a sampled report has one too, under **How it happens**.
+  The tree is drawn from the fights the report was made of, for single, double and tag battles and gauntlets. Spots too rare to draw are one
+  "cut" edge per node; they stay in every sum. Where the tree does not reach a spot, you see one of the checker's fights that did, the most common
+  way in, marked **One sampled fight**. Each death cause has one too, under **How it happens**.
   Each turn also says what the game says on screen besides the hits: Tailwind, screens, weather and terrain ending, confusion (and the
   self-hit), Encore, Taunt and Substitute starting and ending, Protect, Sturdy and Focus Band, a mega evolution, an item knocked off.
   When one turn's outcome has several ways (a plain hit and its crit) and only one of them leads into the next turn (the death needs the
