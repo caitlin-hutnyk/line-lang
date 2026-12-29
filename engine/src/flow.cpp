@@ -7,6 +7,9 @@
 #include "hooks.h"
 
 namespace rnb {
+// the refusals' texts name what is missing (kept: a refusal outlives the battle)
+static const char* lacksMove(MoveId m) { static thread_local char t[96]; snprintf(t, sizeof t, "a move the engine lacks (%s)", m ? DEX.moveIds[m - 1].c_str() : "?"); return t; }
+static const char* lacks(int a, int i) { static thread_local char t[128]; snprintf(t, sizeof t, "a mon comes in whose ability or item the engine lacks (%s / %s)", a ? DEX.abilityIds[a - 1].c_str() : "-", i ? DEX.itemIds[i - 1].c_str() : "-"); return t; }
 
 int comparePriorityA(const Action& a, const Action& c) {
   double ao = a.hasOrder && a.order ? a.order : 4294967296.0, co = c.hasOrder && c.order ? c.order : 4294967296.0;
@@ -233,7 +236,7 @@ static void runSwitch0(Battle& b, int pokemon) {
 Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag) {
   int s = pokemon / 6; Side& sd = b.side[s];
   const int old = b.activeRef(s, pos);
-  if (b.M(pokemon).unported) { b.errors++; b.unsupported = "a mon comes in whose ability or item the engine lacks"; }   // (this run goes to JS)
+  if (b.M(pokemon).unported) { b.errors++; b.unsupported = lacks(b.M(pokemon).ability, b.M(pokemon).item); }   // (this run goes to JS)
   // rnbmod main wrapper: __rnbSwitchSrc; S83 inherit capture; __rnbSwIn
   int8_t prevSrc = b.rnbSwitchSrcMove; b.rnbSwitchSrcMove = (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitch) ? 1 : 0;
   if (b.midTurn && old >= 0 && old != pokemon) {
@@ -387,7 +390,7 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
       if (dbl()) { Tgt t = DEX.moves[a.move].target; if (a.move == M_CURSE && !hasType(*this, r, T_GHOST)) t = TG_SELF;   // targetTypeChoices: a target is needed exactly for these
         const bool needs = t == TG_NORMAL || t == TG_ANY || t == TG_ADJALLY || t == TG_ADJALLYORSELF || t == TG_ADJFOE;
         if (needs != (loc != 0) || (needs && !validTargetLoc(*this, loc, r, t))) return false; a.targetLoc = (int8_t)loc; } }
-    if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks"; return false; }   // the used-moves rule's guard
+    if (!moveSupported(a.move)) { errors++; unsupported = lacksMove(a.move); return false; }   // the used-moves rule's guard
     if (mega) { a.mega = true; used |= 0x80; }
   } else if (!strncmp(str, "switch ", 7)) {
     int slot = atoi(str + 7) - 1;

@@ -760,7 +760,7 @@ static Relay worrySeedTryImmunity(Battle& b, HCtx& c) { AbilityId a = b.M(c.targ
 static Relay worrySeedTryHit(Battle& b, HCtx& c) { if (DEX.abilities[b.M(c.target).ability].flags & AF_CANTSUPPRESS) return Relay::f(); return U(); }
 static Relay worrySeedHit(Battle& b, HCtx& c) {
   int target = c.target; int old = setAbility(b, target, A_INSOMNIA);
-  if (old < 0) return Relay::f();
+  if (old < 0) return old == -2 ? Relay::nul() : Relay::f();
   if (old == 0) return Relay::notFail();   // return oldAbility ('' : a falsy string)
   if (b.M(target).status == C_SLP) cureStatus(b, target);
   return U(); }

@@ -294,7 +294,7 @@ static Relay gasSwitchIn(Battle& b, HCtx& c) { const int p = c.target; b.M(p).ab
   for (int i = 0; i < n; i++) { Mon& t = b.M(act[i]); if (hasItem(b, act[i], I_ABILITYSHIELD)) continue;
     if (t.ability == A_DESOLATELAND || t.ability == A_PRIMORDIALSEA || t.ability == A_DELTASTREAM) singleEvent(b, E_End, {EK_ABILITY, t.ability}, &t.abilityState, act[i], p, {EK_ABILITY, (uint16_t)A_NEUTRALIZINGGAS}, Relay::undef()); }
   return U(); }
-static Relay gasEnd(Battle& b, HCtx& c) { const int s = c.target; Mon& p = b.M(s); int act[4]; int n = b.allActive(act);
+static Relay gasEnd(Battle& b, HCtx& c) { const int s = c.target; Mon& p = b.M(s); if (p.transformed) return U(); int act[4]; int n = b.allActive(act);
   for (int i = 0; i < n; i++) if (act[i] != s && hasAbility(b, act[i], A_NEUTRALIZINGGAS)) return U();
   hkLogX(b, LX_END, hkRef(b, s), A_NEUTRALIZINGGAS, 2);
   if (p.fainted || !p.hp) { p.abilityState.ending = true; return U(); }   // (rnbmod: no restart when it fainted)
@@ -341,15 +341,15 @@ static Relay ripenChangeBoost(Battle& b, HCtx& c) { Boosts* bo = (Boosts*)c.rela
 static Relay ripenSourceModifyDamage(Battle& b, HCtx& c) { if (c.source >= 0 && b.M(c.source).abilityState.berryWeaken) { b.M(c.source).abilityState.berryWeaken = false; b.chainModifyF(0.5); } return U(); }
 static Relay ripenEatItem(Battle& b, HCtx& c) { const int it = (int)c.relay.n; T(b, c).abilityState.berryWeaken = itemHasCb((ItemId)it, "onSourceModifyDamage") && DEX.items[it].isBerry; return U(); }
 // ---------------------------------------------------------------- abilities that change hands
-bool skillSwap(Battle& b, int source, int target) {   // battle.skillSwap
-  Mon &s = b.M(source), &t = b.M(target); if (s.fainted || t.fainted) return false;
-  const AbilityId sa = s.ability, ta = t.ability; if ((DEX.abilities[sa].flags | DEX.abilities[ta].flags) & AF_FAILSKILLSWAP) return false;
+Relay skillSwap(Battle& b, int source, int target) {   // battle.skillSwap (its result: undefined = done)
+  Mon &s = b.M(source), &t = b.M(target); if (s.fainted || t.fainted) return Relay::f();
+  const AbilityId sa = s.ability, ta = t.ability; if ((DEX.abilities[sa].flags | DEX.abilities[ta].flags) & AF_FAILSKILLSWAP) return Relay::f();
   const EffRef e = effMove(M_SKILLSWAP);
-  if (!runEvent(b, E_SetAbility, target, source, e, Relay::obj(sa)).truthy() || !runEvent(b, E_SetAbility, source, source, e, Relay::obj(ta)).truthy()) return false;
+  { const Relay r = runEvent(b, E_SetAbility, target, source, e, Relay::obj(sa)); if (!r.truthy()) return r; } { const Relay r = runEvent(b, E_SetAbility, source, source, e, Relay::obj(ta)); if (!r.truthy()) return r; }
   singleEvent(b, E_End, {EK_ABILITY, sa}, &s.abilityState, source, -1, EffRef(), U()); singleEvent(b, E_End, {EK_ABILITY, ta}, &t.abilityState, target, -1, EffRef(), U());
   s.ability = ta; t.ability = sa; initAbilityState(b, source); initAbilityState(b, target);
   singleEvent(b, E_Start, {EK_ABILITY, sa}, &t.abilityState, target, -1, EffRef(), U()); singleEvent(b, E_Start, {EK_ABILITY, ta}, &s.abilityState, source, -1, EffRef(), U());
-  return true; }
+  return U(); }
 static bool setsAttacker(int a) { return a == A_INTIMIDATE || a == A_DOWNLOAD || a == A_INTREPIDSWORD || a == A_DAUNTLESSSHIELD || a == A_IMPOSTER; }   // S185: its entry leaves gBattlerAttacker = its holder
 static Relay wanderingSpiritDamagingHit(Battle& b, HCtx& c) {
   const int t = c.target, s = c.source; if (!contact(b, s, t)) return U();

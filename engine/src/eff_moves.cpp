@@ -223,10 +223,10 @@ static Relay rolePlayTryHit(Battle& b, HCtx& c) {   // rnbmod S130: the ROM's ow
   for (AbilityId a : {A_TRACE, A_WONDERGUARD, A_FORECAST, A_FLOWERGIFT, A_MULTITYPE, A_ILLUSION, A_ZENMODE, A_IMPOSTER, A_STANCECHANGE, A_POWEROFALCHEMY, A_RECEIVER, A_SCHOOLING, A_COMATOSE, A_SHIELDSDOWN, A_DISGUISE, A_RKSSYSTEM, A_BATTLEBOND, A_POWERCONSTRUCT, A_ICEFACE, A_HUNGERSWITCH, A_GULPMISSILE}) if (t == a) return Relay::f();
   for (AbilityId a : {A_MULTITYPE, A_ZENMODE, A_STANCECHANGE, A_SCHOOLING, A_COMATOSE, A_SHIELDSDOWN, A_DISGUISE, A_RKSSYSTEM, A_BATTLEBOND, A_POWERCONSTRUCT, A_ICEFACE, A_GULPMISSILE}) if (s == a) return Relay::f();
   return U(); }
-static Relay rolePlayHit(Battle& b, HCtx& c) { const AbilityId a = b.M(c.target).ability; int r = setAbility(b, c.source, a, c.target); if (r <= 0) r = setAbility(b, c.source, a, c.target, {}, true); return r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
+static Relay rolePlayHit(Battle& b, HCtx& c) { const AbilityId a = b.M(c.target).ability; int r = setAbility(b, c.source, a, c.target); if (r <= 0) r = setAbility(b, c.source, a, c.target, {}, true); return r == -2 ? Relay::nul() : r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
 static Relay entrainmentTryHit(Battle& b, HCtx& c) { const AbilityId t = b.M(c.target).ability, s = b.M(c.source).ability;
   return c.target == c.source || t == s || (DEX.abilities[t].flags & AF_CANTSUPPRESS) || t == A_TRUANT || (DEX.abilities[s].flags & AF_NOENTRAIN) ? Relay::f() : U(); }
-static Relay entrainmentHit(Battle& b, HCtx& c) { const int r = setAbility(b, c.target, b.M(c.source).ability, c.source); return r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
+static Relay entrainmentHit(Battle& b, HCtx& c) { const int r = setAbility(b, c.target, b.M(c.source).ability, c.source); return r == -2 ? Relay::nul() : r < 0 ? Relay::f() : r == 0 ? NOTFAIL() : U(); }
 static Relay transformHit(Battle& b, HCtx& c) { return transformInto(b, c.source, c.target, EffRef()) ? U() : Relay::f(); }
 static bool isMeloetta(int s) { return s == S_MELOETTA || s == S_MELOETTAPIROUETTE; }
 static void relicSongForme(Battle& b, int r) { formeChange(b, r, b.M(r).species == S_MELOETTAPIROUETTE ? S_MELOETTA : S_MELOETTAPIROUETTE, effMove(M_RELICSONG), false); }
@@ -398,6 +398,13 @@ static Relay furyCutterStart(Battle& b, HCtx& c) { (void)b; c.st->multiplier = 1
 static Relay furyCutterRestart(Battle& b, HCtx& c) { (void)b; if (c.st->multiplier < 4) c.st->multiplier *= 2; c.st->duration = 2; return U(); }
 static Relay foresightTryHit(Battle& b, HCtx& c) { return hasVol(b, c.target, MV(M_MIRACLEEYE)) ? Relay::f() : U(); }
 static Relay foresightNegate(Battle& b, HCtx& c) { const int t = (int)c.relay.n; return (t == T_NORMAL || t == T_FIGHTING) && hasType(b, c.target, T_GHOST) ? Relay::f() : U(); }
+static Relay skillSwapHit(Battle& b, HCtx& c) { return skillSwap(b, c.source, c.target); }
+static Relay spiteHit(Battle& b, HCtx& c) { Mon& t = b.M(c.target); if (!t.lastMove) return Relay::f(); for (int i = 0; i < t.nmoves; i++) if (t.moves[i].id == t.lastMove) { const int d = std::min<int>(4, t.moves[i].pp); t.moves[i].used = true; if (d <= 0) return Relay::f(); t.moves[i].pp = (decltype(t.moves[i].pp))(t.moves[i].pp - d); return U(); } return Relay::f(); }
+static Relay recycleHit(Battle& b, HCtx& c) { Mon& p = b.M(c.target); if (p.item || !p.lastItem) return Relay::f(); const ItemId it = p.lastItem; p.lastItem = I_NONE; setItem(b, c.target, it, c.source, effMove(M_RECYCLE)); return U(); }
+static Relay mistTryBoost(Battle& b, HCtx& c) { if (c.srcEff.k == EK_MOVE && b.hasActiveMove && b.activeMove.infiltrates && c.target / 6 != c.source / 6) return U(); if (c.source < 0 || c.target == c.source) return U();
+  Boosts* bo = (Boosts*)c.relay.p; int n = 0; for (int i = 0; i < bo->n; i++) if (bo->val[i] >= 0) { bo->stat[n] = bo->stat[i]; bo->val[n++] = bo->val[i]; } bo->n = (uint8_t)n; return U(); }
+static Relay splashTry(Battle& b, HCtx& c) { if (hasPseudo(b, M_GRAVITY)) { b.logCant++; lxCant(b, c.target, LC_GRAVITY, M_SPLASH); return Relay::nul(); } return U(); }
+static Relay secretPowerModifyMove(Battle& b, HCtx& c) { (void)c; if (b.terrain) { b.errors++; b.unsupported = "Secret Power in a terrain"; } return U(); }
 void registerMoveHandlers() {
   auto M = [](MoveId id, Ev e, HFn f) { reg(EK_MOVE, id, e, PRE_ON, f); }; (void)M;
   auto V = [](Vid id, Ev e, HFn f) { reg(EK_COND, id, e, PRE_ON, f); };
@@ -441,6 +448,8 @@ void registerMoveHandlers() {
   for (MoveId m : {M_FORESIGHT, M_ODORSLEUTH}) M(m, E_TryHit, foresightTryHit); V(MV(M_FORESIGHT), E_Start, startLog<VMOVE | M_FORESIGHT>); V(MV(M_FORESIGHT), E_NegateImmunity, foresightNegate); V(MV(M_FORESIGHT), E_ModifyBoost, noopM);
   M(M_WIDEGUARD, E_Try, quickGuardTry); M(M_WIDEGUARD, E_HitSide, quickGuardHitSide); V(MV(M_WIDEGUARD), E_TryHit, guardTryHit); regUnreached(EK_COND, MV(M_WIDEGUARD), "onSideStart");
   regConst(EK_COND, MV(M_LUCKYCHANT), E_CriticalHit, PRE_ON, Relay::f()); for (const char* k : {"onSideStart", "onSideEnd"}) regUnreached(EK_COND, MV(M_LUCKYCHANT), k);
+  M(M_SKILLSWAP, E_Hit, skillSwapHit); M(M_SPITE, E_Hit, spiteHit); M(M_RECYCLE, E_Hit, recycleHit); M(M_SPIDERWEB, E_Hit, trapHit); M(M_SPLASH, E_Try, splashTry); M(M_SPLASH, E_TryHit, noopM); M(M_SECRETPOWER, E_ModifyMove, secretPowerModifyMove);
+  V(MV(M_MIST), E_TryBoost, mistTryBoost); for (const char* k : {"onSideStart", "onSideEnd"}) regUnreached(EK_COND, MV(M_MIST), k);
   // slot conditions
   for (MoveId m : {M_FUTURESIGHT, M_DOOMDESIRE}) reg(EK_MOVE, m, E_Try, PRE_ON, futureTry);
   const Vid FM = (Vid)C_FUTUREMOVE, WI = MV(M_WISH), HW = MV(M_HEALINGWISH);

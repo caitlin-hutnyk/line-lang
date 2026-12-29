@@ -102,7 +102,7 @@ int getStatSpe(Battle& b, int r);   // R&B getStat('spe')
 int getActionSpeed(Battle& b, int r);
 void updateSpeed(Battle& b);
 void initAbilityState(Battle& b, int r);   // abilityState = initEffectState({id: ability, target})
-bool skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
+Relay skillSwap(Battle& b, int source, int target);   // battle.skillSwap (eff_abil.cpp)
 bool setType(Battle& b, int r, int type);            // Pokemon.setType(type) (eff_abil.cpp)
 void wanderingSpiritKO(Battle& b); void cottonDownNow(Battle& b, int t, int source); void magicianEarly(Battle& b, const int* tg, int n, int pokemon); void symbiosisPending(Battle& b);
 const FormData* formOf(const Mon& m, int sp); bool setSpecies(Battle& b, int r, int sp); bool formeChange(Battle& b, int r, int sp, EffRef src, bool permanent);   // eff_abil.cpp

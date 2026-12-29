@@ -138,6 +138,7 @@ void registerItems2() {
   for (ItemId i : {I_ELECTRICSEED, I_GRASSYSEED, I_MISTYSEED, I_PSYCHICSEED}) { I(i, E_Start, seedStart); I(i, E_TerrainChange, seedTerrainChange); }
   for (ItemId i : {I_LIECHIBERRY, I_GANLONBERRY, I_SALACBERRY, I_PETAYABERRY, I_APICOTBERRY, I_STARFBERRY}) { I(i, E_Update, pinchUpdate); I(i, E_TryEatItem, pinchTryEatItem); I(i, E_Eat, pinchEat); }
   reg(EK_ITEM, I_ZOOMLENS, E_ModifyAccuracy, PRE_SOURCE, zoomLensSourceModifyAccuracy); I(I_MENTALHERB, E_Update, mentalHerbUpdate);
+  I(I_ABILITYSHIELD, E_SetAbility, [](Battle&, HCtx&) -> Relay { return Relay::nul(); });   // (its -block line is read by nothing; Gastro Acid, Neutralizing Gas, Mold Breaker: mons.cpp)
   I(I_THROATSPRAY, E_AfterMoveSecondarySelf, throatSpraySelf); I(I_ROOMSERVICE, E_Start, roomServiceStart); reg(EK_ITEM, I_ROOMSERVICE, E_PseudoWeatherChange, PRE_ANY, roomServiceChange); I(I_LOADEDDICE, E_ModifyMove, loadedDiceModifyMove);
   I(I_BIGROOT, E_TryHeal, bigRootTryHeal); I(I_SHELLBELL, E_AfterMoveSecondarySelf, shellBellSelf); I(I_METRONOME, E_Start, metronomeStart);
   reg(EK_COND, C_METRONOME, E_Start, PRE_ON, [](Battle&, HCtx&) { return Relay::undef(); }); reg(EK_COND, C_METRONOME, E_TryMove, PRE_ON, metronomeTryMove); reg(EK_COND, C_METRONOME, E_ModifyDamage, PRE_ON, metronomeModifyDamage);

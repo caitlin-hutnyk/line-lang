@@ -55,18 +55,8 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
  * budget (a warm server does within seconds) and with sampled fights only when it does not, so the next check asks for the sampled ones.
  */
 const MOSTLY_CUT = 0.1;
-/**
- * The editor follows branches down to 0.01% of fights (the CLI's own cut for a .line file is 0.1%): small and middling plans cost little more
- * and leave far less out. When that runs out of time the checker falls back to the CLI's cut by itself (and to sampled fights only after that).
- * Flags that name a cut or an engine of their own win over it. The branch tree has no time limit, so it only goes this deep when the report did:
- * the tree of a plan that fell back or was sampled stays at the CLI's cut (it took up to 15 times longer).
- */
-const FINE_CUT = ['--eps', '1e-4', '--eps-fallback', '1e-3'];
-const OWN_CUT = ['--eps', '--final', '--sample', '--prove'];
-/** Off (2026-12-28): on big plans the fine cut used its whole 30 s and then fell back; every check took the coarser one's time on top. */
-const FINE_ON = process.env.LINE_FINE_CUT === '1';
-const withFineCut = args => (!FINE_ON || args.some(argument => OWN_CUT.includes(argument)) ? args : [...args, ...FINE_CUT]);
-const treeCut = (args, report) => (report && !report.sampled && !report.coarse ? withFineCut(args) : args);
+const OWN_TIME = ['--ms', '--final', '--prove'];
+const TYPING_TIME = ['--ms', '1800'];
 /** The tree request has a key of its own, so it never replaces the text request of its document in the scheduler. */
 const TREE_KEY_SUFFIX = '#tree';
 const DEFAULT_SETTINGS = {
@@ -168,9 +158,6 @@ const failureMessage = (result, report) => {
   return 'the checker printed nothing';
 };
 
-/** A double battle: a side of a case or of an open situation names two mons ("A full + B full vs C any + D any"). The tree is for singles. */
-const isDoublesReport = report => report.cases.some(row => /\s\+\s.*\svs\s/.test(row.text)) || report.steer.some(item => Boolean(item.sides) && (item.sides.ours.length > 1 || item.sides.foes.length > 1));
-
 const checkerDirectory = root => path.join(root, 'tool', 'checker');
 
 const checkerFiles = root => {
@@ -236,8 +223,8 @@ class LineService extends EventEmitter {
     this.treeSupport = new Map();
     /** document key -> true when its last plain check was sampled or left most of the fights out: the next checks go to the sampled engine at once */
     this.sampling = new Map();
-    /** document key -> true when its last plain check fell back to the coarser cut: the next checks go to that cut at once */
-    this.coarse = new Map();
+    /** a tree that took less than this follows a check while typing too */
+    this.quickTreeSeconds = 4;
     this.disposed = false;
   }
 
@@ -260,7 +247,6 @@ class LineService extends EventEmitter {
     this.timers.delete(key);
     this.dropTree(key, { stopRunning: true });
     this.sampling.delete(key);
-    this.coarse.delete(key);
     this.states.delete(key);
     this.emit('change', key);
   }
@@ -348,10 +334,11 @@ class LineService extends EventEmitter {
     const mayChoose = !args.includes('--sample') && !args.includes('--prove');
     const skipExact = mayChoose && reason !== RunReason.Explicit && this.sampling.get(key) === true;
     let usedArgs = skipExact ? [...args, '--sample'] : args;
-    const skipFine = reason !== RunReason.Explicit && this.coarse.get(key) === true;
-    let outcome = await this.executeText(snapshot, root, file, skipFine ? usedArgs : withFineCut(usedArgs), onWaiting);
+    // while typing the answer comes within about two seconds, whatever its error bar says by then (most plans are done well before); a save, or the
+    // Check button, takes the time the numbers need
+    const inTime = reason === RunReason.Typing && !args.some(argument => OWN_TIME.includes(argument)) ? TYPING_TIME : [];
+    let outcome = await this.executeText(snapshot, root, file, [...usedArgs, ...inTime], onWaiting);
     if (!this.states.has(key)) return undefined;
-    if (mayChoose && !skipExact && !skipFine && this.judge(outcome).clean) this.coarse.set(key, outcome.report.coarse);
     if (mayChoose && !skipExact && this.judge(outcome).clean) {
       const leavesOut = this.leavesOutTooMuch(outcome.report);
       this.sampling.set(key, Boolean(leavesOut) || outcome.report.sampled);
@@ -365,9 +352,9 @@ class LineService extends EventEmitter {
       }
     }
     const verdict = this.judge(outcome);
-    const plan = verdict.clean ? this.planTree(root, outcome, reason) : { status: TreeStatus.None, note: '' };
+    const plan = verdict.clean ? this.planTree(root, reason, this.lastTreeSeconds(key)) : { status: TreeStatus.None, note: '' };
     const state = this.finish(snapshot, root, usedArgs, outcome, verdict, plan);
-    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, skipFine ? args : treeCut(args, outcome.report));
+    if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, args);
     return state;
   }
 
@@ -394,16 +381,19 @@ class LineService extends EventEmitter {
   }
 
   /** Is the tree to be built for this text result, or not at all? It always is, unless the setting, the checker or the plan says no. */
-  planTree(root, { report }, reason) {
+  planTree(root, reason, lastSeconds = null) {
     const none = note => ({ status: TreeStatus.None, note });
     if (this.getSettings().tree === 'off') return none('');
     if (!this.treeUsable(root)) return none("this checkout's checker has no branch tree yet");
-    if (report.gauntlet) return none('a gauntlet (several trainer: lines) has no branch tree yet: its report counts each fight');
-    if (isDoublesReport(report)) return none('a double battle has no branch tree: its report says what the AI picks at each open spot and how you get there');
-    // a check while typing is the fast check only: the tree of a big plan takes minutes, and a pause in typing is not a reason to start one.
-    // Saving (or opening the file, or the Check button) starts the cycle: the report first, then the tree
-    if (reason === RunReason.Typing) return { status: TreeStatus.OnSave, note: '' };
+    // while typing the tree only follows when the document's last one was quick (it is drawn from the fights the report already played: about a
+    // second). A slow one waits: saving (or opening the file, or the Check button) starts the cycle, the report first, then the tree
+    if (reason === RunReason.Typing && !(lastSeconds !== null && lastSeconds < this.quickTreeSeconds)) return { status: TreeStatus.OnSave, note: '' };
     return { status: TreeStatus.Waiting, note: '' };
+  }
+
+  lastTreeSeconds(key) {
+    const state = this.states.get(key);
+    return state && state.lastTree && state.lastTree.seconds !== undefined ? state.lastTree.seconds : null;
   }
 
   /** The branch tree request, a moment after the text report (a new check or edit of the document before then cancels it). */
@@ -427,7 +417,7 @@ class LineService extends EventEmitter {
     const snapshot = { key, fsPath: state.fsPath, version: state.version, text: state.text };
     this.patchState(key, { treeStatus: TreeStatus.Waiting, treeNote: '' });
     this.makeWayForRequest();
-    this.requestTree(snapshot, state.root, this.coarse.get(key) ? state.args || [] : treeCut(state.args || [], state.report), { explicit: true });
+    this.requestTree(snapshot, state.root, state.args || [], { explicit: true });
     return true;
   }
 
@@ -606,7 +596,7 @@ class LineService extends EventEmitter {
       treeNote: plan.note,
       treeSeconds: null,
       treeStartedAt: null,
-      // a plan that gets no tree (it is now a gauntlet or a double battle): the last tree is of another plan and no new one will replace it
+      // a result that gets no tree (the setting is off, the checker has none): no new one will replace the last tree
       lastTree: clean && plan.status === TreeStatus.None ? null : previous.lastTree,
       args,
       seconds,

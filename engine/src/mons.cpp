@@ -184,7 +184,7 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
     case M_SAFEGUARD: st.duration = source >= 0 && hasAbility(b, source, A_PERSISTENT) ? 7 : 5; break;
     case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: st.duration = 4; break;
     case M_QUICKGUARD: case M_MATBLOCK: case M_WIDEGUARD: st.duration = 1; break;
-    case M_LUCKYCHANT: st.duration = 5; break;
+    case M_LUCKYCHANT: case M_MIST: st.duration = 5; break;
     default: break; }
   return Relay::t();
 }
@@ -593,7 +593,7 @@ int setAbility(Battle& b, int r, AbilityId ab, int source, EffRef srcEff, bool f
   if (!fromForme) {
     if ((DEX.abilities[ab].flags & AF_CANTSUPPRESS) || (DEX.abilities[old].flags & AF_CANTSUPPRESS)) return -1;
     Relay e = runEvent(b, E_SetAbility, r, source, srcEff, Relay::obj(ab));
-    if (!e.truthy()) return -1;   // (no SetAbility handler in the supported set)
+    if (!e.truthy()) return e.k == Relay::NUL ? -2 : -1;   // (Ability Shield: null)
   }
   singleEvent(b, E_End, {EK_ABILITY, old}, &m.abilityState, r, source, EffRef(), Relay::undef());
   m.ability = ab;

@@ -10,8 +10,10 @@ Compatibility rule: inside `line-tree/1` fields are only ever **added**. A field
     tool/checker/prove x.line --tree             the same tree as text
     options: --eps / --final as usual
 
-`--tree` always runs the exhaustive (enumerated) checker, like `--json`. Singles only in `line-tree/1` (doubles may be added later as new fields).
-On a plan error, or a double battle, the line is `{"schema": "line-tree/1", "error": "PLAN ERROR", "errors": ["line 4: ..."]}` and nothing else.
+Two checkers make this tree. On the warm server, `--tree` for a plan the fight player can play (`--pop`) is read off the
+player's own fights: a request right after the plan's report uses that report's fights (no second run), so its sums are the report's. The enumerating
+checker makes it for what the player refuses, with `--prove --tree`, with `--ai any`, and when prove.js is run directly. See "The player's tree" below.
+On a plan error, or a double battle or gauntlet the enumerating checker is asked about, the line is `{"schema": "line-tree/1", "error": "PLAN ERROR", "errors": ["line 4: ..."]}` and nothing else.
 
 ## Conventions
 - **Probabilities** (`p`) are fractions of all fights (0..1), counted from the start of the fight. `share` = fraction of the parent node's fights.
@@ -188,6 +190,27 @@ calling line). A helper calling itself stays a plain `reason`.
 ```
 One trace per top cause, likeliest cause first: the most likely path to that death through the tree, replayed on the simulator with concrete dice
 (`text` has exact numbers). `node` / `edge` point into the tree; `case` is null on a step no case covers.
+
+## The player's tree (poptree.js, 2026-12-28)
+Same fields, same meaning, read off sampled fights. What is different, and the fields it adds:
+- `summary.se`: the standard error of `anyDeath` (absent in the enumerated tree: that is how to tell them apart); `runs`: turns played;
+  `afterDeath`: the part of `steer` that comes after an unplanned death (the report counts it apart); `undrawn`: the `p` of all `cut` edges together.
+- Nothing is lost: `cut` is 0 and `unaccounted` about 0. `eps` only decides what is **drawn**: a node = a step, a spot (who is in, statuses, stages, field,
+  who is down) and the case that acts there, at `eps` of the fights or more. Rarer ones are drawn when a goal's or a trace's likeliest way runs through them. The
+  fights that go on to a spot that is not drawn are their node's one `"cut"` edge (empty `paths`); they are still in every sum.
+- `nodes[].p` = the share of the fights that stood there (exact for that run); its out edges add up to it. `ai` = what the AI did there: a foe that
+  fell or flinched before its move shows none. `turn`, Speeds, items and abilities are those of the node's heaviest fight.
+- `goals[]`: every open spot counts in `p`, also in fights too rare to draw (`nodes`: the drawn ones). `versions` (only when more than 1): very rare spots with
+  other statuses or stages counted in this one; its `conds` are the likeliest one's. `ai`: the AI's exact odds, from up to 1200 of the fights
+  that ended there; `[]` at a send-in, `null` when the player kept none of them.
+- `edges[].paths[].text`: that way told like `text` (when a fight of it was told again). Damage ranges are the sixteen rolls' range, no wider than what
+  the fights of that way lost.
+- **Doubles**: `me` / `foe` are the first mon of a side that still stands; nodes add `mes` / `foes` (one object like `me` per active mon), goals `mes` / `foes`
+  (mon indices), `edges[].after` `mes` / `foes` (`{mon, name, hp}`). `ai[]` entries have `mon` (whose pick; its picks add up to 1). `action` is a part per slot:
+  `"U-turn mega > Meowstic | Detect"`. `first.who` is `null`.
+- **Gauntlets** (several `trainer:` lines): one tree. Top level `fights`: `[{trainer, p, step}]` (`p` = the fights that get there, `step` = its first step);
+  `nodes[].fight` = index into it. `names` = the party, then every fight's mons in turn. Steps count on from fight to fight (`turn` starts again); the edge that
+  wins a fight that is not the last has `end: "turn"` and leads to the next fight's first node. A trace runs through all the fights before its death.
 
 ## Line syntax the tree refers to (for editors)
 Everything the old syntax allowed still parses the same way. Additions:

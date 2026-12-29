@@ -268,7 +268,7 @@ function aiSwitchChoices(battle, mem, line, pendingP1) {
     const name = calcs[k].name;
     used.add(cands[k].k);
     mem.decisions.push(`T${battle.turn} AI slot${i + 1} switch-in vs ${vs.set.handle || vs.species.name} (${vs.hp} HP): ${name} [` +
-      res.detail.map(d => `${d.mon} ${d.score}`).join(', ') + ']');
+      (res.detail || []).map(d => `${d.mon} ${d.score}`).join(', ') + ']');
     out.push(`switch ${cands[k].k + 1}`);
   }
   return out.join(', ');
@@ -345,7 +345,7 @@ function partnerSwitchChoice(battle, mem, used) {
       const res = AI.switchIn(calcs, toCalc(vs, 'player'), {f, trials: 1});
       const j = +pick(Object.fromEntries(res.probsByIndex.map((v, q) => [q, v])));
       used.add(cands[j].k);
-      mem.decisions.push(`T${battle.turn} PARTNER switch-in vs ${vs.species.name}: ${cands[j].p.species.name} [` + res.detail.map(d => `${d.mon} ${d.score}`).join(', ') + ']');
+      mem.decisions.push(`T${battle.turn} PARTNER switch-in vs ${vs.species.name}: ${cands[j].p.species.name} [` + (res.detail || []).map(d => `${d.mon} ${d.score}`).join(', ') + ']');
       return cands[j].k;
     }
     used.add(cands[0].k);
