@@ -88,7 +88,11 @@ for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon',
 // the same check asked again, a gauntlet, doubles, a plan that PP-stalls into Struggle
 { const C = path.join(__dirname, 'prove_client.js'), R = (n, ...a) => { const r = cp.spawnSync(process.execPath, [C, path.join(__dirname, 'plans', n + '.line'), ...a], {encoding: 'utf8', maxBuffer: 1e8, timeout: 240000}); return (r.stdout || '') + (r.stderr || ''); };
   const D = t => { const m = /unplanned death ([\d.]+)%(?: \(\+-([\d.]+)%\))?/.exec(t) || []; return [+m[1], +(m[2] || 0)]; }, W = t => +(/win ([\d.]+)%/.exec(t) || [])[1];
-  for (const [n, what, v, tol] of JSON.parse(process.env.RNB_TEST_PLAYER || '[["brawly","win",0,0]]')) { const t = R(n); console.log(n, what, D(t), W(t)); }
+  // [plan, death %, win %, band, note]: danielle by hand (exact convolution of the damage rolls, crit 1/16), dez Monte Carlo 20,000 fights, the
+  // others 6-60 seeds of the player that agree with the JS simulator
+  for (const [n, death, win, tol, note] of [['danielle_struggle', 0.223, 0, 0.12, 'by hand 0.223%'], ['brawly', 6.67, 0, 0.35, 'JS 6.9 +-0.13'], ['brawly2', 19.35, 30.0, 0.9, 'six seeds'], ['dez', 2.4, 96.3, 0.5, 'doubles, MC 20000']]) { const t = R(n, '--pop'), d = D(t), w = W(t);
+    ok('fight player: ' + n, Math.abs(d[0] - death) < tol && Math.abs(w - win) < tol + 0.05 && d[1] < tol, `death ${d[0]}% +-${d[1]} (${death}: ${note}), win ${w}% (${win})`); }
+  { const t = R('danielle_struggle', '--pop', '--seed', '5'), t2 = R('danielle_struggle', '--pop', '--seed', '5'), num = x => (/^unplanned death.*$/m.exec(x) || [''])[0]; ok('fight player: the same check again has the same answer', num(t) !== '' && num(t) === num(t2), num(t2).slice(0, 60)); }
 }
 // warm server keeps its cache when another checker server starts (rnbprove.pids used to be in the cache manifest: 0 reused on every run, 2026-11-27)
 { const C = path.join(__dirname, 'prove_client.js'), L = path.join(__dirname, 'plans', 'edward.line'), fs = require('fs'), pids = path.join(require('os').tmpdir(), 'rnbprove.pids');

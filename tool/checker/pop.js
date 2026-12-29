@@ -115,7 +115,7 @@ module.exports = x => {
   }
   // the passes of a check, until the error bars are under the target or the time is up. one(N): one pass through the whole plan (a reason why not, or '')
   async function passes(o, ISL, one) {
-    const T0 = Date.now(), T1 = T0 + (o.ms || 6000); const fk = JSON.stringify([x.PLAN.trainer, x.PLAN.party]), warm = !o.popn && LASTN && LASTN.k === fk; let N = o.popn || (warm ? Math.max(500, Math.min(60000, Math.round(LASTN.n / 12))) : 1000), tot = 0;
+    const T0 = Date.now(), T1 = T0 + (o.ms || 8000); const fk = JSON.stringify([x.PLAN.trainer, x.PLAN.party]), warm = !o.popn && LASTN && LASTN.k === fk; let N = o.popn || (warm ? Math.max(500, Math.min(60000, Math.round(LASTN.n / 12))) : 1000), tot = 0;
     const goal = o.se || 0.0005; for (let isl = 0; isl < (o.islands || 4000); isl++) { const TP = Date.now(); if (isl >= CH0 && TP > T1) break; if (o.gone && o.gone()) return {gone: true}; tot += N; const why = one(N); if (why) return {why};
       const L = ISL(), se = Math.max(seOf(L, 'any'), seOf(L, 'win') / 1.5), W = L.reduce((a, q) => a + q.w, 0); if (o.tick) o.tick(L.length, se); if (isl + 1 >= 12 && se <= goal) break;
       // big passes tell more per fight than many small ones: about 12 of them, as big as the error bar so far asks for. The first four are small
