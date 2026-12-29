@@ -60,7 +60,7 @@ Its branches too rare to follow are then priced at the case's HP points too, not
   form a group, and a group's fights are drawn again from it by weight each turn, so rare branches keep fights of their own instead of being dropped and the weights always add up to 100%.
 - The plan's logic stays in JS but runs once per distinct situation, not per fight. Two situations that no condition of the plan can tell apart are one.
 - About 12 passes are played. They are independent, so their spread is the error bar: `unplanned death 2.00% (+-0.05%)` is one standard error, and two of them hold the true number 19 times in 20. It stops once that
-  is 0.05% (0.02% with `--final`), or after 6 seconds (30).
+  is 0.05% (0.02% with `--final`), or after 8 seconds (30), counted from when you asked.
 - After each pass it learns, from the end of the fights backwards, which situations decide deaths and wins, and spends the next pass's fights there. This only decides where fights go: the numbers are unbiased whatever it
   learnt. A check after an edit starts from what the last one learnt. The first dice of a group are drawn evenly spread (a Kronecker sequence), which cuts the noise again.
 - The AI's answers are remembered by everything it reads (`fromBattle.h` lists it) with the HP ranges they hold for; `RNB_PROVE_AIVERIFY=1` works every remembered answer out again and compares.

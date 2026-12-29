@@ -673,7 +673,7 @@ for `--ai any`, rules (JSON) plans and what the player refuses.
 - **What it does.** Whole fights are played, weighted, in independent passes. Fights in the same situation (a native group hash: statuses, items,
   boosts, case) are one stratum: a rare branch keeps a few fights of small weight, so its odds are measured, not cut. Dice inside a stratum are a
   Kronecker sequence, not random numbers. Fights per stratum follow what the passes before learnt (weight x spread of the outcome).
-- **Error bar.** The +- is one standard error over the passes. It stops at 0.05% of fights or at `--ms` (8 s; `--final`: 0.02%, 30 s).
+- **Error bar.** The +- is one standard error over the passes. It stops at 0.05% of fights or at `--ms` (8 s; `--final`: 0.02%, 30 s), counted from when the client asked, a new server's start included.
 - **A check after an edit** starts from the last one's allocation (same trainer and party); the same check asked again answers from memory.
 - **Why not the branch search.** That one carried each path's HP as a few resampled points, so rare paths had few, and the error was not in its
   report: jared 0.06% (at the editor's cut) for a true 0.43%, mho13 0.6% for 2.0% (JS simulator, 12,000 fights: 2.0% +-0.06).
