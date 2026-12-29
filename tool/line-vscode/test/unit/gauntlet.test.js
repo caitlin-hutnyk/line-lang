@@ -54,12 +54,12 @@ test('gauntlet: the panel names every trainer and carries each fight\'s share', 
   assert.equal(model.sampled, true);
 });
 
-test('gauntlet: no branch tree is asked for', () => {
+test('gauntlet: a branch tree is asked for, as for one trainer', () => {
   const service = new LineService();
   service.treeUsable = () => true;
-  const plan = service.planTree('/root', { report: report() }, RunReason.Save);
-  assert.equal(plan.status, TreeStatus.None);
-  assert.match(plan.note, /gauntlet/);
-  assert.equal(service.planTree('/root', { report: parseReport(fs.readFileSync(path.join(fixtures, 'brawly_prove.txt'), 'utf8')) }, RunReason.Save).status, TreeStatus.Waiting);
+  assert.equal(service.planTree('/root', RunReason.Save).status, TreeStatus.Waiting);
+  assert.equal(service.planTree('/root', RunReason.Typing).status, TreeStatus.OnSave, 'no tree yet: it waits for a save');
+  assert.equal(service.planTree('/root', RunReason.Typing, 1.2).status, TreeStatus.Waiting, 'the last tree was quick: it follows the typing');
+  assert.equal(service.planTree('/root', RunReason.Typing, 9).status, TreeStatus.OnSave);
   service.dispose();
 });
