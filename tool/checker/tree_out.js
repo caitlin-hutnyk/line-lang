@@ -110,7 +110,7 @@ module.exports = (x, dex0) => {
       P(`${g.id.padEnd(4)} ${pcs(g.p)}  ${g.planned ? `planned, line ${g.planned.line}  ` : g.p >= BAR ? 'ERROR ' : ''}${sides(d, i => nm(i) + ' ' + rgCase(g.box[i], i))}${g.tags.length || d.forced ? '  [' + [...(d.forced ? ['send'] : []), ...g.tags].join(', ') + ']' : ''}${g.versions ? `  (or ${g.versions - 1} other version${g.versions > 2 ? 's' : ''})` : ''}   step ${g.t[0] === g.t[1] ? g.t[0] : g.t.join('-')}${g.afterDeath ? '   (after a death)' : ''}${g.parentCase ? '   after line ' + g.parentCase : ''}   nodes ${g.nodes.map(n => n.id).join(' ')}`);
       if (g.p > 0.2 * steer || opt.v) P('       party: ' + NAMES.slice(0, N1).map((z, i) => z + ' ' + rgCase(g.box[i], i)).join(', '));
       if (g.blocked) P(`       why: ${LIN.blockedText(PLAN, g.blocked)}`); else if (g.reason && !g.planned) P(`       why: ${g.reason}`);
-      if (g.ai && g.ai.length) P('       AI there: ' + g.ai.map(a => `${a.move} ${pc(a.p)}`).join(', '));
+      if (g.ai && g.ai.length) P('       AI there: ' + g.ai.map(a => `${a.mon === undefined ? '' : nm(a.mon) + ' '}${a.move} ${pc(a.p)}`).join(', '));
       P(`       paste: ${g.stub}`); };
   const section = (L, head) => { if (!L.length) return; P(head); for (const g of L.slice(0, opt.v ? 999 : 12)) goalText(g); if (L.length > 12 && !opt.v) P(`  and ${L.length - 12} more (-v)`); };
   section(PG, `\n=== planned steers: ${LIN.PLANNED_WHAT} (at ${pc(BAR)} of fights or more a card still needs a case there) ===`);

@@ -7,6 +7,9 @@
 #include "hooks.h"
 
 namespace rnb {
+// the refusals' texts name what is missing (kept: a refusal outlives the battle)
+static const char* lacksMove(MoveId m) { static thread_local char t[96]; snprintf(t, sizeof t, "a move the engine lacks (%s)", m ? DEX.moveIds[m - 1].c_str() : "?"); return t; }
+static const char* lacks(int a, int i) { static thread_local char t[128]; snprintf(t, sizeof t, "a mon comes in whose ability or item the engine lacks (%s / %s)", a ? DEX.abilityIds[a - 1].c_str() : "-", i ? DEX.itemIds[i - 1].c_str() : "-"); return t; }
 
 int comparePriorityA(const Action& a, const Action& c) {
   double ao = a.hasOrder && a.order ? a.order : 4294967296.0, co = c.hasOrder && c.order ? c.order : 4294967296.0;
@@ -17,7 +20,7 @@ int comparePriorityA(const Action& a, const Action& c) {
 }
 static double orderOf(Choice c) {
   switch (c) { case CH_START: return 2; case CH_INSTASWITCH: return 3; case CH_BEFORETURN: return 4; case CH_BEFORETURNMOVE: return 5; case CH_RUNSWITCH: return 101;
-    case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_RESIDUAL: return 300; default: return 200; }
+    case CH_SWITCH: return 103; case CH_MEGAEVO: return 104; case CH_PRIORITYCHARGE: return 107; case CH_RESIDUAL: return 300; default: return 200; }
 }
 void getActionSpeedA(Battle& b, Action& a) {
   // rnbmod: the ROM's mid-turn re-sort re-checks Custap (not eaten): <= 1/4 HP (Gluttony 1/2), no opposing Unnerve, a priority <= 0 move
@@ -47,6 +50,7 @@ static int resolveAction(Battle& b, Action a, bool midTurn, Action* out) {
         n += resolveAction(b, bt, false, out + n);
       }
       if (a.mega) { Action me; me.choice = CH_MEGAEVO; me.pokemon = a.pokemon; n += resolveAction(b, me, false, out + n); }   // (isSkyDropped: Sky Drop is not ported)
+      if (a.move == M_FOCUSPUNCH) { Action pc; pc.choice = CH_PRIORITYCHARGE; pc.pokemon = a.pokemon; pc.move = a.move; n += resolveAction(b, pc, false, out + n); }   // move.priorityChargeCallback
       Relay fp = runEvent(b, E_FractionalPriority, a.pokemon, -1, effMove(a.move), Relay::num(0));
       a.fractionalPriority = fp.k == Relay::NUM ? fp.n : 0;
     } else if (a.choice == CH_SWITCH || a.choice == CH_INSTASWITCH) {
@@ -107,7 +111,13 @@ bool checkWin(Battle& b, int faintSide) {
 }
 static bool ctlEffect(EffRef e) { return (e.k == EK_STATUS && (e.id == C_PSN || e.id == C_TOX || e.id == C_BRN)) || (e.k == EK_COND && (e.id == C_PARTIALLYTRAPPED || e.id == C_HELLROOMMAGMASTORM || e.id == C_SANDSTORM || e.id == C_HAIL || e.id == (Vid)(VMOVE | M_CURSE) || e.id == (Vid)(VMOVE | M_NIGHTMARE))); }
 static bool faintMessagesCore(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
-bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
+bool faintMessages1(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin);
+bool faintMessages(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {   // rnbmod S255: Healing Wish's user is replaced at once
+  const bool r = faintMessages1(b, lastFirst, forceCheck, doCheckWin);
+  if (b.midTurn) for (int s = 0; s < 2; s++) for (int p = 0; p < b.nAct; p++) { const int q = b.activeRef(s, p); if (q < 0) continue; Mon& m = b.M(q); if (m.rnbHW && m.fainted) { m.rnbHW = false; if (canSwitch(b, s)) m.switchFlag = 1; } }
+  return r;
+}
+bool faintMessages1(Battle& b, bool lastFirst, bool forceCheck, bool doCheckWin) {
   if (b.rnbDeferFaint) {   // rnbmod EOT faint deferral: only a team wiped by poison / burn / trap damage ends the battle at once
     bool lost = false;
     for (int i = 0; i < b.nfq; i++) { FaintEntry& f = b.faintQueue[i]; if (f.target < 0 || !ctlEffect(f.effect)) continue; const Side& sd = b.side[f.target / 6]; bool all = true; for (int k = 0; k < sd.n; k++) all &= sd.team[k].hp <= 0; lost |= all; }
@@ -165,6 +175,9 @@ static void doRunSwitchCore(Battle& b, int pokemon) {   // original runSwitch
 static void runSwitch0(Battle& b, int pokemon);
 // rnbmod S221: the mon that replaces one whose Eject Button went off during a move takes its Stealth Rock / Spikes on the last battler
 void runSwitch(Battle& b, int pokemon) {
+  { int grp[MAXQ + 1], n = 0; grp[n++] = pokemon; for (int i = 0; i < b.nq && b.queue[i].choice == CH_RUNSWITCH; i++) grp[n++] = b.queue[i].pokemon;   // rnbmod S220: Mirror Move's records
+    for (int i = 0; i < n; i++) { Mon& m = b.M(grp[i]); m.ltm = M_NONE; for (MoveId& x : m.ltmFrom) x = M_NONE; const int bi = b.bid(grp[i]); int act[4]; const int na = b.allActive(act);
+      for (int k = 0; k < na; k++) { if (act[k] == grp[i]) continue; if (act[k] / 6 != grp[i] / 6) b.M(act[k]).ltm = M_NONE; b.M(act[k]).ltmFrom[bi] = M_NONE; } } }
   Side& sd = b.side[pokemon / 6]; const bool ej = sd.rnbEjectPend; sd.rnbEjectPend = false;
   if (ej) b.M(pokemon).rnbEjectIn = true;
   runSwitch0(b, pokemon);
@@ -222,7 +235,7 @@ static void runSwitch0(Battle& b, int pokemon) {
 Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag) {
   int s = pokemon / 6; Side& sd = b.side[s];
   const int old = b.activeRef(s, pos);
-  if (b.M(pokemon).unported) { b.errors++; b.unsupported = "a mon comes in whose ability or item the engine lacks"; }   // (this run goes to JS)
+  if (b.M(pokemon).unported) { b.errors++; b.unsupported = lacks(b.M(pokemon).ability, b.M(pokemon).item); }   // (this run goes to JS)
   // rnbmod main wrapper: __rnbSwitchSrc; S83 inherit capture; __rnbSwIn
   int8_t prevSrc = b.rnbSwitchSrcMove; b.rnbSwitchSrcMove = (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitch) ? 1 : 0;
   if (b.midTurn && old >= 0 && old != pokemon) {
@@ -248,6 +261,7 @@ Relay switchIn(Battle& b, int pokemon, int pos, EffRef sourceEffect, bool isDrag
       singleEvent(b, E_End, {EK_ABILITY, o.ability}, &o.abilityState, old, -1, EffRef(), Relay::undef());
       singleEvent(b, E_End, {EK_ITEM, o.item}, &o.itemState, old, -1, EffRef(), Relay::undef());
       cancelAction(b, old);
+      if (sourceEffect.k == EK_MOVE && DEX.moves[sourceEffect.id].selfSwitchCopy) copyVolatileFrom(b, pokemon, old);   // Baton Pass
       clearVolatile(b, old, true);
     }
     if (old >= 0) {
@@ -364,7 +378,7 @@ bool Battle::chooseOne(int s, int pos, const char* str, Action& a, uint8_t& used
       if (dbl()) { Tgt t = DEX.moves[a.move].target; if (a.move == M_CURSE && !hasType(*this, r, T_GHOST)) t = TG_SELF;   // targetTypeChoices: a target is needed exactly for these
         const bool needs = t == TG_NORMAL || t == TG_ANY || t == TG_ADJALLY || t == TG_ADJALLYORSELF || t == TG_ADJFOE;
         if (needs != (loc != 0) || (needs && !validTargetLoc(*this, loc, r, t))) return false; a.targetLoc = (int8_t)loc; } }
-    if (!moveSupported(a.move)) { errors++; unsupported = "a move the engine lacks"; return false; }   // the used-moves rule's guard
+    if (!moveSupported(a.move)) { errors++; unsupported = lacksMove(a.move); return false; }   // the used-moves rule's guard
     if (mega) { a.mega = true; used |= 0x80; }
   } else if (!strncmp(str, "switch ", 7)) {
     int slot = atoi(str + 7) - 1;
@@ -389,6 +403,10 @@ void Battle::commitChoices() {
 
 // ---------------------------------------------------------------- turn
 void endTurn(Battle& b) {
+  if (b.nslotc) { bool any = false; for (int i = 0; i < b.nslotc; i++) any |= b.slotc[i].pend;   // rnbmod S270: deferred Future Sight hits on the replacement, before the next turn starts
+    if (any) { runPendingFuture(b); faintMessages(b); if (b.ended) return;
+      int act[4]; const int n = b.allActive(act, true); bool go = false; for (int i = 0; i < n; i++) go |= b.M(act[i]).fainted && canSwitch(b, act[i] / 6);
+      if (go) { for (int i = 0; i < n; i++) if (b.M(act[i]).fainted && canSwitch(b, act[i] / 6)) b.M(act[i]).switchFlag = 1; makeRequest(b, RQ_SWITCH); return; } } }
   b.side[0].rnbEjectPend = b.side[1].rnbEjectPend = false;
   b.turn++;
   b.lastSuccessfulMoveThisTurn = M_NONE;
@@ -504,6 +522,7 @@ bool runAction(Battle& b, Action action) {
     case CH_RUNSWITCH: runSwitch(b, action.pokemon); break;
     case CH_BEFORETURN: eachEvent(b, E_BeforeTurn); break;
     case CH_MEGAEVO: runMegaEvo(b, action.pokemon); break;
+    case CH_PRIORITYCHARGE: { const Mon& m = b.M(action.pokemon); if (!m.isActive || m.fainted) goto epilogue_ret_false; addVolatile(b, action.pokemon, (Vid)(VMOVE | M_FOCUSPUNCH)); break; }
     case CH_RESIDUAL: {
       clearActiveMove(b, true);
       updateSpeed(b);

@@ -127,6 +127,7 @@ int runEffectiveness(Battle& b, int r, const ActiveMove& move) {
 
 // ---------------------------------------------------------------- HP
 int pokemonFaint(Battle& b, int r, int source, EffRef eff) {
+  if (b.hasActiveMove && (b.activeMove.id == M_HEALINGWISH || b.activeMove.id == M_LUNARDANCE) && b.activePokemon == r) b.M(r).rnbHW = true;   // S255
   b.M(r).rnbFaintTurn = b.turn; b.M(r).rnbFaintAct = b.rnbActSeq;   // rnbmod __rnbFaintTurn / __rnbFaintAct
   Mon& m = b.M(r);
   // rnbmod Pokemon.faint wrapper: retaliate timer; an exploding user's (selfdestruct 'always') waits: the next action's start or the Residual
@@ -174,12 +175,15 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
   switch (mv) {
     case M_REFLECT: case M_LIGHTSCREEN: case M_AURORAVEIL: st.duration = source >= 0 && hasItem(b, source, I_LIGHTCLAY) ? 8 : 5; break;
     case M_TAILWIND: st.duration = 4; break;
+    case M_SAFEGUARD: st.duration = 5; break;
+    case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: st.duration = 4; break;
+    case M_QUICKGUARD: case M_MATBLOCK: st.duration = 1; break;
     default: break; }
   return Relay::t();
 }
 bool removeSideCondition(Battle& b, int s, Vid v) {
   Side& sd = b.side[s]; for (int i = 0; i < sd.ncond; i++) if (sd.cond[i].id == v) { for (int k = i; k + 1 < sd.ncond; k++) sd.cond[k] = sd.cond[k + 1]; sd.ncond--;
-    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
+    const MoveId mv = (MoveId)(v & ~VMOVE); if (mv == M_REFLECT || mv == M_LIGHTSCREEN || mv == M_AURORAVEIL || mv == M_TAILWIND || mv == M_SAFEGUARD || mv == M_MIST || mv == M_GRASSPLEDGE || mv == M_WATERPLEDGE || mv == M_FIREPLEDGE) hkLogX(b, LX_SIDEEND, s, mv, 0, -1);   // their onSideEnd line
     return true; }
   return false;
 }
@@ -188,11 +192,13 @@ EffState* getPseudo(Battle& b, MoveId m) { for (int i = 0; i < b.npseudo; i++) i
 Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
   (void)srcEff;
   if (getPseudo(b, m)) {   // onFieldRestart: the rooms end
+    if (m == M_ECHOEDVOICE) { EffState* st = getPseudo(b, m); if (st->duration != 2) { st->duration = 2; if (st->multiplier < 5) st->multiplier++; } return Relay::undef(); }
     if (m == M_TRICKROOM || m == M_MAGICROOM || m == M_WONDERROOM) { removePseudoWeather(b, m); return Relay::t(); }
     return Relay::f(); }
   if (b.npseudo >= MAXPW) { b.errors++; b.unsupported = "too many field conditions"; return Relay::f(); }
   EffState& st = b.pseudo[b.npseudo++]; st = EffState(); st.id = VMOVE | m; st.instance = b.instanceCounter++; st.source = (int8_t)source; st.sourceSlot = (int8_t)(source >= 0 ? b.bid(source) : -1);
-  st.duration = m == M_FAIRYLOCK ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
+  if (m == M_ECHOEDVOICE) st.multiplier = 1;
+  st.duration = m == M_FAIRYLOCK || m == M_ECHOEDVOICE ? 2 : m == M_IONDELUGE ? 1 : 5;   // (the rooms' and Gravity's durationCallback: Persistent only)
   if (m == M_GRAVITY) {   // onFieldStart
     int act[4]; const int n = b.allActive(act);
     for (int i = 0; i < n; i++) { const int r = act[i]; const bool a = removeVolatile(b, r, (Vid)(VMOVE | M_BOUNCE)), f = a || removeVolatile(b, r, (Vid)(VMOVE | M_FLY));
@@ -206,7 +212,7 @@ Relay addPseudoWeather(Battle& b, MoveId m, int source, EffRef srcEff) {
 }
 bool removePseudoWeather(Battle& b, MoveId m) {
   for (int i = 0; i < b.npseudo; i++) if (b.pseudo[i].id == (Vid)(VMOVE | m)) { for (int k = i; k + 1 < b.npseudo; k++) b.pseudo[k] = b.pseudo[k + 1]; b.npseudo--;
-    if (m != M_FAIRYLOCK && m != M_IONDELUGE) hkLogX(b, LX_FIELDEND, m); return true; }   // onFieldEnd's -fieldend
+    if (m != M_FAIRYLOCK && m != M_IONDELUGE && m != M_ECHOEDVOICE) hkLogX(b, LX_FIELDEND, m); return true; }   // onFieldEnd's -fieldend
   return false;
 }
 bool setWeather(Battle& b, CondId w, int source, EffRef srcEff) {
@@ -429,6 +435,23 @@ bool romAiDecision(Battle& b, const uint8_t* romEff) {
   }
   return changed;
 }
+// pokemon.copyVolatileFrom(old, 'copyvolatile'): Baton Pass (the noCopy conditions stay behind)
+static bool noCopy(Vid v) {
+  if (v & VMOVE) switch (v & ~VMOVE) { case M_MIRRORCOAT: case M_ATTRACT: case M_COUNTER: case M_DEFENSECURL: case M_DESTINYBOND: case M_DISABLE: case M_ENCORE: case M_FORESIGHT: case M_GLAIVERUSH: case M_IMPRISON: case M_LOCKON: case M_MINIMIZE:
+    case M_MIRACLEEYE: case M_NIGHTMARE: case M_SALTCURE: case M_SMACKDOWN: case M_SPOTLIGHT: case M_STOCKPILE: case M_SYRUPBOMB: case M_TORMENT: case M_YAWN: return true; default: return false; }
+  const std::string id = v <= DEX.condIds.size() ? DEX.condIds[v - 1] : "";
+  for (const char* k : {"trapped", "trapper", "choicelock", "dynamax", "commanded", "commanding", "hellroommagmastorm", "gmaxchistrike", "flashfire", "protosynthesis", "quarkdrive"}) if (id == k) return true;
+  return id.compare(0, 5, "rnbic") == 0;
+}
+void copyVolatileFrom(Battle& b, int r, int from) {
+  clearVolatile(b, r, true);
+  Mon& m = b.M(r); Mon& o = b.M(from);
+  for (int i = 0; i < 7; i++) m.boosts[i] = o.boosts[i];
+  for (int i = 0; i < o.nvol; i++) { EffState& e = o.vol[i]; if (noCopy(e.id)) continue; EffState& n = m.vol[m.nvol++]; n = e; n.effectOrder = 0; n.instance = b.instanceCounter++;   // (not active yet: no effect order)
+    if (e.id == (Vid)(VMOVE | M_POWERTRICK) || e.id == (Vid)(VMOVE | M_POWERSHIFT) || e.id == (Vid)(VMOVE | M_GASTROACID)) { b.errors++; b.unsupported = "Baton Pass with a volatile that has onCopy"; }
+    if (e.linkStatus) { for (int k = 0; k < e.nLinked; k++) if (e.linked[k] >= 0) if (EffState* q = getVol(b, e.linked[k], e.linkStatus)) for (int j = 0; j < q->nLinked; j++) if (q->linked[j] == from) q->linked[j] = (int8_t)r; e.linkStatus = 0; e.nLinked = 0; } }
+  clearVolatile(b, from, true);
+}
 void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   Mon& m = b.M(r);
   for (int i = 0; i < 7; i++) m.boosts[i] = 0;
@@ -443,7 +466,8 @@ void clearVolatile(Battle& b, int r, bool includeSwitchFlags) {
   m.rnbProtUses = 0; m.rnbProtTry = false; m.rnbLastProt = false;   // the sim.js clearVolatile hook (e2e E-04)
   // setSpecies(baseSpecies): types / weight back to the species, speed = raw Spe; the stats of that forme (a mega's set forme after it fainted)
   if (m.species != m.baseSpecies && (m.baseSpecies == m.setForm || m.baseSpecies == m.megaForm)) { const bool set = m.baseSpecies == m.setForm; m.species = m.baseSpecies;
-    for (int k = 0; k < 5; k++) m.stats[k] = set ? m.setStats[k] : m.megaStats[k]; }
+    for (int k = 0; k < 5; k++) m.baseStats[k] = set ? m.setStats[k] : m.megaStats[k]; }
+  for (int k = 0; k < 5; k++) m.stats[k] = m.baseStats[k];
   const SpeciesData& sp = DEX.species[m.baseSpecies];
   m.ntypes = sp.ntypes; m.types[0] = sp.types[0]; m.types[1] = sp.types[1]; m.weighthg = (int16_t)sp.weighthg;
   m.speed = m.stats[SPE];
@@ -571,6 +595,7 @@ int boostBy(Battle& b, int r, const Boosts& bo) {
 }
 bool foePokemonLeft(const Battle& b, int s) { return b.side[1 - s].pokemonLeft > 0; }
 Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRef eff, bool isSecondary, bool isSelf, bool tgtGiven, bool srcGiven, bool effGiven) {
+  const bool noSt = b.eventDepth > 0 && (!tgtGiven || target < 0) && b.effect.k == EK_MOVE;   // this.boost({...}) in a move's own callback: rnbmod's marks look at effectState.target (a move's state is {})
   if (b.eventDepth > 0) { if (!tgtGiven || target < 0) target = b.frames[b.eventDepth - 1].target; if (!srcGiven || source < 0) source = b.frames[b.eventDepth - 1].source; if (!effGiven || eff.none()) eff = b.effect; }
   // rnbmod S84: a status move's multi-stat change on a White Herb holder runs stat by stat, the herb checked after each one
   if (!b.rnbWHSplit && target >= 0 && hasItem(b, target, I_WHITEHERB) && eff.k == EK_MOVE && DEX.moves[eff.id].category == STATUS && boost0.n > 1) {
@@ -580,9 +605,10 @@ Relay battleBoost(Battle& b, const Boosts& boost0, int target, int source, EffRe
         Relay r = battleBoost(b, one, target, source, eff, isSecondary, isSelf, true, true, true); if (!has || r.truthy()) { r0 = r; has = true; }
         whiteHerbCheck(b, target); }
       b.rnbWHSplit = false; return r0; } }
-  if (target >= 0) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
+  if (target >= 0 && !noSt) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] > -6) b.M(target).rnbLoweredTurn = b.turn;   // rnbmod __rnbLoweredTurn (even when it is blocked)
+  if (target >= 0 && !noSt) for (int i = 0; i < boost0.n; i++) if (boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] < 6) b.M(target).rnbRaisedTurn = b.turn;
   // rnbmod D028: an ability's stat change at the cap ends a multi-hit move (Triple Kick / Axel excepted)
-  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && DEX.moves[b.activeMove.id].multihit && !DEX.moves[b.activeMove.id].multiaccuracy)
+  if (eff.k == EK_ABILITY && b.hasActiveMove && target >= 0 && target != b.activePokemon && multihitOf(b.activeMove) && !DEX.moves[b.activeMove.id].multiaccuracy)
     for (int i = 0; i < boost0.n; i++) if ((boost0.val[i] > 0 && b.M(target).boosts[boost0.stat[i]] >= 6) || (boost0.val[i] < 0 && b.M(target).boosts[boost0.stat[i]] <= -6)) b.activeMove.rnbStop = true;
   if (target < 0 || !b.M(target).hp) return Relay::num(0);
   if (!b.M(target).isActive) return Relay::f();
@@ -705,6 +731,7 @@ Relay battleHeal(Battle& b, double dmg, int target, int source, EffRef eff, bool
     if ((eff.k == EK_MOVE && eff.id == M_REST) || (eff.k == EK_COND && eff.id == (Vid)(VMOVE | M_LEECHSEED))) lxHP(b, LX_HEAL, target, EffRef(), -1, LF_SILENT);
     else if (eff.k == EK_PSEUDO && eff.id == PS_DRAIN) lxHP(b, LX_HEAL, target, EffRef(), source, LF_DRAIN);
     else if (eff.k == EK_MOVE) lxHP(b, LX_HEAL, target, EffRef(), -1, 0);
+    else if (eff.k == EK_COND && eff.id == (Vid)(VMOVE | M_WISH)) lxHP(b, LX_HEAL, target, effMove(M_WISH), -1, 0);   // (its onEnd's own line)
     else if (!eff.none()) lxHP(b, LX_HEAL, target, eff, source >= 0 && source != target ? source : -1, 0);
   }
   runEvent(b, E_Heal, target, source, eff, Relay::num(fin));

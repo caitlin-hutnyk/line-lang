@@ -19,9 +19,14 @@ src/ids.h data/dex.json: gen/export.js ../tool/sim/rnbmod.js ../tool/lib/data.js
 	$(NODE) gen/export.js
 
 
-build/rnb_engine.node: $(SRC) src/addon.cpp src/checker.cpp $(POP) $(HDR) data/dex.json $(AI_SRC) $(AI_HDR)
-	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(AI_FLAGS) -fPIC -shared -undefined dynamic_lookup -DNODE_GYP_MODULE_NAME=rnb_engine -I$(NODE_INC) $(SRC) src/addon.cpp src/checker.cpp $(POP) $(AI_SRC) -o $@.tmp && mv -f $@.tmp $@   # rename: never rewrite a binary a running process has mapped
+# one object per source (build/o), with the headers it read (-MMD): an edit compiles its own file only
+OBJ := $(patsubst src/%.cpp,build/o/%.o,$(SRC) src/addon.cpp src/checker.cpp $(POP) $(AI_SRC))
+build/o/%.o: src/%.cpp | src/ids.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(AI_FLAGS) -fPIC -MMD -MP -DNODE_GYP_MODULE_NAME=rnb_engine -I$(NODE_INC) -c $< -o $@
+-include $(OBJ:.o=.d)
+build/rnb_engine.node: $(OBJ) data/dex.json
+	$(CXX) -shared -undefined dynamic_lookup $(OBJ) -o $@.tmp && mv -f $@.tmp $@   # rename: never rewrite a binary a running process has mapped (macOS kills it)
 
 # the native AI's data, exported from the JS modules the JS AI reads
 data/aidex.json: gen/export_ai.js ../tool/lib/data.js ../tool/lib/mons.js ../tool/lib/rom_moves.json

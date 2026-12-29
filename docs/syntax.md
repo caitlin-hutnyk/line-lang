@@ -391,8 +391,6 @@ any fainted + any vs any + any if Skuntank alive -> send Skuntank
 
 Not in doubles yet: gauntlets, and the branch tree (the editor shows the likeliest ways into each open spot instead).
 
-Doubles (and very branchy singles) are checked by sampling many
-fights, so their numbers have an error bar.
 
 ## Gauntlets
 

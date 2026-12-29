@@ -247,7 +247,7 @@ bool aiSlotDecision(const Battle& b, const AiExtra& x, const AiMem& mem, int slo
     std::vector<AMon> bc; int team[6]; for (int t = 0; t < p2.n; t++) if (up(b, 6 + t) && !p2.team[t].isActive && t != prev.team && mayFill(p2, p2.team[t], slot)) { const int k = (int)bc.size(); team[k] = t; bc.emplace_back(); if (!monView(b, 6 + t, 1, x, bc.back(), why, 4 + k)) return false; if (box) trackSet(box, 4 + k, bc.back()); }
     const int rv = b.activeRef(0, slot) >= 0 ? b.activeRef(0, slot) : b.activeRef(0, 1 - slot);
     if (!bc.empty() && rv >= 0) { const int sv = b.activeRef(0, 0) == rv ? 2 : 3; AMon vs; if (!monView(b, rv, 2, x, vs, why, up(b, rv) ? sv : -1)) return false; if (!up(b, rv)) hpConst(vs.c, 0);
-      if (!(d.base.aiVol & V_TRAP) && !abilityTrapsAI(d.ai, {&vs}, d.base.f)) { HsOpts ho; ho.movedFirst = d.ai.meta.movedFirst; HsOut h; if (!hardSwitchTargetExact(bl, bc, &vs, d.base.f, ho, h)) NO(bl.why ? bl.why : "refused");
+      if (!(d.base.aiVol & V_TRAP) && !abilityTrapsAI(d.ai, {&vs}, d.base.f)) { HsOpts ho; ho.movedFirst = d.ai.meta.movedFirst; ho.slotVol = d.base.aiVol; HsOut h; if (!hardSwitchTargetExact(bl, bc, &vs, d.base.f, ho, h)) NO(bl.why ? bl.why : "refused");
         if (h.distNone < 1) { for (size_t i = 0; i < bc.size(); i++) { SlotPick q; q.kind = SK_SWITCH; q.team = (int8_t)team[i]; q.p = 0.5 * h.dist[i]; add(out, q); } stay = 1 - 0.5 * (1 - h.distNone); } } } }
   if (locked) { SlotPick q; q.kind = SK_MOVE; q.entry = 0; q.move = rq.locked ? rq.lockedMove : (MoveId)rnb::M_STRUGGLE; q.p = stay; add(out, q); return true; }   // (its target was fixed earlier; Struggle has none)
   DScoreOut r; if (!scoreMovesDoublesExact(bl, d, r)) NO(bl.why ? bl.why : "refused"); out.lazy = r.lazy; out.mega = rq.canMega;

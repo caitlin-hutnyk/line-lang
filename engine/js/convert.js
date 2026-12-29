@@ -44,8 +44,9 @@ function stateIn(s, dex, full) {   // effectState -> engine state object
   return o;
 }
 // fields of particular states: Substitute's HP, Disable's / a charge's move, where a charge was aimed, what a gem's boost went to
-const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm']);
-const PSEUDO = new Set(['trickroom', 'gravity', 'magicroom', 'wonderroom', 'iondeluge']);   // field.pseudoWeather the engine has
+const WEATHERS = new Set(['raindance', 'sunnyday', 'sandstorm', 'hail']), SIDECONDS = new Set(['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'reflect', 'lightscreen', 'auroraveil', 'tailwind', 'hellroommagmastorm', 'safeguard', 'grasspledge', 'waterpledge', 'firepledge', 'quickguard', 'matblock']);
+const SLOTCONDS = new Set(['futuremove', 'wish', 'healingwish']);
+const PSEUDO = new Set(['trickroom', 'gravity', 'magicroom', 'wonderroom', 'iondeluge', 'echoedvoice']);   // field.pseudoWeather the engine has
 const TERRAINS = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain']);
 const tdur = f => (f.terrain && typeof f.terrainState.duration === 'number' ? f.terrainState.duration : null);
 const wdur = f => (f.weather && typeof f.weatherState.duration === 'number' ? f.weatherState.duration : null);
@@ -54,6 +55,7 @@ function extras(s, o) {
   if (s.id === 'substitute') o.subHp = s.hp;
   if (['disable', 'twoturnmove', 'encore', 'choicelock'].includes(s.id) && s.move) o.move = s.move;
   if (typeof s.targetLoc === 'number') o.targetLoc = s.targetLoc;
+  if (s.lostFocus) o.lostFocus = true;
   if (s.multiplier) o.multiplier = s.multiplier;   // Helping Hand
   if (s.id === 'gem' && s.gemTarget) o.gemTarget = ref(s.gemTarget);
 }
@@ -75,7 +77,7 @@ function atkBy(p) { const out = [null, null];
 function monFull(p, dex) {
   const m = {
     species: p.species.id, baseSpecies: p.baseSpecies.id, level: p.level, nature: toID(p.set.nature || 'Hardy'), gender: p.gender || 'N',
-    hp: p.hp, maxhp: p.maxhp, baseMaxhp: p.baseMaxhp, stats: STATS.map(k => p.storedStats[k]), types: p.types.map(toID), hpType: toID(p.hpType || ''), weighthg: p.weighthg,
+    hp: p.hp, maxhp: p.maxhp, baseMaxhp: p.baseMaxhp, stats: STATS.map(k => p.storedStats[k]), bstats: STATS.map(k => p.baseStoredStats[k]), types: p.types.map(toID), hpType: toID(p.hpType || ''), weighthg: p.weighthg,
     ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', usedItemThisTurn: !!p.usedItemThisTurn, ateBerry: !!p.ateBerry,
     status: p.status || '', statusState: stateIn(p.statusState || {}, dex, true), abilityState: stateIn(p.abilityState || {}, dex, true), itemState: stateIn(p.itemState || {}, dex, true),
     boosts: BOOSTS.map(k => p.boosts[k] || 0), ...megaOf(p),
@@ -93,7 +95,7 @@ function monFull(p, dex) {
     rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, swIn: !!p.__rnbSwIn, holdBerry: !!p.__rnbHoldBerry, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: p.__rnbFaintTurn === p.battle.turn && !!p.fainted,
       eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : null, eotPrio: p.__rnbEotPrio || 0, eotFrac: p.__rnbEotFrac || 0,
       moveHitTurn: typeof p.__rnbMoveHitTurn === 'number' ? p.__rnbMoveHitTurn : null, knockedOff: !!p.__rnbKnockedOff,
-      protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, loweredTurn: typeof p.__rnbLoweredTurn === 'number' ? p.__rnbLoweredTurn : null, atkBy: atkBy(p),
+      protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, ltm: ltmOf(p)[0], ltmFrom: ltmOf(p).slice(1), raisedTurn: typeof p.__rnbRaisedTurn === 'number' ? p.__rnbRaisedTurn : null, loweredTurn: typeof p.__rnbLoweredTurn === 'number' ? p.__rnbLoweredTurn : null, atkBy: atkBy(p),
       inherit: p.__rnbInherit ? {idx: p.__rnbInherit.idx, item0: p.__rnbInherit.item0 || '', weather: String(p.__rnbInherit.wt0 || '|').split('|')[0], terrain: String(p.__rnbInherit.wt0 || '|').split('|')[1], act: actionOut(p.__rnbInherit.act, dex)} : null},   // sim.js e2e E-04
   };
   return m;
@@ -111,9 +113,19 @@ function sideFull(side, dex) {
     reqForceSwitch: !!(req && req.forceSwitch), reqWait: !!(req && req.wait), reqMove: !!(req && req.active),
     split: splitOf(side), mons: side.team.map(set => { const p = side.pokemon.find(q => q.set === set), m = monFull(p, dex); if (splitOf(side)) m.slotOwn = slotOwn(p); return m; })};
 }
+const ltmOf = p => [p.__rnbLTM || '', ...[0, 1, 2, 3].map(i => (p.__rnbLTMFrom && p.__rnbLTMFrom[i]) || '')];   // Mirror Move's record
 const actionOut = (a, dex) => ({choice: a.choice, order: a.order, priority: typeof a.priority === 'number' ? a.priority : null, fractionalPriority: a.fractionalPriority || 0,
   speed: a.speed || 0, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1, move: a.move ? a.move.id : '',
   targetLoc: a.targetLoc || 0, originalTarget: ref(a.originalTarget), sourceEffect: effKey(a.sourceEffect, dex), rnbRequeued: !!a.__rnbRequeued, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)});
+// side.slotConditions of every slot (in effectOrder: how they were set) and rnbmod S270's deferred Future Sight hits
+function slotConds(b, full) { const out = [], late = [];
+  const one = (s, bid, pend) => { const o = Object.assign({id: s.id, bid, pend}, full ? stateIn(s, b.dex, true) : {source: ref(s.source)}); if (full) o.effectOrder = s.effectOrder || 0;
+    o.time = typeof s.endingTurn === 'number' ? s.endingTurn : typeof s.startingTurn === 'number' ? s.startingTurn : 0; o.move = s.move || ''; o.hp2 = s.id === 'wish' ? Math.round(s.hp * 2) : 0;
+    const n = s.__rnbSnap; if (n) o.snap = full ? {boosts: BOOSTS.map(k => n.boosts[k] || 0), types: n.types.map(toID), hp: n.hp, item: n.item || '', status: n.status || ''} : BOOSTS.map(k => n.boosts[k] || 0).concat([n.hp, n.item || '', n.status || '']);
+    (pend ? late : out).push([s.effectOrder || 0, o]); };
+  b.sides.forEach((sd, i) => sd.slotConditions.forEach((sc, p) => { for (const id in sc) one(sc[id], i + 2 * p, false); }));
+  for (const x of b.__rnbFSPending || []) one(x.state, x.side.n + 2 * x.pos, true);
+  return out.sort((x, y) => x[0] - y[0]).concat(late).map(x => x[1]); }
 function winnerOf(b) { if (!b.ended) return -1; if (b.winner === b.p1.name) return 0; if (b.winner === b.p2.name) return 1; return 2; }
 // rnbmod movedFirstLast facts from the battle log: [first |move| side since the last |turn|, first |move|/|switch| side since it, the same for
 // the turn before, |turn| lines seen (max 2)]; sides 1 = p1, 2 = p2, 0 = none (engine Battle.mfl*)
@@ -126,7 +138,7 @@ function toState(b) {
     weather: b.field.weather || '', weatherState: Object.assign(stateIn(b.field.weatherState, b.dex, true), {hasOrder: 'effectOrder' in b.field.weatherState, hasSlot: 'sourceSlot' in b.field.weatherState}),
     pseudo: Object.keys(b.field.pseudoWeather).map(id => Object.assign({id, fieldTgt: !!b.field.pseudoWeather[id].target}, stateIn(b.field.pseudoWeather[id], b.dex, true))),
     terrain: b.field.terrain || '', terrainState: b.field.terrain ? stateIn(b.field.terrainState, b.dex, true) : {},
-    sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
+    slotc: slotConds(b, true), sides: b.sides.map(s => sideFull(s, b.dex)), queue: b.queue.list.map(a => actionOut(a, b.dex)),
     speedOrder: b.speedOrder && b.speedOrder.length ? b.speedOrder.slice() : [0, 1, 2, 3],
     rnb: {tgt: typeof b.__rnbTgt === 'number' ? b.__rnbTgt : null, p1Insta: b.__rnbP1InstaTurn === b.turn, sb0: !!b.__rnbSB0, residualTurn: typeof b.__rnbResidualTurn === 'number' ? b.__rnbResidualTurn : null,
       hpDealt: b.__rnbHpDealt || 0, lastDealt: typeof b.__rnbLastDealt === 'number' ? b.__rnbLastDealt : null, hooks: !!b.__rnbHooks, lastUsed: b.__rnbLastUsedMove || '',
@@ -152,7 +164,7 @@ function stateCmp(s, dex) {
 }
 function toCompare(b) {
   const dex = b.dex;
-  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field), terrain: b.field.terrain || '', terrainDur: tdur(b.field), pseudo: Object.keys(b.field.pseudoWeather).map(id => Object.assign(stateCmp(b.field.pseudoWeather[id], dex), {id, fieldTgt: !!b.field.pseudoWeather[id].target})),
+  return {turn: b.turn, midTurn: !!b.midTurn, ended: !!b.ended, winner: winnerOf(b), requestState: b.requestState || '', effectOrder: b.effectOrder, mfl: mflOf(b.log), weather: b.field.weather || '', weatherDur: wdur(b.field), terrain: b.field.terrain || '', terrainDur: tdur(b.field), slotc: slotConds(b, false), pseudo: Object.keys(b.field.pseudoWeather).map(id => Object.assign(stateCmp(b.field.pseudoWeather[id], dex), {id, fieldTgt: !!b.field.pseudoWeather[id].target})),
     sides: b.sides.map(side => { const req = side.activeRequest; return {pokemonLeft: side.pokemonLeft, totalFainted: side.totalFainted,
       faintedLastTurn: side.faintedLastTurn ? teamIdx(side.faintedLastTurn) : -1, faintedThisTurn: side.faintedThisTurn ? teamIdx(side.faintedThisTurn) : -1,
       active: side.active.map(p => (p ? teamIdx(p) : -1)), order: side.pokemon.map(teamIdx),
@@ -175,7 +187,7 @@ function toCompare(b) {
           lastMove: p.lastMove ? p.lastMove.id : '', chargeNoTgt: p.__rnbChargeNoTgt || '', lastMoveTargetLoc: p.lastMoveTargetLoc || 0, moveThisTurn: p.moveThisTurn || '',
           moveThisTurnResult: tri(p.moveThisTurnResult), moveLastTurnResult: tri(p.moveLastTurnResult), speed: p.speed, timesAttacked: p.timesAttacked || 0,
           rnb: {lmf: !!p.__rnbLMF, intimPending: !!p.__rnbIntimPending, dlPending: !!p.__rnbDLPending, holdEOT: !!p.__rnbHoldEOT, stole: !!p.__rnbStoleBlock, moxieDone: !!p.__rnbMoxieDone, faintNow: !!p.fainted && p.__rnbFaintTurn === p.battle.turn, eotTurn: typeof p.__rnbEotTurn === 'number' ? p.__rnbEotTurn : -1, eotPrio: p.__rnbEotPrio || 0,
-            knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, lowered: p.__rnbLoweredTurn === b.turn && b.turn > 0, atkBy: atkBy(p), inherit: p.__rnbInherit ? p.__rnbInherit.idx : null}});
+            knockedOff: !!p.__rnbKnockedOff, protUses: p.__rnbProtUses || 0, protTry: !!p.__rnbProtTry, lastProt: !!p.__rnbLastProt, ltm: ltmOf(p), raised: p.__rnbRaisedTurn === b.turn && b.turn > 0, lowered: p.__rnbLoweredTurn === b.turn && b.turn > 0, atkBy: atkBy(p), inherit: p.__rnbInherit ? p.__rnbInherit.idx : null}});
         return m; })}; }),
     queue: b.queue.list.map(a => ({choice: a.choice, pokemon: ref(a.pokemon), target: a.choice === 'switch' || a.choice === 'instaswitch' ? ref(a.target) : -1,
       move: a.move ? a.move.id : '', priority: typeof a.priority === 'number' ? a.priority : null, speed: a.speed || 0, pranksterBoosted: !!(a.move && a.move.pranksterBoosted)})),
@@ -191,7 +203,7 @@ function problems(b, eng) {
   if (b.field.terrain && !TERRAINS.has(b.field.terrain)) out.push('terrain ' + b.field.terrain);
   { const pw = Object.keys(b.field.pseudoWeather).filter(k => !PSEUDO.has(k)); if (pw.length) out.push('pseudoWeather ' + pw); }
   for (const s of b.sides) { const sc = Object.keys(s.sideConditions).filter(k => !SIDECONDS.has(k)); if (sc.length) out.push(s.id + ' sideConditions ' + sc);
-    s.slotConditions.forEach((sc, i) => { if (Object.keys(sc).length) out.push(s.id + ' slotConditions ' + Object.keys(sc)); }); }
+    s.slotConditions.forEach((sc, i) => { const u = Object.keys(sc).filter(k => !SLOTCONDS.has(k)); if (u.length) out.push(s.id + ' slotConditions ' + u); }); }
   return out;
 }
 // deep diff: list of "path: a != b"

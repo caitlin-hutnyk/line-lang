@@ -191,6 +191,13 @@ int modifyDamage(Battle& b, int baseDamage, int pokemon, int target, ActiveMove&
 void setActiveMove(Battle& b, const ActiveMove* m, int pokemon, int target);
 void clearActiveMove(Battle& b, bool failed);
 ActiveMove makeActiveMove(MoveId id);
+void copyVolatileFrom(Battle& b, int r, int from);
+inline int multihitOf(const ActiveMove& m) { return m.multiOver >= 0 ? m.multiOver : DEX.moves[m.id].multihit; }   // move.multihit (0: none)
+SlotCond* getSlotCond(Battle& b, int bid, Vid v);   // side.slotConditions[slot][v]
+bool addSlotCondition(Battle& b, int bid, Vid v, int source, EffRef srcEff);
+bool removeSlotCondition(Battle& b, int bid, Vid v);
+void futureMoveHit(Battle& b, int source, int target, MoveId id, bool infiltrates, bool normal);   // moves.cpp: the futuremove condition's trySpreadMoveHit
+void runPendingFuture(Battle& b);   // rnbmod S270
 bool canDrag(const Battle& b, int s);   // battle.canSwitch(side) inside forceSwitch / Red Card (rnbmod S252)
 int getRandomTarget(Battle& b, int pokemon, Tgt t);
 int getTarget(Battle& b, int pokemon, MoveId move, int targetLoc, int originalTarget);

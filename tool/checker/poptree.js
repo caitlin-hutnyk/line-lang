@@ -74,11 +74,12 @@ function build(x, P, part, next, traces, o, mark) {
 
   // ---------- goals: the open spots in the same situation (statuses and stages apart, as a case can ask for them); together they are the report's rows
   const stOf = d => d.mes ? x.report.stText(d, NAMES) : [d.forced ? 'send' : '', d.web ? 'web' : '', d.fweb ? 'foe web' : '', d.rocks ? 'rocks' : '', ...LIN.hzTags(d), d.status[d.me] && d.status[d.me] !== 'fnt' && 'me ' + d.status[d.me], d.status[d.foe] && d.status[d.foe] !== 'fnt' && 'foe ' + d.status[d.foe], ...['me', 'foe'].flatMap(s => Object.entries(d.boosts[s]).filter(z => z[1]).map(([k, v]) => `${s} ${k} ${v > 0 ? '+' : ''}${v}`))].filter(Boolean).join(', ');
-  const GG = new Map(); for (const n of all) { if (n.c.fact) continue; const c = n.c, d = c.d, s = stOf(d), blocked = W.blockedOf(c), pl = /^steer by line (\d+)$/.exec(c.ferr), k = JSON.stringify([d.me, d.foe, s, c.ferr, blocked, n.hurt]); let g = GG.get(k);
-    if (!g) GG.set(k, g = {st: s, p: 0, nodes: [], box: null, t: null, reason: c.ferr || null, blocked, planned: pl ? {line: +pl[1]} : null, forced: !!d.forced, afterDeath: !!n.hurt}); g.p += n.p; g.nodes.push(n); g.box = g.box ? g.box.map((r, i) => hull(r, n.hp[i])) : n.hp.slice(); g.t = hull(g.t, [n.step, n.step]); }
+  const keptKey = (d, s, err, hurt) => JSON.stringify([d.me, d.foe, s, err || '', !!hurt]);
+  const GG = new Map(); for (const n of all) { if (n.c.fact) continue; const c = n.c, d = c.d, s = stOf(d), blocked = W.blockedOf(c), pl = /^steer by line (\d+)$/.exec(c.ferr), k = JSON.stringify([d.me, d.foe, s, c.ferr, blocked, n.hurt]), kk = keptKey(d, s, c.ferr, n.hurt); let g = GG.get(k);
+    if (!g) GG.set(k, g = {st: s, p: 0, nodes: [], box: null, t: null, reason: c.ferr || null, blocked, planned: pl ? {line: +pl[1]} : null, forced: !!d.forced, afterDeath: !!n.hurt, kept: new Set()}); g.p += n.p; g.nodes.push(n); g.kept.add(kk); g.box = g.box ? g.box.map((r, i) => hull(r, n.hp[i])) : n.hp.slice(); g.t = hull(g.t, [n.step, n.step]); }
 
   // many tiny ones (a double's stages): those under a tenth of the cut go with the biggest of the same mons and reason, as versions of it
-  { const L = [...GG].sort((a, b) => b[1].p - a[1].p), big = new Map(); L.forEach(([k, g], i) => { const d = g.nodes[0].c.d, q = JSON.stringify([(d.mes || [d.me]).slice().sort(), (d.foes || [d.foe]).slice().sort(), g.forced, g.reason, g.blocked, g.afterDeath]), b = big.get(q); if (!b) big.set(q, g); else if (i >= 20 && g.p < o.eps / 10) { GG.delete(k); b.p += g.p; b.nodes.push(...g.nodes); b.box = b.box.map((r, m) => hull(r, g.box[m])); b.t = hull(b.t, g.t); b.versions = (b.versions || 1) + 1; } }); }
+  { const L = [...GG].sort((a, b) => b[1].p - a[1].p), big = new Map(); L.forEach(([k, g], i) => { const d = g.nodes[0].c.d, q = JSON.stringify([(d.mes || [d.me]).slice().sort(), (d.foes || [d.foe]).slice().sort(), g.forced, g.reason, g.blocked, g.afterDeath]), b = big.get(q); if (!b) big.set(q, g); else if (i >= 20 && g.p < o.eps / 10) { GG.delete(k); b.p += g.p; b.nodes.push(...g.nodes); g.kept.forEach(q => b.kept.add(q)); b.box = b.box.map((r, m) => hull(r, g.box[m])); b.t = hull(b.t, g.t); b.versions = (b.versions || 1) + 1; } }); }
 
   // ---------- which of them are drawn: the ones at the cut or above, and the likeliest way into each open spot and each top death
   const by = (a, b) => b.p - a.p;
@@ -159,6 +160,12 @@ function build(x, P, part, next, traces, o, mark) {
     n.dmg = [...H].map(([k, r]) => { const [a, move, t] = k.split('|'); return {by: +a, move, target: +t, dmg: r}; }); }
 
   // ---------- the goals' words
+  // the AI's exact odds at an open spot (its turn there was never played): asked in up to 1200 of the fights the player kept there. [] at a send-in, null: none kept
+  const KEPT = new Map(); for (const g of T.steer.values()) for (const e of g.kept || []) { const d = seen(e.d), k = keptKey(d, stOf(d), g.err, g.hurt); if (!KEPT.has(k)) KEPT.set(k, []); KEPT.get(k).push(e); }
+  const goalAi = g => { if (g.forced) return []; const L = [...g.kept].flatMap(k => KEPT.get(k) || []), step = Math.max(1, Math.ceil(L.length / 1200)), K = L.filter((_, i) => i % step === 0); if (!K.length) return null;
+    const R = E.popOdds(Int32Array.from(K, e => e.id), Float64Array.from(K, e => e.w)), A = new Map(), tot = new Map(), at = r => nm(r < 6 ? r : N1 + r - 6), ids = ENG.ids().moves;
+    for (let k = 0; k < R.length; k += 5) { const mon = N1 + R[k] - 6, w = R[k + 4]; if (!(w > 0)) continue; tot.set(mon, (tot.get(mon) || 0) + w); put(A, {...(x.DBL ? {mon} : {}), move: R[k + 1] === 2 ? 'switch ' + nm(N1 + R[k + 2]) : moveName(ids[R[k + 2] - 1]) + (x.DBL && R[k + 3] >= 0 ? ' > ' + at(R[k + 3]) : '')}, w); }
+    return [...A.values()].map(({a, w}) => Object.assign({}, a, {p: w / tot.get(a.mon === undefined ? N1 + R[0] - 6 : a.mon)})).sort((a, b) => (a.mon || 0) - (b.mon || 0) || b.p - a.p); };
   const goals = [...GG.values()].sort(by); goals.forEach(g => { g.d = g.n0.c.d; for (const n of g.nodes) n.goal = g; goalWords(g); g.nodes = g.nodes.filter(n => n.keep).sort(by); const pin = g.n0.in.slice().sort(by)[0]; g.parentCase = pin && pin.from.c.cl && pin.from.c.cl.line ? pin.from.c.cl.line : null; g.ai = goalAi(g); });
 
   // ---------- the deaths: the fight that stands for each top cause, turn by turn (a gauntlet's: from the fight before, back to the first)
@@ -170,6 +177,3 @@ function build(x, P, part, next, traces, o, mark) {
   mark('goals, traces'); const startAt = part.at ? part.at.map((_, j) => Int32Array.from(E.popTreeStarts(j), r => (r >= 0 && rowN[r] && rowN[r].keep ? rowN[r].ix : -1))) : null;
   return {nodes, edges, goals, NAMES: NAMES.slice(), MAXHP: st.mx.slice(), W, dexOf, startAt};
 }
-// the AI's odds at an open spot [{move, p}] ([] at a send-in: it picks nothing), null: not worked out. No turn was played there, so they need the
-// AI asked in the spot's fights (g.nodes[].row's kind): to come with the native popOdds
-function goalAi(g) { return g.forced ? [] : null; }
