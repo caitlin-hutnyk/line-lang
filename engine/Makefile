@@ -17,7 +17,7 @@ AI_FLAGS := -ffp-contract=off
 all: build/rnb_engine.node build/bench data/aidex.json
 
 # generated from the R&B-patched dex (never edited by hand): re-export when the sim layer or the calc data change
-src/ids.h data/dex.json: gen/export.js gen/inert_items.js ../tool/sim/rnbmod.js ../tool/lib/data.js
+src/ids.h data/dex.json: gen/export.js gen/inert_items.js js/sources.js ../tool/sim/rnbmod.js ../tool/lib/data.js
 	$(NODE) gen/export.js
 
 
