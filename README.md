@@ -6,8 +6,8 @@ You write a fight as a list of situations and what you do in each one. As you ty
 of fights on a Run & Bun simulator (R&B moves, abilities, items, trainer sets and the R&B AI). It shows next to each line how often
 fights get there and how often someone dies, and lists every spot your plan doesn't cover yet, biggest first.
 
-**[Try it in your browser](https://caitlin-hutnyk.github.io/line-lang/)**: nothing to install. The browser version runs the slower
-JavaScript checker, so for real planning install it as below.
+**[Try it in your browser](https://caitlin-hutnyk.github.io/line-lang/)**: nothing to install. The browser runs a slower JavaScript
+checker (a long fight can take a minute or more, with rougher odds), so for real planning install it as below.
 
 **Line is meant to be written in VS Code or Cursor**, with the extension that ships in this repository:
 

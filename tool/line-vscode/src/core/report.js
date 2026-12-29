@@ -490,7 +490,7 @@ const parseSummary = match => {
   return {
     coverageErrors: coverageErrors ? Number(coverageErrors) : 0,
     unplannedDeath: lead ? percentOrZero(lead[1]) : { text: '0%', bound: '', value: 0 },
-    unplannedDeathNote: lead ? deathText.slice(lead[1].length).trim() : deathText.trim(),
+    unplannedDeathNote: lead ? deathText.slice(lead[1].length).replace(/^[,\s]+/, '').trim() : deathText.trim(),
     deathError: errorMatch ? percentOrZero(errorMatch[1]) : null,
     win: percentOrZero(win),
     // nothing to add to the checker's own number (no planned steer, none after a death): keep it as it printed it

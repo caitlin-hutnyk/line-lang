@@ -155,3 +155,8 @@ test('unknown lines land in notes', () => {
   assert.equal(report.cases.length, 1);
   assert.equal(report.notes.length, 1);
 });
+
+test('a death seen in few fights: its note has no leading comma', () => {
+  const { summary } = parseReport('unplanned death 0.022%, seen in only 2 runs (under about 0.77%; --final or --prove prices it)   win >99.9%   planned steer 0%   unplanned steer 0%');
+  assert.equal(summary.unplannedDeathNote, 'seen in only 2 runs (under about 0.77%; --final or --prove prices it)');
+});
