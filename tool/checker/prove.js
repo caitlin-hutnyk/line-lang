@@ -84,7 +84,7 @@ function caseBox2(c, d, evt) { const WHO = n => who(n);
   c.our.forEach((q, k) => put(d.mes[pm[k]], q.r)); c.foes.forEach((q, k) => put(d.foes[pf[k]], q.r)); for (const m of c.mons) put(who(m.n), m.r);
   return box.every(b => b[0] <= b[1]) ? box : null; }
 // a turn the game plays by itself: our mon is locked into its move (Bounce / Dig / Solar Beam's second turn, Outrage, Rollout, recharging), so there
-// is no menu and nothing to write a case for (Caitlin, 2026-12-15). Showdown's request then holds that one move without PP and no switch. Struggle
+// is no menu and nothing to write a case for (2026-12-15). Showdown's request then holds that one move without PP and no switch. Struggle
 // is a choice (Fight is pressed). autoAct: the action when no active mon of ours has a choice, else null
 const lockedIn = (moves, pp, trapped) => (trapped && moves.length === 1 && moves[0] !== 'struggle' && pp[moves[0]] == null ? moves[0] : null);
 const lockOf2 = (d, s) => (d.forced || !d.need[s] ? null : lockedIn(d.movesOf[s], d.ppOf[s], d.trap[s]));
@@ -109,7 +109,7 @@ function caseAct(c, d, box) { if (DBL) return caseAct2(c, d, box);   // {act} or
   const i = monIx(d, a.to); if (i === d.me) return {err: `${a.to} is already in`}; if (box[i][0] <= 0) return {err: `${a.to} has fainted`}; if (a.kind === 'switch' && d.trapped) return {err: 'trapped'}; return {act: 'switch ' + NAMES[i]}; }
 let TURN = 0; const sitOf = d => JSON.stringify([d.me, d.foe, d.forced, (d.web ? 1 : 0) + (d.fweb ? 2 : 0), d.rocks + '' + (d.spikes || 0) + (d.tspikes || 0), d.status, d.boosts, d.fx, PLAN.ready ? d.rdy : undefined].slice(0, PLAN.ready ? 9 : 8));
 // a --try option's case (once) claims the open spot's own HP boxes and nothing the plan already covers there: it claimed every HP at that step, so
-// line 11's 58% of fights counted into the rows of a 30% spot (KO 296.5%; Caitlin's danielle.line, 2026-12-15)
+// line 11's 58% of fights counted into the rows of a 30% spot (KO 296.5%; danielle.line, 2026-12-15)
 const spotKey = (d, scope, evt) => JSON.stringify([d && Object.assign({}, d, {fxt: undefined, fpp: PLAN.foePP ? d.fpp : null}), scope || [], evt || []]);   // the turns a field effect has left, and foe PP nobody asks for, make no other spot
 const boxesOf = (c, d, scope, evt) => { if (!c.once) return [caseBox(c, d, evt)]; if (c.sit !== sitOf(d)) return []; const k = spotKey(d, scope, evt); return c.spots.filter(q => q.k === k).map(q => q.box); };
 // the cases of a list that can name this matchup at all (its two mons, a send-in or not): a plan of 100 cases asks a handful per situation, not all
@@ -126,8 +126,8 @@ function pieces(d, box, scope, evt, prev) {   // [{box, c, act|err, via}] coveri
 // a spot where the case that matches can't act ("Paras is already in"): which case after it would act there, sub-box by sub-box. It is the
 // walk of pieces() with every case that can't act there seen through (another blocked case, -> steer, a helper calling itself): [{box, fit}]
 // covering r, fit = {c, via} for the case that acts (via = the helper calls on the way), null where none does. The cases before the blocked one
-// never reach r, so this is the first case after it, in the order the checker tries them (Caitlin's brawly2: line 17 "any vs Combusken full
-// -> switch Paras" above her Paras cases; 2026-11-28)
+// never reach r, so this is the first case after it, in the order the checker tries them (brawly2: line 17 "any vs Combusken full
+// -> switch Paras" above the Paras cases; 2026-11-28)
 function fitsOf(d, r, scope, evt) {
   const out = [], walk = (list, rest, via) => { for (const c of list) { if (!rest.length) break; if (c.once && c.once !== TURN) continue; for (const b of boxesOf(c, d, scope, evt)) { if (!b) continue; const nx = []; for (let q of rest) { const it = q.map((x, i) => [Math.max(x[0], b[i][0]), Math.min(x[1], b[i][1])]); if (it.some(x => x[0] > x[1])) { nx.push(q); continue; }
       for (let i = 0; i < q.length; i++) { if (q[i][0] < it[i][0]) { const [a, z] = splitBox(q, i, it[i][0]); nx.push(a); q = z; } if (q[i][1] > it[i][1]) { const [a, z] = splitBox(q, i, it[i][1] + 1); nx.push(z); q = a; } }
@@ -886,7 +886,7 @@ function vtAdd(t, v, w, qi, k, src) {
 const FLOWM = new LogMap(), DM = new Map(), descMemo = s => { const k = snapId(s); if (!DM.has(k)) { let d = null; try { d = descOf(FASTRS ? SN.restoreFast(s) : SN.restore(s)); } catch (e) { d = null; } DM.set(k, d); } return DM.get(k); };
 const STORE = new LogMap(), USE_CACHE = !process.argv.includes('--no-cache') && !EXACT; let HITS = 0, MISSES = 0;
 // the proof cache keeps the most recently used entries: a hit moves its entry to the end, and past SMAX the oldest go. It used to be cleared
-// whole past 4000 entries, and Caitlin's brawly2 needs ~3800 per version, so after one edit the next save re-proved everything (~90 s).
+// whole past 4000 entries, and brawly2 needs ~3800 per version, so after one edit the next save re-proved everything (~90 s).
 let SDIRTY = 0; const SMAX = +process.env.RNB_PROVE_SMAX || Math.max(4000, Math.min(16000, Math.round(MEMCAP / 5e5))),   /* RNB_PROVE_SMAX: tests (evictions) */ storeGet = k => { const v = STORE.get(k); if (v !== undefined) STORE.touch(k, v); return v; }, storeSet = (k, v) => { STORE.set(k, v); SDIRTY++; while (STORE.size > SMAX) STORE.delete(STORE.keys().next().value); };
 const CRYPTO = require('crypto'), sha = (...x) => CRYPTO.createHash('sha1').update(x.join('\u0000')).digest('base64');
 const snapId = (() => { const M = new Map(), raw = s => (s.charCodeAt(0) === 1 ? s.slice(2, 30) : sha(s.replace(/\|t:\|\d+/g, '|t:|'))),   /* a walk token (engine/js/checker_run.js) carries its id */ f = s => { let h = M.get(s); if (!h) { M.set(s, h = raw(s)); if (M.size > 5000) M.clear(); } return h; }; f.clear = () => M.clear(); f.raw = raw; f.put = (s, h) => { if (!M.has(s)) { if (M.size > 5000) M.clear(); M.set(s, h); } }; return f; })();   /* raw: not kept; put: the id a worker worked out for a snapshot it made (replayMany) */
@@ -1080,7 +1080,7 @@ const show = (box, i) => `${NAMES[i]} ${box[i][0] === box[i][1] ? box[i][0] : bo
 const boosts = snap => { const b = SN.restore(snap); return mons(b).filter(p => p.isActive).flatMap(p => Object.entries(p.boosts).filter(x => x[1]).map(([k, v]) => `${p.species.name} ${k} ${v > 0 ? '+' : ''}${v}`)).join(', '); };
 // outcomes in a total order: tape and HP box (JSON of [ptape, box]), then, among outcomes tied on both, every other field the later steps
 // read. Those ties used to keep their arrival order, i.e. worker timing, which moved flow()'s seeded HP draws: the same plan gave other numbers
-// run to run and per worker count (Caitlin's Brawly line, a Togedemaru/Masquerain pivot loop vs Lopunny: 13.11-13.25% death, 2026-11-27).
+// run to run and per worker count (the Brawly line, a Togedemaru/Masquerain pivot loop vs Lopunny: 13.11-13.25% death, 2026-11-27).
 // Each key is built once per sort, not twice per comparison.
 const REVERSE = process.argv.includes('--reverse-arrivals'), cmpK = k => (x, y) => { const p = k.get(x), q = k.get(y); return p < q ? -1 : p > q ? 1 : 0; };
 const tieKey = o => JSON.stringify([FROM(o), OUTW(o), o.p, CW(o), o.key, o.end, o.nd, o.why, o.me, o.foe, VARY(o), RG(o), HG(o), BASE(o), o.evt, REPHP(o), REPTAPE(o)]);
@@ -1413,7 +1413,7 @@ async function tryAt1(plan, g, d, bench, base) {
 // ---------- --tree (tool/checker/tree.js renders; docs/design/line_tree_schema.md): one step replayed with the dice of a path, with its battle log ----------
 // the editor re-runs --tree on every save and most of its replays repeat: they are cached by what a run reads, like the proof cache (snapshot
 // content, HP, tape, action, roll values; a .line plan's run with a given action never reads the rules). Least recently used go first, but
-// never one the current tree has used: a tree bigger than the cache keeps what fits instead of cycling through it (Caitlin's brawly2 at 40
+// never one the current tree has used: a tree bigger than the cache keeps what fits instead of cycling through it (brawly2 at 40
 // turns: ~8000 replays per tree). The cache scales with the server's memory cap (~25 KB a replay). Callers only read the results (the same
 // object comes back for the same replay).
 const RPC = {m: new LogMap(), key: null, on: false, gen: 0}, RPMAX = Math.max(2000, Math.min(30000, Math.round(MEMCAP / 2.5e5)));
@@ -1434,7 +1434,7 @@ const TOKJS = new Map(); function tokSnapJS(tok, root) { const id = tok.slice(2,
   if (TOKJS.size > 64) TOKJS.clear(); TOKJS.set(id, s); return s; }
 // --tree's replays in batches (tree.js: every edge's ways at once, then the deaths none of them showed; the goals' AI odds; each step of a
 // death trace). The cache answers what it has, as in replay(); the rest run on the worker pool (the same JS sim, so the same results; the
-// main thread used to run them all, ~8000 on Caitlin's brawly2, while the workers sat idle), a task per snapshot and RPB replays at most,
+// main thread used to run them all, ~8000 on brawly2, while the workers sat idle), a task per snapshot and RPB replays at most,
 // and go into the cache in request order as one replay() call each would put them (a key asked twice in a batch shares one result). A
 // request is replay()'s arguments plus the id of the case the snapshot is from (cid: a worker keeps a case's snapshot by its id and has its
 // template); none = an id for that snapshot. A snapshot a worker's replay made comes back with its content id (sid), so the main thread
@@ -1460,7 +1460,7 @@ async function replayMany(reqs) { if (!POOL) return reqs.map(q => { try { return
   for (const i of miss) { const x = res[i]; if (x && x.err) { out[i] = null; continue; } if (x && x.sid) { snapId.put(x.snap, x.sid); if (!isTok(x.snap)) rootPut(x.sid, x.snap); } if (x) for (const [k, hv, w] of x.od) { if (OD.size > 50000) OD.clear(); OD.set(odKey(k, hv), w.slice()); } out[i] = liftRep(x); if (keys[i] !== null) rpPut(keys[i], out[i]); }
   for (const [i, j] of dup) out[i] = out[j]; return out; }
 // --tree's node facts (tree.js: the turn, and the Speed, item and ability of the mons at ix, at a node's snapshot): the main thread restored every
-// node's battle for them (a snapshot template each, ~2 s on Caitlin's brawly2); now a task per snapshot on the pool, and kept by content id
+// node's battle for them (a snapshot template each, ~2 s on brawly2); now a task per snapshot on the pool, and kept by content id
 // (FACTS: a save that keeps a node asks nothing). factsOf is what tree.js read from the battle: Speed with its modifiers (stored Speed if that
 // throws), the item and ability ids; null for a mon not there, or for the whole node if its battle does not restore.
 const FACTS = new Map(), factsOf = (snap, ix) => { let b = null; try { b = SN.restoreFast(snap); } catch (e) { return null; } const all = mons(b);

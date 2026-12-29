@@ -1,4 +1,4 @@
-// Corpus of real AI computes for the native AI (docs/design/fast_engine.md phase 3).
+// Corpus of real AI computes for the native AI (docs/design/fast_engine.md).
 // A capture preload records every exact AI compute the line checker makes (tool/lib/ai.js scoreMoves / switchIn with state.exact, the call
 // prove.js model() runs on a cache miss): the inputs as the JS AI sees them (calc views + state, an object graph) and the fields the checker
 // keeps of the answer (prove.js aiFields). The native AI is checked against it field for field, bit for bit.

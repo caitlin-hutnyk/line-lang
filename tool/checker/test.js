@@ -113,13 +113,13 @@ for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon',
   fs.copyFileSync(path.join(root, /box: *(.+)/.exec(src)[1].trim()), box); const g = src.replace(/box: *.+/, 'box: ' + box); fs.writeFileSync(good, g); fs.writeFileSync(badl, g.replace(/Donphan/g, 'Donphn'));
   // the pass condition is the PLAN ERROR text, not the time: on a busy machine a run can wait minutes for a checker slot (30 s timed out, 2026-11-27)
   const srv = f => { const r = cp.spawnSync(process.execPath, [C, f], {encoding: 'utf8', timeout: 600000}); return (r.stdout || '') + (r.stderr || ''); };
-  // a file being started (trainer and box, no party: yet) says the party is missing instead of a TypeError (Caitlin's new roxanne.line, 2026-11-28)
+  // a file being started (trainer and box, no party: yet) says the party is missing instead of a TypeError (roxanne.line, 2026-11-28)
   const nop = path.join(os.tmpdir(), tag + '-noparty.line'); fs.writeFileSync(nop, g.split('\n').filter(l => !/^party:/.test(l)).join('\n'));
   const a = srv(badl), b = srv(good), c = srv(badl), d = srv(good), e = srv(nop); for (const f of [box, good, badl, nop]) try { fs.unlinkSync(f); } catch (x) {}
   ok('unknown party mon = PLAN ERROR, server stays up', /PLAN ERROR .*Donphn/.test(a) && /PLAN ERROR .*Donphn/.test(c) && /turns played,/.test(b) && /turns played,/.test(d), [a, b, c, d].map(t => (t.trim().split('\n').pop() || '').slice(0, 60)).join(' | '));
   ok('no party: line = PLAN ERROR saying so', /PLAN ERROR party: missing/.test(e) && !/TypeError|reading 'map'/.test(e), (e.trim().split('\n').pop() || '').slice(0, 100)); }
 // the editor's own slot: RNB_PROVE_INTERACTIVE takes rnbprove.lock.ui and never queues behind the shared slots, which agents and batch runs fill
-// (Caitlin's edits waited 60-100 s behind other sessions' runs, 2026-11-27). Run in a private TMPDIR (TEMP and TMP on Windows) so the machine's real locks are untouched.
+// (edits waited 60-100 s behind other sessions' runs, 2026-11-27). Run in a private TMPDIR (TEMP and TMP on Windows) so the machine's real locks are untouched.
 { const fs = require('fs'), os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rnblock-')), env = Object.assign({}, process.env, {TMPDIR: dir, TEMP: dir, TMP: dir, RNB_PROVE_SLOTS: '2'}); delete env.RNB_PROVE_NOLOCK; delete env.RNB_PROVE_INTERACTIVE;
   for (const f of ['rnbprove.lock', 'rnbprove.lock1']) fs.writeFileSync(path.join(dir, f), String(process.pid));
   const take = (extra, ms) => cp.spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.join(__dirname, 'lock.js'))}).take(); console.log('got')`], {encoding: 'utf8', timeout: ms, env: Object.assign({}, env, extra)});
@@ -141,7 +141,7 @@ for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon',
     run(mk(0), true); const ui = pidsIn(dir); run(mk(1), false); run(mk(2), false); const kept = ui.length === 1 && alive(ui[0]);
     for (const p of [...pidsIn(dir), ...ui]) try { process.kill(p); } catch (e) {} fs.rmSync(dir, {recursive: true, force: true});
     ok('editor server survives other servers starting', kept, `editor server ${ui.join() || 'not found'} ${kept ? 'still up' : 'shut down'} after two other servers started`); } }
-// a warm server that dies before it answers (Caitlin's editor server hit V8's heap limit on brawly2, 2026-11-28) is started again and the
+// a warm server that dies before it answers (the editor server hit V8's heap limit on brawly2, 2026-11-28) is started again and the
 // request sent once more; the client's retry used to skip the start, so it waited 40 s and printed "server did not start". A stand-in
 // server on the warm server's socket reads the request and exits, like the crash. Private TMPDIR.
 if (process.platform !== 'win32') { const fs = require('fs'), os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rnbdie-')), env = Object.assign({}, process.env, {TMPDIR: dir, RNB_PROVE_INTERACTIVE: '1'}); delete env.RNB_PROVE_NOLOCK;
@@ -170,7 +170,7 @@ if (process.platform !== 'win32') { const fs = require('fs'), os = require('os')
     c.errors.join('; ') || c.cases.map(x => `${x.line}<${x.then}`).join(' '));
   ok('syntax: then order', L.ordered(c, []).map(x => x.line).join() === '1,6,8' && L.ordered(c, [1]).map(x => x.line).join() === '2,4,5,1,6,8' && L.ordered(c, [1, 6]).map(x => x.line).join() === '7,2,4,5,1,6,8' && L.nextScope([1, 6], by(1)).join() === '6,1' && L.nextScope([1], by(8)).join() === '1', '');
   // if lines don't nest: an if / then directly under another if / then is a PLAN ERROR that says what to do; under any ordinary case
-  // (a main-line case, a matchup-block line, a def's case: Caitlin's early_poliwhirl) it is fine
+  // (a main-line case, a matchup-block line, a def's case: early_poliwhirl) it is fine
   const NEST = ['Masquerain vs Kubfu -> Gust\n  if flinched -> Gust\n    if me 1-20 -> switch Grotle', 'Masquerain vs Kubfu -> Gust\n  then:\n    -> Gust\n      then -> Razor Leaf', 'Masquerain vs Kubfu -> x_phase\ndef x_phase:\n  Masquerain vs Kubfu -> Gust\n    if flinched -> Gust\n      if me 1-20 -> switch Grotle'].map(t => P(t).errors.join('; '));
   const FLAT = ['Masquerain vs Kubfu -> Gust\n  if flinched -> Gust\nTogedemaru vs Combusken:\n  first turn -> Fake Out\n    if foe flinched -> Spark\n  -> Spark', 'Masquerain vs Kubfu -> x_phase\ndef x_phase:\n  Masquerain vs Kubfu if flinched -> y_phase\n  Togedemaru vs Lopunny:\n    first turn -> Fake Out\ndef y_phase:\n  Masquerain vs Kubfu -> Gust',
     'Masquerain vs Kubfu -> early_poliwhirl\ndef early_poliwhirl:\n  Masquerain vs Poliwhirl -> switch Togedemaru\n    if Togedemaru frz -> steer'].map(t => P(t).errors.join('; '));
@@ -180,34 +180,34 @@ if (process.platform !== 'win32') { const fs = require('fs'), os = require('os')
   ok('syntax: layout errors reported', E.every(n => n > 0), E.join(','));
   const TU = ['turns: 33', 'turns: x', 'turns: 0', ''].map(t => P('trainer: Leader Brawly\nparty: Masquerain\n' + t + '\nMasquerain vs Kubfu -> Gust'));
   ok('syntax: turns: header (turns per fight)', TU[0].horizon === 33 && !TU[0].errors.length && TU[1].errors.length && TU[2].errors.length && TU[3].horizon === undefined && !TU[3].errors.length, TU.map(p => (p.horizon || '-') + '/' + p.errors.length).join(' '));
-  // PP: "<move> left" / "no <move> left" (our active mon can / can't still use it). Caitlin's Fake Out cycling ran out of PP (5) in ~73% of fights, 2026-11-28
+  // PP: "<move> left" / "no <move> left" (our active mon can / can't still use it). Fake Out cycling ran out of PP (5) in ~73% of fights, 2026-11-28
   const PPC = ['first turn, Fake Out left', 'no Fake Out left', 'not Fake Out left'].map(t => P('Togedemaru vs Lopunny if ' + t + ' -> Spark')), pc = p => (p.cases[0] || {conds: []}).conds.filter(x => x.pp).map(x => (x.not ? '!' : '') + x.pp).join('');
   ok('syntax: PP condition', PPC.every(p => !p.errors.length) && PPC.map(pc).join(' ') === 'fakeout !fakeout !fakeout', PPC.map(p => pc(p) + '/' + p.errors.length).join(' '));
   // with a count: save one Fake Out for Poliwhirl ("Fake Out 2+ left" elsewhere), 2026-11-28
   const PPN = ['Fake Out 2+ left', 'Fake Out 1 left', 'Fake Out 1-2 left', 'no Fake Out 2+ left'].map(t => { const p = P('Togedemaru vs Lopunny if ' + t + ' -> Spark'), x = (p.cases[0] || {conds: []}).conds.find(y => y.pp) || {}; return (p.errors.length ? 'ERR' : '') + (x.not ? '!' : '') + (x.r ? x.r.join('-') : '-'); });
   ok('syntax: PP condition with a count', PPN.join(' ') === '2-1000000000 1-1 1-2 !2-1000000000', PPN.join(' '));
-  // "and" joins conditions like a comma (Caitlin wrote "if first turn and Fake Out 2+ left" and got "does not know first turn and Fake Out", 2026-11-28)
+  // "and" joins conditions like a comma (a line had "if first turn and Fake Out 2+ left" and got "does not know first turn and Fake Out", 2026-11-28)
   const AND = (t => { const a = P('Togedemaru vs Lopunny if ' + t + ' -> Spark'), b = P('Togedemaru vs Lopunny if ' + t.replace(/ and /g, ', ') + ' -> Spark'); return [a.errors.length, JSON.stringify(a.cases[0] && a.cases[0].conds) === JSON.stringify(b.cases[0] && b.cases[0].conds), JSON.stringify(a.cases[0] && a.cases[0].mons) === JSON.stringify(b.cases[0] && b.cases[0].mons), (a.cases[0] || {conds: []}).conds.length]; })('first turn and Fake Out 2+ left and foe atk -1, Kubfu fainted');
   ok('syntax: and joins conditions like a comma', AND.join(' ') === '0 true true 3', AND.join(' '));
-  // save: <mon> <move> for <foes> + "<move> spare": a Fake Out kept for Combusken and one for Poliwhirl (Caitlin, 2026-11-28)
+  // save: <mon> <move> for <foes> + "<move> spare": a Fake Out kept for Combusken and one for Poliwhirl (2026-11-28)
   const SV = L.parse('trainer: Leader Brawly\nparty: Togedemaru@Oran Berry, Masquerain\nsave: Togedemaru Fake Out for Combusken and Poliwhirl\n\nTogedemaru vs Lopunny if first turn and Fake Out spare -> Fake Out\nTogedemaru vs Hitmontop if first turn -> Fake Out\nTogedemaru vs Combusken if first turn -> Fake Out\nTogedemaru vs Scraggy if Fake Out 2+ left -> Fake Out\n');
   const SVbad = L.parse('trainer: Leader Brawly\nparty: Togedemaru\nsave: Fake Out for Combusken\nTogedemaru vs Lopunny -> Spark\n');
   const sv = SV.saves[0] || {}, sp = (SV.cases[0] || {conds: []}).conds.find(x => x.spare) || {}, spends = SV.shadowed.filter(w => w.kind === 'save-spend').map(w => w.line);
   ok('syntax: save: header, spare condition, and the warning when a case can spend a saved move', !SV.errors.length && sv.mon === 'Togedemaru' && sv.pp === 'fakeout' && sv.foes.join() === 'Combusken,Poliwhirl' && sp.spare === 'fakeout' && spends.join() === '6' && SVbad.errors.length === 1,
     `save ${JSON.stringify(sv)}; spare ${sp.spare}; spend warnings on lines ${spends.join() || 'none'} (want 6); bad header errors ${SVbad.errors.length}`);
-  // "U-turn to Linoone-Galar": the pivot's send-in, for the one decision right after it (Caitlin, 2026-11-28)
+  // "U-turn to Linoone-Galar": the pivot's send-in, for the one decision right after it (2026-11-28)
   const PV = L.parse('Togedemaru vs Solrock -> U-turn to Linoone-Galar\nTogedemaru vs Solrock -> send Breloom\n'), pvErr = ['Togedemaru vs Solrock -> Spark to Linoone-Galar', 'Togedemaru vs Solrock -> U-turn to Togedemaru'].map(t => L.parse(t + '\n').errors.join());
   const s1 = L.nextScope([], PV.cases[0], []), s2 = L.nextScope(s1, PV.cases[1], []), firstUp = (L.ordered(PV, s1)[0] || {}).act || {};
   ok('syntax: <move> to <mon> (pivot send), only for switching moves, for one decision', PV.cases[0].act.pivotTo === 'Linoone-Galar' && PV.cases[0].act.move === 'U-turn' && !PV.errors.length && /switches you out/.test(pvErr[0]) && /pivot to itself/.test(pvErr[1]) && s1.join() === '-1' && !s2.length && firstUp.kind === 'send' && firstUp.to === 'Linoone-Galar',
     `act ${JSON.stringify(PV.cases[0].act)}; errors ${pvErr.join(' / ')}; scope after ${s1.join() || '-'}, then ${s2.join() || '-'}; first case with it pending: ${firstUp.kind} ${firstUp.to}`);
   // the pivot's send-in lapses when the pivoting mon fainted that turn (Dark Pulse before Flip Turn, Destiny Bond): that send prompt is an
-  // unplanned steer, not the pivot's (Caitlin's axle.line, 2026-12-14: Floatzel's deaths were sent Arcanine-Hisui silently)
+  // unplanned steer, not the pivot's (axle.line, 2026-12-14: Floatzel's deaths were sent Arcanine-Hisui silently)
   { const pc = L.ordered(PV, s1)[0] || {}; ok('pivot send: only while the pivoting mon is alive (a faint is no pivot)', pc.pivot && pc.mh[0] === 1 && pc.our[0].r[0] === 1, `mh ${JSON.stringify(pc.mh)}, our ${JSON.stringify(pc.our)}`); }
-  // the language is case-insensitive (Caitlin, 2026-11-28): every saved plan parses the same in upper, lower and written case (names compared by id)
+  // the language is case-insensitive (2026-11-28): every saved plan parses the same in upper, lower and written case (names compared by id)
   { const fsx = require('fs'), idx = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, ''), norm = p => JSON.stringify({e: p.errors.length, party: (p.party || []).map(idx), h: p.horizon, defs: Object.values(p.defs).map(d => [idx(d.name), d.line]), cases: p.cases.map(c => [c.line, c.then, c.our.map(q => [idx(q.n), q.r]), c.foes.map(q => [idx(q.n), q.r]), c.acts.map(a => [a.kind, idx(a.move || ''), idx(a.to || ''), idx(a.pivotTo || ''), a.name ? idx(a.name) : '']), JSON.stringify(c.conds.map(x => Object.assign({}, x, x.n ? {n: idx(x.n)} : {}, x.move ? {move: idx(x.move)} : {}))), JSON.stringify(c.mons.map(m => [idx(m.n), m.r]))])});
     const CI = fsx.readdirSync(path.join(__dirname, 'plans')).filter(f => f.endsWith('.line')).map(f => { const t = fsx.readFileSync(path.join(__dirname, 'plans', f), 'utf8'), a = norm(L.parse(t)); return f + ':' + (a === norm(L.parse(t.toUpperCase())) ? 'U' : '-') + (a === norm(L.parse(t.toLowerCase())) ? 'L' : '-'); });
     ok('syntax: case-insensitive (every saved plan parses the same upper, lower and as written)', CI.every(x => /:UL$/.test(x)), CI.join(' ')); }
-  // a case that can never run: an earlier case in the same scope always matches first (static). Caitlin's Brawly order (2026-11-27, 95.8% death):
+  // a case that can never run: an earlier case in the same scope always matches first (static). the Brawly order (2026-11-27, 95.8% death):
   const SH = t => L.parse(t + '\n').shadowed.map(w => w.line + '<' + w.by).join(' ') || 'none', SIX = ['Togedemaru vs Combusken -> switch Masquerain', 'Masquerain vs Combusken -> switch Togedemaru', 'Masquerain vs Combusken 0-34 -> Bubble Beam', 'Togedemaru vs Combusken if first turn -> Fake Out', 'Togedemaru vs Combusken 0-24 -> switch Buizel', 'Buizel vs Combusken -> Aqua Jet'];
   const her = ['trainer: Leader Brawly', 'party: Masquerain, Togedemaru, Buizel', ...Array(14).fill('#'), ...SIX].join('\n'), hw = L.parse(her + '\n').shadowed, fixed = [2, 3, 4, 0, 1, 5].map(i => SIX[i]).join('\n');
   const S = [SH(her), SH(fixed), SH('any vs Combusken -> steer\nTogedemaru vs Combusken -> Spark'), SH('Masquerain vs Combusken -> Gust\nMasquerain vs Combusken 0-34 -> Bubble Beam'), SH('Masquerain vs Combusken 0-34 -> Bubble Beam\nMasquerain vs Combusken -> Gust'), SH('Masquerain vs Kubfu -> Gust\n  if flinched -> Gust\n  if me 1-21 -> switch Grotle')];
@@ -228,12 +228,12 @@ if (process.platform !== 'win32') { const fs = require('fs'), os = require('os')
     ok('edit: IVs (ivs: six or one, <stat> iv:) become ivs= / iv.<stat>= and playerSets applies them', !iv.errors.length && iv.party.some(p => /^Torterra\{ivs=31\/0\/31\/31\/31\/0,iv\.spe=31,learn=Ivy Cudgel\}/.test(p)) && iv.party.some(p => /Roserade.*\{.*ivs=0\b/.test(p))
       && JSON.stringify(ivSet) === '{"hp":31,"atk":0,"def":31,"spa":31,"spd":31,"spe":31}' && ivBad.errors.length === 3 && /0 to 31/.test(ivThrow), `${iv.party.join(' ')} / ${JSON.stringify(ivSet)} / ${ivBad.errors.length} errors / ${ivThrow}`); }
   ok('shadowed: per fight in a gauntlet', G('trainer: Winstrate Victor\nparty: Masquerain\nany fainted vs any -> send Masquerain\ntrainer: Winstrate Victoria\nany fainted vs any -> send Masquerain') === 'none' && G('trainer: Winstrate Victor\nparty: Masquerain\nany fainted vs any -> send Masquerain\nany fainted vs any -> send Masquerain') === '4<3', G('trainer: Winstrate Victor\nparty: Masquerain\nany fainted vs any -> send Masquerain\ntrainer: Winstrate Victoria\nany fainted vs any -> send Masquerain'));
-  // a move or switch for a fainted mon never runs (after a faint you send) and says so, instead of blaming a case above it (Caitlin's Poliwhirl
+  // a move or switch for a fainted mon never runs (after a faint you send) and says so, instead of blaming a case above it (the Poliwhirl
   // cases, 2026-11-27: line 3 was blamed on line 1, which never sees a fainted Flaaffy). Line 4 is right: the any line catches Grotle too.
   const FL = ['Flaaffy vs Poliwhirl -> Shock Wave', 'any vs Poliwhirl -> switch Flaaffy', 'Flaaffy fainted vs Poliwhirl -> switch Grotle', 'Grotle vs Poliwhirl -> Razor Leaf'], FX = t => L.parse(t + '\n').shadowed.map(w => w.line + '<' + (w.by || '-')).join(' ') || 'none';
   const F = [FX(FL.join('\n')), FX('Flaaffy vs Poliwhirl -> Shock Wave\nany vs Poliwhirl if Flaaffy alive -> switch Flaaffy\nFlaaffy fainted vs Poliwhirl -> send Grotle\nGrotle vs Poliwhirl -> Razor Leaf'), FX('Flaaffy fainted vs Poliwhirl -> Shock Wave'), FX('Flaaffy vs Poliwhirl -> steer\nFlaaffy fainted vs Poliwhirl -> send Grotle'), FX('Flaaffy vs Poliwhirl -> Shock Wave\nFlaaffy 1-20 vs Poliwhirl -> Thunder Wave')], fw = L.parse(FL.join('\n') + '\n').shadowed[0];
   ok('shadowed: a fainted mon never moves or switches', F.join(' | ') === '3<- 4<2 | none | 1<- | 2<1 | 2<1' && fw.text === 'line 3: never runs: after Flaaffy faints you pick a send-in, not a switch (write -> send Grotle)' && fw.by === null, F.join(' | '));
-  // a switch / send to the mon that is already in (static). Caitlin's brawly2 (2026-11-28): "any vs Combusken full -> switch Paras" above her Paras
+  // a switch / send to the mon that is already in (static). brawly2 (2026-11-28): "any vs Combusken full -> switch Paras" above the Paras
   // cases. Earlier cases for that mon vs that foe keep it quiet whatever their conditions (a first turn / not first turn pair); a send case doesn't
   // catch a switch decision, HP that can't meet doesn't either; a case for that mon itself always does it; a case that never runs is left to that warning
   const SS = t => (L.parse(t + '\n').selfSwitch || []).map(w => w.line).join(' ') || 'none', SST = t => (L.parse(t + '\n').selfSwitch || []).map(w => w.text);
@@ -301,7 +301,7 @@ const tmpLine = (tag, text) => { const f = path.join(require('os').tmpdir(), `rn
   const t = cp.spawnSync(process.execPath, [P, pl('winstrates_gauntlet.line'), '--sample', '-v'], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
   const row = (/^ *[\d.>]+%  ERROR Togedemaru full vs Abomasnow full  \(after a death\)   turn 1\n(?: {10}AI: .*\n)? {10}party: (.*)$/m.exec(t) || [])[1] || '', dead = +((/^  Masquerain +([\d.]+)%/m.exec(t) || [])[1] || 0);
   ok('gauntlet: the next fight starts as the last one ended (a fainted lead stays down, the first mon that can fight leads, HP carried; a death counts once)', /^Masquerain fainted, Togedemaru full, Arcanine-Hisui \d+-\d+,/.test(row) && !/Arcanine-Hisui full/.test(row) && /^gauntlet: Winstrate Victor [>\d.]+% > Winstrate Victoria 0%/m.test(t) && dead > 50 && dead <= 100, row + ' | ' + (t.split('\n').find(l => /^gauntlet:|^  Masquerain/.test(l)) || t.slice(0, 600)));
-  // an open spot of a gauntlet (singles, no branch tree) says what the AI picks there (Caitlin, 2026-12-24, pyreb2b.line: nothing was said)
+  // an open spot of a gauntlet (singles, no branch tree) says what the AI picks there (2026-12-24, pyreb2b.line: nothing was said)
   const ai = [...t.matchAll(/^ *[\d.>]+%  ERROR (?!.*send).* vs (\S+) .*\n {10}AI: (\S+): (.*)$/gm)], sum = q => q[3].split(', ').reduce((a, z) => a + +(/ (\d+)%$/.exec(z) || [0, 0])[1], 0);
   ok('gauntlet: open spots say what the AI picks', ai.length > 0 && ai.every(q => q[1] === q[2] && sum(q) >= 95 && sum(q) <= 103), ai.map(q => q[2] + ': ' + q[3]).join(' / '));
   // every move useless (Bewear's Normal and Fighting moves vs a Ghost): it switches out half the time
@@ -460,7 +460,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     ['  if Masquerain fainted -> steer', /planned, line 6  Masquerain fainted vs Kubfu/], ['  if Combusken came in -> steer', /planned, line 6  .*vs Combusken/]], R = {};
   for (const mode of [['--prove'], ['--sample', '--n', '400']]) { srv('ev0', '  if Masquerain vs Lopunny -> Quick Attack', ...mode); R[mode[0]] = forms.map(([body, re], i) => (re.test(srv('ev' + (i + 1), body, ...mode)) ? 'ok' : 'MISS')); }
   ok('events: came in reaches the next decision; fainted (ours and theirs) is a state that does too, warm cache too', [...R['--prove'], ...R['--sample']].every(v => v === 'ok'), `exhaustive ${R['--prove'].join(' ')}, sampled ${R['--sample'].join(' ')} (Lopunny came in, Kubfu fainted, Masquerain fainted, Combusken came in)`); }
-// "<move> ready" (Caitlin, 2026-12-10: does that mon have a guaranteed Protect this turn): ready, then not (it worked), and after a second one in a row
+// "<move> ready" (2026-12-10: does that mon have a guaranteed Protect this turn): ready, then not (it worked), and after a second one in a row
 // ready again only where it failed: half the time, the ROM's odds (sProtectSuccessRates 0x083af410). Doubles: the mon of the case that knows it
 { const L = require('./line'), hdr = 'trainer: Leader Brawly\nbox: tool/checker/plans/winstrates_box.txt\nparty: Carracosta\nturns: 3\n\n', C = 'Carracosta vs any';
   const step = (tag, body) => { const f = tmpLine(tag, hdr + body), J = treeOf(f); require('fs').unlinkSync(f); const o = {}; for (const n of J.nodes || []) { const k = n.step + ':' + n.case; o[k] = (o[k] || 0) + n.p; } return J.error ? {error: J.errors.join()} : o; };
@@ -480,7 +480,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const has = w => (w || []).some(x => x && x.kind === 'shadowed' && x.line === 8 && x.by === 7), never = w => (w || []).some(x => x && x.kind === 'never' && x.line === 10 && x.by === undefined);
   ok('shadowed: WARNING in the report, warnings in --json and the tree', /WARNING line 8: never runs, line 7 matches first \(put the narrower case above it\)/.test(text) && /WARNING line 10: never runs: after Obstagoon faints you pick a send-in, not a switch \(write -> send Donphan\)/.test(text) && has(js.warnings) && has(J.warnings) && never(js.warnings) && never(J.warnings) && !require('./tree_schema').validate(J).length,
     `${(/WARNING line 8.*/.exec(text) || ['no WARNING'])[0]}; ${(/WARNING line 10.*/.exec(text) || ['no line-10 WARNING'])[0]}; json ${has(js.warnings)}/${never(js.warnings)}; tree ${has(J.warnings)}/${never(J.warnings)}`); }
-// turns per fight: a .line file checks 40 turns unless its turns: header says otherwise (20 left 79% of Caitlin's Brawly line still going, 2026-11-28)
+// turns per fight: a .line file checks 40 turns unless its turns: header says otherwise (20 left 79% of the Brawly line still going, 2026-11-28)
 { const H = HELP.split('\n').slice(0, 5).join('\n') + '\n', body = 'Obstagoon vs Chimecho -> Night Slash\nObstagoon vs Swoobat -> Night Slash\nDonphan vs Swoobat -> Ice Shard\n';
   const run = (tag, head) => { const f = tmpLine(tag, H + head + body), J = treeOf(f); require('fs').unlinkSync(f); return J.summary; };
   const one = run('turns1', 'turns: 1\n'), def = run('turns0', '');
@@ -501,7 +501,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const both = run('sv2', 'Kubfu=0, Combusken=60, Poliwhirl=59, Hitmontop=0, Scraggy=0', 'Lopunny', 3, lop), oneDead = run('sv1', 'Kubfu=0, Combusken=0, Poliwhirl=59, Hitmontop=0, Scraggy=0', 'Lopunny', 3, lop), noneLeft = run('sv0', 'Kubfu=0, Combusken=0, Poliwhirl=0, Hitmontop=0, Scraggy=0', 'Lopunny', 3, lop);
   const vsCom2 = run('svc2', 'Kubfu=0, Lopunny=0, Poliwhirl=59, Hitmontop=0, Scraggy=0', 'Combusken', 3, com), vsCom1 = run('svc1', 'Kubfu=0, Lopunny=0, Poliwhirl=59, Hitmontop=0, Scraggy=0', 'Combusken', 4, com);
   ok('save: + spare: holds one per saved foe alive, frees it when that foe is gone or is the one in', [both, oneDead, noneLeft, vsCom2, vsCom1].join() === 'Spark,Fake Out,Fake Out,Fake Out,Spark', `vs Lopunny with 2 left: both alive ${both}, Combusken gone ${oneDead}, both gone ${noneLeft}; vs Combusken (Poliwhirl alive): 2 left ${vsCom2}, 1 left ${vsCom1}`); }
-// "U-turn to Linoone-Galar" in the checker, on Caitlin's Roxanne box: the send after the U-turn is Linoone-Galar, not the plain send case below it
+// "U-turn to Linoone-Galar" in the checker, on the Roxanne box: the send after the U-turn is Linoone-Galar, not the plain send case below it
 { const f = tmpLine('pivot', 'trainer: Leader Roxanne\nbox: tool/checker/plans/roxanne_box.txt\nparty: Togedemaru, Linoone-Galar, Breloom\nlive: --start "Togedemaru=60, Linoone-Galar=76, Breloom=60" --start-foe "Bisharp=0, Zygarde-10%=0, Aurorus=0, Carracosta=0, Lunatone=0" --foe-active "Solrock"\n\nTogedemaru vs Solrock -> U-turn to Linoone-Galar\nTogedemaru vs Solrock -> send Breloom\nLinoone-Galar vs Solrock -> Night Slash\nBreloom vs Solrock -> Mach Punch\n');
   const J = treeOf(f); require('fs').unlinkSync(f); const at = k => [...new Set((J.nodes || []).filter(n => n.step === k).map(n => (n.forced ? 'forced ' : '') + n.action))].join('/');
   ok('pivot send: U-turn, then the send after it is the U-turn line\'s Linoone-Galar', at(1) === 'U-turn' && at(2) === 'forced send Linoone-Galar' && /Night Slash/.test(at(3)), `step 1 ${at(1)}; step 2 ${at(2)}; step 3 ${at(3)}`); }
@@ -520,7 +520,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   ok('tree: Brawly if lines and helper (acceptance)', !errs.length && twoFlinch && exact && helperIn && ate && mq < 0.005, errs.slice(0, 2).join('; ') || `two flinches -> if me 1-21: ${twoFlinch}; events exact: ${exact}; helper ${helperIn}; ate ${ate}; Masquerain death ${(100 * mq).toFixed(3)}% (plain Gust 2.1%)`); }
 // a send-in that only happens INSIDE an HP range (2026-11-27): after Lopunny's hit (crit merged) Masquerain is 28-43, and Quick Attack's Eject Button makes
 // Brawly send Poliwhirl at 28-31, Combusken at 32-42, Hitmontop at 43. The checker asked the send-in odds only at the box ends, never followed Combusken
-// and lost its fights (unaccounted 0.90 here; 67% on Caitlin's Brawly line). At --eps 0.05 the Quick Attack crits are too rare to follow, and their
+// and lost its fights (unaccounted 0.90 here; 67% on the Brawly line). At --eps 0.05 the Quick Attack crits are too rare to follow, and their
 // Combusken share was priced at the range's low end (Masquerain 28, where Brawly never sends Combusken): 6% of those nodes went missing (her n8).
 { const f = tmpLine('sendin', 'trainer: Leader Brawly\nbox: tool/checker/plans/brawly_box.txt\nparty: Masquerain\nlive: --start "Masquerain=59" --start-foe "Kubfu=0" --foe-active "Lopunny"\n\nMasquerain 59 vs Lopunny -> Scary Face\nMasquerain 1-58 vs Lopunny -> Quick Attack\n');
   const m = JSON.parse(cp.spawnSync(process.execPath, [P, f, '--json', '--jobs', '4', '--set', 'stopAfter=2'], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop()), J = treeOf(f, '--set', 'stopAfter=2'), R = JSON.parse(cp.spawnSync(process.execPath, [P, f, '--tree', '--json', '--eps', '0.05', '--jobs', '4', '--set', 'stopAfter=2'], {encoding: 'utf8', maxBuffer: 1e8}).stdout.trim().split('\n').pop()); require('fs').unlinkSync(f);
@@ -529,7 +529,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const rare = Math.max(0, ...R.nodes.filter(n => n.case === 7).map(n => n.lost / n.p));
   ok('rare branches under that send-in are priced where they happen', R.nodes.some(n => n.case === 7) && rare < 0.01, `Quick Attack nodes lose up to ${(100 * rare).toPrecision(2)}% at --eps 0.05`); }
 // the same answer whatever order the workers' results arrive in. Outcomes tied on dice and HP box kept their arrival order, which moved
-// flow()'s seeded HP draws: Caitlin's Brawly line (a Togedemaru/Masquerain pivot loop vs Lopunny) gave 13.11-13.25% death run to run and per
+// flow()'s seeded HP draws: the Brawly line (a Togedemaru/Masquerain pivot loop vs Lopunny) gave 13.11-13.25% death run to run and per
 // worker count (2026-11-27). --reverse-arrivals reverses every outcome list before it is sorted: the JSON must not change at all.
 { const strip = o => JSON.stringify(Object.assign({}, o, {seconds: 0, runs: 0})), a = prove('brawly_loop.line', '--eps', '1e-2'), b = prove('brawly_loop.line', '--eps', '1e-2', '--reverse-arrivals');
   ok('same answer whatever order results arrive in', strip(a) === strip(b), `death ${(100 * a.anyDeath).toFixed(4)}% vs ${(100 * b.anyDeath).toFixed(4)}% reversed`); }
@@ -537,7 +537,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
 { const f = tmpLine('helperfit', HELP.split('\n').slice(0, 5).join('\n') + '\nany vs Chimecho -> switch Obstagoon\nObstagoon vs Chimecho -> chime\nObstagoon vs Girafarig -> Night Slash\nObstagoon vs Swoobat -> Night Slash\n\ndef chime:\n  Obstagoon vs Chimecho -> Night Slash\n\n');
   const text = cp.spawnSync(process.execPath, [P, f, '--eps', '1e-3'], {encoding: 'utf8'}).stdout, J = treeOf(f); require('fs').unlinkSync(f); const b = JSON.stringify(J.goals[0] && J.goals[0].blocked);
   ok('blocked: a fit through a helper call names the calling line', b === '{"line":6,"why":"Obstagoon is already in","fits":7}' && /line 6 matches but can't act: Obstagoon is already in; line 7 fits this spot \(put it above line 6\)/.test(text) && !require('./tree_schema').validate(J).length, b + '; ' + (/line 6 matches but.*/.exec(text) || ['no blocked row'])[0]); }
-// a case that matches a spot but can't act there (Caitlin's brawly2, 2026-11-28): line 17 "any vs Combusken full -> switch Paras" sat above her
+// a case that matches a spot but can't act there (brawly2, 2026-11-28): line 17 "any vs Combusken full -> switch Paras" sat above the
 // Paras, Sealeo and Togedemaru cases, so it matched Paras itself (Paras is already in) and Sealeo after Paras fainted (Paras has fainted); the
 // report showed those as "!! ..." steer spots. Each such goal now names the line that matched, why it can't act and the line below that fits
 // (goals / nodes .blocked, cases .blocked / .caughtBy), the report says so in words, and a static self-switch warning flags line 17. With line 17
@@ -555,7 +555,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     && w17 === 'line 17: when Paras is in, this switches Paras to itself; give Paras its own Combusken case above this line (line 19 is below it)' && text.includes('WARNING ' + w17), (/line 17 matches but.*/.exec(text) || ['no blocked row'])[0] + '; ' + (w17 || 'no self-switch warning'));
   ok('blocked: none of it with line 17 moved below the Togedemaru lines', K.nodes && K.nodes.length > 0 && !K.goals.some(x => x.blocked) && !K.cases.some(c => c.blocked || c.caughtBy) && !ss(K.warnings).includes(24) && ss(J.warnings).includes(17),
     `fixed order: ${K.goals.filter(x => x.blocked).length} of ${K.goals.length} goals blocked, self-switch warnings on ${ss(K.warnings).join() || 'none'} (line 52 is "Timburr vs Scraggy -> switch Timburr")`); }
-// planned vs unplanned steers (Caitlin, 2026-11-28): else is not part of Line any more. A spot no case covers is an unplanned steer; -> steer on a
+// planned vs unplanned steers (2026-11-28): else is not part of Line any more. A spot no case covers is an unplanned steer; -> steer on a
 // case is a planned one. Any line starting with else is a PLAN ERROR (the report, --json and --tree refuse the file). Without it the file checks
 // exactly as it did with else steer before: the numbers pinned below are the checker before this change (4fabe473) on this file with else steer
 // (noRule 95.93% = planned 21.80% + unplanned 74.13%). Defs and cases go anywhere at the left margin. The reports list PLANNED STEERS (line,
@@ -591,7 +591,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
 { const L = require('./line'), cs = t => { const p = L.parse('trainer: Kindler Axle\nparty: Arcanine-Hisui, Floatzel\n\nArcanine-Hisui vs Houndoom if ' + t + ' -> Extreme Speed\n'); return p.errors.length ? 'ERR ' + p.errors.join() : JSON.stringify(p.cases[0].conds); };   // Destiny Bond up (user, 2026-12-14: Axle's Houndoom)
   const got = ['foe destiny bond', 'not foe destiny bond', 'Houndoom destiny bond'].map(cs);
   ok('if: <mon|foe> destiny bond parses (the foe\'s Destiny Bond still up from its last move; not = down)', got[0] === '[{"mk":"destiny bond","n":"foe"}]' && got[1] === '[{"mk":"destiny bond","n":"foe","not":true}]' && got[2] === '[{"mk":"destiny bond","n":"Houndoom"}]', got.join(' | ')); }
-// a locked-in turn (Bounce's second turn) has no menu in the game: it plays itself, needs no case and no case is asked about it (Caitlin, 2026-12-15:
+// a locked-in turn (Bounce's second turn) has no menu in the game: it plays itself, needs no case and no case is asked about it (2026-12-15:
 // danielle.line). Solrock at 120+ only: before this the second turn was an open spot. Then the --try rows: only the open spot's fights count in
 // them (they took in the HPs the plan's own cases cover there: "KO 296.5%"), so nothing is above 100%.
 { const box = fs0 => { const f = path.join(require('os').tmpdir(), `line_auto_box_${process.pid}.txt`); require('fs').writeFileSync(f, fs0); return f; };
@@ -618,7 +618,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const was = process.env.LINE_PLAN_DIR; delete process.env.LINE_PLAN_DIR; const of = (dir, hd = '') => { const p = L.parse('trainer: Leader Brawly\n' + hd + 'party: Carracosta\n\nCarracosta vs any -> steer\n'), r = p.errors.length ? p.errors.join() : L.resolvePaths(p, at(dir, 'x.line'), top); return r && r === p.box ? path.relative(top, r) : String(r); };
   const got = [of('own'), of('play/deep'), of('none'), of('own', 'box: other.txt\n'), of('own', 'box: nope.txt\n')].join(' '); if (was !== undefined) process.env.LINE_PLAN_DIR = was;
   ok('default box', got === 'own/box.txt play/box.txt box/box.txt own/other.txt null'.split('/').join(path.sep), got); fs.rmSync(top, {recursive: true}); }
-// a trainer with several of one species (Caitlin, 2026-12-16: Fisherman Phil's three Luvdisc, Lv70 / 80 / 90): a case can name one; the plain name is any
+// a trainer with several of one species (2026-12-16: Fisherman Phil's three Luvdisc, Lv70 / 80 / 90): a case can name one; the plain name is any
 { const fs = require('fs'), L = require('./line'), N = require('./next.js'), box = path.join(require('os').tmpdir(), `rnbtest-phil-${process.pid}.txt`);
   fs.writeFileSync(box, 'Electrode-Hisui\nAbility: Static\nLevel: 65\nTimid Nature\n- Thunderbolt\n- Giga Drain\n\nTogedemaru\nAbility: Lightning Rod\nLevel: 65\nAdamant Nature\n- Zing Zap\n- Fake Out\n');
   const S = require('../sim/sim'), D = require('../lib/data'), of = t => L.foeNames(S.trainerSets(D.findTrainer(t))).join(', '), nm = [of('Fisherman Phil'), of('Swimmer♀ Beverly'), of('Hiker Clark')].join(' | ');
@@ -633,7 +633,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const mon = (n, pid) => ({n, hp: 100, mx: 100, st: '', item: 1, pid, boosts: {}, first: false}), me = mon('Electrode-Hisui', 1), foes = [70, 80, 90].map((l, i) => Object.assign(mon('Luvdisc Lv' + l, 10 + i), {tag: 'Luvdisc Lv' + l})), plan = L.parse('party: Electrode-Hisui\nElectrode-Hisui vs Luvdisc Lv80 -> Giga Drain\nElectrode-Hisui vs Luvdisc -> Thunderbolt\n');
   const live = foes.map(f => { const r = N.pick(plan, {dbl: false, forced: false, need: [true], ours: [me], theirs: foes, mes: [me], foes: [f], foeAct: [f], f: {sides: [{}, {}]}}, []); return r && r.c.line; }).join();
   ok('several of a species: next', live === '3,2,3', live); fs.unlinkSync(box); }
-// the AI sees a running Unburden (Caitlin, 2026-12-16, Ranger Jackson in game: Hawlucha thawed by its Aspear Berry, 332 Spe, KOs Morpeko and the AI
+// the AI sees a running Unburden (2026-12-16, Ranger Jackson in game: Hawlucha thawed by its Aspear Berry, 332 Spe, KOs Morpeko and the AI
 // sends Kingler, score 10; at 166 Spe it would be Ambipom, 11 to 10). Same with Flash Fire's boost and Slow Start: sim.js abilityLive. JS and engine.
 { const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-jackson-${process.pid}.txt`);
   fs.writeFileSync(box, 'Hawlucha\nAbility: Unburden\nLevel: 65\nImpish Nature\nIVs: 1 HP / 5 Atk / 14 Def / 8 SpA / 7 SpD / 13 Spe\n- Close Combat\n- Acrobatics\n- Dual Wingbeat\n- Me First\n');
@@ -643,9 +643,9 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   fs.unlinkSync(box);
   const {abilityLive} = require('../sim/sim'), m = (id, v = {}, as = {}) => abilityLive({getAbility: () => ({id}), volatiles: v, abilityState: as});
   ok('abilityLive', m('unburden', {unburden: {}}) && !m('unburden') && m('flashfire', {flashfire: {}}) && !m('flashfire') && m('slowstart', {}, {counter: 5}) && !m('slowstart', {}, {counter: 0}) && !m('intimidate', {unburden: {}}), ''); }
-// doubles has what singles has (Caitlin, 2026-12-17, josue-andres.line: "seems like we still have some missing features"): pivots with a target, a mon named
+// doubles has what singles has: pivots with a target, a mon named
 // in stages / first turn / PP, steer, phases and trust blocks for the whole turn, a lone send, the warning for a move without its target
-// a pinch ability splits its holder's range at 1/3 (Caitlin, 2026-12-18, wi-shelly.line: "flip turn and uturn always kills mienshao but it didn't die"):
+// a pinch ability splits its holder's range at 1/3 (2026-12-18):
 // Primarina 131-159 after Fake Out takes Close Combat to 37-79, Torrent is on only at 65 or less; Flip Turn was priced 105-124 (Torrent) at every HP,
 // so the Mienshao that lives Flip Turn 70-84 + U-turn 104-123 (about 3%) never reached a case
 { const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-pinch-${process.pid}.txt`);
@@ -680,7 +680,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     const got = [at(`${V} if Floatzel first turn -> steer\n${V} if Togedemaru first turn and Wyrdeer spa +1 and Floatzel atk -1 -> low\n\ndef low:\n  ${V} if Fake Out left -> steer\n  ${V} if Togedemaru Spiky Shield 3 left -> trust t\n\ntrust t:\n  plan: x\n  ends: Hawlucha fainted\n  risk: 1%\n`), at(`Floatzel fainted + Togedemaru vs any + any -> send Drapion\n`, {forced: true, need: [true, false], mes: [Object.assign({}, o[0], {hp: 0}), o[1]]})];
     ok('next: doubles conditions, a phase, a trust block and a lone send', got.join() === '12,7', got.join()); }
   fs.unlinkSync(box); }
-// tag battles (Caitlin, 2026-12-25: "Add tag support"): the NPC partner has our second slot. One action, for our mon; the partner's mons are in the
+// tag battles (2026-12-25): the NPC partner has our second slot. One action, for our mon; the partner's mons are in the
 // fight with their own moves and send-ins, but not in our party, our deaths or our three
 { const fs = require('fs'), L = require('./line'), S2 = require('../sim/sim2'), D = require('../lib/data'), AR = 'Aqua Leader Archie Mt Pyre', MX = 'Magma Leader Maxie Space Center', box = path.join(require('os').tmpdir(), `rnbtest-tag-${process.pid}.txt`);
   const mon = (n, ab, mv) => `${n}\nAbility: ${ab}\nLevel: 76\nModest Nature\n${mv.map(m => '- ' + m).join('\n')}\n`;
@@ -702,7 +702,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const lr = go('taglr', head(AR) + 'Primarina + Delcatty vs any + Hydreigon -> Moonblast > Hydreigon\nany vs any + any -> steer\n', '--sample', '--n', '200');   // Delcatty lives turn 1 in about 6% of fights
   ok('tag: the partner\'s AI is told its used moves (Delcatty: Last Resort once Fake Out is spent)', /Delcatty: Last Resort/.test(lr) && !/turn 2\n(?:.*\n){0,2}.*Delcatty: Fake Out/.test(lr), (lr.match(/.*Delcatty: .*/g) || ['Delcatty never lived']).join(' | ').slice(0, 500));
   fs.unlinkSync(box); }
-// mega on either side of the target (Caitlin, 2026-12-23, dez-luke.line: "U-turn mega > Meowstic to Roserade" was "Beedrill does not know U-turn mega")
+// mega on either side of the target (2026-12-23, dez-luke.line: "U-turn mega > Meowstic to Roserade" was "Beedrill does not know U-turn mega")
 { const L = require('./line'), act = a => { const p = L.parse(`trainer: Young Couple Dez And Luke\nparty: Beedrill, Togedemaru, Roserade\nBeedrill + Togedemaru vs Perrserker + Meowstic -> ${a} | Fake Out > Perrserker\n`), x = p.cases[0].acts[0]; return p.errors.join() || [x.move, x.target || '-', x.mega ? 'mega' : '-', x.pivotTo || '-'].join('/'); };
   const got = ['U-turn mega > Meowstic to Roserade', 'U-turn > Meowstic mega to Roserade', 'U-turn mega to Roserade', 'X-Scissor mega > ally', 'X-Scissor > ally mega', 'Mega Punch > Meowstic', 'Mega Punch mega > Meowstic'].map(act);
   ok('mega: before or after the target, with a pivot too; Mega Punch is a move', got.join() === 'U-turn/Meowstic/mega/Roserade,U-turn/Meowstic/mega/Roserade,U-turn/-/mega/Roserade,X-Scissor/ally/mega/-,X-Scissor/ally/mega/-,Mega Punch/Meowstic/-/-,Mega Punch/Meowstic/mega/-', got.join()); }
@@ -719,7 +719,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   const go = (party, more = '') => { const f = tmpLine('onemon', `trainer: ${more ? 'Cool Trainer Cristin' : 'Young Couple Dez And Luke'}\nbox: ${box}\nparty: ${party}\n${more}`), r = cp.spawnSync(process.execPath, [C, f], {encoding: 'utf8', maxBuffer: 1e8}); fs.unlinkSync(f); return (r.stdout || '') + (r.stderr || ''); };
   const say = /PLAN ERROR party: Young Couple Dez And Luke is a double battle: list at least two mons/, one = go('Primarina'), two = go('Primarina, Torterra'), again = go('Primarina'), gz = go('Primarina', '\nPrimarina vs any -> Moonblast\n\ntrainer: Young Couple Dez And Luke\n\nPrimarina vs any -> Moonblast\n'); fs.unlinkSync(box);
   ok('doubles with one mon in party: PLAN ERROR saying so, the server stays up', say.test(one) && say.test(again) && !/TypeError/.test(one + again) && /Primarina full \+ Torterra full vs Perrserker full/.test(two) && /PLAN ERROR line \d+: party: Young Couple/.test(gz), [one, two, gz].map(t => t.trim().split('\n')[0].slice(0, 90)).join(' | ')); }
-// an open spot's row says what the field is and for how many more turns (Caitlin, 2026-12-23, vanessa.line: Trick Room was in the tree's paste
+// an open spot's row says what the field is and for how many more turns (2026-12-23, vanessa.line: Trick Room was in the tree's paste
 // text only, the quick report had no field effect at all): exact, sampled and tree, the count falling to 1 on the last turn
 { const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-field-${process.pid}.txt`), L = require('./line');
   fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 73\nJolly Nature\n- Draining Kiss\n- Moonblast\n\nTorterra\nAbility: Shell Armor\nLevel: 73\nJolly Nature\n- Earthquake\n- Synthesis\n');
@@ -731,7 +731,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   ok('field tags: weather that stays has no count; the paste text is case syntax', g.tags.join() === 'sand,trick room 2 turns left' && / if sand, trick room -> $/.test(g.stub) && !require('./tree_schema').validate(J).length, g.tags.join() + ' | ' + g.stub);
   const T = L.fieldTags([{d: {me: 0, fx: ['sand', '0:confused', '1:no item'], fxt: {sand: 1}}, w: 3}, {d: {me: 0, fx: ['sand', 'trick room'], fxt: {sand: 3, 'trick room': 2}}, w: 1}], () => 'me');
   ok('field tags: what only some of the fights have says how many', T.join() === 'sand 1-3 turns left,me confused (75% of these),trick room 2 turns left (25% of these)', T.join()); fs.unlinkSync(box); }
-// PP stalls (Caitlin, 2026-12-23, cristin.line): "foe <move> left" reads the foe's PP; Dracozolt's Bolt Beak has 10 PP and `used` of them gone
+// PP stalls (2026-12-23, cristin.line): "foe <move> left" reads the foe's PP; Dracozolt's Bolt Beak has 10 PP and `used` of them gone
 { const fs = require('fs'), box = path.join(require('os').tmpdir(), `rnbtest-stall-${process.pid}.txt`);
   fs.writeFileSync(box, 'Primarina\nAbility: Torrent\nLevel: 73\nJolly Nature\nIVs: 25 HP / 15 Atk / 1 Def / 6 SpA / 0 SpD / 24 Spe\n- Draining Kiss\n- Flip Turn\n- Encore\n- Moonblast\n\n'
     + 'Torterra\nAbility: Shell Armor\nLevel: 73\nJolly Nature\nIVs: 13 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 5 Spe\n- Earthquake\n- Growl\n- Synthesis\n- Wood Hammer\n');
@@ -744,7 +744,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
   ok('foe PP: the plan errors say what to write', /Primarina does not know Bolt Beak \(for the foe's PP write "no foe Bolt Beak left"\)/.test(e1) && /Dracozolt does not know Crunch \(it knows Draco Meteor, Dragon Rush, Bolt Beak, Earthquake\)/.test(e2), (/PLAN ERROR.*/.exec(e1) || [''])[0] + ' | ' + (/PLAN ERROR.*/.exec(e2) || [''])[0]);
   const J = JSON.parse(go('stallg', 8, 'no foe Bolt Beak left', '--tree', '--json').split('\n').find(l => l.startsWith('{'))), g = (J.nodes || []).filter(n => n.goal), bad2 = require('./tree_schema').validate(J);
   ok('tree: a node says which moves are out of PP (dry)', g.length > 0 && g.every(n => n.foe.dry.includes('Bolt Beak')) && J.nodes[0].foe.dry.length === 0 && !bad2.length, JSON.stringify(g.map(n => n.foe.dry)).slice(0, 80) + ' ' + bad2.slice(0, 2).join('; '));
-  // a PP condition written into an open file: the warm checker must not answer from steps it stored for the plan without one (Caitlin, 2026-12-23:
+  // a PP condition written into an open file: the warm checker must not answer from steps it stored for the plan without one (2026-12-23:
   // "no foe Bolt Beak left" matched on the first turn), exact and sampled
   const C = path.join(__dirname, 'prove_client.js'), warm = (tag, was, now2, ...a) => { const body = c => `trainer: Cool Trainer Cristin\nbox: ${box}\nparty: Primarina, Torterra\nlive: --start "Primarina=218, Torterra=231" --start-foe "Hippowdon=0, Tyranitar=0, Stoutland=0, Dracozolt=227#Bolt Beak:7" --foe-active "Dracozolt" --weather sand\nturns: 9\n\n${c}Primarina vs Dracozolt -> switch Torterra\nTorterra vs Dracozolt -> switch Primarina\n`,
     f = tmpLine(tag, body(was)), go2 = p => { const r = cp.spawnSync(process.execPath, [p, f, ...a], {encoding: 'utf8', maxBuffer: 1e8}); return (/planned, line 7 .*turn (\S+)/.exec(r.stdout) || [0, 'none'])[1]; }; go2(C); fs.writeFileSync(f, body(now2)); const r = go2(C); fs.unlinkSync(f); return r; };

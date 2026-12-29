@@ -275,7 +275,7 @@ function parse(text) {
         if (near) { (T.miss = T.miss || []).push(near); return err(`${m[1]}: a trust block's keys are plan, ends and risk: did you mean "${near}:"?`); } }
       if (T.inPlan) { T.plan += (T.plan ? ' ' : '') + s; return; }
       return err('inside a trust block: plan: <text>, ends: <conditions>, risk: <N>% (cases are not checked here; see docs/design/line_trust.md)'); }
-    // else is not part of Line (Caitlin, 2026-11-28): a spot no case covers is an unplanned steer, -> steer on a case is a planned one
+    // else is not part of Line (2026-11-28): a spot no case covers is an unplanned steer, -> steer on a case is a planned one
     if (/^else\b/i.test(s)) return err("else isn't part of Line any more: spots no case covers are unplanned steers; delete this line");
     if ((m = /^save:\s*(.+?)\s+for\s+(.+)$/i.exec(s))) { (plan.saveRaw = plan.saveRaw || []).push({text: m[1].trim(), foes: m[2].split(/,|\s+and\s+/i).map(x => x.trim()).filter(Boolean), line: k + 1, at}); return; }
     if (/^save:/i.test(s)) { plan.errors.push(at + 'save: wants <mon> <move> for <foe>, <foe> (save: Togedemaru Fake Out for Combusken, Poliwhirl)'); return; }
@@ -353,7 +353,7 @@ function parse(text) {
 // A move or a switch is only picked with our mon standing (after a faint the decision is a send), so in singles a move/switch case's own HP
 // counts from 1 here (no HP written takes in fainted only for send, steer and helper cases), and one written for a fainted mon never runs at
 // all: it says so instead of blaming a case above it ("Flaaffy fainted vs Poliwhirl -> switch Grotle" was blamed on "Flaaffy vs Poliwhirl ->
-// Shock Wave", which never sees a fainted Flaaffy; Caitlin, 2026-11-27). Those entries have no `by`.
+// Shock Wave", which never sees a fainted Flaaffy; 2026-11-27). Those entries have no `by`.
 function shadowed(plan) {
   const kind = c => (c.acts.some(a => a.kind === 'steer') ? 'any' : c.acts.some(a => a.kind === 'def') ? 'def' : c.acts.some(a => a.kind === 'send') ? 'send' : 'move');
   const rIn = (a, b) => (a[0] === 'full' ? b[0] === 'full' : b[0] === 'full' ? a[0] <= 1 && a[1] >= 1e9 : a[0] <= b[0] && b[1] <= a[1]);   // does HP range a hold all of b
@@ -371,7 +371,7 @@ function shadowed(plan) {
     if (a) out.push({line: b.line, by: a.line, text: `line ${b.line}: never runs, line ${a.line} matches first (put the narrower case above it)`}); }
   return out; }
 // a switch or send to the mon that is already in. "any vs Combusken full -> switch Paras" above Paras's own Combusken cases matches Paras too,
-// and there it switches Paras to itself (the checker says "Paras is already in" and steers; Caitlin's brawly2, 2026-11-28). Flagged for a case
+// and there it switches Paras to itself (the checker says "Paras is already in" and steers; brawly2, 2026-11-28). Flagged for a case
 // whose own side is any (or that mon) with switch / send to it, when no earlier case in the same scope names that mon against that foe (or any
 // foe) for the same kind of decision with HP that can meet; conditions are not compared (a pair like "if first turn" / "if not first turn"
 // above stays quiet), so a partial cover above goes unflagged and shows in the run instead. Singles; a case that never runs is left to that warning.

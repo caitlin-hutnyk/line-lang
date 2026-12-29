@@ -1,4 +1,4 @@
-# Engine test copy of Caitlin's roxanne.line (claude-docs/line-10x/bench, 2026-11-28), box copied next to it. This branch's checker
+# Engine test copy of a Leader Roxanne line, box copied next to it. This branch's checker
 # predates two Line changes, so two edits with the same decisions: (1) the last case is "else steer" (the newer Line has no else line);
 # (2) "U-turn to X" (newer: the pivot names its send) is "U-turn", plus a send case "Togedemaru 1+ vs <foe> [conditions] -> send X" at the top
 # (older: the switch request after a pivot is decided by the first matching send case; at the top, so no later steer case takes it; 1+ keeps

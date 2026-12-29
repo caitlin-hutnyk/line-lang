@@ -21,7 +21,7 @@ On Windows, run these from Git Bash (installed with Git for Windows).
 tool/checker/prove examples/youtube/smallant-wattson/wattson.line
 ```
 
-The first run starts a checker server in the background. It stays warm for 30 minutes and keeps a cache, so later runs only simulate what your edit changed. Saving a line with one new case usually takes a second or two.
+The first run starts a checker server in the background. It stays warm for 30 minutes and keeps a cache, so later runs start faster. A check usually takes one to three seconds, ten at most.
 
 The report has three parts.
 
@@ -55,7 +55,7 @@ The report has three parts.
 | `--try` | Lists every move and switch at the biggest open spot, with death odds, KO odds and where each one leads. This is the main way to decide what to write next. |
 | `--try "Masquerain vs Lopunny"` | Same, at a spot you name. Add `#2` to get the next-likeliest version of it. |
 | `--final` | Tighter odds: up to 30 seconds for an error bar under half the usual one. |
-| `--tree` | Prints one node per decision (HP ranges, who moves first, the AI's odds) and the likeliest route into each open spot. Singles only. |
+| `--tree` | Prints one node per decision (HP ranges, who moves first, the AI's odds) and the likeliest route into each open spot. |
 | `--tree --json` | The same tree as JSON (schema in [design/line_tree_schema.md](design/line_tree_schema.md)). |
 | `--json` | The report as JSON. |
 | `--ai any` | A strict proof: the AI may click any legal move, not just what the AI model would pick. It answers PROVEN SAFE, or replays a counterexample. |
@@ -96,6 +96,6 @@ These read the same Run & Bun data the checker uses. `trainer` prints each foe's
 ## Tests
 
 ```sh
-tools/node/bin/node tool/checker/test.js     # checker: syntax, proofs, odds, the tree (about two minutes)
+tools/node/bin/node tool/checker/test.js --quick     # checker: the fast tests (leave out --quick for all of them: up to an hour)
 cd tool/line-vscode && npm run test:unit       # editor extension (a few seconds)
 ```

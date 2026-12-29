@@ -1,10 +1,13 @@
 # Line
 
-**A small language for writing Pokémon Run & Bun battle plans, and a checker that tells you exactly how safe they are.**
+**A small language for writing Pokémon Run & Bun battle plans, and a checker that tells you how safe they are.**
 
-You write a fight as a list of situations and what you do in each one. As you type, the checker plays the fight on a Run & Bun
-simulator (R&B moves, abilities, items, trainer sets and the R&B AI) through **every AI choice and every roll**. It shows next to
-each line how often fights get there and how often someone dies, and lists every spot your plan doesn't cover yet, biggest first.
+You write a fight as a list of situations and what you do in each one. As you type, the checker plays your plan in tens of thousands
+of fights on a Run & Bun simulator (R&B moves, abilities, items, trainer sets and the R&B AI). It shows next to each line how often
+fights get there and how often someone dies, and lists every spot your plan doesn't cover yet, biggest first.
+
+**[Try it in your browser](https://caitlin-hutnyk.github.io/line-lang/)**: nothing to install. The browser version runs the slower
+JavaScript checker, so for real planning install it as below.
 
 **Line is meant to be written in VS Code or Cursor**, with the extension that ships in this repository:
 
@@ -49,8 +52,8 @@ Windows: clone the repository the same way, then double-click `setup.cmd` in the
 
 - builds the **editor extension** and installs it into Cursor, or into VS Code if there is no Cursor (`./setup --editor code` picks VS Code),
 - puts Node 22 into `tools/node` (checksum-checked) and installs the checker's packages,
-- builds the optional **fast engine**, a C++ port of the simulator that makes checks several times faster. On macOS it needs the Xcode
-  command line tools (`xcode-select --install`). If it can't build, the checker still works with the same answers, just slower,
+- builds the **fast engine**, a C++ port of the simulator. On macOS it needs the Xcode command line tools (`xcode-select --install`).
+  If it can't build, the checker still works, but checks are much slower and their odds rougher,
 - adds git hooks, so a `git pull` rebuilds whatever it changed.
 
 If setup couldn't find your editor, install the extension by hand: download `line-vscode-<version>.vsix` from the
@@ -58,14 +61,14 @@ If setup couldn't find your editor, install the extension by hand: download `lin
 the editor open the Extensions view, the `...` menu, **Install from VSIX...**. Or from a terminal:
 
 ```bash
-code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix
+code --install-extension tool/line-vscode/line-vscode-0.2.39.vsix
 ```
 
 ### 2. Open an example
 
 Reload the editor window (**Cmd/Ctrl+Shift+P**, "Developer: Reload Window"), open the `line-lang` folder, and open
 `examples/youtube/smallant-wattson/wattson.line`. The first check takes a few seconds longer while the checker starts; after that, each
-save takes a second or two. Keep your own lines anywhere inside the `line-lang` folder.
+check usually takes a second or two (long fights up to ten). Keep your own lines anywhere inside the `line-lang` folder.
 
 ![How you get here: the route into an open situation, turn by turn](docs/images/editor-how-you-get-here.webp)
 

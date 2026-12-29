@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * A case that MATCHES a spot but cannot act (her brawly2.line: `any vs Combusken full -> switch Paras` above her Paras / Sealeo cases).
- * Real output today (a checker without the new fields) is the fallback; the fields of the contract the line-tree session is
+ * A case that MATCHES a spot but cannot act (brawly2.line: `any vs Combusken full -> switch Paras` above the Paras / Sealeo cases).
+ * Real output today (a checker without the new fields) is the fallback; the fields of the contract the checker is
  * building are laid over it by hand (blocked-fixture.js).
  */
 

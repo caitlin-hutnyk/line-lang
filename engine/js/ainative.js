@@ -1,4 +1,4 @@
-// The AI's exact scoring in C++ for the line checker (docs/design/fast_engine.md phase 3). tool/checker/prove.js asks it first on every
+// The AI's exact scoring in C++ for the line checker (docs/design/fast_engine.md). tool/checker/prove.js asks it first on every
 // exact AI compute (a miss of its AI caches); an answer it gives is the JS AI's answer field for field (the fields prove.js keeps: probs,
 // detail[].move, detail[].scoreRange of scoreMoves; probs and probsByIndex of switchIn), anything it does not cover returns null and the
 // JS AI runs as before.

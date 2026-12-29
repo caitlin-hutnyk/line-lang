@@ -1,7 +1,8 @@
 # Line playground
 
 VS Code in the browser ([monaco-vscode-api](https://github.com/CodinGame/monaco-vscode-api)) with the Line extension and the checker,
-as a static site (GitHub Pages, `.github/workflows/pages.yml`). Nothing runs on a server: the checker runs in Web Workers.
+as a static site: <https://caitlin-hutnyk.github.io/line-lang/> (GitHub Pages, `.github/workflows/pages.yml`). Nothing runs on a server: the checker runs in Web Workers,
+on the JS simulator (the C++ engine is desktop only).
 
 - `workbench/`: the page. The workspace is the bundled `examples/` plus your files, kept in the browser (IndexedDB); share links
   (`Line: Copy Share Link`) carry a line and its box in the URL fragment.

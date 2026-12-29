@@ -1,4 +1,4 @@
-// Phase 1 of docs/design/fast_engine.md: tool/checker/prove.js run() on the C++ engine.
+// See docs/design/fast_engine.md: tool/checker/prove.js run() on the C++ engine.
 // prove.js keeps its own run(); for an eligible run its restore line gets a FACADE battle from open(): a read-only object with the shape
 // of a Showdown Battle (sides, pokemon, requests, volatiles, field...) over the engine's state, refreshed after every engine step.
 // The checker code that reads the battle (policy, AI glue in sim.js, structure key, fieldReads, events) runs unchanged on it; what

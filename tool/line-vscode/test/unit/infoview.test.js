@@ -416,7 +416,7 @@ test('infoview: the problems box lists the errors first and does not run on', ()
   assert.ok(!box.includes('warning 7'));
 });
 
-/* ---------- a case that matches a spot but cannot act (her brawly2.line) ---------- */
+/* ---------- a case that matches a spot but cannot act (brawly2.line) ---------- */
 
 const { realTree: blockedRealTree, contractTree: blockedContractTree, stateFor: blockedStateFor, planText: blockedPlan } = require('./blocked-fixture');
 

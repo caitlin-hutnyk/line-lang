@@ -1,4 +1,4 @@
-# Fast battle engine (prototype). `make` builds the Node addon build/rnb_engine.node.
+# Fast battle engine. `make` builds the Node addon build/rnb_engine.node.
 # Uses the repo's Node headers (tools/node/include/node); Apple clang 17 / any C++17 compiler.
 NODE_INC := ../tools/node/include/node
 CXX ?= clang++
@@ -9,7 +9,7 @@ SRC := src/dex.cpp src/events.cpp src/mons.cpp src/moves.cpp src/flow.cpp src/ef
 POP := src/pop.cpp src/popai.cpp
 HDR := src/pop.h src/poptree.inc src/metronome_pool.inc src/battle.h src/core.h src/json.h src/ids.h src/hooks.h
 NODE := ../tools/node/bin/node
-# the native AI (docs/design/fast_engine.md phase 3): its own sources and data; -ffp-contract=off keeps the doubles bit-identical to JS
+# the native AI (docs/design/fast_engine.md): its own sources and data; -ffp-contract=off keeps the doubles bit-identical to JS
 AI_SRC := src/ai/aidex.cpp src/ai/calc.cpp src/ai/pack.cpp src/ai/aiview.cpp src/ai/aidmg.cpp src/ai/aicbm.cpp src/ai/aistatic.cpp src/ai/aiscore.cpp src/ai/aiswitch.cpp src/ai/fromBattle.cpp src/ai/ai_addon.cpp
 AI_HDR := src/ai/aidex.h src/ai/calc.h src/ai/pack.h src/ai/aiview.h src/ai/aidmg.h src/ai/aiscore.h src/ai/aictx.h src/ai/hptrack.h src/ai/aivol.h src/ai/fromBattle.h
 AI_FLAGS := -ffp-contract=off

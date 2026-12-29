@@ -1,4 +1,4 @@
-# Engine test line: the party of Caitlin's brawly2.line (Masquerain, Togedemaru, Sealeo, Grotle, Paras, Timburr @Oran Berry), using Sealeo's Rollout and Brine.
+# Engine test line: the party of a Brawly line (Masquerain, Togedemaru, Sealeo, Grotle, Paras, Timburr @Oran Berry), using Sealeo's Rollout and Brine.
 trainer: Leader Brawly
 box: tool/checker/plans/brawly2_order_box.txt
 party: Masquerain@Oran Berry, Togedemaru@Oran Berry, Sealeo@Oran Berry, Grotle@Oran Berry, Paras@Oran Berry, Timburr@Oran Berry

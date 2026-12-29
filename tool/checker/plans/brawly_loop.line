@@ -1,4 +1,4 @@
-# Frozen copy of Caitlin's Brawly line (2026-11-27) for test.js: its Togedemaru/Masquerain pivot loop vs Lopunny has outcomes tied on dice and HP box.
+# Frozen copy of a Brawly line (2026-11-27) for test.js: its Togedemaru/Masquerain pivot loop vs Lopunny has outcomes tied on dice and HP box.
 # Brawly pair line. Every save re-runs the checker in the "Line checker" terminal tab.
 # Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
 #        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.

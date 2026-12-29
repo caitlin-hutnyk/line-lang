@@ -10,7 +10,7 @@ exports.SLOTS = SLOTS; exports.jobs = () => Math.max(1, +process.env.RNB_PROVE_J
 // A warm server exits after a request once its memory passes this (it used to be a fixed 1.2 GB, calibrated for 4 workers; Brawly passed
 // it on every request, so every save restarted the server). V8 keeps freed pages, so RSS stays well above the live heaps (~150 MB a worker).
 // the editor's own server gets more room (a quarter of RAM, at most 8 GB): one editor check runs at a time, and over the cap a server retires
-// after every request, so each save paid ~30 s reloading its cache (Caitlin's brawly2 at 40 turns: 4.6 GB, 2026-11-28)
+// after every request, so each save paid ~30 s reloading its cache (brawly2 at 40 turns: 4.6 GB, 2026-11-28)
 exports.memCap = jobs => { const base = (0.6 + 0.3 * jobs) * 1e9; return UI ? Math.max(base, Math.min(8e9, os.totalmem() / 4)) : base; };
 exports.nice = () => { if (UI) return; try { os.setPriority(0, 10); } catch (e) {} };   // the editor's checks run before batch work
 exports.take = () => { if (process.env.RNB_PROVE_NOLOCK) return; let said = 0, F = null;

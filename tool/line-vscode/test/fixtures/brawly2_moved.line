@@ -1,4 +1,4 @@
-# A copy of the line-tree session's reproduction of Caitlin's brawly2.line (2026-11-28), in the order that hid her Combusken cases: line 17 matches Paras and Sealeo but cannot act.
+# A copy of brawly2.line (2026-11-28), in the order that hid the Combusken cases: line 17 matches Paras and Sealeo but cannot act.
 # Case:  Mon HP vs Foe HP if cond, cond -> Move | Move mega | switch Mon | send Mon    (first match wins: narrow cases above wide ones)
 #        send = after our mon faints or after our pivot; switch = instead of a move. The "if ..." part is optional.
 # HP:    full | any | 40 | 20-45 | 30+ | fainted

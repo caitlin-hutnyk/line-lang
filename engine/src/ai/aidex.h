@@ -1,4 +1,4 @@
-// The native AI's data (docs/design/fast_engine.md phase 3): the damage calc's dex and the AI's move tables, loaded once per process from
+// The native AI's data (docs/design/fast_engine.md): the damage calc's dex and the AI's move tables, loaded once per process from
 // engine/data/aidex.json (engine/gen/export_ai.js exports them from the JS modules the JS AI uses; nothing here is typed by hand).
 // Names: the JS code compares names (move.named('Low Kick'), hasAbility('Levitate')); here every name is an index into its table, and code
 // refers to a name through the NAME macros (looked up once per call site). Index 0 of every table is "none"; an unknown name is -1.

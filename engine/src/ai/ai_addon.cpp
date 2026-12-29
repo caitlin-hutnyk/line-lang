@@ -1,4 +1,4 @@
-// Node-API entries of the native AI (docs/design/fast_engine.md phase 3). Registered by addon.cpp (registerAI). The dex loads once per process;
+// Node-API entries of the native AI (docs/design/fast_engine.md). Registered by addon.cpp (registerAI). The dex loads once per process;
 // every entry is reentrant (worker threads call them concurrently; nothing here keeps state between calls except the read-only dex).
 //   aiLoad(aidexJsonPath)                                   -> true (throws on error)
 //   aiCalc(att, def, move, field: Float64Array, out: Float64Array(24))

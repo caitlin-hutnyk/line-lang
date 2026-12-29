@@ -109,7 +109,7 @@ module.exports = x => {
   const aiText = st => { if (!st || !st.w) return ''; const L = Object.entries(st.ai).sort((a, b) => b[1] - a[1]).filter(e => e[1] / st.w > 0.02 && e[0] !== '-'); return L.length ? '   AI: ' + L.slice(0, 4).map(([k, v]) => `${k} ${Math.round(100 * v / st.w)}%`).join(', ') : ''; };   // the moves it used (a foe killed first or flinched shows nothing)
   // the AI's exact odds at an open spot (no case acts there, so its turn was never played): over EVERY battle that reached the spot,
   // weighted. Doubles: slot 1's picks and slot 2's for each of them (sim2.aiMoveOdds), "Emolga: Discharge 64%, Icy Wind > Grotle 36%; Lanturn: Brine > Hariyama 100%".
-  // Singles (a gauntlet has no branch tree to say it; Caitlin, 2026-12-24): sim.js aiMoveOdds, "Kingdra: Waterfall 80%, Dragon Dance 20%"
+  // Singles (a gauntlet has no branch tree to say it; 2026-12-24): sim.js aiMoveOdds, "Kingdra: Waterfall 80%, Dragon Dance 20%"
   // (It used the 3 likeliest battles until 2026-12-02: Rhett & Marcos showed "Crobat: Tailwind 100%" while 4% of the spot, Floatzel low after a crit, saw a
   // Dual Wingbeat kill. Each sampled fight stops at one spot at most, so this costs one odds call per fight; battles the AI sees the same way, the
   // state without the RNG and the log but with the last turn's moves (the only log the AI reads, sim2 lastTurnEvents), share one call.)

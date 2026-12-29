@@ -87,9 +87,9 @@ const buildEngine = async () => {
   if (AFTER_PULL && before.state === 'missing') return;   // never set up on this device: ./setup does the first build
   await build.prepare({ log: message => say(`fast engine: ${message}`) });
   const result = build.ensure({ log: message => say(`fast engine: ${message}`), retryFailed: !AFTER_PULL });
-  if (!result.ok) {   // the engine only makes checks faster: the checker runs on JS without it, with the same answers
+  if (!result.ok) {   // without the engine the checker runs on JS: much slower, with rougher odds
     say(`fast engine: NOT built (${result.error})${result.tail ? `\n${result.tail}` : ''}`);
-    say('fast engine: the checker still works without it (slower, same answers). macOS: install the compiler with `xcode-select --install`, then run ./setup again');
+    say('fast engine: the checker still works without it (much slower, rougher odds). macOS: install the compiler with `xcode-select --install`, then run ./setup again');
     return;
   }
   say(result.built ? `fast engine: built in ${result.seconds} s` : 'fast engine: up to date');
@@ -215,7 +215,7 @@ const main = async () => {
   if (!AFTER_PULL) say(`Node ${process.versions.node} (${process.execPath.startsWith(ROOT) ? path.relative(ROOT, process.execPath) : process.execPath})`);
   if (!AFTER_PULL) normaliseLineEndings();
   installPackages(TOOL, 'checker');
-  try { await buildEngine(); } catch (error) { say(`fast engine: NOT built (${error.message}); the checker still works without it (slower, same answers)`); }
+  try { await buildEngine(); } catch (error) { say(`fast engine: NOT built (${error.message}); the checker still works without it (much slower, rougher odds)`); }
   installExtension();
   if (!AFTER_PULL) installHooks();
   if (VERIFY) verify();

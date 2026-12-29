@@ -650,7 +650,7 @@
       app.innerHTML = '<div class="empty">Open a .line file to see what the checker says about it.</div>';
       return;
     }
-    // "At the cursor" card (caseCard) removed: Caitlin found it useless (2026-11-27)
+    // "At the cursor" card (caseCard) removed: not useful (2026-11-27)
     app.innerHTML = [header(model), problems(model), summary(model), treeStatusBlock(model), unplannedSection(model), plannedSection(model), deathsSection(model), fightSection(model), casesSection(model), footer(model)].join('');
   };
 

@@ -56,7 +56,7 @@ function uncopyable(b, sets) {
     if (set || map) for (const v of x.values()) if (v && typeof v === 'object' && !isShared(v, sets)) st.push([v, inMove]);
     if (map) for (const k of x.keys()) if (k && typeof k === 'object') return 'object map key'; }
   return null; }
-const FAC = new WeakMap();   // template closure -> factory that makes the same arrow function around another Pokemon (weak: a Map kept every template it ever saw alive through these closures, ~700 MB on Caitlin's brawly2.line, 2026-11-28)
+const FAC = new WeakMap();   // template closure -> factory that makes the same arrow function around another Pokemon (weak: a Map kept every template it ever saw alive through these closures, ~700 MB on brawly2.line, 2026-11-28)
 const rebuild = (fn, mon) => { let f = FAC.get(fn); if (!f) { f = new Function('return ' + fn.toString()); FAC.set(fn, f); } return f.call(mon); };
 function copy(t) {
   const memo = new Map(), sets = t.sets;

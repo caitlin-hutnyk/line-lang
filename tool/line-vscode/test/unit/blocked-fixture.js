@@ -1,10 +1,10 @@
 'use strict';
 
 /*
- * Her blocked case (brawly2.line: `any vs Combusken full -> switch Paras` sits above her Paras / Sealeo cases, so it matches Paras itself
+ * A blocked case (brawly2.line: `any vs Combusken full -> switch Paras` sits above the Paras / Sealeo cases, so it matches Paras itself
  * ("Paras is already in") and Sealeo after Paras faints ("Paras has fainted") but cannot act).
  *
- *   brawly2_order.line is a copy of the line-tree session's reproduction of that plan (only the comment line and the box: path differ).
+ *   brawly2_order.line is a copy of that plan (only the comment line and the box: path differ).
  *   brawly2_order_blocked_tree.json is the REAL output of the checker that has the blocked-case fields (line-tree-output, 2026-11-28):
  *     goals[].blocked, nodes[].blocked, cases[].blocked / caughtBy, and two self-switch warnings (line 17, and her real line 52).
  *   brawly2_order_tree.json / brawly2_order_prove.txt are the real output of a checker WITHOUT those fields (goals with a `reason` only),

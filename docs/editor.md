@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.38.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.39.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
@@ -57,9 +57,9 @@ The extension walks up from the open `.line` file until it finds `tool/checker/p
 | Setting | Default | |
 |---|---|---|
 | `line.check.onType` | `true` | Check while typing, after a pause |
-| `line.check.debounceMs` | `1500` | Length of that pause, in ms |
+| `line.check.debounceMs` | `600` | Length of that pause, in ms |
 | `line.check.onSave` | `true` | Check on save |
-| `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]` |
+| `line.check.args` | `[]` | Extra `prove` arguments, e.g. `["--final"]` (up to 30 s for finer odds). While you type a check gets two seconds; a save gets the time the numbers need, 10 s at most |
 | `line.check.tree` | `auto` | Build the branch tree after the report; `off` for the report only |
 | `line.coverage.severity` | `warning` | How open spots are marked in the editor |
 | `line.checkerRoot` | empty | Use this checkout instead of the file's |
