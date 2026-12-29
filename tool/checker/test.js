@@ -116,7 +116,7 @@ for (const [w, o] of [['over max HP', {start: {Torterra: 999}}], ['unknown mon',
   // a file being started (trainer and box, no party: yet) says the party is missing instead of a TypeError (Caitlin's new roxanne.line, 2026-11-28)
   const nop = path.join(os.tmpdir(), tag + '-noparty.line'); fs.writeFileSync(nop, g.split('\n').filter(l => !/^party:/.test(l)).join('\n'));
   const a = srv(badl), b = srv(good), c = srv(badl), d = srv(good), e = srv(nop); for (const f of [box, good, badl, nop]) try { fs.unlinkSync(f); } catch (x) {}
-  ok('unknown party mon = PLAN ERROR, server stays up', /PLAN ERROR .*Donphn/.test(a) && /PLAN ERROR .*Donphn/.test(c) && /runs?,/.test(b) && /runs?,/.test(d), [a, b, c, d].map(t => (t.trim().split('\n').pop() || '').slice(0, 60)).join(' | '));
+  ok('unknown party mon = PLAN ERROR, server stays up', /PLAN ERROR .*Donphn/.test(a) && /PLAN ERROR .*Donphn/.test(c) && /turns played,/.test(b) && /turns played,/.test(d), [a, b, c, d].map(t => (t.trim().split('\n').pop() || '').slice(0, 60)).join(' | '));
   ok('no party: line = PLAN ERROR saying so', /PLAN ERROR party: missing/.test(e) && !/TypeError|reading 'map'/.test(e), (e.trim().split('\n').pop() || '').slice(0, 100)); }
 // the editor's own slot: RNB_PROVE_INTERACTIVE takes rnbprove.lock.ui and never queues behind the shared slots, which agents and batch runs fill
 // (Caitlin's edits waited 60-100 s behind other sessions' runs, 2026-11-27). Run in a private TMPDIR (TEMP and TMP on Windows) so the machine's real locks are untouched.
@@ -152,7 +152,7 @@ if (process.platform !== 'win32') { const fs = require('fs'), os = require('os')
   run(); const sock = path.join(dir, fs.readdirSync(dir).find(x => x.endsWith('.sock')) || 'none.sock'); for (const p of pidsIn()) try { process.kill(p, 'SIGKILL'); } catch (e) {}
   cp.spawn(process.execPath, ['-e', `const fs = require('fs'), s = ${JSON.stringify(sock)}; setTimeout(() => process.exit(0), 150000); try { fs.unlinkSync(s); } catch (e) {} require('net').createServer(c => { let b = ''; c.on('data', d => { b += d; if (b.endsWith('\\n')) { fs.writeFileSync(${JSON.stringify(got)}, ''); process.exit(1); } }); }).listen(s, () => fs.writeFileSync(${JSON.stringify(up)}, ''));`], {stdio: 'ignore', detached: true}).unref();
   for (let i = 0; i < 100 && !fs.existsSync(up); i++) cp.execSync('sleep 0.1');
-  const t0 = Date.now(), r = run(), secs = ((Date.now() - t0) / 1000).toFixed(1), fine = fs.existsSync(got) && /runs?,/.test(r.stdout || '');
+  const t0 = Date.now(), r = run(), secs = ((Date.now() - t0) / 1000).toFixed(1), fine = fs.existsSync(got) && /turns played,/.test(r.stdout || '');
   for (const p of pidsIn()) try { process.kill(p); } catch (e) {} fs.rmSync(dir, {recursive: true, force: true});
   ok('a server that dies before answering is started again', fine, `${fine ? 'answered' : (r.stderr || '').trim().split('\n').pop() || 'no answer'} after ${secs} s`); }
 // ---------- Line syntax: optional HP, matchup blocks, then blocks (line.js) ----------
@@ -376,7 +376,7 @@ const treeOf = (f, ...a) => JSON.parse(cp.spawnSync(process.execPath, [P, f, '--
   const g = J.goals[0] || {}; ok('tree: an uncovered branch is a coverage error with its goal', require('./tree_schema').validate(J).length === 0 && J.summary.errors >= 1 && g.error && /^Donphan .* vs Swoobat .*-> $/.test(g.stub) && g.try === undefined && /g1  ERROR Donphan/.test(plain) && /COVERAGE ERRORS \d/.test(plain), `${J.summary.errors} errors, g1 ${g.stub}, try ${g.try === undefined ? 'gone' : 'still there'}`); }
 // the Brawly fixture (acceptance): goals = the STEER rows, and the tree explains the Kubfu exchange (speed, damage per hit, two Gusts, the flinch)
 { const C = path.join(__dirname, 'prove_client.js'), F = path.join(__dirname, 'plans', 'brawly.line'), cli = (...a) => cp.spawnSync(process.execPath, [C, F, ...a], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
-  const plain = cli('--prove'), J = JSON.parse(cli('--tree', '--json').trim().split('\n').pop()), errs = require('./tree_schema').validate(J);
+  const plain = cli('--prove'), J = JSON.parse(cli('--prove', '--tree', '--json').trim().split('\n').pop()), errs = require('./tree_schema').validate(J);
   const rows = [...plain.matchAll(/^ +([\d.<]+)%  g(\d+) +(?:ERROR |planned, line \d+  )?(.+? vs .+?)(?:  \[|   turn)/gm)].map(m => ({p: m[1], k: +m[2], what: m[3]})), pc = v => { v *= 100; return v >= 1 ? v.toFixed(1) : String(+v.toPrecision(2)); };
   ok('tree: Brawly goals = STEER rows', !errs.length && rows.length === J.goals.length && rows.every(r => { const g = J.goals[r.k - 1]; return g && g.stub.startsWith(r.what) && pc(g.p) === r.p; }), errs.slice(0, 2).join('; ') || rows.map(r => `g${r.k} ${r.p}%`).join(' '));
   const n1 = J.nodes[0], K = J.names.indexOf('Kubfu'), M = J.names.indexOf('Masquerain'), dm = (by, t, mv) => (n1.dmg.find(q => q.by === by && q.target === t && q.move === mv) || {}).dmg || [];
