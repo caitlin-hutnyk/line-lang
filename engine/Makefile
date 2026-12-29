@@ -17,7 +17,7 @@ AI_FLAGS := -ffp-contract=off
 all: build/rnb_engine.node build/bench data/aidex.json
 
 # generated from the R&B-patched dex (never edited by hand): re-export when the sim layer or the calc data change
-src/ids.h data/dex.json: gen/export.js ../tool/sim/rnbmod.js ../tool/lib/data.js
+src/ids.h data/dex.json: gen/export.js gen/inert_items.js ../tool/sim/rnbmod.js ../tool/lib/data.js
 	$(NODE) gen/export.js
 
 
@@ -31,7 +31,7 @@ build/rnb_engine.node: $(OBJ) data/dex.json
 	$(CXX) -O3 $(LTO) -shared -undefined dynamic_lookup $(OBJ) -o $@.tmp && mv -f $@.tmp $@   # rename: never rewrite a binary a running process has mapped (macOS kills it)
 
 # the native AI's data, exported from the JS modules the JS AI reads
-data/aidex.json: gen/export_ai.js ../tool/lib/data.js ../tool/lib/mons.js ../tool/lib/rom_moves.json
+data/aidex.json: gen/export_ai.js gen/inert_items.js ../tool/lib/data.js ../tool/lib/mons.js ../tool/lib/rom_moves.json
 	$(NODE) gen/export_ai.js
 
 build/bench: $(SRC) src/bench.cpp $(HDR)

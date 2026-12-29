@@ -19,7 +19,7 @@ const WINDOWS = process.platform === 'win32';
 const STAMP_FORMAT = 1;
 const GENERATED = ['data/dex.json', 'data/aidex.json'];
 // what the build reads besides the Makefile's sources: the generators and what they read, the pins (the Windows compiler) and this file
-const EXTRA_INPUTS = ['Makefile', 'gen/export.js', 'gen/export_ai.js', 'js/fixture.js', 'js/build.js', '../tool/sim/rnbmod.js', '../tool/lib/data.js', '../tool/lib/mons.js',
+const EXTRA_INPUTS = ['Makefile', 'gen/export.js', 'gen/export_ai.js', 'gen/inert_items.js', 'js/fixture.js', 'js/build.js', '../tool/sim/rnbmod.js', '../tool/lib/data.js', '../tool/lib/mons.js',
   '../tool/lib/rom_moves.json', '../calc/dist/calc/items.js', '../tool/package-lock.json', '../tool/setup/pins.txt'];
 
 const defaultLog = message => process.stderr.write(`engine: ${message}\n`);

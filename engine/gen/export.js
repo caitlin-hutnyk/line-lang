@@ -57,6 +57,7 @@ for (const id of Object.keys(dex.data.Abilities)) { const a = dex.abilities.get(
 for (const id of Object.keys(dex.data.Items)) { const it = dex.items.get(id); if (!it.exists) continue;
   items[id] = {num: it.num, name: it.name, switchInPriority: it.onSwitchInPriority, isBerry: !!it.isBerry, isGem: !!it.isGem, isChoice: !!it.isChoice, ignoreKlutz: !!it.ignoreKlutz, megaStone: it.megaStone || null,
     naturalGift: it.naturalGift || null, fling: it.fling || null, boosts: it.boosts || null, callbacks: callbacks(it), condition: it.condition ? callbacks(it.condition) : null}; }
+for (const name of require('./inert_items')) { const id = name.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!items[id]) items[id] = {num: 0, name, isBerry: false, isGem: false, isChoice: false, ignoreKlutz: false, megaStone: null, naturalGift: null, fling: null, boosts: null, callbacks: {}, condition: null}; }
 for (const id of Object.keys(dex.data.Conditions)) { const c = dex.conditions.get(id); if (!c.exists) continue;
   conditions[id] = {name: c.name, effectType: c.effectType, duration: c.duration, counterMax: c.counterMax, residualOrder: c.onResidualOrder, callbacks: callbacks(c)}; }
 // an ability's / item's own condition (Unburden, Flash Fire, the Metronome item...): Showdown's dex.conditions.getByID finds it under the ability's / item's id

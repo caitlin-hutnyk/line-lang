@@ -1,0 +1,5 @@
+'use strict';
+// held items that do nothing in battle and that neither Showdown nor the damage calc has an entry for: the simulator keeps the id on the mon (it can
+// be knocked off or stolen, Fling fails, "no item" does not hold). An under-levelled Protect bait holds an Everstone (examples/youtube/pchal-flannery).
+// export.js and export_ai.js add them to the engine's tables.
+module.exports = ('Everstone, Exp. Share, Exp. Charm, Amulet Coin, Lucky Egg, Soothe Bell, Cleanse Tag, Smoke Ball, Pure Incense, Heart Scale, Rare Candy, Nugget, Big Nugget, Pearl, Big Pearl, Pearl String, Stardust, Star Piece, Comet Shard, Tiny Mushroom, Big Mushroom, Balm Mushroom, Honey, Potion, Super Potion, Hyper Potion, Max Potion, Full Restore, Revive, Max Revive, Antidote, Paralyze Heal, Awakening, Burn Heal, Ice Heal, Full Heal, Ether, Max Ether, Elixir, Max Elixir, PP Up, PP Max, HP Up, Protein, Iron, Carbos, Calcium, Zinc, Repel, Super Repel, Max Repel, Escape Rope, Ability Capsule, Ability Patch, Red Shard, Blue Shard, Yellow Shard, Green Shard, Shoal Salt, Shoal Shell, Fresh Water, Soda Pop, Lemonade, Moomoo Milk').split(', ');

@@ -24,8 +24,8 @@ const moves = all(gen.moves).map(m => {
   for (const k of Object.keys(m)) if (!SKIP.has(k)) o[k] = m[k];   // everything else the calc's Move constructor may read, as data (secondaries, self, multihit, ...)
   return o;
 });
-const items = all(gen.items).map(i => {
-  const o = {id: i.id, name: i.name, berry: !!i.isBerry, ng: i.naturalGift ? {p: i.naturalGift.basePower, t: i.naturalGift.type} : null, mega: i.megaEvolves || '',
+const known = new Set(all(gen.items).map(i => toID(i.name))), items = [...all(gen.items), ...require('./inert_items').filter(n => !known.has(toID(n))).map(name => ({name}))].map(i => {
+  const o = {id: i.id || toID(i.name), name: i.name, berry: !!i.isBerry, ng: i.naturalGift ? {p: i.naturalGift.basePower, t: i.naturalGift.type} : null, mega: i.megaEvolves || '',
     boostType: ITEMS.getItemBoostType(i.name) || '', resistType: ITEMS.getBerryResistType(i.name) || '', fling: ITEMS.getFlingPower(i.name),
     techno: ITEMS.getTechnoBlast ? ITEMS.getTechnoBlast(i.name) || '' : '', multi: ITEMS.getMultiAttack ? ITEMS.getMultiAttack(i.name) || '' : '',
     seed: ITEMS.SEED_BOOSTED_STAT[i.name] || ''};
@@ -54,7 +54,7 @@ const aiSets = {}; for (const [k, v] of Object.entries(AIC)) if (v instanceof Se
 const aiItems = {}; for (const n of ['', ...items.map(i => i.name)]) { const [bp, ty] = AIC.naturalGiftOOB(n); aiItems[n] = {fling: AIC.ROM_FLING[toID(n)] || 0, ngBP: +bp, ngType: ty}; }
 const aiFriend = AIC.BASE_FRIENDSHIP, aiCbm = Object.keys(AIC.CBM_EFFECT);
 // the files this export reads (engine/js/ainative.js refuses an aidex.json whose hash no longer matches: run `make` in engine/)
-const SOURCES = ['engine/gen/export_ai.js', 'tool/lib/data.js', 'tool/lib/mons.js', 'tool/lib/rom_moves.json', 'tool/lib/ai.js', 'data/rom/rom_items.tsv', 'calc/dist/calc/items.js', ...['species', 'moves', 'items', 'abilities', 'types', 'natures'].map(f => `calc/dist/calc/data/${f}.js`)];
+const SOURCES = ['engine/gen/export_ai.js', 'engine/gen/inert_items.js', 'tool/lib/data.js', 'tool/lib/mons.js', 'tool/lib/rom_moves.json', 'tool/lib/ai.js', 'data/rom/rom_items.tsv', 'calc/dist/calc/items.js', ...['species', 'moves', 'items', 'abilities', 'types', 'natures'].map(f => `calc/dist/calc/data/${f}.js`)];
 const sources = (() => { const h = require('crypto').createHash('sha1'); for (const f of SOURCES) h.update(fs.readFileSync(path.join(REPO, f))); return h.digest('hex'); })();
 const out = {generated: new Date().toISOString(), note: 'the damage calc dex + AI move tables, via engine/gen/export_ai.js', sources, sourceFiles: SOURCES, species, moves, items, abilities, types, natures, info, romD, romAI, aiSets, aiItems, aiFriend, aiCbm};
 const ddir = path.join(__dirname, '..', 'data'); fs.mkdirSync(ddir, {recursive: true});
