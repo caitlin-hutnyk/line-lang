@@ -532,7 +532,7 @@ test('service: a check while typing has a time limit; a save, and a time the set
   await service.run(snapshot(fake.planPath, 'b\n', 2), { reason: RunReason.Save });
   settings.args = ['--final'];
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Typing });
-  assert.match(fake.calls()[0], /--ms 1800 --ways$/);
+  assert.match(fake.calls()[0], /--ms 1400 --ways$/);
   assert.ok(!fake.calls()[1].includes('--ms'));
   assert.match(fake.calls()[2], /--final --ways$/);
   service.dispose();
@@ -562,7 +562,7 @@ test('service: an exact report that leaves most of the fights out is followed by
   // the automatic checks that follow skip the exact attempt
   await service.run(snapshot(fake.planPath, 'b\n', 2), { reason: RunReason.Typing });
   assert.equal(fake.runs(), 3);
-  assert.match(fake.calls()[2], /--sample --ms 1800 --ways$/);
+  assert.match(fake.calls()[2], /--sample --ms 1400 --ways$/);
   await service.run(snapshot(fake.planPath, 'c\n', 3), { reason: RunReason.Save });
   assert.equal(fake.runs(), 4);
   // a check she asks for is the plain CLI again (a plan that got smaller is exact again)

@@ -56,7 +56,7 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
  */
 const MOSTLY_CUT = 0.1;
 const OWN_TIME = ['--ms', '--final', '--prove'];
-const TYPING_TIME = ['--ms', '1800'];
+const TYPING_TIME = ['--ms', '1400'];
 /** The tree request has a key of its own, so it never replaces the text request of its document in the scheduler. */
 const TREE_KEY_SUFFIX = '#tree';
 /**
