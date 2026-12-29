@@ -73,8 +73,8 @@ AMon withState(const AMon& p, const WS& ch) {
   CMon& r = q.c; r.name = name;
   speciesMerge(r, name, ch.species ? nullptr : &p);
   if (!ch.species) { q.nsTypes = p.nsTypes >= 0 ? (r.ntypes) : -1; for (int i = 0; i < 2; i++) q.sTypes[i] = r.types[i];   // this.species of the copy = the merged species
-    if (q.nsTypes < 0) q.nsTypes = r.ntypes; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = true; q.sBase = r.sBase; }
-  else { q.nsTypes = r.ntypes; for (int i = 0; i < 2; i++) q.sTypes[i] = r.types[i]; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = true; q.sBase = r.sBase; }
+    if (q.nsTypes < 0) q.nsTypes = r.ntypes; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = r.sGender != 0; q.sBase = r.sBase; }
+  else { q.nsTypes = r.ntypes; for (int i = 0; i < 2; i++) q.sTypes[i] = r.types[i]; for (int s = 0; s < 6; s++) q.sBs[s] = r.bs[s]; q.sW = r.weightkg; q.sWdef = true; q.sAb0 = r.sAb0; q.sGender = r.sGender; q.sGenderDef = r.sGender != 0; q.sBase = r.sBase; }
   r.level = p.c.level ? p.c.level : 100; r.gender = p.c.gender ? p.c.gender : r.sGender ? r.sGender : 'M';
   const int ability = ch.ability ? ch.ability : p.c.ability; r.ability = ability ? ability : r.sAb0;
   r.abilityOn = p.c.abilityOn; r.item = ch.hasItem ? ch.item : p.c.item; r.nature = p.c.nature ? p.c.nature : naByName("Serious");

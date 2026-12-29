@@ -12,6 +12,11 @@ for (const f of fs.readdirSync(d).filter(x => /^ai_.*\.json$/.test(x))) { const 
   for (const k of ['asked', 'native', 'refused', 'verified', 'packNs', 'nativeNs']) W[k] += s[k] || 0; for (const [k, v] of Object.entries(s.reasons || {})) W.reasons[k] = (W.reasons[k] || 0) + v; }
 console.log(`native switch-in AI: asked ${W.asked}, native ${W.native} (${(100 * W.native / Math.max(1, W.asked)).toFixed(1)}%), refused ${W.refused}, verified ${W.verified}; pack ${(W.packNs / 1e3 / Math.max(1, W.asked)).toFixed(1)} us each, native ${(W.nativeNs / 1e3 / Math.max(1, W.asked)).toFixed(1)} us each`);
 for (const [k, v] of Object.entries(W.reasons).sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(String(v).padStart(8), k);
+// the doubles scoring (STAT.dbl)
+const Q = {asked: 0, native: 0, refused: 0, verified: 0, packNs: 0, nativeNs: 0, boxHit: 0, jsN: 0, reasons: {}};
+for (const f of fs.readdirSync(d).filter(x => /^ai_.*\.json$/.test(x))) { const s = (JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).dbl) || {}; for (const k of Object.keys(Q)) if (k !== 'reasons') Q[k] += s[k] || 0; for (const [k, v] of Object.entries(s.reasons || {})) Q.reasons[k] = (Q.reasons[k] || 0) + v; }
+if (Q.asked) console.log(`native doubles AI: asked ${Q.asked}, native ${Q.native} (${(100 * Q.native / Q.asked).toFixed(1)}%), refused ${Q.refused}, verified ${Q.verified}, box reuse ${Q.boxHit}, JS computes ${Q.jsN}; pack ${(Q.packNs / 1e3 / Q.asked).toFixed(1)} us each, native ${(Q.nativeNs / 1e3 / Q.asked).toFixed(1)} us each`);
+for (const [k, v] of Object.entries(Q.reasons).sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(String(v).padStart(8), k);
 // the fast pack (engine/js/aifast.js: views packed from the battle's mons)
 const FP = {fast: 0, real: 0, tplNew: 0, tplNone: 0, tplBad: 0, checked: 0}; const offs = new Set();
 for (const f of fs.readdirSync(d).filter(x => /^ai_.*\.json$/.test(x))) { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); if (j.fastOff) offs.add(j.fastOff); for (const k of Object.keys(FP)) FP[k] += (j.fast && j.fast[k]) || 0; }

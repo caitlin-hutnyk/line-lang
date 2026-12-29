@@ -36,7 +36,7 @@ const char* monFromPack(const double* a, CMon& p) {
 const char* makeMove(int id, const MoveOpts& o, CMove& m) {
   m = CMove{}; if (id <= 0 || id >= (int)dex().mv.size()) return "move";
   const MoveD& d = dex().mv[id]; if (d.unknownFields) return "move data";
-  m.id = id; m.name = o.ovName ? o.ovName : id;
+  m.id = id; m.name = o.ovName < 0 ? 0 : o.ovName ? o.ovName : id;
   const int multihit0 = o.ovMultihit >= 0 ? o.ovMultihit : d.multihit0, multihit1 = o.ovMultihit >= 0 ? o.ovMultihit : d.multihit1;
   m.hits = 1;
   if (multihit0) { if (multihit0 == multihit1) m.hits = multihit0; else if (o.hits > 0) m.hits = o.hits; else m.hits = o.ability == AB("Skill Link") ? multihit1 : multihit0 + 1; }
@@ -58,9 +58,8 @@ const char* makeMove(int id, const MoveOpts& o, CMove& m) {
 const char* moveFromPack(const double* a, CMove& m) {
   if (a[4] || a[5]) return "Z / Max";
   MoveOpts o; o.ability = (int)a[1]; o.item = (int)a[2]; o.isCrit = a[6] != 0; o.hits = (int)a[7]; o.timesUsed = (int)a[8]; o.metronome = a[9];
-  o.ovBP = a[10] != 0; o.ovBPv = (int)a[11]; o.ovType = (int)a[12]; o.ovCat = (int)a[13]; o.ovName = (int)a[14]; o.ovMultihit = (int)a[15]; o.ovTarget = (int)a[16];
+  o.ovBP = a[10] != 0; o.ovBPv = a[11]; o.ovType = (int)a[12]; o.ovCat = (int)a[13]; o.ovName = (int)a[14]; o.ovMultihit = (int)a[15]; o.ovTarget = (int)a[16];
   o.rnbAIView = a[17] != 0; o.rnbAIFails = a[18] != 0; o.rnbHalveDef = a[19] != 0; o.rnbEffType = (int)a[20]; o.rnbNG = a[21] != 0; o.rnbAnalyticLast = (int)a[22];
-  if (o.ovBP && o.ovBPv != a[11]) return "fractional base power";
   return makeMove((int)a[0], o, m);
 }
 static void sideFrom(const double* a, CSide& s) {
@@ -95,7 +94,7 @@ const char* viewFromPack(const double* a, AMon& p, int hpSrc) {
   c.hp_ = (int)a[30]; c.hpSrc = hpSrc;   // (the HP box: this view's HP is source hpSrc)
   p.nmoves = (int)a[70]; for (int i = 0; i < p.nmoves; i++) { AMove& m = p.moves[i]; m.calc = (int)a[71 + 2 * i]; m.cat = (int)a[72 + 2 * i]; m.name = dex().mv[m.calc].name; m.key = toID(m.name); }
   AMeta& t = p.meta; t.side = (int)a[80]; t.realBoosts = a[81] != 0; t.focusEnergy = a[82] != 0; t.laserFocus = a[83] != 0; t.itemOff = a[84] != 0; t.gender = genderOf(a[85]);
-  t.retaliateBoost = (int)a[86]; t.movedFirst = (int)a[87]; t.slot = (int)a[88];
+  t.retaliateBoost = (int)a[86]; t.movedFirst = (int)a[87]; t.slot = (int)a[88]; t.battler = (int)a[89] - 1; t.partnerRound = a[90] != 0; t.stockpile = (int)a[91];
   p.hasTy = a[96] != 0; p.nty = (int)a[97]; p.ty[0] = (int)a[98]; p.ty[1] = (int)a[99];
   return nullptr;
 }
@@ -103,7 +102,8 @@ static void asideFrom(const double* a, ASide& s) { s.sr = a[0] != 0; s.spikes = 
   s.auroraVeil = a[6] != 0; s.tailwind = a[7] != 0; }
 const char* afieldFromPack(const double* a, AField& f) {
   f = AField{}; f.doubles = a[0] != 0; f.weather = (int)a[1]; f.terrain = (int)a[2]; f.trickRoom = a[3] != 0; f.gravity = a[4] != 0; f.magicRoom = a[5] != 0; f.wonderRoom = a[6] != 0;
-  f.afterExplosion = a[7] != 0; asideFrom(a + 8, f.player); asideFrom(a + 28, f.ai); return nullptr;
+  f.afterExplosion = a[7] != 0; asideFrom(a + 8, f.player); asideFrom(a + 28, f.ai);
+  f.spread = a[40] != 0; f.spreadAI = (int)a[41]; f.spreadPl = (int)a[42]; f.spreadAlive = a[43] != 0; for (int i = 0; i < 4; i++) f.alive[i] = a[44 + i] != 0; return nullptr;
 }
 // state layout (engine/js/aipack.js packState): [0..47] the field, 48 flags, then the move-name lists (calc move ids)
 const char* stateFromPack(const double* a, SState& s) {
@@ -115,7 +115,8 @@ const char* stateFromPack(const double* a, SState& s) {
   s.nRevealed = (int)a[54]; for (int i = 0; i < 8 && i < s.nRevealed; i++) s.revealed[i] = (int)a[55 + i];
   s.nAiUsed = (int)a[63]; for (int i = 0; i < 4 && i < s.nAiUsed; i++) s.aiUsed[i] = (int)a[64 + i];
   s.nPlayerPP = (int)a[68]; for (int i = 0; i < 4 && i < s.nPlayerPP; i++) s.playerPP[i] = (int)a[69 + i];
-  s.aiSub = (int)a[73] & 1; s.plSub = (int)a[74] & 1; s.plAir = (int)a[74] & 2;
+  s.aiVol = (Vols)a[73]; s.plVol = (Vols)a[74]; s.perishCount = (int)a[75]; s.playerLocked = (int)a[76]; s.playerEncored = (int)a[77]; s.playerDisabled = (int)a[78]; s.aiChoiceLocked = (int)a[79];
+  s.aiStockpile = (int)a[80]; s.aiUsedItem = (int)a[81]; s.aiWish = a[82] != 0;
   if (s.nRevealed > 8 || s.nAiUsed > 4 || s.nPlayerPP > 4) return "state lists";
   return nullptr;
 }

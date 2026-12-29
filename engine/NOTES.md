@@ -575,7 +575,8 @@ Bug Catcher Greg (rain, Sticky Web, Unnerve, Ice Scales, Substitute, Bounce) too
 - **The native AI refused weather, Weather Ball, Substitute and a target in the air**, i.e. every question in Greg's fight. Ported: rain / sun / sand /
   hail (primal weather and snow stay refused), dynMoveType for Weather Ball, CheckBadMove + viability of Substitute, both sides' Substitute, Fly /
   Bounce on our side, the plain damaging effects without a CheckBadMove case; volatiles ai.js never reads are ignored (aipack.js INERT_VOLS).
-  aifuzz.js now draws the weather and volatiles at random. Still refused: terrain, rooms, pivot moves (escapeBlocked), most status moves' viability.
+  aifuzz.js now draws the weather and volatiles at random. Then still refused: terrain, rooms, pivot moves (escapeBlocked), most status moves' viability; all ported
+  since, with the doubles AI and the decisions from an engine battle (docs/design/fast_engine.md 5b).
 New in the simulator core: the four weathers and their setters / speed abilities, hazards, screens, Tailwind, Substitute, the two-turn moves, Unnerve, Ice
 Scales, Sniper, Focus Energy, Disable, Psych Up, gems, the type items, the resist berries, Skill Link, Serene Grace, Huge Power, Facade, Hex, Thunder
 Wave, Motor Drive, Battle Armor, Pecha and Aspear. Mega evolution is not ported: turns with a mega stone holder out run on JS.

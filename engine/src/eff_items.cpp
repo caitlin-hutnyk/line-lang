@@ -59,6 +59,14 @@ static int itemType(int it) { const std::string& s = DEX.itemIds[it - 1]; static
   return 0; }
 static Relay plateBasePower(Battle& b, HCtx& c) { (void)c; if (b.hasActiveMove && b.activeMove.type == itemType(b.effect.id)) b.chainModify(4915, 4096); return U(); }
 static bool ofBase(Battle& b, int r, const char* n) { return r >= 0 && DEX.species[b.M(r).baseSpecies].baseSpecies == n; }
+static Relay zoomLensSourceModifyAccuracy(Battle& b, HCtx& c) { if (c.relay.k == Relay::NUM && willMove(b, c.target) < 0) b.chainModify(4915, 4096); return U(); }   // (later hits of a multi-accuracy move; the ROM accuracy step applies the lens itself: romAccuracy)
+static Relay mentalHerbUpdate(Battle& b, HCtx& c) {
+  const Vid V[6] = {(Vid)(VMOVE | M_ATTRACT), (Vid)(VMOVE | M_TAUNT), (Vid)(VMOVE | M_ENCORE), (Vid)(VMOVE | M_TORMENT), (Vid)(VMOVE | M_DISABLE), (Vid)(VMOVE | M_HEALBLOCK)};
+  for (int i = 0; i < 6; i++) if (hasVol(b, c.target, V[i])) {
+    if (!useItem(b, c.target)) return U();
+    for (int j = 0; j < 6; j++) { removeVolatile(b, c.target, V[j]); if (!i && !j) hkLogX(b, LX_END, hkRef(b, c.target), hkEff(effCond(V[0])), 0); }
+    return U(); }
+  return U(); }
 static Relay throatSpraySelf(Battle& b, HCtx& c) { if (b.hasActiveMove && (b.activeMove.flags & F_SOUND)) useItem(b, c.target); return U(); }
 static Relay roomServiceStart(Battle& b, HCtx& c) { if (!ignoringItem(b, c.target) && hasPseudo(b, M_TRICKROOM)) useItem(b, c.target); return U(); }
 static Relay roomServiceChange(Battle& b, HCtx& c) { if (hasPseudo(b, M_TRICKROOM)) useItem(b, c.holder, c.holder); return U(); }
@@ -126,6 +134,7 @@ void registerItems2() {
   auto I = [](ItemId i, Ev e, HFn f) { reg(EK_ITEM, i, e, PRE_ON, f); };
   for (ItemId i : {I_ELECTRICSEED, I_GRASSYSEED, I_MISTYSEED, I_PSYCHICSEED}) { I(i, E_Start, seedStart); I(i, E_TerrainChange, seedTerrainChange); }
   for (ItemId i : {I_LIECHIBERRY, I_GANLONBERRY, I_SALACBERRY, I_PETAYABERRY, I_APICOTBERRY, I_STARFBERRY}) { I(i, E_Update, pinchUpdate); I(i, E_TryEatItem, pinchTryEatItem); I(i, E_Eat, pinchEat); }
+  reg(EK_ITEM, I_ZOOMLENS, E_ModifyAccuracy, PRE_SOURCE, zoomLensSourceModifyAccuracy); I(I_MENTALHERB, E_Update, mentalHerbUpdate);
   I(I_THROATSPRAY, E_AfterMoveSecondarySelf, throatSpraySelf); I(I_ROOMSERVICE, E_Start, roomServiceStart); reg(EK_ITEM, I_ROOMSERVICE, E_PseudoWeatherChange, PRE_ANY, roomServiceChange); I(I_LOADEDDICE, E_ModifyMove, loadedDiceModifyMove);
   I(I_BIGROOT, E_TryHeal, bigRootTryHeal); I(I_SHELLBELL, E_AfterMoveSecondarySelf, shellBellSelf); I(I_METRONOME, E_Start, metronomeStart);
   reg(EK_COND, C_METRONOME, E_Start, PRE_ON, [](Battle&, HCtx&) { return Relay::undef(); }); reg(EK_COND, C_METRONOME, E_TryMove, PRE_ON, metronomeTryMove); reg(EK_COND, C_METRONOME, E_ModifyDamage, PRE_ON, metronomeModifyDamage);

@@ -34,6 +34,9 @@ function pool() {
   // RNB_FIX_MEGA=1: about one mon in three is a mega-capable species holding its stone (the stones whose mega the engine can run)
   POOL.mega = !process.env.RNB_FIX_MEGA ? [] : ids(dj.items, 'items').map(id => dex.items.get(id)).filter(it => it.megaStone && typeof it.megaStone === 'object' && ok(ENG.capability([], [it.id], [])))
     .flatMap(it => Object.entries(it.megaStone).filter(([b, m]) => dex.species.get(b).exists && dex.species.get(m).exists && ok(ENG.capability([dex.species.get(b).abilities[0]].map(x => dex.abilities.get(x).id), [], []))).map(([b]) => [b, it.name]));
+  // RNB_FIX_AIDEX=1: only what the trainer AI's damage calc knows (engine/js/aibattle.js)
+  if (process.env.RNB_FIX_AIDEX) { const J = require('../data/aidex.json'); for (const [k, g] of [['species', 'species'], ['a', 'abilities'], ['i', 'items'], ['m', 'moves']]) { const s = new Set(J[g].map(x => x.name)), dg = {a: 'abilities', i: 'items', m: 'moves', species: 'species'}[k]; POOL[k] = POOL[k].filter(id => s.has(dex[dg].get(id).name)); }
+    const it = new Set(J.items.map(x => x.name)); POOL.mega = POOL.mega.filter(([, i]) => it.has(i)); }
   POOL.focus = (process.env.RNB_FIX_FOCUS || '').split(',').map(x => x.trim()).filter(Boolean); POOL.dex = dex; return POOL;
 }
 function randomSets(seed, n = 6) {
@@ -47,7 +50,10 @@ function randomSets(seed, n = 6) {
 // doubles (RNB_FIX_DOUBLES=1, or the trainer's own battle type): the same battle as tool/sim/sim2.js runOne sets up
 const DBL = !!process.env.RNB_FIX_DOUBLES || (!FOE && !RANDOM && /double/i.test(D.battleType(TRAINER).kind));
 const SN = DBL ? require(ROOT + '/checker/snap') : null;
-const LINE = seed => (RANDOM ? (([p1, p2]) => ({trainer: TRAINER, _p1: p1, _p2: p2, _p2order: null, _isT1: null}))(randomSets(seed[0])) : FOE ? {trainer: TRAINER, _p1: S.playerSets(PARTY), _p2: foeSets(), _p2order: null, _isT1: null} : SN.S2.prepare({party: PARTY, trainer: D.findTrainer(TRAINER)}));
+const LINE = seed => (RANDOM ? splitLine((([p1, p2]) => ({trainer: TRAINER, _p1: p1, _p2: p2, _p2order: null, _isT1: null}))(randomSets(seed[0]))) : FOE ? {trainer: TRAINER, _p1: S.playerSets(PARTY), _p2: foeSets(), _p2order: null, _isT1: null} : SN.S2.prepare({party: PARTY, trainer: D.findTrainer(TRAINER)}));
+// RNB_FIX_SPLIT=1 / RNB_FIX_TAG=1 (random sets): two trainers on the AI's side (mons 1, 3, 5 / 2, 4, 6) / an NPC partner in your second slot (its mons 2, 5, 6)
+const splitLine = l => { if (process.env.RNB_FIX_SPLIT) { const t1 = new Set(l._p2.filter((x, i) => i % 2 === 0)); l._p2order = [...l._p2.filter(x => t1.has(x)), ...l._p2.filter(x => !t1.has(x))]; l._isT1 = x => t1.has(x); }
+  if (process.env.RNB_FIX_TAG) { l._p1.forEach((x, i) => { if (i === 1 || i > 3) x.npcPartner = true; }); l._tag = true; l.partnerSend = process.env.RNB_FIX_TAG === 'score' ? 'score' : 'order'; } return l; };
 let line = null;
 const hook = b => (DBL ? SN.hook2(b, line) : b);   // a restored doubles battle's per-battle hooks
 function makeDouble(seed) {
@@ -56,7 +62,7 @@ function makeDouble(seed) {
   battle.setPlayer('p1', {name: 'Player', team: line._p1}); battle.setPlayer('p2', {name: 'AI', team: line._p2});
   SN.S2.ownerHooks(battle, line);
   R.fixPP(battle, FOE || RANDOM ? null : line.trainer); R.locationField(battle, FOE || RANDOM ? null : line.trainer);
-  SN.S2.refillHooks(battle, line);
+  SN.S2.refillHooks(battle, line); SN.S2.tagHooks(battle, line);
   if (battle.p1.activeRequest && battle.p1.activeRequest.teamPreview) { battle.choose('p1', 'default'); battle.choose('p2', 'default'); }
   return battle;
 }
@@ -71,4 +77,4 @@ function makeBattle(seed = [1, 7, 13, 101], party = PARTY) {
   if (battle.p1.activeRequest && battle.p1.activeRequest.teamPreview) { battle.choose('p1', 'default'); battle.choose('p2', 'default'); }
   return battle;
 }
-module.exports = {DBL, hook, ROOT, FIX, S, R, D, Battle, PARTY, TRAINER, sets, makeBattle};
+module.exports = {DBL, lineOf: () => line, hook, ROOT, FIX, S, R, D, Battle, PARTY, TRAINER, sets, makeBattle};

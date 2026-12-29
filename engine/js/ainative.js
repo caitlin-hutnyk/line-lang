@@ -25,6 +25,7 @@ const fastHash = () => { const S = require(path.join(REPO, 'tool', 'sim', 'sim')
     R.romAiProbe, S.romAiPlayerState, S.romAiSelfState, S.romProtectUses, S.fieldOf]) h.update(String(f)).update('\0');
   return h.update(fs.readFileSync(path.join(__dirname, 'aifast.js'))).digest('hex'); };
 const STAT = {asked: 0, native: 0, refused: 0, reasons: {}, verified: 0, off: '', packNs: 0, nativeNs: 0, boxHit: 0, boxVerified: 0, turnAsked: 0, turnHit: 0, turnPut: 0, turnVerified: 0,
+  dbl: {asked: 0, native: 0, refused: 0, reasons: {}, verified: 0, packNs: 0, nativeNs: 0, boxHit: 0, boxVerified: 0},
   sw: {asked: 0, native: 0, refused: 0, reasons: {}, verified: 0, packNs: 0, nativeNs: 0, boxHit: 0, boxVerified: 0}};
 const why = k => { STAT.refused++; STAT.reasons[k] = (STAT.reasons[k] || 0) + 1; };
 const whyS = k => { const s = STAT.sw; s.refused++; s.reasons[k] = (s.reasons[k] || 0) + 1; };
@@ -35,7 +36,12 @@ let E = null, P = null, OFF = null, AI = null, SM = null, SWI = null, FIXED = nu
 // RNB_ENGINE_AIFAST=0: always build the calc views (sim.js toCalc) and pack them, instead of packing from the battle's mons (aifast.js);
 // =force: the fast pack even when the code it mirrors changed since FASTPACK_FROM (for the check runs before --stamp-fast)
 const FAST = process.env.RNB_ENGINE_AIFAST !== '0', FORCEFAST = process.env.RNB_ENGINE_AIFAST === 'force';
-let A, B, St, O, C6, F, SO, O6, OV;
+let A, B, St, O, C6, F, SO, O6, OV, BN, DV, DS, DD, DO, DO2, SMD = null;
+// the bench views are read only for a U-turn-like move (the escape rule), Heal Bell / Aromatherapy, Wish, Healing Wish: packed then (or when the
+// native side asks for them); n = -1: not handed over
+const BENCHM = new Set(['uturn', 'voltswitch', 'flipturn', 'healbell', 'aromatherapy', 'sparklyswirl', 'wish', 'healingwish', 'lunardance']);
+function packBench(st) { const b = st.aiBench; if (!Array.isArray(b)) return -1; if (b.length > 5) throw new P.Refuse('bench size'); BN.fill(0); b.forEach((c, i) => P.packView(c, BN, i * P.VIEW_N)); return b.length; }
+const NEEDB = 'bench views not handed over';
 // HP boxes (engine/src/ai/hptrack.h): a native answer holds for every HP of the views in its box.
 //   RNB_ENGINE_AIBOX=0       no reuse; =store: only the native store (inputs packed, the views' HP masked); default: also the turn-start
 //                            reuse (TURN below: prove.js model() / the engine's turn answers, before any input is built)
@@ -45,7 +51,7 @@ let BOX = process.env.RNB_ENGINE_AIBOX !== '0', TURNBOX = BOX && process.env.RNB
 const BOXVERIFY = process.env.RNB_ENGINE_AIBOXVERIFY === '1';
 let LASTBOX = null, NOSTORE = false, LASTIN = null;
 function init(o) {
-  AI = o.AI; SM = o.scoreMoves; SWI = o.switchIn; FIXED = o.fixed;
+  AI = o.AI; SM = o.scoreMoves; SWI = o.switchIn; FIXED = o.fixed; SMD = o.scoreMovesDoubles || o.AI.scoreMovesDoubles;
   if (!ON) { OFF = 'off'; return API; }
   try {
     const dexf = path.join(ENGDIR, 'data', 'aidex.json');
@@ -55,32 +61,36 @@ function init(o) {
     else if (!fs.existsSync(STAMP) || fs.readFileSync(STAMP, 'utf8').trim() !== hashFiles(MIRRORED)) OFF = 'the JS AI changed since the native AI was checked (engine/src/ai/PORTED_FROM)';
     else if (process.env.RNB_AI_LAZY_ESCAPE === '0' || process.env.RNB_PUP_DAMAGE) OFF = 'an AI option is set';
     else { require('./build').ensureFresh(); E = require(path.join(ENGDIR, 'build', 'rnb_engine.node')); if (!E.aiLoad) OFF = 'the addon has no native AI (cd engine && make)'; else { E.aiLoad(dexf); P = require('./aipack');
+      if (E.aiVolNames() !== P.AI_VOLN.join(' ')) OFF = 'aipack.js and aivol.h name other volatiles';
       if (FAST) { if (FORCEFAST || (fs.existsSync(FSTAMP) && fs.readFileSync(FSTAMP, 'utf8').trim() === fastHash())) FA = require('./aifast'); else STAT.fastOff = 'the code the fast pack mirrors changed (engine/src/ai/FASTPACK_FROM)'; } } }
   } catch (e) { OFF = 'not available (' + String(e.message).split('\n')[0].slice(0, 120) + ')'; }
   if (OFF) STAT.off = OFF;
   else if (!E.aiSwitchIn) { OFF = STAT.off = 'the addon has no native switch-in AI (cd engine && make)'; }
-  else { A = new Float64Array(P.VIEW_N); B = new Float64Array(P.VIEW_N); St = new Float64Array(P.STATE_N); O = new Float64Array(24);
-    C6 = new Float64Array(6 * P.VIEW_N); F = new Float64Array(P.AFIELD_N); SO = new Float64Array(P.SWOPT_N); O6 = new Float64Array(24); OV = new Float64Array(24);
+  else { A = new Float64Array(P.VIEW_N); B = new Float64Array(P.VIEW_N); St = new Float64Array(P.STATE_N); O = new Float64Array(32);
+    C6 = new Float64Array(6 * P.VIEW_N); F = new Float64Array(P.AFIELD_N); SO = new Float64Array(P.SWOPT_N); O6 = new Float64Array(24); OV = new Float64Array(32); BN = new Float64Array(5 * P.VIEW_N);
+    DV = new Float64Array(4 * P.VIEW_N); DS = new Float64Array(3 * P.STATE_N); DD = new Float64Array(P.DBL_N); DO = new Float64Array(64); DO2 = new Float64Array(64);
     if (!E.aiScoreMovesBox) { BOX = false; TURNBOX = false; } }
   API.TURNBOX = TURNBOX && !!FA;   // (the turn-start reuse relies on the code the fast pack's stamp covers)
   if (STATS) { setInterval(dump, 500).unref(); process.on('exit', dump); }   // workers are terminated: write the counters as they go
   return API;
 }
 // scoreMoves(ai, player, st): the answer of ai.js scoreMoves(ai, player, {...st, trials, exact: true}) as prove.js keeps it, or null.
-// st is the state object sim.js hands over (its aiBench getter is not read: the ported effects never read the bench views).
+// st is the state object sim.js hands over (its aiBench getter is read only when an effect needs the bench views).
 function scoreMoves(ai, player, st) {
   STAT.asked++;
   if (OFF) { why(OFF); return null; }
   const t0 = NOW();
   try { A.fill(0); B.fill(0); St.fill(0); P.packView(ai, A); P.packView(player, B); P.packState(stateView(st), St); }
   catch (e) { if (!(e instanceof P.Refuse)) throw e; why('pack: ' + e.message); return null; }
-  const t1 = NOW(); const rc = E.aiScoreMoves(A, B, St, O); if (STATS) { const t2 = NOW(); STAT.packNs += Number(t1 - t0); STAT.nativeNs += Number(t2 - t1); }
+  let nb = -1; const t1 = NOW(); let rc = E.aiScoreMoves(A, B, St, O);
+  if (rc === 1 && E.aiWhy() === NEEDB) { try { nb = packBench(st); rc = E.aiScoreMoves(A, B, St, O, BN, nb); } catch (e) { if (!(e instanceof P.Refuse)) throw e; why('pack: ' + e.message); return null; } }
+  if (STATS) { const t2 = NOW(); STAT.packNs += Number(t1 - t0); STAT.nativeNs += Number(t2 - t1); }
   if (rc !== 0) { why(E.aiWhy()); return null; }
   const n = O[0], probs = {}, detail = [];
   for (let i = 0; i < n; i++) { const m = ai.moves[i].name; probs[m] = O[2 + 3 * i]; detail.push({move: m, scoreRange: [O[3 + 3 * i], O[4 + 3 * i]]}); }
   STAT.native++;
   const r = {probs, detail};
-  if (VERIFY) verify(ai, player, st, r);
+  if (VERIFY && O[1] >= 0) verify(ai, player, st, r);
   return r;
 }
 // scoreMovesB(ga, gp, st, src): scoreMoves from the views' builders (sim.js aiMoveChoice aiCalc / foeCalcA). With src = {me, foe, battle, req}
@@ -95,16 +105,20 @@ function scoreMovesB(ga, gp, st, src) {
     St.fill(0); P.packState(stateView(st), St);
   } catch (e) { if (!(e instanceof P.Refuse)) throw e; why('pack: ' + e.message); return null; }
   LASTBOX = null; if (BOXVERIFY) LASTIN = maskedIn(A, B, St);
-  const t1 = NOW(); const rc = E.aiScoreMovesBox(A, B, St, O, BOX && !NOSTORE ? 1 : 0); if (STATS) { const t2 = NOW(); STAT.packNs += Number(t1 - t0); STAT.nativeNs += Number(t2 - t1); }
+  const t1 = NOW(), fl = BOX && !NOSTORE ? 1 : 0; let nb = -1, rc;
+  try { if (names ? names.some(n => BENCHM.has(P.toID(n))) : ga().moves.some(m => BENCHM.has(P.toID(m.name)))) nb = packBench(st);
+    rc = E.aiScoreMovesBox(A, B, St, O, fl, BN, nb); if (rc === 1 && nb < 0 && E.aiWhy() === NEEDB) { nb = packBench(st); rc = E.aiScoreMovesBox(A, B, St, O, fl, BN, nb); } }
+  catch (e) { if (!(e instanceof P.Refuse)) throw e; why('pack: ' + e.message); return null; }
+  if (STATS) { const t2 = NOW(); STAT.packNs += Number(t1 - t0); STAT.nativeNs += Number(t2 - t1); }
   if (rc !== 0 && rc !== 3) { why(E.aiWhy()); return null; }
-  if (rc === 3) { STAT.boxHit++; if (BOXVERIFY) { OV.fill(0); const r2 = E.aiScoreMoves(A, B, St, OV); for (let i = 0; i < 2 + 3 * O[0]; i++) if (r2 !== 0 || !Object.is(O[i], OV[i])) throw new Error('native AI: a stored answer differs from the one computed at this HP point'); STAT.boxVerified++; } }
-  LASTBOX = [O[16], O[17], O[18], O[19]];
+  if (rc === 3) { STAT.boxHit++; if (BOXVERIFY) { OV.fill(0); const r2 = E.aiScoreMoves(A, B, St, OV, BN, nb); for (let i = 0; i < 2 + 3 * O[0]; i++) if (r2 !== 0 || !Object.is(O[i], OV[i])) throw new Error('native AI: a stored answer differs from the one computed at this HP point'); STAT.boxVerified++; } }
+  LASTBOX = nb > 0 ? null : [O[16], O[17], O[18], O[19]];   // (the turn-start key does not name the bench's HPs: an answer that read the bench is not kept there)
   if (!names) names = ga().moves.map(m => m.name);
   const n = O[0], probs = {}, detail = [];
   for (let i = 0; i < n; i++) { const m = names[i]; probs[m] = O[2 + 3 * i]; detail.push({move: m, scoreRange: [O[3 + 3 * i], O[4 + 3 * i]]}); }
   STAT.native++;
   const r = {probs, detail};
-  if (VERIFY) verify(ga(), gp(), st, r);
+  if (VERIFY && O[1] >= 0) verify(ga(), gp(), st, r);   // (O[1] < 0: the JS throws, past its outcome limit)
   return r;
 }
 // switchInB(gc, gp, o, src): switchIn from the views' builders (sim.js aiSwitchChoice getCalcs / getFoe). src = {cands: [{p, i}] (the
@@ -122,16 +136,32 @@ function switchInB(gc, gp, o, src) {
       else { const c = gc()[i]; C6.fill(0, i * P.VIEW_N, (i + 1) * P.VIEW_N); P.packView(c, C6, i * P.VIEW_N); labels[i] = c.name; }
     }
     if (!(FA && src && FA.view(src.foe, 'player', FA.KIND_PLAYER, src, B, 0, gp, null))) { const pl = gp(); if (!pl) { whyS('candidates'); return null; } B.fill(0); P.packView(pl, B); }
-    F.fill(0); SO.fill(0); P.packSwOpts(Object.assign({}, o, {exact: true}), SO, F);
+    F.fill(0); SO.fill(0); P.packSwOpts(Object.assign({}, o, {exact: true}), SO, F); if (o.partner) { DV.fill(0); P.packView(o.partner, DV); }
   } catch (e) { if (!(e instanceof P.Refuse)) throw e; whyS('pack: ' + e.message); return null; }
-  const t1 = NOW(); const rc = E.aiSwitchInBox(C6, n, B, F, SO, O6, BOX && !NOSTORE ? 1 : 0); if (STATS) { const t2 = NOW(); S.packNs += Number(t1 - t0); S.nativeNs += Number(t2 - t1); }
+  const pv = o.partner ? DV : null, t1 = NOW(), rc = E.aiSwitchInBox(C6, n, B, F, SO, O6, BOX && !NOSTORE ? 1 : 0, pv); if (STATS) { const t2 = NOW(); S.packNs += Number(t1 - t0); S.nativeNs += Number(t2 - t1); }
   if (rc !== 0 && rc !== 3) { whyS(E.aiWhy()); return null; }
-  if (rc === 3) { S.boxHit++; if (BOXVERIFY) { OV.fill(0); const r2 = E.aiSwitchIn(C6, n, B, F, SO, OV); for (let i = 0; i < n; i++) if (r2 !== 0 || !Object.is(O6[i], OV[i])) throw new Error('native AI: a stored switch-in answer differs from the one computed at this HP point'); S.boxVerified++; } }
+  if (rc === 3) { S.boxHit++; if (BOXVERIFY) { OV.fill(0); const r2 = E.aiSwitchInBox(C6, n, B, F, SO, OV, 0, pv); for (let i = 0; i < n; i++) if (r2 !== 0 || !Object.is(O6[i], OV[i])) throw new Error('native AI: a stored switch-in answer differs from the one computed at this HP point'); S.boxVerified++; } }
   const tally = new Map(), probsByIndex = [];
   for (let i = 0; i < n; i++) { const pr = O6[i]; probsByIndex.push(pr); if (pr > 0) tally.set(labels[i], (tally.get(labels[i]) || 0) + pr); }
   S.native++;
-  const r = {probs: Object.fromEntries(tally), probsByIndex};
+  const r = {probs: Object.fromEntries(tally), probsByIndex, detail: []};   // (detail: sim2.js writes it into its decision log)
   if (VERIFY) verifyS(gc(), gp(), o, r);
+  return r;
+}
+// scoreDoubles(ai, partner, targets, st): the answer of ai.js scoreMovesDoubles(ai, partner, targets, {...st, trials, exact: true}) as prove.js
+// keeps it ({probs by 'Move' / 'Move -> target name' / 'Move -> ally', in the JS's order}), or null = the JS AI runs. Boxes: the store only
+function scoreDoubles(ai, partner, targets, st) {
+  const S = STAT.dbl; S.asked++; const no = k => { S.refused++; S.reasons[k] = (S.reasons[k] || 0) + 1; return null; };
+  if (OFF) return no(OFF); if (!E.aiScoreDoubles) return no('the addon has no native doubles AI (cd engine && make)');
+  const names = targets.map(t => t && ((t.meta && t.meta.handle) || t.name)); if (names[0] && names[0] === names[1]) return no('two targets of one name');
+  const t0 = NOW(); let mask; try { mask = P.packDoubles(ai, partner, targets, st, DV, DS, DD); } catch (e) { if (!(e instanceof P.Refuse)) throw e; return no('pack: ' + e.message); }
+  const t1 = NOW(), rc = E.aiScoreDoubles(DV, mask, DS, DD, DO, BOX && !NOSTORE ? 1 : 0); if (STATS) { const t2 = NOW(); S.packNs += Number(t1 - t0); S.nativeNs += Number(t2 - t1); }
+  if (rc !== 0 && rc !== 3) return no(E.aiWhy());
+  if (rc === 3) { S.boxHit++; if (BOXVERIFY) { DO2.fill(0); const r2 = E.aiScoreDoubles(DV, mask, DS, DD, DO2, 0); for (let i = 0; i < 2 + 4 * DO[0]; i++) if (r2 !== 0 || !Object.is(DO[i], DO2[i])) throw new Error('native AI: a stored doubles answer differs from the one computed at this HP point'); S.boxVerified++; } }
+  const J = P.idx() && P.moveName, probs = {}; for (let k = 0; k < DO[0]; k++) { const m = ai.moves.find(x => x.name === J(DO[2 + 4 * k])), t = DO[3 + 4 * k]; probs[(m ? m.name : J(DO[2 + 4 * k])) + (t === -1 ? '' : t === 2 ? ' -> ally' : ' -> ' + names[t])] = DO[4 + 4 * k]; }
+  S.native++; const r = {probs, detail: []};
+  if (VERIFY && DO[1] >= 0) { const js = FIXED(() => SMD.call(AI, ai, partner, targets, Object.assign({}, st, {trials: 2000, exact: true}))), a = Object.entries(js.probs), b = Object.entries(probs);
+    if (a.length !== b.length || a.some(([k, v], i) => k !== b[i][0] || !Object.is(v, b[i][1]))) throw new Error('native AI: a doubles answer differs from the JS AI (' + ai.name + ' vs ' + names.join(' / ') + '): JS ' + JSON.stringify(js.probs) + ' native ' + JSON.stringify(probs)); S.verified++; }
   return r;
 }
 // ---------------------------------------------------------------- the turn-start reuse (prove.js model() and the engine's turn answers)
@@ -150,11 +180,11 @@ function turnPut(key, box, ha, v) {
 }
 // js(kind, f): the JS AI's compute when the native AI said no (prove.js wraps it): with RNB_ENGINE_STATS counted and timed (STAT.jsN / jsNs,
 // STAT.sw.jsN / jsNs for switch-ins), so the fallback's share of a check can be read off aistats.js
-function js(kind, f) { if (!STATS) return f(); const S0 = kind === 'S' ? STAT.sw : STAT, t = process.hrtime.bigint();
+function js(kind, f) { if (!STATS) return f(); const S0 = kind === 'S' ? STAT.sw : kind === 'D' ? STAT.dbl : STAT, t = process.hrtime.bigint();
   try { return f(); } finally { S0.jsN = (S0.jsN || 0) + 1; S0.jsNs = (S0.jsNs || 0) + Number(process.hrtime.bigint() - t); } }
 // the box of the native answer computed last (scoreMovesB), once
 function takeBox() { const b = LASTBOX; LASTBOX = null; return b; }
-const maskedIn = (A, B, St) => { const a = Array.from(A), b = Array.from(B); a[30] = 0; b[30] = 0; return a.concat(b, Array.from(St)); };
+const maskedIn = (A, B, St) => { const a = Array.from(A), b = Array.from(B); a[30] = 0; b[30] = 0; return a.concat(b, Array.from(St)); };   // (the bench views: part of the snapshot the turn-start key names)
 // BOXVERIFY: a turn-start reuse recomputed with no store (compute()), its inputs and answer compared with the kept entry's
 function turnVerify(key, ha, hp, v, compute) {
   const L = TURN.get(key), e = L && L.find(x => x.v === v); NOSTORE = true; let w; try { w = compute(); } finally { NOSTORE = false; }
@@ -186,9 +216,9 @@ function switchIn(cands, player, o) {
   if (OFF) { whyS(OFF); return null; }
   if (!Array.isArray(cands) || cands.length < 1 || cands.length > 6 || !player) { whyS('candidates'); return null; }
   const t0 = NOW();
-  try { C6.fill(0); B.fill(0); F.fill(0); SO.fill(0); for (let i = 0; i < cands.length; i++) P.packView(cands[i], C6, i * P.VIEW_N); P.packView(player, B); P.packSwOpts(Object.assign({}, o, {exact: true}), SO, F); }
+  try { C6.fill(0); B.fill(0); F.fill(0); SO.fill(0); for (let i = 0; i < cands.length; i++) P.packView(cands[i], C6, i * P.VIEW_N); P.packView(player, B); P.packSwOpts(Object.assign({}, o, {exact: true}), SO, F); if (o.partner) { DV.fill(0); P.packView(o.partner, DV); } }
   catch (e) { if (!(e instanceof P.Refuse)) throw e; whyS('pack: ' + e.message); return null; }
-  const t1 = NOW(); const rc = E.aiSwitchIn(C6, cands.length, B, F, SO, O6); if (STATS) { const t2 = NOW(); S.packNs += Number(t1 - t0); S.nativeNs += Number(t2 - t1); }
+  const t1 = NOW(); const rc = E.aiSwitchInBox(C6, cands.length, B, F, SO, O6, 0, o.partner ? DV : null); if (STATS) { const t2 = NOW(); S.packNs += Number(t1 - t0); S.nativeNs += Number(t2 - t1); }
   if (rc !== 0) { whyS(E.aiWhy()); return null; }
   // ai.js: tally by the candidate's name in candidate order (same-species candidates add up), probsByIndex = the pick distribution
   const tally = new Map(), probsByIndex = [];
@@ -207,8 +237,8 @@ function verifyS(cands, player, o, r) {
   STAT.sw.verified++;
 }
 const WT = require('worker_threads');
-function dump() { if (!STAT.asked && !STAT.sw.asked) return; if (FA) STAT.fast = FA.STAT; const d = path.join(ENGDIR, 'build', 'stats'); fs.mkdirSync(d, {recursive: true}); fs.writeFileSync(path.join(d, `ai_${process.pid}_${WT.threadId}.json`), JSON.stringify(STAT)); }
-const API = {init, scoreMoves, switchIn, scoreMovesB, switchInB, turnGet, turnPut, takeBox, turnVerify, js, TURNBOX: false, BOXVERIFY, STAT, dump, stamp: () => hashFiles(MIRRORED)};
+function dump() { if (!STAT.asked && !STAT.sw.asked && !STAT.dbl.asked) return; if (FA) STAT.fast = FA.STAT; const d = path.join(ENGDIR, 'build', 'stats'); fs.mkdirSync(d, {recursive: true}); fs.writeFileSync(path.join(d, `ai_${process.pid}_${WT.threadId}.json`), JSON.stringify(STAT)); }
+const API = {init, scoreMoves, scoreDoubles, switchIn, scoreMovesB, switchInB, turnGet, turnPut, takeBox, turnVerify, js, TURNBOX: false, BOXVERIFY, STAT, dump, stamp: () => hashFiles(MIRRORED)};
 module.exports = API;
 if (require.main === module && process.argv[2] === '--stamp') { fs.writeFileSync(STAMP, hashFiles(MIRRORED) + '\n'); console.log('engine/src/ai/PORTED_FROM =', fs.readFileSync(STAMP, 'utf8').trim()); }
 if (require.main === module && process.argv[2] === '--stamp-fast') { fs.writeFileSync(FSTAMP, fastHash() + '\n'); console.log('engine/src/ai/FASTPACK_FROM =', fs.readFileSync(FSTAMP, 'utf8').trim()); }

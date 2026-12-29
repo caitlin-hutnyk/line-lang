@@ -1,5 +1,7 @@
 // Loads engine/data/aidex.json (see aidex.h).
 #include "aidex.h"
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -29,6 +31,8 @@ int weatherByName(const std::string& s) {
   static const char* W[] = {"", "Sun", "Rain", "Sand", "Hail", "Snow", "Harsh Sunshine", "Heavy Rain", "Strong Winds"};
   for (int i = 0; i < 9; i++) if (s == W[i]) return i; return -1; }
 int terrainByName(const std::string& s) { static const char* T[] = {"", "Electric", "Grassy", "Misty", "Psychic"}; for (int i = 0; i < 5; i++) if (s == T[i]) return i; return -1; }
+const std::vector<uint8_t>& abSetOf(const std::string& n) { auto it = D.abSets.find(n); if (it == D.abSets.end()) { fprintf(stderr, "ai: no set %s\n", n.c_str()); abort(); } return it->second; }
+const std::vector<uint8_t>& itSetOf(const std::string& n) { auto it = D.itSets.find(n); if (it == D.itSets.end()) { fprintf(stderr, "ai: no set %s\n", n.c_str()); abort(); } return it->second; }
 static int statOf(const std::string& s) { static const char* S[] = {"hp", "atk", "def", "spa", "spd", "spe"}; for (int i = 0; i < 6; i++) if (s == S[i]) return i; return -1; }
 
 bool loadDex(const std::string& path, std::string* err) {
@@ -53,7 +57,8 @@ bool loadDex(const std::string& path, std::string* err) {
     d.w = s["w"].n; for (size_t k = 0; k < s["ab"].size(); k++) d.ab.push_back(abByName(s["ab"][k].s));
     d.gender = s["gender"].s.empty() ? 0 : s["gender"].s[0]; d.nfe = s["nfe"].truthy();
     D.sp.push_back(d); D.spName[d.name] = (int)D.sp.size() - 1; D.spId[d.id] = (int)D.sp.size() - 1; }
-  for (size_t i = 1; i < D.sp.size(); i++) { auto& s = j["species"][i - 1]; D.sp[i].base = s["base"].s.empty() ? 0 : spByName(s["base"].s); }
+  for (size_t i = 1; i < D.sp.size(); i++) { auto& s = j["species"][i - 1]; D.sp[i].base = s["base"].s.empty() ? 0 : spByName(s["base"].s);
+    if (s["preMega"].size() == 2) { D.sp[i].preMega = spByName(s["preMega"][0].s); D.sp[i].preMegaAb = s["preMega"][1].s.empty() ? 0 : abByName(s["preMega"][1].s); } }
   D.it.push_back(ItemD{});
   for (size_t i = 0; i < j["items"].size(); i++) { auto& t = j["items"][i]; ItemD d; d.id = t["id"].s; d.name = t["name"].s; d.berry = t["berry"].truthy();
     if (!t["ng"].isNull()) { d.hasNg = true; d.ngP = (int)t["ng"]["p"].n; d.ngT = tid(t["ng"]["t"]); }
@@ -62,6 +67,8 @@ bool loadDex(const std::string& path, std::string* err) {
     d.seedStat = t["seed"].s.empty() ? -1 : statOf(t["seed"].s);
     const std::string& n = d.name; d.isZ = n.find(" Z") != std::string::npos; d.isPlate = n.find("Plate") != std::string::npos; d.isDrive = n.find("Drive") != std::string::npos;
     d.isMemory = n.find("Memory") != std::string::npos; d.isGriseous = n.find("Griseous") != std::string::npos;
+    if (d.isMemory) d.holdType = tyByName(n.substr(0, n.find(' ')));
+    if (d.isDrive) d.holdType = n == "Burn Drive" ? tyByName("Fire") : n == "Chill Drive" ? tyByName("Ice") : n == "Douse Drive" ? tyByName("Water") : n == "Shock Drive" ? tyByName("Electric") : 0;
     if (n.size() > 4 && n.compare(n.size() - 4, 4, " Gem") == 0) d.gemType = tyByName(n.substr(0, n.size() - 4));
     if (n.find("Seed") != std::string::npos) { size_t sp = n.find(' '); d.seedTerrain = terrainByName(sp == std::string::npos ? n : n.substr(0, sp)); if (d.seedTerrain < 0) d.seedTerrain = 0; }
     D.it.push_back(d); D.itName[d.name] = (int)D.it.size() - 1; if (d.gemType > 0 && d.gemType < 32) D.gemOf[d.gemType] = (int)D.it.size() - 1; }
@@ -84,6 +91,13 @@ bool loadDex(const std::string& path, std::string* err) {
       else if (k == "overrideOffensivePokemon") d.overrideOffPokemon = v.s; else if (k == "overrideDefensivePokemon") d.overrideDefPokemon = v.s;
       else d.unknownFields = true; }
     D.mv.push_back(d); D.mvName[d.name] = (int)D.mv.size() - 1; D.mvId[d.id] = (int)D.mv.size() - 1; }
+  // ai.js's own constants
+  { std::vector<std::string> v; for (size_t i = 0; i < j["aiCbm"].size(); i++) v.push_back(j["aiCbm"][i].s); D.aiSets["CBM_EFFECT"] = v; }
+  for (auto& kv : *j["aiSets"].o) { std::vector<std::string> v; for (size_t i = 0; i < kv.second.size(); i++) v.push_back(kv.second[i].s);
+    std::vector<uint8_t> a(D.ab.size() + 1, 0), t(D.it.size() + 1, 0); for (auto& n : v) { const int x = abByName(n), y = itByName(n); if (x > 0) a[x] = 1; if (y > 0) t[y] = 1; }
+    D.abSets[kv.first] = a; D.itSets[kv.first] = t; D.aiSets[kv.first] = v; }
+  for (size_t i = 0; i < D.it.size(); i++) { auto& x = j["aiItems"][i ? D.it[i].name : std::string()]; D.it[i].romFling = (int)x["fling"].num_or(0); D.it[i].oobP = (int)x["ngBP"].num_or(0); D.it[i].oobT = tid(x["ngType"]); }
+  for (auto& kv : *j["aiFriend"].o) { auto it = D.spId.find(kv.first); if (it != D.spId.end()) D.sp[it->second].friendship = (int)kv.second.n; }
   D.info = j["info"]; D.romD = j["romD"]; D.romAI = j["romAI"];
   done = true; return true;
 }

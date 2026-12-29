@@ -30,6 +30,8 @@ struct AMeta {
   int retaliateBoost = -1; // -1 undefined, 0 / 1
   int movedFirst = 0;      // 0 undefined, 1 'you', 2 'ai', 3 'none'
   int slot = -1;           // switch-in candidates: the party slot
+  int battler = -1;        // doubles: the ROM battler id (-1 undefined)
+  bool partnerRound = false; int stockpile = 0;   // set by the scorer (R3-45 / R3-30)
 };
 struct AMon {
   CMon c;                  // the instance (this.types / weightkg / level / ... / rawStats / stats / originalCurHP...)
