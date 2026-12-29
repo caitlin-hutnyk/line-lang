@@ -6,6 +6,8 @@
 // web.json (registered by the page) says where the runtime bundle and its data files are served.
 const vscode = require('vscode');
 const { NodeHost } = require('../runtime/host');
+// the web extension host has no setImmediate, which the extension uses
+if (typeof globalThis.setImmediate !== 'function') { globalThis.setImmediate = (f, ...a) => setTimeout(f, 0, ...a); globalThis.clearImmediate = t => clearTimeout(t); }
 const VFS = globalThis.__VFS || (globalThis.__VFS = {});
 Object.assign(VFS, require('./checkout.json'));   // the checkout's layout: tool/checker/*.js, tool/checker/prove, tools/node/bin/node ...
 const decoder = new TextDecoder();

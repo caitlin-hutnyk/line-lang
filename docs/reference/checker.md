@@ -256,7 +256,7 @@ trust kingdra_grind:
 
 ## Branch tree: `tool/checker/prove x.line --tree` (`--json`: docs/design/line_tree_schema.md, schema line-tree/1)
 From the fight player's own fights when it can play the plan (the report's fights: no second run; singles, doubles, gauntlets), else, or with
-`--prove`, enumerated (like `--json`; that one is singles only). One node per decision point, by step: HP ranges, status and stages, who moves first and why (Speed, Trick Room,
+`--prove`, enumerated (singles only). One node per decision point, by step: HP ranges, status and stages, who moves first and why (Speed, Trick Room,
 priority), the case line that acts, the AI's odds there, damage per hit with hits to KO, and every outcome: its share of the node, what happened
 (the likeliest way, replayed on the sim: order, damage ranges over the path's rolls, flinches, crits, berries, faints, send-ins), deaths with
 what killed, the AI's picks that lead there, and the node it leads to (`GOAL gN` when no case covers it). Branches that reconverge share a node.
