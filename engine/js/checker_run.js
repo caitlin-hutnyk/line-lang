@@ -408,8 +408,9 @@ let PLANK = null, PLANOK = false, PLANWHY = '';
 // the RNB_* variables the engine runs with (any other, such as rnbmod's rule switches or the forced branches, keeps a plan on JS): the engine's
 // own (RNB_ENGINE*), the checker's controls (RNB_PROVE*), the box (RNB_BOX), the fixtures (RNB_FIX_*: engine/js/fixture.js and diff.js, not on
 // prove.js's load path) and v2's session variables, which only its hooks read: RNB_FIGHT_DIR, RNB_HANDOFF and RNB_HANDOFF_TOKENS (plan_launch.sh
-// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js)
-const ENVOK = k => /^RNB_(ENGINE|PROVE|FIX_|(BOX|FIGHT_DIR|HANDOFF|HANDOFF_TOKENS|FIXER|RUN)$)/.test(k);
+// exports them into every planner session), RNB_FIXER (fix_launch.sh, bg.js) and RNB_RUN (the supervised main thread; bg.js); RNB_TEST_PART is
+// test.js --only / --quick
+const ENVOK = k => /^RNB_(ENGINE|PROVE|FIX_|(BOX|FIGHT_DIR|HANDOFF|HANDOFF_TOKENS|FIXER|RUN|TEST_PART)$)/.test(k);
 function planOK() {
   if (P.PLAN === PLANK) return PLANOK; PLANK = P.PLAN; PLANWHY = '';
   const bad = Object.keys(process.env).filter(k => k.startsWith('RNB_') && !ENVOK(k));
