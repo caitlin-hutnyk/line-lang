@@ -727,9 +727,11 @@ static void hitStepMoveHitLoop0(Battle& b, int* targets, int n, int pokemon, Act
   Relay damage[4]; for (int i = 0; i < n; i++) damage[i] = Relay::num(0);
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
   int targetHits = mhOf(move) ? mhOf(move) : 1; b.dfr.sec = b.dfr.critOn = false;
-  const bool skillLink = hasAbility(b, pokemon, A_SKILLLINK);   // (before the hits: Wandering Spirit swaps it away mid-move)
+  const bool skillLink = hasAbility(b, pokemon, A_SKILLLINK) || (b.M(pokemon).ability == A_SKILLLINK && mhOf(move) == 2 && mhMax(move) == 5);   // (2-5 hits: rnbmod reads the ability itself, Neutralizing Gas or not)
+  // (before the hits: Wandering Spirit swaps it away mid-move)
   if (mhOf(move) && move.id != M_SCALESHOT && move.sourceEffect.k == EK_MOVE && (move.sourceEffect.id == M_COPYCAT || move.sourceEffect.id == M_METRONOME || move.sourceEffect.id == M_MIRRORMOVE || move.sourceEffect.id == M_ASSIST)) {
-    move.multiOver = 0; if (!move.noMultiAcc && (move.id == M_TRIPLEKICK || move.id == M_TRIPLEAXEL)) move.basePower *= 4; }   // rnbmod S261: a called multi-hit move hits once
+    move.multiOver = 0; if (hasAbility(b, pokemon, A_SKILLLINK)) move.noMultiAcc = true;   // (its onModifyMove deleted move.multiaccuracy)
+    if (!move.noMultiAcc && (move.id == M_TRIPLEKICK || move.id == M_TRIPLEAXEL)) move.basePower *= 4; }   // rnbmod S261: a called multi-hit move hits once
   if (move.multiOver >= 0) ;   // set below
   else if (mhOf(move) && mhMax(move) != mhOf(move) && skillLink) targetHits = mhMax(move);   // Skill Link's onModifyMove
   else if (mhOf(move) && mhMax(move) != mhOf(move)) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
@@ -1060,7 +1062,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   Mon& u = b.M(pokemon);
   // rnbmod runMove wrapper prologue + log segment for __rnbLMF
   u.rnbOozeHit = false; b.rnbHitReset = false; b.rnbSwapCat = false; b.rnbLastUsedNext = M_NONE;
-  int32_t c0 = b.logCant, i0 = b.logImmune, m0 = b.logMiss, p0 = b.logProtect, f0 = b.logFailHeal;
+  int32_t c0 = b.logCant, i0 = b.logImmune, m0 = b.logMiss, p0 = b.logProtect, f0 = b.logFailHeal; const int mBid = b.bid(pokemon) & 3; const uint8_t mb0 = b.logMissBy[mBid];
   const bool mlFound0 = b.rnbMLFound; const int8_t mlTgt0 = b.rnbMLTgt, mlUser0 = b.rnbMLUser; const MoveId mlWant0 = b.rnbMLWant;   // (S205: this move's first |move| line)
   b.rnbMLFound = false; b.rnbMLTgt = -1; b.rnbMLWant = moveId; b.rnbMLUser = (int8_t)pokemon;
   u.activeMoveActions++;
@@ -1129,7 +1131,7 @@ static void runMove0(Battle& b, MoveId moveId, int pokemon, int targetLoc, EffRe
   // Spit Up / Defog / Parting Shot: when it missed) take 1 more PP (+1 if the logged target has Pressure); not for a called move
   if (b.rnbMLFound && sourceEffect.k != EK_MOVE && !externalMove) {
     const int rule = (moveId == M_TRIPLEKICK || moveId == M_TRIPLEAXEL || moveId == M_EERIESPELL) ? 1 : (moveId == M_SPITUP || moveId == M_DEFOG || moveId == M_PARTINGSHOT) ? 2 : 0;
-    const bool missed = b.logMiss != m0 || b.logProtect != p0, spitProt = moveId == M_SPITUP && b.logProtect != p0;
+    const bool missed = b.logMissBy[mBid] != mb0 || b.logProtect != p0, spitProt = moveId == M_SPITUP && b.logProtect != p0;
     if (rule && (rule == 1 ? !missed : (missed && !spitProt))) for (int i = 0; i < u.nmoves; i++) if (u.moves[i].id == moveId) {
       if (u.moves[i].pp > 0) { const int t = b.rnbMLTgt; const int pr = t >= 0 && t != pokemon && b.M(t).hp && hasAbility(b, t, A_PRESSURE) ? 1 : 0; u.moves[i].pp = (int8_t)std::max(0, u.moves[i].pp - 1 - pr); }
       break; }

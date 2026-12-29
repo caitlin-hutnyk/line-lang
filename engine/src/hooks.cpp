@@ -33,7 +33,7 @@ void hkLogX(Battle& b, int kind, int32_t p0, int32_t p1, int32_t p2, int32_t p3,
 static int32_t stCode(const Mon& m) { return m.statusFnt ? -1 : m.status; }
 void lxMove(Battle& b, int pokemon, int move, int target, EffRef from) { hkLogX(b, LX_MOVE, hkRef(b, pokemon), move, hkRef(b, target), hkEff(from)); }
 void lxCant(Battle& b, int r, int reason, int move) { hkLogX(b, LX_CANT, hkRef(b, r), reason, move); }
-void lxMiss(Battle& b, int pokemon, int target) { hkLogX(b, LX_MISS, hkRef(b, pokemon), hkRef(b, target)); }
+void lxMiss(Battle& b, int pokemon, int target) { if (pokemon >= 0) b.logMissBy[b.bid(pokemon) & 3]++; hkLogX(b, LX_MISS, hkRef(b, pokemon), hkRef(b, target)); }
 void lxHP(Battle& b, int kind, int r, EffRef from, int of, int flags) { if (!hkFull(b)) return; const Mon& m = b.M(r); hkLogX(b, kind, hkRef(b, r), m.hp, m.maxhp, stCode(m), hkEff(from), hkRef(b, of), flags); }
 void lxSwitch(Battle& b, int r, EffRef from, bool drag) { if (!hkFull(b)) return; const Mon& m = b.M(r); hkLogX(b, LX_SWITCH, hkRef(b, r), m.species, m.hp, m.maxhp, stCode(m), hkEff(from), drag ? 1 : 0); }
 void lxStatus(Battle& b, int r, int status, EffRef from, int of) { hkLogX(b, LX_STATUS, hkRef(b, r), status, hkEff(from), hkRef(b, of)); }

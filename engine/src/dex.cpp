@@ -118,7 +118,7 @@ bool loadDex(const std::string& path, std::string* err) {
   for (auto& id : DEX.itemIds) { int ii = indexIn(DEX.itemIds, id); const auto& it = d["items"][id]; NamedData& nd = DEX.items[ii];
     nd.exists = true; nd.name = it["name"].str_or(id); nd.switchInPriority = it["switchInPriority"].num_or(0); nd.isBerry = it["isBerry"].truthy(); nd.ignoreKlutz = it["ignoreKlutz"].truthy(); nd.isGem = it["isGem"].truthy();
     if (it["megaStone"].kind == json::Value::Obj) for (auto& kv : *it["megaStone"].o) { nd.megaFrom.push_back(kv.first); nd.megaTo.push_back(kv.second.str_or("")); } meta("i:" + id, it["callbacks"], &nd.cbNames);
-    nd.flingBP = (int16_t)it["fling"]["basePower"].int_or(0); nd.giftBP = (int16_t)it["naturalGift"]["basePower"].int_or(0); if (nd.giftBP) nd.giftType = (uint8_t)DEX.typeIndex(it["naturalGift"]["type"].str_or(""));
+    nd.flingBP = (int16_t)(it["fling"].kind == json::Value::Obj ? it["fling"]["basePower"].int_or(0) : -1); nd.giftBP = (int16_t)it["naturalGift"]["basePower"].int_or(0); if (nd.giftBP) nd.giftType = (uint8_t)DEX.typeIndex(it["naturalGift"]["type"].str_or(""));
     if (it["condition"].kind == json::Value::Obj) { nd.hasCondition = true; for (auto& p : *it["condition"].o) nd.condCbNames.push_back(p.first); }
     if (it["boosts"].kind == json::Value::Obj) { nd.hasBoosts = true; nd.boosts = boostsOf(it["boosts"]); } }
   DEX.conds.resize(C_COUNT);

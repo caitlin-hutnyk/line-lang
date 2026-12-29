@@ -92,7 +92,7 @@ struct FormData { uint16_t species = 0, ability = 0; int16_t hp = 0, stats[5] = 
 struct FormSet { std::vector<FormData> f; };
 const FormSet* internForms(const FormSet& s);   // eff_abil.cpp
 struct NamedData { std::vector<std::string> megaFrom, megaTo; /* items: item.megaStone's keys (base species names) and values (the megas) */ double switchInPriority = 0; bool exists = false; std::string name; bool isBerry = false, ignoreKlutz = false; bool isGem = false; int residualOrder = 0; std::vector<std::string> cbNames;
-  int16_t flingBP = 0, giftBP = 0; uint8_t giftType = 0;   // items: fling.basePower, naturalGift
+  int16_t flingBP = -1 /* no item.fling */, giftBP = 0; uint8_t giftType = 0;   // items: fling.basePower, naturalGift
   std::vector<std::string> condCbNames;     // abilities / items: the callbacks of their own condition (Flash Fire's boost, Micle Berry's...): none is ported
   bool hasCondition = false;                // abilities / items: a condition exists
   uint32_t flags = 0;                       // abilities: AbilityFlag
@@ -384,7 +384,7 @@ struct Battle {
   // moves.cpp deferHit (prove.js): a multi-hit move's damage rolls, deferred to one weighted total on its last hit (checker runs only)
   struct Dfr { bool on = false, sec = false, critOn = false, critMore = false; int8_t tg = -1, n = 0, k = 0, critTg = -1; int16_t tab[5][16]; int32_t tail[6]; } dfr;   // sec: its flinch chance is one die on the last hit; crit*: the crits drawn as a count (moves.cpp critDie)
   // log facts the R&B layer reads from battle.log (runMove segment flags)
-  int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0;
+  int32_t logCant = 0, logImmune = 0, logMiss = 0, logProtect = 0, logFailHeal = 0; uint8_t logMissBy[4] = {0, 0, 0, 0};   // (logMissBy: -miss lines per battler id)
   bool logMoveLine = false;
   bool rnbHasPrioNext = false; int rnbPrioNext = 0;   // the running move action's move.priority after ModifyPriority (runMove0: Psychic Terrain, Quick Guard... read it)
   bool rnbPrankSet = false, rnbPrankNext = false;   // Prankster: set by its ModifyPriority handler / the running move action's flag (flow.cpp, moves.cpp runMove0)

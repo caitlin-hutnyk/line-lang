@@ -49,7 +49,10 @@ static Relay pinchEat(Battle& b, HCtx& c) {
   int t = pinchTarget(b, hold, false); if (t == -2) return U();
   const bool re = t >= 0; if (!re) t = c.target;
   if (re && t != hold) { const bool hr = hasAbility(b, hold, A_RIPEN), tr = hasAbility(b, t, A_RIPEN); if (hr != tr) { if (hr) n *= 2; b.rnbNoRipen = tr; } }   // S156
-  Boosts bo; bo.add(st, n); battleBoost(b, bo, t, -1, EffRef(), false, false, true, false, false); b.rnbNoRipen = false; return U(); }
+  const int32_t rt = b.M(t).rnbRaisedTurn; const bool robbed = !re && hold != t, up = b.M(hold).boosts[st] < 6;
+  Boosts bo; bo.add(st, n); battleBoost(b, bo, t, -1, EffRef(), false, false, true, false, false); b.rnbNoRipen = false;
+  if (robbed) { b.M(t).rnbRaisedTurn = rt; if (up) b.M(hold).rnbRaisedTurn = b.turn; }   // rnbmod's __rnbRaisedTurn mark looks at effectState.target (Pluck, Bug Bite: the robbed mon)
+  return U(); }
 // ---------------------------------------------------------------- held items that only name a species or a type
 static int itemType(int it) { const std::string& s = DEX.itemIds[it - 1]; static const char* const T_[][2] = {
     {"bug", "insect"}, {"dark", "dread"}, {"dragon", "draco"}, {"electric", "zap"}, {"fairy", "pixie"}, {"fighting", "fist"}, {"fire", "flame"}, {"flying", "sky"}, {"ghost", "spooky"}, {"grass", "meadow"}, {"ground", "earth"},

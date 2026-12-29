@@ -302,7 +302,7 @@ static Relay firePledgeResidual(Battle& b, HCtx& c) { if (!hasType(b, c.target, 
 static Relay flingPrepare(Battle& b, HCtx& c) {
   const int s = c.source; if (ignoringItem(b, s) || hasAbility(b, s, A_KLUTZ)) return Relay::f(); const ItemId it = b.M(s).item;
   if (it && !singleEvent(b, E_TakeItem, {EK_ITEM, it}, &b.M(s).itemState, s, s, effMove(M_FLING), Relay::obj(it)).truthy()) return Relay::f();
-  if (!it || DEX.items[it].flingBP <= 0) return Relay::f();
+  if (!it || DEX.items[it].flingBP < 0) return Relay::f();
   ActiveMove& m = b.activeMove; m.basePower = DEX.items[it].flingBP; m.flingItem = it;
   if (!DEX.items[it].isBerry) switch (it) {
     case I_FLAMEORB: m.flingSec = C_BRN; break; case I_TOXICORB: m.flingSec = C_TOX; break; case I_POISONBARB: m.flingSec = C_PSN; break; case I_LIGHTBALL: m.flingSec = C_PAR; break;

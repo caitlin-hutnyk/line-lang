@@ -38,6 +38,7 @@ static Relay frzBeforeMove(Battle& b, HCtx& c) {
   if (b.hasActiveMove && (b.activeMove.flags & F_DEFROST) && !(b.activeMove.id == M_BURNUP && !hasType(b, c.target, T_FIRE))) return U();
   if (b.randomChance(1, 5)) { cureStatus(b, c.target); return U(); }
   b.logCant++; b.trace1("cant " + monName(b, c.target) + " frz"); lxCant(b, c.target, LC_FRZ);
+  if (b.hasActiveMove && (b.activeMove.flags & F_SOUND) && hasItem(b, c.target, I_THROATSPRAY)) useItem(b, c.target);   // rnbmod: a frozen mon's sound move still sets off its Throat Spray
   return Relay::f();
 }
 static Relay frzModifyMove(Battle& b, HCtx& c) { if (b.hasActiveMove && (b.activeMove.flags & F_DEFROST)) { lxCure(b, c.target, C_FRZ, effMove(b.activeMove.id), false); clearStatus(b, c.target); } return U(); }   // -curestatus|X|frz|[from] move: X
