@@ -313,7 +313,8 @@ Relay setStatus(Battle& b, int r, CondId st, int source, EffRef srcEff, bool ign
     if (!a.truthy()) return Relay::f();   // (rnbmod's S290 wrapper only acts on a truthy result)
   }
   // rnbmod S290: sleep / freeze from a move cancels the target's multi-turn moves (bide, lockedmove, ...); no End event
-  if ((m.status == C_FRZ || m.status == C_SLP)) { EffRef e = !argEff.none() ? argEff : b.effect; if (e.k == EK_MOVE && r != b.activePokemon) { if (const EffState* tt = getVol(b, r, C_TWOTURNMOVE)) { const MoveId mid = tt->move; deleteVol(b, r, C_TWOTURNMOVE); if (mid) deleteVol(b, r, (Vid)(VMOVE | mid)); }
+  if ((m.status == C_FRZ || m.status == C_SLP)) { EffRef e = !argEff.none() ? argEff : b.effect; if (e.k == EK_MOVE && r != b.activePokemon && !(e.id == M_TRIATTACK && b.hasActiveMove && b.activeMove.id == M_TRIATTACK)) {   // (Tri Attack: battle.effect is its secondary there, no Move: the lock stays)
+    if (const EffState* tt = getVol(b, r, C_TWOTURNMOVE)) { const MoveId mid = tt->move; deleteVol(b, r, C_TWOTURNMOVE); if (mid) deleteVol(b, r, (Vid)(VMOVE | mid)); }
     deleteVol(b, r, C_LOCKEDMOVE); deleteVol(b, r, (Vid)(VMOVE | M_ROLLOUT)); deleteVol(b, r, (Vid)(VMOVE | M_BIDE)); } }
   return Relay::t();
 }
