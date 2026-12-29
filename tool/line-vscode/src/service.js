@@ -168,9 +168,6 @@ const failureMessage = (result, report) => {
   return 'the checker printed nothing';
 };
 
-/** A double battle: a side of a case or of an open situation names two mons ("A full + B full vs C any + D any"). The tree is for singles. */
-const isDoublesReport = report => report.cases.some(row => /\s\+\s.*\svs\s/.test(row.text)) || report.steer.some(item => Boolean(item.sides) && (item.sides.ours.length > 1 || item.sides.foes.length > 1));
-
 const checkerDirectory = root => path.join(root, 'tool', 'checker');
 
 const checkerFiles = root => {
@@ -236,6 +233,8 @@ class LineService extends EventEmitter {
     this.treeSupport = new Map();
     /** document key -> true when its last plain check was sampled or left most of the fights out: the next checks go to the sampled engine at once */
     this.sampling = new Map();
+    /** a tree that took less than this follows a check while typing too */
+    this.quickTreeSeconds = 4;
     /** document key -> true when its last plain check fell back to the coarser cut: the next checks go to that cut at once */
     this.coarse = new Map();
     this.disposed = false;
@@ -365,7 +364,7 @@ class LineService extends EventEmitter {
       }
     }
     const verdict = this.judge(outcome);
-    const plan = verdict.clean ? this.planTree(root, outcome, reason) : { status: TreeStatus.None, note: '' };
+    const plan = verdict.clean ? this.planTree(root, reason, this.lastTreeSeconds(key)) : { status: TreeStatus.None, note: '' };
     const state = this.finish(snapshot, root, usedArgs, outcome, verdict, plan);
     if (plan.status === TreeStatus.Waiting) this.followWithTree(snapshot, root, skipFine ? args : treeCut(args, outcome.report));
     return state;
@@ -394,16 +393,19 @@ class LineService extends EventEmitter {
   }
 
   /** Is the tree to be built for this text result, or not at all? It always is, unless the setting, the checker or the plan says no. */
-  planTree(root, { report }, reason) {
+  planTree(root, reason, lastSeconds = null) {
     const none = note => ({ status: TreeStatus.None, note });
     if (this.getSettings().tree === 'off') return none('');
     if (!this.treeUsable(root)) return none("this checkout's checker has no branch tree yet");
-    if (report.gauntlet) return none('a gauntlet (several trainer: lines) has no branch tree yet: its report counts each fight');
-    if (isDoublesReport(report)) return none('a double battle has no branch tree: its report says what the AI picks at each open spot and how you get there');
-    // a check while typing is the fast check only: the tree of a big plan takes minutes, and a pause in typing is not a reason to start one.
-    // Saving (or opening the file, or the Check button) starts the cycle: the report first, then the tree
-    if (reason === RunReason.Typing) return { status: TreeStatus.OnSave, note: '' };
+    // while typing the tree only follows when the document's last one was quick (it is drawn from the fights the report already played: about a
+    // second). A slow one waits: saving (or opening the file, or the Check button) starts the cycle, the report first, then the tree
+    if (reason === RunReason.Typing && !(lastSeconds !== null && lastSeconds < this.quickTreeSeconds)) return { status: TreeStatus.OnSave, note: '' };
     return { status: TreeStatus.Waiting, note: '' };
+  }
+
+  lastTreeSeconds(key) {
+    const state = this.states.get(key);
+    return state && state.lastTree && state.lastTree.seconds !== undefined ? state.lastTree.seconds : null;
   }
 
   /** The branch tree request, a moment after the text report (a new check or edit of the document before then cancels it). */
@@ -606,7 +608,7 @@ class LineService extends EventEmitter {
       treeNote: plan.note,
       treeSeconds: null,
       treeStartedAt: null,
-      // a plan that gets no tree (it is now a gauntlet or a double battle): the last tree is of another plan and no new one will replace it
+      // a result that gets no tree (the setting is off, the checker has none): no new one will replace the last tree
       lastTree: clean && plan.status === TreeStatus.None ? null : previous.lastTree,
       args,
       seconds,
