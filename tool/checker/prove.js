@@ -610,10 +610,10 @@ function deferFlags(e) { if (!e || !e.id) return 0; const c = deferFlags.c || (d
 const HPS = new Map(); let RNBL = null;
 function readsHP(o) { if (!o || !o.id) return false; const k = o.effectType + o.id; if (HPS.has(k)) return HPS.get(k);
   let src = ''; const walk = (x, d) => { for (const q of Object.keys(x)) { const v = x[q]; if (typeof v === 'function') src += v.toString() + '\n'; else if (v && typeof v === 'object' && d < 3 && !Array.isArray(v)) walk(v, d + 1); } }; walk(o, 0);
-  if (!RNBL) { const t = fs.readFileSync(ROOT + '/sim/rnbmod.js', 'utf8').split('\n').map(l => l.replace(/\/\/.*$/, '')); RNBL = t.map((l, i) => (/\.hp\b/.test(t.slice(Math.max(0, i - 3), i + 4).join('\n')) ? l : '')).join('\n'); }
+  if (!RNBL) { const t = fs.readFileSync(ROOT + '/sim/rnbmod.js', 'utf8').split('\n').map(l => l.replace(/\/\/.*$/, '')); RNBL = t.map((l, i) => (/\.hp\b/.test(t.slice(Math.max(0, i - 3), i + 4).join('\n')) ? l : '')).join('\n'); RNBL = new Set(Array.from(RNBL.matchAll(/['"](?=([\w-]+)['"])/g), y => y[1])); }   // the ids it names, quoted
   src = src.replace(/\w+\.hp\s*(===|>=|<|!==)\s*\w+\.maxhp(?!\s*[\/*])/g, '').replace(/damage\s*>=?\s*\w+\.hp\b/g, '').replace(/!\w+\.hp\b/g, '').replace(/\w+\.hp\s*(?=&&|\|\||\))/g, '');
   const full = new Set(['sturdy', 'focussash', 'multiscale', 'shadowshield', 'brn', 'par', 'psn', 'tox', 'slp', 'frz']);   // full-HP / KO checks only (the generic 'full' and 0 thresholds cover them)
-  const r = !full.has(o.id) && (/\.hp\b/.test(src) || new RegExp("['\"]" + o.id + "['\"]").test(RNBL)); HPS.set(k, r); return r; }
+  const r = !full.has(o.id) && (/\.hp\b/.test(src) || RNBL.has(o.id)); HPS.set(k, r); return r; }
 // hand-checked: inert = never looks at HP; pinch = only its holder at 1/3. Everything else flagged -> all fractions for every mon.
 const INERT = new Set(['quickclaw', 'sheerforce', 'explosion', 'selfdestruct', 'unnerve', 'intimidate', 'moldbreaker', 'stickyweb', 'stealthrock', 'lifeorb', 'confusion', 'detect', 'protect', 'flareblitz', 'burnup', 'leftovers']), PINCH = new Map([['torrent', 'Water'], ['blaze', 'Fire'], ['overgrow', 'Grass'], ['swarm', 'Bug']]);
 const QUART = new Set(['iapapaberry', 'figyberry', 'wikiberry', 'magoberry', 'aguavberry']);   // only their holder, at 1/4 (1/2 with Gluttony)
