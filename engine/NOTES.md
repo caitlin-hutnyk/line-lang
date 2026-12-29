@@ -658,4 +658,10 @@ Surge / Glide, Switcheroo, Last Resort.
 - Focus Punch's charge is a queue action (CH_PRIORITYCHARGE, order 107); it draws a random target in resolveAction, as in Showdown.
 - The structure key (prove.js xtra) reads what the older key had no part for: slot conditions, attackedBy, a stat lowered / raised this turn, stats and a
   weight that are not the mon's own, Mirror Move's record. The view's XM block (18 ints a mon) carries it to the facade.
-- Refused: Mirror Move calling Surging Strikes or Double Iron Bash (the ROM freezes), Metronome (its pool has moves outside the engine's dex).
+- Struggle: "move 1" when no slot is usable (chooseOne); the random target slot is drawn as in JS; recoil = a quarter of max HP. js/diff.js --low-pp starts
+  the walks with little PP, so that they reach it.
+- Metronome draws from src/metronome_pool.inc (the order of tool/sim/metronome_pool.json, 658 moves; DieRec.n is 16 bits for it). A drawn move the engine
+  has no handlers for refuses that run.
+- A step stopped at a die inside a Future Sight hit puts the user's own HP back (restoreFutureUser), as the JS finally does.
+- Refused: Mirror Move / Metronome calling Surging Strikes or Double Iron Bash (the ROM freezes), Secret Power in a terrain, Baton Pass of Power Trick,
+  Copycat (needs battle.lastMove).

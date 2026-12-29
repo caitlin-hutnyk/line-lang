@@ -179,7 +179,7 @@ Relay addSideCondition(Battle& b, int s, Vid v, int source, EffRef srcEff) {
     case M_SAFEGUARD: st.duration = 5; break;
     case M_GRASSPLEDGE: case M_WATERPLEDGE: case M_FIREPLEDGE: st.duration = 4; break;
     case M_QUICKGUARD: case M_MATBLOCK: case M_WIDEGUARD: st.duration = 1; break;
-    case M_LUCKYCHANT: st.duration = 5; break;
+    case M_LUCKYCHANT: case M_MIST: st.duration = 5; break;
     default: break; }
   return Relay::t();
 }
