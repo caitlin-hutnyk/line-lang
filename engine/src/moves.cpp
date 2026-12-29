@@ -166,8 +166,8 @@ static int basePowerCallback(Battle& b, int source, int target, const ActiveMove
     case M_BOLTBEAK: case M_FISHIOUSREND: return target >= 0 && (b.M(target).newlySwitched || willMove(b, target) >= 0) ? move.basePower * 2 : move.basePower;
     case M_FLAIL: case M_REVERSAL: { const Mon& p = b.M(source); const int r = std::max((int)std::floor(p.hp * 48.0 / p.maxhp), 1);
       return r < 2 ? 200 : r < 5 ? 150 : r < 10 ? 100 : r < 17 ? 80 : r < 33 ? 40 : 20; }
-    case M_TRIPLEKICK: if (move.multiOver == 0) return move.basePower; return 10 * move.hit;
-    case M_TRIPLEAXEL: if (move.multiOver == 0) return move.basePower; return 20 * move.hit;
+    case M_TRIPLEKICK: if (move.multiOver == 0 && !move.noMultiAcc) return move.basePower; return 10 * move.hit;
+    case M_TRIPLEAXEL: if (move.multiOver == 0 && !move.noMultiAcc) return move.basePower; return 20 * move.hit;
     case M_ACROBATICS: return b.M(source).item ? move.basePower : move.basePower * 2;   // x2 without a held item (the raw item: Klutz / Embargo do not count)
     case M_HEX: return target >= 0 && (b.M(target).status || hasAbility(b, target, A_COMATOSE)) ? move.basePower * 2 : move.basePower;
     case M_STOREDPOWER: case M_POWERTRIP: { int pb = 0; for (int i = 0; i < 7; i++) if (b.M(source).boosts[i] > 0) pb += b.M(source).boosts[i]; return move.basePower + 20 * pb; }   // positiveBoosts()
@@ -728,8 +728,8 @@ static void hitStepMoveHitLoop0(Battle& b, int* targets, int n, int pokemon, Act
   move.totalDamage = 0; b.M(pokemon).lastDamage = 0;
   int targetHits = mhOf(move) ? mhOf(move) : 1; b.dfr.sec = b.dfr.critOn = false;
   const bool skillLink = hasAbility(b, pokemon, A_SKILLLINK);   // (before the hits: Wandering Spirit swaps it away mid-move)
-  if ((d.multihit || move.multiOver > 0) && move.id != M_SCALESHOT && move.sourceEffect.k == EK_MOVE && (move.sourceEffect.id == M_COPYCAT || move.sourceEffect.id == M_METRONOME || move.sourceEffect.id == M_MIRRORMOVE || move.sourceEffect.id == M_ASSIST)) {
-    move.multiOver = 0; if (move.id == M_TRIPLEKICK || move.id == M_TRIPLEAXEL) move.basePower *= 4; }   // rnbmod S261: a called multi-hit move hits once
+  if (mhOf(move) && move.id != M_SCALESHOT && move.sourceEffect.k == EK_MOVE && (move.sourceEffect.id == M_COPYCAT || move.sourceEffect.id == M_METRONOME || move.sourceEffect.id == M_MIRRORMOVE || move.sourceEffect.id == M_ASSIST)) {
+    move.multiOver = 0; if (!move.noMultiAcc && (move.id == M_TRIPLEKICK || move.id == M_TRIPLEAXEL)) move.basePower *= 4; }   // rnbmod S261: a called multi-hit move hits once
   if (move.multiOver >= 0) ;   // set below
   else if (mhOf(move) && mhMax(move) != mhOf(move) && skillLink) targetHits = mhMax(move);   // Skill Link's onModifyMove
   else if (mhOf(move) && mhMax(move) != mhOf(move)) {   // battle-actions.js: [2, 5] in gen 5+ = battle.sample of 7x2, 7x3, 3x4, 3x5 (prng.random(20)); else random(lo, hi + 1)
