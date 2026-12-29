@@ -374,7 +374,7 @@ static Relay traceUpdate(Battle& b, HCtx& c) {
   if (!T(b, c).abilityState.seek) return U(); int fs[2], l[2], k = 0; const int n = b.foes(c.target, fs);
   for (int i = 0; i < n; i++) if (b.M(fs[i]).ability && b.M(fs[i]).ability != A_NOABILITY && !(DEX.abilities[b.M(fs[i]).ability].flags & AF_NOTRACE)) l[k++] = fs[i];
   if (!k) return U(); const int t = l[b.random(k)]; setAbility(b, c.target, b.M(t).ability, t); return U(); }
-static Relay traceStart(Battle& b, HCtx& c) { int fs[2]; const int n = b.foes(c.target, fs); bool no = false; for (int i = 0; i < n; i++) no |= b.M(fs[i]).ability == A_NOABILITY;
+static Relay traceStart(Battle& b, HCtx& c) { int fs[2]; const int n = b.foes(c.target, fs); bool no = false; for (int i = 0; i < n; i++) no |= b.M(fs[i]).ability == A_NOABILITY; no |= hasItem(b, c.target, I_ABILITYSHIELD);
   T(b, c).abilityState.seek = !no; return no ? U() : traceUpdate(b, c); }
 // ---------------------------------------------------------------- types
 bool setType(Battle& b, int r, int type) {   // Pokemon.setType(type): Arceus and Silvally keep theirs

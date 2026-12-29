@@ -34,7 +34,7 @@ struct H { uint64_t h = 0x51ED27; void a(uint64_t v) { h = (h ^ v) * 0x9FB21C651
 uint64_t IVH[12];
 void hashMon(H& k, const Battle& b, int ref, bool act, bool foeSide) {
   const Mon& m = b.M(ref); uint64_t bo = 0; for (int i = 0; i < 7; i++) bo = bo * 16 + (uint64_t)(m.boosts[i] + 6);
-  k.a((uint64_t)ref | (uint64_t)m.species << 8 | (uint64_t)m.ability << 24 | (uint64_t)m.item << 40 | (uint64_t)m.level << 56); k.a((uint64_t)m.status | (uint64_t)m.statusFnt << 16 | (uint64_t)m.nature << 24 | (uint64_t)(uint8_t)m.gender << 32 | (uint64_t)m.hpType << 40 | (uint64_t)m.nmoves << 48);
+  k.a((uint64_t)ref | (uint64_t)m.species << 8 | (uint64_t)m.ability << 24 | (uint64_t)m.item << 40 | (uint64_t)m.level << 56); k.a((uint64_t)m.status | (uint64_t)m.statusFnt << 16 | (uint64_t)m.nature << 24 | (uint64_t)(uint8_t)m.gender << 32 | (uint64_t)m.hpType << 40 | (uint64_t)m.nmoves << 48 | (uint64_t)m.transformed << 56);
   k.a((m.statusState.hasStage ? (uint64_t)(uint16_t)m.statusState.stage : 0xFFFF) | (uint64_t)m.types[0] << 16 | (uint64_t)m.types[1] << 24 | (uint64_t)m.ntypes << 32 | (uint64_t)(m.abilityState.hasCounter && m.abilityState.counter) << 40 | (uint64_t)(uint8_t)m.position << 48 | (uint64_t)(uint8_t)m.rnbProtUses << 56); k.a(bo + IVH[ref]);
   for (int i = 0; i < m.nmoves; i++) k.a(m.moves[i].id | (uint64_t)m.moves[i].disabled << 16 | (uint64_t)(m.moves[i].pp > 0) << 17 | (uint64_t)m.moves[i].used << 18); if (!act) return;
   k.a((uint64_t)(m.activeTurns <= 1) | (uint64_t)m.ateBerry << 1 | (uint64_t)m.rnbLMF << 2 | (uint64_t)(uint8_t)m.trapped << 8 | (uint64_t)(uint8_t)m.maybeTrapped << 16 | (uint64_t)m.lastMove << 24 | (uint64_t)m.lastItem << 40 | (uint64_t)(m.moveThisTurn != M_NONE) << 56 | (uint64_t)m.fainted << 57);

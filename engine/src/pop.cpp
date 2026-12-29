@@ -136,7 +136,7 @@ uint64_t sitHash(const Battle& b, int flags, int mode) {   // flags: 1 exact PP,
     { uint64_t c = 0; for (int i = 0; i < sd.ncond; i++) c += effH(7, sd.cond[i], fine); h = hcomb(h, c); }   // (their order does not matter)
     h = hcomb(h, sd.reqForceSwitch | sd.reqWait << 1 | sd.reqMove << 2);
     for (int i = 0; i < sd.n; i++) { const Mon& m = sd.team[i]; const int bit = s * 6 + i; const bool act = m.isActive; auto seen = [&](uint32_t mask) { return !ask || (mask >> bit & 1) || (act && (mask >> (12 + s) & 1)); };
-      const bool st = seen(SEE.st), mk = seen(SEE.mk); uint64_t q = (m.hp <= 0) << 9 | m.isActive << 11 | (uint64_t)m.species << 16 | (uint64_t)m.ability << 32; if (st) q |= m.status | m.statusFnt << 8; if (mk) q |= (m.item == I_NONE) << 10; h = hcomb(h, q);
+      const bool st = seen(SEE.st), mk = seen(SEE.mk); uint64_t q = (m.hp <= 0) << 9 | m.isActive << 11 | m.transformed << 12 | (uint64_t)m.species << 16 | (uint64_t)m.ability << 32; if (st) q |= m.status | m.statusFnt << 8; if (mk) q |= (m.item == I_NONE) << 10; h = hcomb(h, q);
       if (s && ask && !SEE.pp.empty()) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, ppAsked(1, m.moves[k]));
       if (s && fine && (flags & 1)) for (int k = 0; k < m.nmoves; k++) h = hcomb(h, (uint8_t)m.moves[k].pp);
       if (!act) continue;
