@@ -11,7 +11,7 @@ checker (a long fight can take a minute or more, with rougher odds), so for real
 
 **Line is meant to be written in VS Code or Cursor**, with the extension that ships in this repository:
 
-![A singles line in VS Code: numbers above every case, and the infoview with the open situations and the options for each](docs/images/editor-open-spots.webp)
+![A line in the editor: numbers above every case, and the infoview with the open situations, the deaths and an overview of the plan](docs/images/editor-open-spots.webp)
 
 You can also run the checker from a terminal ([below](#from-a-terminal)).
 
@@ -70,9 +70,9 @@ Reload the editor window (**Cmd/Ctrl+Shift+P**, "Developer: Reload Window"), ope
 `examples/youtube/smallant-wattson/wattson.line`. The first check takes a few seconds longer while the checker starts; after that, each
 check usually takes a second or two (long fights up to ten). Keep your own lines anywhere inside the `line-lang` folder.
 
-![How you get here: the route into an open situation, turn by turn](docs/images/editor-how-you-get-here.webp)
+![A death opened up: the fight that gets there, turn by turn](docs/images/editor-how-you-get-here.webp)
 
-![A doubles line](docs/images/editor-doubles.webp)
+![A doubles line](docs/images/editor-doubles.png)
 
 ### 3. Write your own line
 

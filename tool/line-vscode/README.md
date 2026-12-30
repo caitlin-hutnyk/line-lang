@@ -2,7 +2,7 @@
 
 The extension is the main way to write Line. It runs the checker as you type, so the numbers and open spots stay next to your line. It's modelled on Lean 4's infoview.
 
-![A line in VS Code with the infoview beside it](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-open-spots.webp)
+![A line in the editor with the infoview beside it](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-open-spots.webp)
 
 ## Install
 
@@ -36,7 +36,7 @@ code --install-extension tool/line-vscode/line-vscode-0.2.47.vsix      # or: cur
   - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
 
-  ![How you get here](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-how-you-get-here.webp)
+  ![A death opened up: the fight that gets there, turn by turn](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-how-you-get-here.webp)
 - **Completion** for your box mons and their moves, the trainer's foes, trainer names, items and condition words.
 - **Auto-party.** Typing a box mon on your side of a case adds it to the `party:` line, while the party has fewer than six. Typing `mega` after a move gives that mon its mega stone on the same line.
 
