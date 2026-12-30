@@ -131,9 +131,9 @@ const steerModel = (item, lineOfSnapshot = line => line - 1, lines = [], trainer
 };
 
 /**
- * @param {{fileName: string, lines: string[], documentVersion: number, state?: object, cursorLine?: number, expanded?: Set<string>, flow?: {path?: string[], likeliest?: boolean}}} input
+ * @param {{fileName: string, lines: string[], documentVersion: number, state?: object, cursorLine?: number, expanded?: Set<string>}} input
  */
-const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = -1, expanded = new Set(), flow = {} }) => {
+const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = -1, expanded = new Set() }) => {
   const model = {
     fileName,
     mode: null,
@@ -144,8 +144,8 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
     bar: 0.001,
     branches: [],
     fightTree: null,
-    // the flowchart along the path the user clicked (flow.js): {levels, path}
-    flow: null,
+    // the plan told as the fight goes, a block per enemy (overview.js)
+    overview: null,
     traces: [],
     // a gauntlet's trainers in order ("Winstrate Victor > Winstrate Victoria")
     trainer: trainersFromLines(lines).map(fight => fight.name).filter(Boolean).join(' > '),
@@ -220,7 +220,7 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
   if (good.tree && !hasText) {
     // a result that is the branch tree alone
     try {
-      return applyTree(model, good, { lines, cursorLine, expanded, flow, splitLines });
+      return applyTree(model, good, { lines, cursorLine, expanded, splitLines });
     } catch (error) {
       model.error = `could not read the checker's branch tree (${error.message}); set line.check.tree to off to use the text report`;
       return model;
@@ -238,7 +238,7 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
   model.tree = treeInfo(state, good, source);
   if (source) {
     try {
-      applyTreeExtras(model, source, { lines, cursorLine, expanded, flow, splitLines });
+      applyTreeExtras(model, source, { lines, cursorLine, expanded, splitLines });
     } catch (error) {
       model.tree = { ...model.tree, status: 'failed', present: false, stale: false, note: `could not read the checker's branch tree (${error.message})` };
     }

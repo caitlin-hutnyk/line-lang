@@ -930,41 +930,13 @@ test('infoview: a gauntlet shows one chip per fight under the summary, and every
   assert.ok(!plain(html).includes('gauntlet: Winstrate'), 'the raw line is not a footer note');
 });
 
-test('infoview: the flowchart is the last section; a click on a branch goes on, one on a passed box goes back', () => {
-  const { html, click, posted } = draw(richModel());
-  assert.ok(html.indexOf('data-section="flow"') > html.indexOf('data-section="cases"'));
-  const flow = html.slice(html.indexOf('data-section="flow"'));
-  assert.ok(!/ style="/.test(flow), 'the page has no inline styles (CSP)');
-  assert.match(plain(flow), /turns 1-4.*Masquerain vs Kubfu/s);
-  const key = richModel().flow.levels[0].branches.find(branch => branch.opens).key;
-  click({ action: 'flow-go', key });
-  assert.deepEqual(JSON.parse(JSON.stringify(posted.at(-1))), { type: 'flow', path: [key] });
-  click({ action: 'flow-likeliest' });
-  assert.deepEqual(JSON.parse(JSON.stringify(posted.at(-1))), { type: 'flow', path: [], likeliest: true });
-});
-
-test('infoview: the way through the flowchart is kept per document, and a message that is no path is ignored', async () => {
-  const { makeVscode, installVscode } = require('./vscode-stub');
-  const restore = installVscode(makeVscode());
-  delete require.cache[require.resolve('../../src/infoview')];
-  const { Infoview } = require('../../src/infoview');
-  restore();
-  delete require.cache[require.resolve('../../src/infoview')];
-  const infoview = new Infoview({ extensionUri: {}, service: {} });
-  infoview.buildModel = () => {
-    const flow = infoview.flows.get(infoview.documentUri);
-    // what buildViewModel answers: the path it was given, or the likeliest way on from it
-    return { flow: { levels: [], path: flow.likeliest ? [...flow.path, 'next', 'end'] : flow.path } };
-  };
-  infoview.documentUri = 'file:///a.line';
-  await infoview.onMessage({ type: 'flow', path: ['first'] });
-  assert.deepEqual(infoview.flows.get('file:///a.line').path, ['first']);
-  await infoview.onMessage({ type: 'flow', path: ['first'], likeliest: true });
-  assert.deepEqual(infoview.flows.get('file:///a.line'), { path: ['first', 'next', 'end'] });
-  infoview.documentUri = 'file:///b.line';
-  await infoview.onMessage({ type: 'flow', path: [] });
-  await infoview.onMessage({ type: 'flow', path: 'first' });
-  await infoview.onMessage({ type: 'flow', path: [1] });
-  assert.deepEqual(infoview.flows.get('file:///b.line').path, []);
-  assert.deepEqual(infoview.flows.get('file:///a.line').path, ['first', 'next', 'end']);
+test('infoview: the overview is the first section, reads without a click, and its actions go to their line', () => {
+  const { html } = draw(richModel());
+  const at = html.indexOf('data-section="overview"');
+  assert.ok(at > 0 && at < html.indexOf('data-section="unplanned"'));
+  const overview = html.slice(at, html.indexOf('data-section="unplanned"'));
+  assert.match(overview, / open>/);
+  assert.match(plain(overview), /Kubfu.*Masquerain, Gust.*no plan yet.*Lopunny/s);
+  assert.match(overview, /data-action="reveal" data-line="6"[^>]*>Gust/);
+  assert.ok(!html.includes('data-section="flow"'));
 });

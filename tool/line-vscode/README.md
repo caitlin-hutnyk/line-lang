@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.42.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.43.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
@@ -31,11 +31,11 @@ code --install-extension tool/line-vscode/line-vscode-0.2.42.vsix      # or: cur
 - **Warnings.** A case that can never run, or one that switches a mon to itself, gets a yellow squiggle and a link to the case that gets there first.
 - **The infoview**, a panel beside the editor, with:
   - the report's totals (death, win, planned and unplanned steer)
+  - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter
   - every open spot, biggest first, each with **How you get here**: the likeliest route into it, turn by turn
   - deaths by mon, each cause with a one-line story of how it happens (the rolls, the hits taken)
   - a clickable fight tree from turn 1
   - a table of all cases. Click a row to jump to that line.
-  - a flowchart of the fight, one box per matchup and plan line. Click a branch to follow it, or a box above to go back.
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
 
   ![How you get here](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-how-you-get-here.webp)

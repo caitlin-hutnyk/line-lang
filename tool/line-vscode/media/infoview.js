@@ -414,6 +414,45 @@
 
   const nextBlock = c => (c.next && c.next.length ? `<div class="next"><span class="next-label">What comes next</span>${c.next.map(nextChip).join('')}</div>` : '');
 
+  /* ---------- the overview: the plan as the fight goes, a block per enemy ---------- */
+
+  /** What the plan does, a link to its line that looks like text. */
+  const overviewDo = (entry, tag = 'b') =>
+    entry.line === null || entry.line === undefined ? `<${tag}>${nowrap(entry.text)}</${tag}>` : `<a class="ov-do" data-action="reveal" data-line="${entry.line}" tabindex="0" title="line ${entry.line + 1}">${nowrap(entry.text)}</a>`;
+
+  const overviewPiece = (entry, position) => {
+    const before = position === 0 ? '' : entry.kind === 'in' ? ' <span class="muted">→</span> ' : ', ';
+    if (entry.kind === 'mon') return `${before}<b>${nowrap(entry.text)}</b>`;
+    if (entry.kind === 'faint') return `${before}<span class="ov-death">${nowrap(entry.text)}</span>`;
+    const again = entry.again ? ' <span class="muted">(repeat)</span>' : '';
+    return `${before}${entry.kind === 'in' ? `<b>${overviewDo(entry, 'span')}</b>` : overviewDo(entry, 'span')}${again}`;
+  };
+
+  /** One thing that can go differently: how often, what, why, and what the plan does then. */
+  const overviewLine = line => {
+    const why = line.why ? ` <span class="muted">(${escapeHtml(line.why)})</span>` : '';
+    const planned = line.sack ? ' <span class="muted">(planned)</span>' : '';
+    const text = line.kind === 'death' && !line.sack ? `<span class="ov-death">${nowrap(line.text)}</span>` : nowrap(line.text);
+    const then = !line.then || !line.then.text ? '' : line.then.kind === 'open' ? `: <span class="ov-open">${escapeHtml(line.then.text)}</span>` : `: ${overviewDo(line.then, 'span')}`;
+    return `<li><span class="ov-pct">${escapeHtml(line.pText)}</span><span>${text}${planned}${why}${then}</span></li>`;
+  };
+
+  const overviewSection = m => {
+    if (!m.overview || !m.overview.blocks.length) return '';
+    const blocks = m.overview.blocks
+      .map(block => {
+        const share = block.pText ? ` <span class="muted" title="The share of fights that get to this enemy">${escapeHtml(block.pText)}</span>` : '';
+        const rules = block.rules.map(rule => `<li><span class="ov-pct"></span><span>${overviewDo(rule, 'span')} ${nowrap(rule.when)}</span></li>`);
+        const lines = [...rules, ...block.lines.map(overviewLine)];
+        return `<div class="ov-block"><div class="ov-foe">${nowrap(block.foe)}${share}</div><div><div>${block.pieces.map(overviewPiece).join('')}</div>${lines.length ? `<ul class="ov-lines">${lines.join('')}</ul>` : ''}</div></div>`;
+      })
+      .join('');
+    const rare = m.overview.rare ? `<p class="hint">+ ${m.overview.rare} rarer case${m.overview.rare === 1 ? '' : 's'}</p>` : '';
+    const order = m.overview.orderText ? `<p class="hint">The enemies do not always come in this order: it is the most common one, ${escapeHtml(m.overview.orderText)} of fights.</p>` : '';
+    const old = m.tree && m.tree.stale ? ' <span class="muted">before your last edit</span>' : '';
+    return `<details class="section" data-section="overview" ${sectionOpen('overview') ? 'open' : ''}><summary title="What the plan normally does against each enemy, in the order they come in, and what can go differently">Overview${old}</summary><div class="body">${order}${blocks}${rare}</div></details>`;
+  };
+
   /* ---------- sections ---------- */
 
   const sectionOpen = id => !closedSections.has(id);
@@ -643,85 +682,6 @@
     return `<details class="section" data-section="cases" ${sectionOpen('cases') ? 'open' : ''}><summary>Cases <span class="count">${m.cases.length}</span></summary><div class="body"><table><thead><tr><th>line</th><th>case</th><th>reached</th><th>death</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   };
 
-  /* ---------- the flowchart: one box per plan line and matchup, a click on a branch goes on from there ---------- */
-
-  const FLOW_ENDS = { win: 'Win', loss: 'Loss', cut: 'Too rare to follow', open: 'Still going at the last turn' };
-
-  const flowMatchup = box => {
-    const side = mon => `<b>${nowrap(mon.name)}</b>${mon.hp && mon.hp !== 'full' ? ` <span class="muted nowrap">${escapeHtml(mon.hp)}</span>` : ''}`;
-    return `${side(box.us)} <span class="muted">vs</span> ${side(box.them)}`;
-  };
-
-  /** What happened on the way into a box: who fainted, and what tells this branch from the others. */
-  const flowReasons = branch => {
-    const parts = (branch.deaths || []).map(death => `<span class="${death.sack ? 'muted' : 'flow-death'}">${escapeHtml(death.mon)} faints${death.always ? '' : ` in ${escapeHtml(death.pText)}`}${death.sack ? ' (planned)' : ''}</span>`);
-    for (const mon of branch.foeFaints || []) parts.push(`<span>${escapeHtml(mon)} faints</span>`);
-    for (const event of branch.events || []) parts.push(`<span>${escapeHtml(event)}</span>`);
-    return parts.join('<span class="muted"> · </span>');
-  };
-
-  const flowLine = box => (box.line === null || box.line === undefined ? '' : ` ${link(box.line, `line ${box.line + 1}`)}`);
-
-  /** What the plan does in a box, or why it stops there. */
-  const flowAction = box => {
-    if (box.kind === 'goal') return `<span class="flow-stop">${box.blocked ? `Can't act: ${escapeHtml(box.blocked)}` : 'Unplanned steer'}</span>`;
-    if (box.kind === 'planned') return `<span class="flow-plan">Planned steer</span>${flowLine(box)}`;
-    const condition = box.condition ? `<span class="muted">${nowrap(box.condition)}</span> ` : '';
-    return `${condition}<span class="flow-do">${nowrap(box.action)}</span>${flowLine(box)}`;
-  };
-
-  const flowTurns = level => `turn${level.turns.includes('-') ? 's' : ''} ${escapeHtml(level.turns)}`;
-
-  /** A box that was passed: one row, a click goes back to it. Under it, the branch that was taken. */
-  const flowPassed = level => {
-    const back = `class="flow-past" data-action="flow-back" data-depth="${level.depth}" role="button" tabindex="0" title="Back to this box"`;
-    const row = level.kind === 'more'
-      ? `<div ${back}><span class="flow-past-text">${level.count} rarer branches</span></div>`
-      : `<div ${back}><span class="flow-turn">${flowTurns(level)}</span><span class="flow-past-text">${flowMatchup(level)}</span><span class="flow-past-do">${flowAction(level)}</span></div>`;
-    const why = level.took.kind === 'more' ? '' : flowReasons(level.took);
-    const others = level.others > 0 ? `<span class="muted">${level.others} other${level.others === 1 ? '' : 's'}</span>` : '';
-    // the only way on needs no number
-    const pct = level.others > 0 || level.took.p < 0.9995 ? `<span class="flow-pct">${escapeHtml(level.took.pText)}</span>` : '';
-    return `${row}<div class="flow-taken">${pct}<span>${why}</span>${others}</div>`;
-  };
-
-  const flowCard = branch => {
-    const open = branch.opens ? ` data-action="flow-go" data-key="${escapeHtml(branch.key)}" role="button" tabindex="0"` : '';
-    const pct = `<div class="flow-pct">${escapeHtml(branch.pText)}</div>`;
-    if (branch.kind === 'more') return `<div class="flow-card more"${open}>${pct}<div>${branch.count} rarer branches</div>${branch.withDeath ? '<div class="flow-death">some with a death</div>' : ''}</div>`;
-    const why = flowReasons(branch);
-    const reason = why ? `<div class="flow-why">${why}</div>` : '';
-    if (FLOW_ENDS[branch.kind]) return `<div class="flow-card ${branch.kind}">${pct}${reason}<div class="flow-end">${FLOW_ENDS[branch.kind]}</div></div>`;
-    return `<div class="flow-card ${branch.kind}"${open}>${pct}${reason}<div>${flowMatchup(branch)}</div><div>${flowAction(branch)}</div></div>`;
-  };
-
-  /** The lines from the open box to its branches, thicker for the likelier ones. (Attributes, no style: the page's CSP has no inline styles.) */
-  const flowLines = branches => {
-    const paths = branches.map((branch, position) => {
-      const x = ((position + 0.5) * 100) / branches.length;
-      return `<path class="${escapeHtml(branch.kind)}" d="M50 0 C50 14 ${x} 10 ${x} 24" stroke-width="${(1.5 + 4.5 * Math.sqrt(branch.p)).toFixed(1)}"/>`;
-    });
-    return `<svg class="flow-lines" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">${paths.join('')}</svg>`;
-  };
-
-  const flowHere = level => {
-    const fan = level.branches.length ? `${flowLines(level.branches)}<div class="flow-fan n${level.branches.length}">${level.branches.map(flowCard).join('')}</div>` : '';
-    if (level.kind === 'more') return `<div class="flow-here"><div class="flow-box">${level.count} rarer branches</div>${fan}</div>`;
-    const rounds = level.rounds ? ` <span class="muted">×${level.rounds}</span>` : '';
-    const ai = level.ai.length ? `<div class="muted">AI: ${level.ai.map(pick => `${nowrap(pick.move)} ${pick.percent}%`).join(', ')}</div>` : '';
-    return `<div class="flow-here"><div class="flow-box"><div class="flow-top"><span>${flowTurns(level)}</span><span>${escapeHtml(level.pText)} of fights</span></div><div class="flow-who">${flowMatchup(level)}</div><div>${flowAction(level)}${rounds}</div>${ai}</div>${fan}</div>`;
-  };
-
-  const flowSection = m => {
-    if (!m.flow || !m.flow.levels.length) return '';
-    const { levels, path, goesOn } = m.flow;
-    const last = levels[levels.length - 1];
-    const back = path.length ? '' : ' disabled';
-    const on = goesOn ? '' : ' disabled';
-    const bar = `<div class="flow-bar"><button data-action="flow-back" data-depth="${Math.max(0, path.length - 1)}"${back}>Back</button><button data-action="flow-back" data-depth="0"${back}>Start over</button><button data-action="flow-likeliest"${on} title="Take the likeliest branch each time, as far as the plan goes">Follow the likeliest</button>${path.length ? '' : '<span class="muted">Click a branch to follow it</span>'}</div>`;
-    return `<details class="section" data-section="flow" ${sectionOpen('flow') ? 'open' : ''}><summary>Flowchart</summary><div class="body">${bar}<div class="flow">${levels.slice(0, -1).map(flowPassed).join('')}${flowHere(last)}</div></div></details>`;
-  };
-
   const footer = m => (m.notes.length ? `<div class="footer">${m.notes.map(escapeHtml).join('<br>')}</div>` : '');
 
   const render = () => {
@@ -730,39 +690,14 @@
       return;
     }
     // "At the cursor" card (caseCard) removed: not useful (2026-11-27)
-    app.innerHTML = [header(model), problems(model), summary(model), treeStatusBlock(model), unplannedSection(model), plannedSection(model), deathsSection(model), fightSection(model), casesSection(model), flowSection(model), footer(model)].join('');
-  };
-
-  /** Set by a click in the flowchart: the next drawing brings the open box into view (and, from the keyboard, puts the focus on its first branch). */
-  let flowMoved = null;
-
-  const flowClick = (target, keyboard) => {
-    if (!model || !model.flow) return;
-    const { path } = model.flow;
-    const { action, depth, key } = target.dataset;
-    flowMoved = { keyboard };
-    if (action === 'flow-go') vscode.postMessage({ type: 'flow', path: [...path, key] });
-    else if (action === 'flow-back') vscode.postMessage({ type: 'flow', path: path.slice(0, Number(depth)) });
-    else vscode.postMessage({ type: 'flow', path, likeliest: true });
-  };
-
-  const showFlowMove = () => {
-    if (!flowMoved) return;
-    const { keyboard } = flowMoved;
-    flowMoved = null;
-    const here = app.querySelector ? app.querySelector('.flow-here') : null;
-    if (!here) return;
-    here.scrollIntoView({ block: 'nearest' });
-    const next = keyboard ? here.querySelector('[data-action="flow-go"]') || app.querySelector('.flow-bar button:not([disabled])') : null;
-    if (next) next.focus({ preventScroll: true });
+    app.innerHTML = [header(model), problems(model), summary(model), treeStatusBlock(model), overviewSection(model), unplannedSection(model), plannedSection(model), deathsSection(model), fightSection(model), casesSection(model), footer(model)].join('');
   };
 
   app.addEventListener('click', event => {
     const target = event.target.closest('[data-action]');
     if (!target || target.disabled) return;
     const action = target.dataset.action;
-    if (action.startsWith('flow-')) flowClick(target, event.detail === 0);
-    else if (action === 'reveal') vscode.postMessage({ type: 'reveal', line: Number(target.dataset.line) });
+    if (action === 'reveal') vscode.postMessage({ type: 'reveal', line: Number(target.dataset.line) });
     else if (action === 'move-case') vscode.postMessage({ type: 'moveCase', from: Number(target.dataset.from), to: Number(target.dataset.to) });
     else if (action === 'toggle') vscode.postMessage({ type: 'toggle', key: target.dataset.key });
     else if (action === 'build-tree') vscode.postMessage({ type: 'buildTree' });
@@ -773,13 +708,9 @@
 
   app.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
-    const target = event.target.closest('[data-action="reveal"], [role="button"]');
+    const target = event.target.closest('[data-action="reveal"]');
     if (!target) return;
     event.preventDefault();
-    if (target.dataset.action.startsWith('flow-')) {
-      flowClick(target, true);
-      return;
-    }
     vscode.postMessage({ type: 'reveal', line: Number(target.dataset.line) });
   });
 
@@ -819,7 +750,6 @@
     if (event.data && event.data.type === 'model') {
       model = event.data.model;
       render();
-      showFlowMove();
     }
   });
 
