@@ -8,7 +8,7 @@ const { describeOverview } = require('./overview');
 const { warningsFromTree, shadowedLines } = require('./report');
 const { readCaseBlocked, readCaughtBy } = require('./blocked');
 const { moveCaseAbove } = require('./move');
-const { foldTags } = require('./chips');
+const { foldTags, groupChips } = require('./chips');
 const { readSteerTotals, isSteerCase, plannedSteers } = require('./planned');
 
 /*
@@ -78,6 +78,7 @@ const goalToSteer = (goal, lineOf, routes = [], lines = []) => {
     situation: goal.situation,
     tags: goal.tags,
     tagChips: foldTags(needsSend ? goal.tags.filter(tag => tag !== 'send') : goal.tags, { foe: goal.foeName, me: goal.meName }),
+    states: groupChips(foldTags(needsSend ? goal.tags.filter(tag => tag !== 'send') : goal.tags, { foe: goal.foeName, me: goal.meName }), { foe: goal.foeName, me: goal.meName }),
     otherVersions: 0,
     turn: goal.turn,
     afterDeath: goal.afterDeath,

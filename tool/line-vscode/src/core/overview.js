@@ -367,7 +367,7 @@ const buildOverview = index => {
       const node = acting.filter(other => other.case === line).sort((left, right) => right.p - left.p)[0];
       told.add(line);
       const when = whenText(index, node);
-      lines.push({ kind: 'case', p, step: node.step, text: [mainMons.has(node.me.mon) && when ? node.me.name : `${node.me.name} is in`, when].filter(Boolean).join(mainMons.has(node.me.mon) ? ' ' : ', '), why: reasonOf(index, arrivals), then: { kind: 'case', text: node.action, snapshotLine: line } });
+      lines.push({ kind: 'case', p, step: node.step, text: !when ? `${node.me.name} is in` : !mainMons.has(node.me.mon) ? `${node.me.name} is in, ${when}` : when.startsWith(`${node.foe.name} at `) ? `${node.me.name} vs ${when}` : `${node.me.name} ${when}`, why: reasonOf(index, arrivals), then: { kind: 'case', text: node.action, snapshotLine: line } });
     }
     const deaths = deathLines(index, nodes, sacks).filter(line => line.p >= MIN_DEATH);
     for (const line of deaths) if (line.then && line.then.kind === 'case') told.add(line.then.snapshotLine);

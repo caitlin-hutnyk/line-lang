@@ -93,7 +93,7 @@ test('infoview: a reason that is not a deliberate steer says a case matches but 
   });
   const { html } = draw(model);
   const first = html.split('<li class="steer-item')[1];
-  assert.ok(first.includes('<div class="blocked-head">A case matches here but can\'t act: Masquerain cannot use Gust here</div>'));
+  assert.ok(first.includes('<div class="blocked-head">A case matches but can\'t act: Masquerain cannot use Gust here</div>'));
   assert.ok(!first.includes('<span class="tag warn">Masquerain cannot use Gust here'), 'not the yellow badge of an ordinary goal');
 });
 
@@ -296,7 +296,7 @@ test('infoview: the problems box lists the errors first and does not run on', ()
   assert.equal(items.length, 7, 'six problems and the line that says there are more');
   assert.ok(items[0].includes('Masquerian is not in the party'), 'the error comes first');
   assert.ok(items[1].includes('warning 0'));
-  assert.ok(items[6].includes('and 3 more: the Problems panel lists them all'));
+  assert.ok(items[6].includes('+ 3 more in the Problems panel'));
   assert.ok(!box.includes('warning 7'));
 });
 
@@ -314,13 +314,13 @@ test('infoview: a goal where a case matches but cannot act is a card of its own:
   const { html, click, posted } = draw(blockedModel(blockedContractTree()));
   const first = goalItem(html, 'Paras 30-38 vs Combusken full');
   assert.ok(first.startsWith(' over-bar is-blocked">'), first.slice(0, 40));
-  assert.ok(first.includes(`<div class="blocked"><div class="blocked-head">${linkToCapital(16, 17)} matches here but can't act: Paras is already in</div>`));
+  assert.ok(first.includes(`<div class="blocked"><div class="blocked-head">${linkToCapital(16, 17)} matches but can't act: Paras is already in</div>`));
   assert.ok(first.includes(`<div class="blocked-fits">${linkToCapital(18, 19)} fits this spot: move it above ${linkTo(16, 17)} <button class="move-case" data-action="move-case" data-from="18" data-to="16" title="Move lines 18 to 19 above line 17 (one undo brings it back)">Move lines 18 to 19 above line 17</button> <span class="muted">line 18 goes along: same mons</span></div>`));
   assert.ok(!first.includes('class="tag warn">Paras is already in'), 'not the yellow badge of an ordinary goal');
   assert.ok(first.includes('AI picks:'), 'what the AI does there is still told');
 
   const second = goalItem(html, 'Sealeo full vs Combusken full');
-  assert.ok(second.includes("matches here but can't act: Paras has fainted"));
+  assert.ok(second.includes("matches but can't act: Paras has fainted"));
   assert.ok(second.includes('data-from="20" data-to="16"'));
   assert.ok(second.includes('>Move line 21 above line 17</button></div>'), 'nothing in between is for the same mons: one line moves, and there is no note');
 
@@ -332,12 +332,12 @@ test('infoview: no move button when moving the case could change more than the o
   const withChild = splitLines(blockedPlan);
   withChild.splice(19, 0, '  if flinched -> Gust');
   const noButton = goalItem(draw(blockedModel(blockedContractTree(), withChild)).html, 'Paras 30-38 vs Combusken full');
-  assert.ok(noButton.includes('fits this spot: move it above'));
+  assert.ok(/title="Not safe to move up: [^"]+">.*fits this spot, but comes too late</.test(noButton));
   assert.ok(!noButton.includes('move-case'));
 
   const noBlocker = splitLines(blockedPlan).filter((line, index) => index !== 16);
   const gone = goalItem(draw(blockedModel(blockedContractTree(), noBlocker)).html, 'Paras 30-38 vs Combusken full');
-  assert.ok(gone.includes("<div class=\"blocked-head\">Line 17 matches here but can't act: Paras is already in</div>"), 'the number the checker named, as text');
+  assert.ok(gone.includes("<div class=\"blocked-head\">Line 17 matches but can't act: Paras is already in</div>"), 'the number the checker named, as text');
   assert.ok(!gone.includes('move-case'));
 });
 
@@ -345,7 +345,7 @@ test('infoview: when no later case fits the spot, it says so', () => {
   const tree = blockedContractTree();
   tree.goals[0].blocked.fits = null;
   const first = goalItem(draw(blockedModel(tree)).html, 'Paras 30-38 vs Combusken full');
-  assert.ok(first.includes(`<div class="blocked-fits muted">No later case fits this spot either: add one above ${linkTo(16, 17)}</div>`));
+  assert.ok(first.includes(`<div class="blocked-fits muted">No later case fits: add one above ${linkTo(16, 17)}</div>`));
   assert.ok(!first.includes('move-case'));
 });
 
@@ -353,7 +353,7 @@ test('infoview: a checker that only has the reason still says a case matches but
   const { html } = draw(blockedModel(blockedRealTree()));
   const first = goalItem(html, 'Paras 30-38 vs Combusken full');
   assert.ok(first.startsWith(' over-bar is-blocked">'));
-  assert.ok(first.includes('<div class="blocked"><div class="blocked-head">A case matches here but can\'t act: Paras is already in</div></div>'));
+  assert.ok(first.includes('<div class="blocked"><div class="blocked-head">A case matches but can\'t act: Paras is already in</div></div>'));
   assert.ok(!first.includes('blocked-fits'));
   assert.ok(!first.includes('move-case'));
   assert.ok(!first.includes('class="tag warn">Paras is already in'));
@@ -459,7 +459,7 @@ test('infoview: the real output of the checker with the split, both lists side b
   assert.equal(planned.split('<li class="steer-item').length - 1, 2);
   assert.equal(unplanned.split('<li class="steer-item').length - 1, 8);
   assert.equal(unplanned.split('is-blocked').length - 1, 7, 'seven cases that cannot act, one spot no case matches');
-  assert.ok(unplanned.includes(`${linkToCapital(26, 27)} matches here but can't act: Togedemaru cannot use Fake Out here`));
+  assert.ok(unplanned.includes(`${linkToCapital(26, 27)} matches but can't act: Togedemaru cannot use Fake Out here`));
   // the panel never says it itself: the only mention is the checker's own warning about the old line
   assert.ok(!/else steer/i.test(words(html).replace("else steer isn't needed any more: spots no case covers are unplanned steers; delete this line", '')));
 });
@@ -478,7 +478,7 @@ test('infoview: a save-spend warning is a problem with a link to its line and on
   assert.ok(box.includes(`${linkTo(9, 10)} never runs`));
 });
 
-test('infoview: a spot where our mon fainted says it needs a send-in, once, with the line to start from as its tooltip', () => {
+test('infoview: a spot where our mon fainted is a send-in by its title, with the line to start from as its tooltip', () => {
   const { parseReport } = require('../../src/core/report');
   const { copy } = (() => {
     const tree = JSON.parse(fs.readFileSync(path.join(fixtures, 'brawly_v2_rich_tree.json'), 'utf8'));
@@ -491,8 +491,8 @@ test('infoview: a spot where our mon fainted says it needs a send-in, once, with
   const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree: copy, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
   const { html } = draw(buildViewModel({ fileName: 'x.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 0 }));
   const row = html.split('<li class="steer-item').slice(1).find(item => plain(item).includes('Linoone-Galar fainted vs Solrock'));
-  assert.ok(row.includes('<span class="tag" title="Needs a send case: Linoone-Galar fainted vs Solrock -&gt; send &lt;mon&gt;">needs a send-in</span>'), row.slice(0, 600));
-  assert.equal((row.match(/needs a send-in/g) || []).length, 1);
+  assert.ok(row.includes('<span class="situation" title="Needs a send case: Linoone-Galar fainted vs Solrock -&gt; send &lt;mon&gt;">'), row.slice(0, 600));
+  assert.ok(!/needs a send-in|after a death/.test(row), '"fainted" says both already');
   // a spot with our mon alive has no such tag, and a planned one neither
   const alive = html.split('<li class="steer-item').slice(1).find(item => plain(item).includes('Masquerain 1-42 vs Lopunny full'));
   assert.ok(!alive.includes('needs a send-in'));
@@ -501,7 +501,6 @@ test('infoview: a spot where our mon fainted says it needs a send-in, once, with
   const textPlan = fs.readFileSync(path.join(fixtures, 'brawly2_order.line'), 'utf8');
   const fromText = draw(buildViewModel({ fileName: 'x.line', lines: splitLines(textPlan), documentVersion: 3, state: { status: 'done', version: 3, text: textPlan, report, good: { version: 3, text: textPlan, report, mode: 'text', finishedAt: 1, seconds: 1, args: [] } }, cursorLine: 0 })).html;
   const textRow = fromText.split('<li class="steer-item').slice(1).find(item => plain(item).includes('Togedemaru fainted vs Hitmontop 11-24'));
-  assert.ok(textRow.includes('needs a send-in'));
   assert.ok(!textRow.includes('<span class="tag">send</span>'), 'the send tag is the same word as the new one');
 });
 
@@ -528,13 +527,12 @@ const reportModel = ({ planText = '', reportName, tree = null, treeStatus = 'non
 test('infoview: the tiles of a sampled report are the CLI\'s numbers, the death with its error and the unplanned steer with its split', () => {
   const { html } = draw(reportModel({ reportName: 'roxanne_sampled_prove.txt', treeStatus: 'offered', treeNote: 'too many branches to enumerate: the numbers are from sampled fights, and the exhaustive tree takes minutes' }));
   const text = plain(html);
-  assert.match(text, /Unplanned death15\.0% ± 1\.6%/);
+  assert.match(text, /Unplanned death15\.0%± 1\.6%/);
   assert.match(text, /Win61\.9%/);
   assert.match(text, /Planned steer20\.3%/);
   assert.match(text, /Unplanned steer17\.9%11\.5% \+ 6\.4% after a death/);
   assert.ok(!/Open after a death/.test(text), 'the unplanned steer after a death is part of the unplanned steer, not a tile of its own');
   assert.ok(!/\+-1\.6/.test(text), 'the error is told as ±');
-  assert.match(text, /Estimates from sampled fights\. Final samples more\./);
   assert.ok(!/too many branches to enumerate: sampled fights instead/.test(text), 'the checker\'s own first line is not repeated in the footer');
   assert.match(text, /sampled fights/);
 });
@@ -542,7 +540,7 @@ test('infoview: the tiles of a sampled report are the CLI\'s numbers, the death 
 test('infoview: a sampled plan says the tree is on its way (no button): the numbers are complete without it', () => {
   const view = draw(reportModel({ reportName: 'roxanne_sampled_prove.txt', treeStatus: 'waiting' }));
   assert.ok(!/data-action="build-tree"/.test(view.html), 'nobody has to click to get the tree');
-  assert.match(plain(view.html), /The branch tree follows in a moment\./);
+  assert.match(plain(view.html), /Branch tree next\./);
   // the open situations, the planned ones with the case to paste, are there without the tree
   assert.match(plain(view.html), /Planned steer 2 lines/);
   assert.match(plain(view.html), /paste:\s*Togedemaru 5-57 vs Lunatone 2-87 -&gt;/);
@@ -564,13 +562,13 @@ test('infoview: a paste line has a Copy button that sends the line, trailing spa
 test('infoview: while the tree is being built the panel counts the time; a failed tree can be tried again; a tree of an older text stays until the new one is there', () => {
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_pair.line'), 'utf8');
   const waiting = draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'waiting' })).html;
-  assert.match(plain(waiting), /The branch tree follows in a moment\./);
+  assert.match(plain(waiting), /Branch tree next\./);
   assert.ok(/class="spinner"/.test(waiting));
 
   const model = reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'running' });
   model.tree.startedAt = Date.now() - 83000;
   const running = draw(model).html;
-  assert.match(plain(running), /Building the branch tree 1 min 2\d s\. The ways in and the overview come with it\./);
+  assert.match(plain(running), /Building the branch tree 1 min 2\d s\./);
   assert.match(running, /<span class="elapsed" data-since="\d+">1 min 2\d s<\/span>/);
   assert.ok(!/data-action="build-tree"/.test(running));
 
@@ -611,11 +609,11 @@ test('infoview host: the build-tree button asks the service for the tree of the 
 
 test('infoview: an exact report that leaves most of the fights out says so, and a small cut does not', () => {
   const cut = plain(draw(reportModel({ reportName: 'roxanne_cut_prove.txt' })).html);
-  assert.match(cut, /This report leaves out 84\.1% of the fights \(every branch too rare to follow\): the numbers above are for the rest only/);
+  assert.match(cut, /These numbers leave out 84\.1% of the fights, in branches too rare to follow/);
   assert.match(cut, /Too rare to follow84\.1%/);
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_pair.line'), 'utf8');
-  assert.ok(!/leaves out/.test(plain(draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt' })).html)), '5.6% is the checker\'s own cut');
-  assert.ok(!/leaves out/.test(plain(draw(reportModel({ reportName: 'roxanne_sampled_prove.txt' })).html)), 'a sampled report counts every fight');
+  assert.ok(!/leave out/.test(plain(draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt' })).html)), '5.6% is the checker\'s own cut');
+  assert.ok(!/leave out/.test(plain(draw(reportModel({ reportName: 'roxanne_sampled_prove.txt' })).html)), 'a sampled report counts every fight');
 });
 
 test('infoview: on her real plan every open situation has a closed "How you get here"; a spot the tree only covers in part says how much, one it cannot reach says so', () => {
@@ -728,4 +726,36 @@ test('infoview: the overview reads without a click, and its actions go to their 
   assert.match(overview, / open>/);
   assert.match(plain(overview), /Kubfu.*Masquerain, Gust.*no plan yet.*Lopunny/s);
   assert.match(overview, /data-action="reveal" data-line="6"[^>]*>Gust/);
+});
+
+test('infoview: open situations under 0.1% are folded away behind their count, and stay open once opened', () => {
+  const model = richModel(tree => tree);
+  const first = model.steer.findIndex(item => !item.planned);
+  model.steer.forEach((item, position) => (item.shareValue = position === first ? 0.001 : 0.0009));
+  const rare = model.steer.filter(item => !item.planned).length - 1;
+  const { html } = draw(model);
+  const [before, after] = html.split('<details class="rare"');
+  assert.equal(before.split('<li class="steer-item').length - 1, 1);
+  assert.ok(after.includes(`<summary>${rare} cases under 0.1%</summary>`), after.slice(0, 200));
+  assert.ok(!/^[^>]* open>/.test(after), 'closed at first');
+  assert.match(draw(model, { howOpen: [`rare:${model.fileName}`] }).html, /<details class="rare"[^>]* open>/);
+  model.steer.forEach(item => (item.shareValue = 0.5));
+  assert.ok(!draw(model).html.includes('class="rare"'));
+});
+
+test('infoview: the win tile is green from 99%, yellow from 90%, red under it; a planned steer counts as going to plan', () => {
+  const tone = (winValue, plannedValue = 0) => {
+    const model = plannedModel();
+    Object.assign(model.summary, { winValue, plannedValue });
+    return chipsOf(draw(model).html).find(chip => chip[0] === 'Win')[2];
+  };
+  assert.deepEqual([tone(0.995), tone(0.95), tone(0.5), tone(0.2, 0.795)], ['good', 'warn', 'bad', 'good']);
+});
+
+test('infoview: each death has a bar that grows with its share, drawn without inline styles', () => {
+  const model = richModel(tree => tree);
+  model.deaths = [0.6, 0.01, 0.0001].map((value, position) => ({ mon: `Mon${position}`, share: 'x', value, planned: false, ways: [], more: 0 }));
+  const { html } = draw(model);
+  assert.deepEqual([...html.matchAll(/class="fill" width="([\d.]+)%"/g)].map(match => Number(match[1])), [100, 20, 2]);
+  assert.ok(!html.includes('style='));
 });

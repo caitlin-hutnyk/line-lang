@@ -128,6 +128,8 @@ const describeTurn = (tree, node, edge) => {
     if (match) trainer = match[1];
   }
   if (!trainer) trainer = String(tree.trainer || '').replace(/^(?:Gym )?Leader\s+/i, '').trim() || 'The trainer';
+  // a numbered trainer has no name of its own ("Team Aqua Grunt Aqua Hideout #2" is "#2" to the checker)
+  if (/#?\d+$/.test(trainer)) trainer = /\bGrunt\b/i.test(`${trainer} ${tree.trainer || ''}`) ? 'The grunt' : 'The trainer';
 
   // the stat stages as they are during the turn, so that "Baby-Doll Eyes (Solrock atk -1)" can say where Solrock's Attack ends up
   const stages = new Map();

@@ -25,6 +25,9 @@
     return value < 0.01 ? 'warn' : 'bad';
   };
 
+  /** The fights the plan wins or hands to you on purpose: over 99% is green, over 90% yellow. */
+  const toneForWin = value => (value >= 0.99 ? 'good' : value >= 0.9 ? 'warn' : 'bad');
+
   const chip = (label, value, tone, sub = '', title = '') =>
     `<div class="chip ${tone}"${title ? ` title="${escapeHtml(title)}"` : ''}><span class="chip-label">${escapeHtml(label)}</span><span class="chip-value">${escapeHtml(value)}</span>${sub ? `<span class="chip-sub">${escapeHtml(sub)}</span>` : ''}</div>`;
 
@@ -37,7 +40,7 @@
 
   const statusLine = m => {
     if (m.status === 'running') {
-      const what = m.waiting ? 'waiting for the checker slot (another run is going on this machine)' : 'checking...';
+      const what = m.waiting ? 'waiting for another check to finish' : 'checking...';
       return `<div class="status running"><span class="spinner"></span>${what}${m.cases.length ? ' <span class="muted">showing the previous result</span>' : ''}</div>`;
     }
     if (m.error) return `<div class="status failed">checker failed: ${escapeHtml(m.error)}</div>`;
@@ -89,18 +92,18 @@
     const tone = errors.length ? '' : ' warning';
     const ordered = [...errors, ...m.problems.filter(problem => problem.severity !== 'error')];
     const items = ordered.slice(0, MAX_PROBLEMS_SHOWN).map(problem => `<li>${problemText(problem)}</li>`);
-    if (ordered.length > MAX_PROBLEMS_SHOWN) items.push(`<li class="muted">and ${ordered.length - MAX_PROBLEMS_SHOWN} more: the Problems panel lists them all</li>`);
+    if (ordered.length > MAX_PROBLEMS_SHOWN) items.push(`<li class="muted">+ ${ordered.length - MAX_PROBLEMS_SHOWN} more in the Problems panel</li>`);
     return `<div class="problems${tone}" role="alert"><ul>${items.join('')}</ul></div>`;
   };
 
   const summary = m => {
     if (!m.summary) return '';
     const s = m.summary;
-    // the sampled engine says how far its death number can be off ("15.0% ± 1.6%")
-    const death = s.deathError ? `${s.unplannedDeath} ± ${s.deathError}` : s.unplannedDeath;
+    // the sampled engine says how far off its death number can be ("± 1.6%")
+    const error = s.deathError ? `± ${s.deathError}` : '';
     const chips = [
-      chip('Unplanned death', death, toneForDeath(s.unplannedDeathValue), '', m.sampled ? 'Estimated from sampled fights; the number after ± is how far it can be off' : ''),
-      chip('Win', s.win, 'quiet')
+      chip('Unplanned death', s.unplannedDeath, toneForDeath(s.unplannedDeathValue), error, m.sampled ? 'Estimated from sampled fights: the number after ± is how far off it can be, and Final narrows it' : s.note),
+      chip('Win', s.win, toneForWin(s.winValue + (s.plannedValue || 0)))
     ];
     // the plan stops on purpose where a case says `-> steer` (planned); where no case acts it is missing something (unplanned)
     if (s.plannedValue > 0) chips.push(chip('Planned steer', s.planned, 'quiet'));
@@ -111,24 +114,20 @@
     if (s.tooRare) chips.push(chip('Too rare to follow', s.tooRare, 'quiet'));
     if (s.stillGoing) chips.push(chip('Still going', s.stillGoing, 'quiet'));
     if (s.loss) chips.push(chip('Loss', s.loss, 'bad'));
-    const note = s.note ? `<div class="muted">${escapeHtml(s.note)}</div>` : '';
-    const sampled = m.sampled
-      ? '<div class="muted">Estimates from sampled fights. Final samples more.</div>'
-      : '';
     // an exact report that leaves a big share of the fights out (every branch under the cut) is not a count of them
     const leavesOut =
       !m.sampled && s.tooRareValue >= 0.1
-        ? `<div class="problems warning" role="alert">This report leaves out ${escapeHtml(s.tooRare)} of the fights (every branch too rare to follow): the numbers above are for the rest only. <code>--sample</code> counts every fight.</div>`
+        ? `<div class="problems warning" role="alert">These numbers leave out ${escapeHtml(s.tooRare)} of the fights, in branches too rare to follow. <code>--sample</code> counts every fight.</div>`
         : '';
     const unaccounted =
       s.unaccountedValue > 0.01
-        ? `<div class="problems warning" role="alert">Unaccounted ${escapeHtml(s.unaccounted)}: the checker lost track of this much probability. Above about 1% do not trust the numbers.</div>`
+        ? `<div class="problems warning" role="alert">The checker lost track of ${escapeHtml(s.unaccounted)} of the fights: do not trust these numbers.</div>`
         : '';
     // a gauntlet: one chip per fight, the share of all fights that won it (the summary above is the whole gauntlet; Win is the last fight won)
     const fights = m.gauntlet
       ? `<div class="chips gauntlet">${m.gauntlet.map((fight, index) => chip(`${index + 1}. ${fight.trainer}`, fight.won, fight.wonValue >= 0.999 ? 'good' : 'quiet', 'won', 'The share of all sampled runs of the gauntlet that won this fight')).join('')}</div>`
       : '';
-    return `<div class="chips">${chips.join('')}</div>${fights}${sampled}${leavesOut}${note}${unaccounted}`;
+    return `<div class="chips">${chips.join('')}</div>${fights}${leavesOut}${unaccounted}`;
   };
 
   /** "1 min 23 s": how long the tree has been building. */
@@ -145,21 +144,21 @@
     const tree = m.tree;
     if (!tree) return '';
     const note = tree.note ? ` <span class="muted">${escapeHtml(tree.note)}</span>` : '';
-    const old = tree.present && tree.stale ? 'Until it is done the ways in and the overview are from the last one.' : '';
-    if (tree.status === 'waiting') return `<div class="tree-status"><span class="spinner"></span>The branch tree follows in a moment. ${old}</div>`;
+    const old = tree.present && tree.stale ? 'Ways in and overview are from the last one.' : '';
+    if (tree.status === 'waiting') return `<div class="tree-status"><span class="spinner"></span><span>Branch tree next. ${old}</span></div>`;
     if (tree.status === 'running') {
       const since = tree.startedAt ? ` <span class="elapsed" data-since="${escapeHtml(String(tree.startedAt))}">${escapeHtml(elapsedText(Date.now() - tree.startedAt))}</span>` : '';
-      return `<div class="tree-status"><span class="spinner"></span><span>Building the branch tree${since}. ${old || 'The ways in and the overview come with it.'}</span></div>`;
+      return `<div class="tree-status"><span class="spinner"></span><span>Building the branch tree${since}. ${old}</span></div>`;
     }
-    if (tree.status === 'onsave') return `<div class="tree-status muted">The branch tree is built when you save. ${old}</div>`;
+    if (tree.status === 'onsave') return `<div class="tree-status muted">Save to build the branch tree. ${old}</div>`;
     if (tree.status === 'failed') return `<div class="tree-status failed">The branch tree failed:${note} <button data-action="build-tree" title="Try the branch tree again">Try again</button></div>`;
     if (tree.present && tree.stale) {
       const when = tree.finishedAt ? ` of ${clock(tree.finishedAt)}` : '';
-      return `<div class="tree-status muted">The ways in and the overview are from the branch tree${when}, before your last edit.</div>`;
+      return `<div class="tree-status muted">Ways in and overview are from the branch tree${when}, before your last edit.</div>`;
     }
     if (tree.present && tree.unaccounted) return `<div class="tree-status">The branch tree lost track of ${escapeHtml(tree.unaccounted)} of the fights: do not trust the ways in above about 1%.</div>`;
     if (tree.present) return '';
-    if (tree.note) return `<div class="tree-status muted">No branch tree:${note}</div>`;
+    if (tree.note) return `<div class="tree-status muted" title="${escapeHtml(tree.note)}">No branch tree: ${escapeHtml(tree.note.split('; ')[0])}</div>`;
     return '';
   };
 
@@ -297,7 +296,7 @@
       })
       .join('');
     const rare = m.overview.rare ? `<p class="hint">+ ${m.overview.rare} rarer case${m.overview.rare === 1 ? '' : 's'}</p>` : '';
-    const order = m.overview.orderText ? `<p class="hint">The enemies do not always come in this order: it is the most common one, ${escapeHtml(m.overview.orderText)} of fights.</p>` : '';
+    const order = m.overview.orderText ? `<p class="hint">Most common order, ${escapeHtml(m.overview.orderText)} of fights.</p>` : '';
     const old = m.tree && m.tree.stale ? ' <span class="muted">before your last edit</span>' : '';
     return `<details class="section" data-section="overview" ${sectionOpen('overview') ? 'open' : ''}><summary title="What the plan normally does against each enemy, in the order they come in, and what can go differently">Overview${old}</summary><div class="body">${order}${blocks}${rare}</div></details>`;
   };
@@ -313,7 +312,7 @@
   const blockedCard = blocked => {
     if (!blocked) return '';
     const known = blocked.snapshotLine !== null && blocked.snapshotLine !== undefined;
-    const head = known ? `${lineRef(blocked.line, blocked.snapshotLine, 'Line')} matches here but can't act: ${escapeHtml(blocked.why)}` : `A case matches here but can't act: ${escapeHtml(blocked.why)}`;
+    const head = known ? `${lineRef(blocked.line, blocked.snapshotLine, 'Line')} matches but can't act: ${escapeHtml(blocked.why)}` : `A case matches but can't act: ${escapeHtml(blocked.why)}`;
     let fits = '';
     if (blocked.fits) {
       const above = known ? ` above ${lineRef(blocked.line, blocked.snapshotLine)}` : '';
@@ -330,25 +329,32 @@
           move += ` <span class="muted">${companions} along: same mons</span>`;
         }
       }
-      const whyNot = blocked.fits.whyNot ? ` <span class="muted">(no button: ${escapeHtml(blocked.fits.whyNot)})</span>` : '';
-      fits = `<div class="blocked-fits">${lineRef(blocked.fits.line, blocked.fits.snapshotLine, 'Line')} fits this spot: move it${above}${move}${whyNot}</div>`;
+      // moving it as it is would break another case: say that it fits, not to move it
+      fits = blocked.fits.whyNot
+        ? `<div class="blocked-fits" title="${escapeHtml(`Not safe to move${known ? ' up' : ''}: ${blocked.fits.whyNot}`)}">${lineRef(blocked.fits.line, blocked.fits.snapshotLine, 'Line')} fits this spot, but comes too late</div>`
+        : `<div class="blocked-fits">${lineRef(blocked.fits.line, blocked.fits.snapshotLine, 'Line')} fits this spot: move it${above}${move}</div>`;
     } else if (blocked.fromChecker && known) {
-      fits = `<div class="blocked-fits muted">No later case fits this spot either: add one above ${lineRef(blocked.line, blocked.snapshotLine)}</div>`;
+      fits = `<div class="blocked-fits muted">No later case fits: add one above ${lineRef(blocked.line, blocked.snapshotLine)}</div>`;
     }
     return `<div class="blocked"><div class="blocked-head">${head}</div>${fits}</div>`;
   };
 
   /** One goal of the steer lists: share, the situation, the card of a case that cannot act, the routes. */
   const steerItem = item => {
-    // a send-in says so once (the send tag of the text report is the same word); the line to start from is its tooltip
-    const shown = item.tagChips || (item.needsSend ? item.tags.filter(tag => tag !== 'send') : item.tags);
-    const sends = item.needsSend && !item.blocked ? `<span class="tag" title="${escapeHtml(`Needs a send case: ${item.sendLine}`)}">needs a send-in</span>` : '';
-    const tags = shown.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('') + sends;
-    const after = item.afterDeath ? '<span class="tag warn">after a death</span>' : '';
-    const versions = item.otherVersions ? `<span class="tag">+${item.otherVersions} more version${item.otherVersions === 1 ? '' : 's'}</span>` : '';
+    // one chip per mon with everything about it; "X fainted vs Y" already says that it is a send-in after a death
+    const fainted = / fainted\b/.test(item.situation);
+    const states = item.states
+      .map(state => `<span class="tag"${state.title ? ` title="${escapeHtml(state.title)}"` : ''}>${state.who ? `<b>${escapeHtml(state.who)}</b> ` : ''}${state.parts.map(part => `<span class="nowrap">${escapeHtml(part)}</span>`).join(', ')}</span>`)
+      .join('');
+    const sendTitle = item.needsSend && !item.blocked ? ` title="${escapeHtml(`Needs a send case: ${item.sendLine}`)}"` : '';
+    const sends = sendTitle && !fainted ? `<span class="tag"${sendTitle}>needs a send-in</span>` : '';
+    const after = item.afterDeath && !fainted ? '<span class="tag">after a death</span>' : '';
+    const versions = item.otherVersions
+      ? `<span class="tag-more" title="The same spot with other stat stages or effects, counted in this row">+${item.otherVersions} variant${item.otherVersions === 1 ? '' : 's'}</span>`
+      : '';
     const error = item.error ? `<span class="tag warn">${escapeHtml(item.error)}</span>` : '';
     // the AI's odds change with our HP: one line per band ("Crawdaunt 62-97: Close Combat 100%"), else the one line
-    const pickText = picks => picks.map(pick => `${escapeHtml(pick.move)} ${pick.percent}%`).join(', ');
+    const pickText = picks => picks.filter(pick => pick.percent > 0).map(pick => `${escapeHtml(pick.move)} ${pick.percent}%`).join(', ');
     const ai = item.aiByHp && item.aiByHp.length
       ? `<div class="party">AI picks by ${escapeHtml(item.sides && item.sides.mon ? item.sides.mon : 'our')} HP:</div>${item.aiByHp.map(band => `<div class="party ai-band">${escapeHtml(band.hp)}: ${pickText(band.picks)}</div>`).join('')}`
       : item.ai && item.ai.length ? `<div class="party">AI picks: ${pickText(item.ai)}</div>` : '';
@@ -356,7 +362,7 @@
       ? item.aiByMon.map(entry => `<div class="party">${entry.mon ? `${escapeHtml(entry.mon)} picks` : 'AI picks'}: ${entry.picks.map(pick => escapeHtml(pick.percent === null ? pick.move : `${pick.move} ${pick.percent}%`)).join(', ')}</div>`).join('')
       : '';
     const bench = item.bench && item.bench.length ? `<div class="party">bench: ${item.bench.map(entry => `${escapeHtml(entry.name)} ${escapeHtml(entry.hp)}`).join(', ')}</div>` : '';
-    const chips = `${tags}${after}${versions}${error}`;
+    const chips = `${states}${sends}${after}${error}${versions}`;
     const classes = `${item.overBar && !item.planned ? ' over-bar' : ''}${item.blocked ? ' is-blocked' : ''}${item.planned ? ' is-planned' : ''}`;
     // a planned steer carries the case to paste into the plan to cover that spot (the action after "->" is the player's)
     const paste = item.paste
@@ -364,13 +370,16 @@
       : '';
     return `<li class="steer-item${classes}">
           <span class="pct">${escapeHtml(item.share)}</span>
-          <div class="what"><span class="situation">${nowrap(item.situation)}</span><span class="turn">${escapeHtml(item.turn)}</span>${chips ? `<div class="tags">${chips}</div>` : ''}</div>
+          <div class="what"><span class="situation"${fainted ? sendTitle : ''}>${nowrap(item.situation)}</span><span class="turn">${escapeHtml(item.turn)}</span>${chips ? `<div class="tags">${chips}</div>` : ''}</div>
           ${paste}
           ${blockedCard(item.blocked)}
           ${ai}${aiMons}${bench}
           ${routeBlock(item.routes, `goal:${item.situation}`, item.routeNote || '', item.routeCoverage || null, Boolean(item.routesSampled))}
         </li>`;
   };
+
+  /** Open situations rarer than this are folded away until you ask for them. */
+  const RARE_CASE = 0.001;
 
   /** Unplanned steers: no case matches the situation, or the case that matches cannot act. The plan is missing something. */
   const unplannedSection = m => {
@@ -380,10 +389,16 @@
     const head = open
       ? `Unplanned steer <span class="count">${open} open situation${open === 1 ? '' : 's'}</span>`
       : 'Unplanned steer <span class="count">nothing open</span>';
-    const rows = items.map(item => steerItem(item)).join('');
-    const more = m.steerMore ? `<p class="hint">and ${m.steerMore} more (the checker lists the biggest eight)</p>` : '';
+    const list = some => (some.length ? `<ul class="steer-list">${some.map(item => steerItem(item)).join('')}</ul>` : '');
+    const rare = items.filter(item => item.shareValue < RARE_CASE);
+    const key = `rare:${m.fileName}`;
+    // the checker lists the biggest ones only, and says how many more there are
+    const more = m.steerMore ? `<p class="hint" title="The checker lists the biggest ones only">+ ${m.steerMore} more not listed</p>` : '';
+    const fold = rare.length
+      ? `<details class="rare" data-how="${escapeHtml(key)}"${openHow.has(key) ? ' open' : ''}><summary>${rare.length} case${rare.length === 1 ? '' : 's'} under 0.1%</summary>${list(rare)}${more}</details>`
+      : more;
     const title = 'Situations no case matches, or where the case that matches cannot act';
-    return `<details class="section" data-section="unplanned" ${sectionOpen('unplanned') ? 'open' : ''}><summary title="${title}">${head}</summary><div class="body"><ul class="steer-list">${rows}</ul>${more}</div></details>`;
+    return `<details class="section" data-section="unplanned" ${sectionOpen('unplanned') ? 'open' : ''}><summary title="${title}">${head}</summary><div class="body">${list(items.filter(item => !rare.includes(item)))}${fold}</div></details>`;
   };
 
   /** Planned steers: the plan says `-> steer` on that line, so you play these spots by hand. By line, with the situations that steer there. */
@@ -400,6 +415,18 @@
       })
       .join('');
     return `<details class="section" data-section="planned" ${sectionOpen('planned') ? 'open' : ''}><summary title="The plan stops here on purpose: you play these situations by hand">${head}</summary><div class="body">${groups}</div></details>`;
+  };
+
+  /** The share of fights at which a death's bar is full. */
+  const FULL_BAR = 0.25;
+
+  /**
+   * How bad a death is, at a glance: the root of the share, so 0.3%, 1% and 5% are a tenth, a fifth and nearly half of the bar and can be told
+   * apart. An SVG because the panel's security policy drops inline styles.
+   */
+  const deathBar = death => {
+    const width = Math.max(1.5, 100 * Math.min(1, Math.sqrt(death.value / FULL_BAR)));
+    return `<svg class="death-bar${death.planned ? ' is-planned' : ''}" aria-hidden="true"><rect class="track" width="100%" height="100%" rx="3"/><rect class="fill" width="${width.toFixed(1)}%" height="100%" rx="3"/></svg>`;
   };
 
   /** The mons that die, and under each what kills it: a drawer with the way there, turn by turn. */
@@ -419,7 +446,7 @@
           .join('');
         const more = death.more ? `<li class="death-more muted">+ ${death.more} rarer way${death.more === 1 ? '' : 's'}</li>` : '';
         const planned = death.planned ? ' <span class="muted">planned</span>' : '';
-        return `<li class="death"><div class="death-mon"><span class="pct">${escapeHtml(death.share)}</span><b>${nowrap(death.mon)}</b>${planned}</div>${ways || more ? `<ul class="routes">${ways}${more}</ul>` : ''}</li>`;
+        return `<li class="death"><div class="death-mon"><span class="pct">${escapeHtml(death.share)}</span><span><b>${nowrap(death.mon)}</b>${planned}</span>${deathBar(death)}</div>${ways || more ? `<ul class="routes">${ways}${more}</ul>` : ''}</li>`;
       })
       .join('');
     return `<details class="section" data-section="deaths" ${sectionOpen('deaths') ? 'open' : ''}><summary>Deaths <span class="count">${m.deaths.length} mon${m.deaths.length === 1 ? '' : 's'}</span></summary><div class="body"><ul class="death-list">${mons}</ul></div></details>`;

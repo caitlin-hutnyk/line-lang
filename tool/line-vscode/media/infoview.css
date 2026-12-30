@@ -199,12 +199,24 @@ summary:focus-visible {
   border-left-color: var(--vscode-testing-iconPassed, #3fb950);
 }
 
+.chip.good .chip-value {
+  color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
 .chip.warn {
   border-left-color: var(--vscode-editorWarning-foreground, #d29922);
 }
 
+.chip.warn .chip-value {
+  color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
 .chip.bad {
   border-left-color: var(--vscode-editorError-foreground, #f85149);
+}
+
+.chip.bad .chip-value {
+  color: var(--vscode-editorError-foreground, #f85149);
 }
 
 .chip.open {
@@ -283,11 +295,22 @@ details.section > .body {
   padding: 0 6px;
   border-radius: 8px;
   font-size: 0.82em;
-  background: var(--vscode-badge-background);
-  color: var(--vscode-badge-foreground);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  color: var(--vscode-descriptionForeground);
+}
+
+.tag b {
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.tag-more {
+  font-size: 0.82em;
+  color: var(--vscode-descriptionForeground);
 }
 
 .tags {
+  align-items: baseline;
   display: flex;
   flex-wrap: wrap;
   gap: 3px 5px;
@@ -324,9 +347,9 @@ details.section > .body {
 
 .death-mon {
   display: grid;
-  grid-template-columns: 56px auto 1fr;
+  grid-template-columns: 56px 10em minmax(0, 1fr);
   gap: 0 10px;
-  align-items: baseline;
+  align-items: center;
   padding: 2px 0;
 }
 
@@ -722,4 +745,36 @@ a.ov-do:hover {
   .ov-block {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.death-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+}
+
+.death-bar .track {
+  fill: var(--vscode-widget-border, var(--vscode-panel-border));
+  opacity: 0.6;
+}
+
+.death-bar .fill {
+  fill: var(--vscode-editorError-foreground, #f85149);
+}
+
+.death-bar.is-planned .fill {
+  fill: var(--vscode-descriptionForeground);
+}
+
+.rare {
+  padding-top: 7px;
+}
+
+.steer-list + .rare {
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.rare > summary {
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
 }

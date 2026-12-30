@@ -4,7 +4,7 @@ const { describeDeaths } = require('./deaths');
 const { locateCases, trainersFromLines, remapLine, normalizeLine, logicalLines } = require('./lines');
 const { shadowedLines, shadowedMessage, saveSpendMessage, isSampledNote } = require('./report');
 const { locateProblems } = require('./problems');
-const { foldTags } = require('./chips');
+const { foldTags, groupChips } = require('./chips');
 const { waysToRoutes, isSinglesWays } = require('./ways');
 const { applyTree, applyTreeExtras, mapBlockedWithMove, blockedCaseWarnings, steerShareOf } = require('./treemodel');
 const { benchOf } = require('./tree');
@@ -103,6 +103,7 @@ const steerModel = (item, lineOfSnapshot = line => line - 1, lines = [], trainer
     tags: item.tags,
     // the tags as the header says them: the boost of every stat is one chip
     tagChips: foldTags(needsSend ? item.tags.filter(tag => tag !== 'send') : item.tags, { foe: item.sides ? item.sides.foe : '', me: item.sides ? item.sides.mon : '' }),
+    states: groupChips(foldTags(needsSend ? item.tags.filter(tag => tag !== 'send') : item.tags, { foe: item.sides ? item.sides.foe : '', me: item.sides ? item.sides.mon : '' }), { foe: item.sides ? item.sides.foe : '', me: item.sides ? item.sides.mon : '' }),
     otherVersions: item.otherVersions,
     turn: item.turnFrom === item.turnTo ? `turn ${item.turnFrom}` : `turn ${item.turnFrom}-${item.turnTo}`,
     afterDeath: item.afterDeath,
@@ -318,6 +319,7 @@ const applyText = (model, good, { lines, cursorLine }) => {
         deathError: summary.deathError ? summary.deathError.text : null,
         note: summary.deathError ? '' : summary.unplannedDeathNote,
         win: summary.win.text,
+        winValue: summary.win.value,
         steer: formatPercent(totals.steer),
         steerValue: totals.steer,
         planned: formatPercent(totals.planned),

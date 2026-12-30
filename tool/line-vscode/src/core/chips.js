@@ -43,4 +43,38 @@ const foldTags = (tags, names = {}) => {
   return chips;
 };
 
-module.exports = { foldTags };
+const STAT_WORDS = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', accuracy: 'Acc', evasion: 'Eva' };
+const STAGE = /^(.+?) ((?:atk|def|spa|spd|spe|accuracy|evasion) [+-]\d+|[+-]\d+ all stats)$/;
+/** Under this share of the spot's fights an effect is told in the tooltip only. */
+const MIN_EFFECT = 5;
+
+/**
+ * The same chips with one entry per mon: ["Eelektross atk +1", "Eelektross def +2", "no Synthesis left"] ->
+ * [{who: "Eelektross", parts: ["Atk +1", "Def +2"], title: ""}, {who: "", parts: ["no Synthesis left"], title: ""}].
+ * An effect only some of the fights have says its share ("reflect 1 turn left (73%)"); a rare one is in `title`, with the full wording.
+ * @param {string[]} chips  what foldTags returned
+ * @param {{foe?: string, me?: string}} names
+ */
+const groupChips = (chips, names = {}) => {
+  const groups = [];
+  const known = [names.foe, names.me, 'foe', 'me'].filter(Boolean);
+  for (const chip of chips) {
+    const stage = STAGE.exec(chip);
+    const name = stage ? stage[1] : known.find(entry => chip.startsWith(`${entry} `)) || '';
+    const who = name === 'foe' ? 'Foe' : name === 'me' ? 'Us' : name;
+    let text = name ? chip.slice(name.length + 1) : chip;
+    text = text.replace(/^(\w+)(?= [+-]\d+$)/, word => STAT_WORDS[word] || word);
+    const some = / \((<?[\d.]+)% of these\)$/.exec(text);
+    let group = who ? groups.find(entry => entry.who === who) : null;
+    if (!group) groups.push((group = { who, parts: [], title: '' }));
+    if (some) {
+      group.title += `${group.title ? ', ' : ''}${text}`;
+      if (!(Number(some[1]) >= MIN_EFFECT)) continue;
+      text = text.replace(' of these)', ')');
+    }
+    group.parts.push(who ? text[0].toUpperCase() + text.slice(1) : text);
+  }
+  return groups.filter(group => group.parts.length);
+};
+
+module.exports = { foldTags, groupChips };

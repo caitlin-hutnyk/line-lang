@@ -188,7 +188,7 @@ const parseHardError = text => {
 const parseSteerTags = tagsText => {
   let text = tagsText || '';
   let otherVersions = 0;
-  const more = /\s+or (\d+) other versions?$/.exec(text);
+  const more = /(?:^|\s+)or (\d+) other versions?$/.exec(text);
   if (more) {
     otherVersions = Number(more[1]);
     text = text.slice(0, more.index);
