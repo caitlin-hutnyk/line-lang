@@ -73,7 +73,8 @@ const waysToRoutes = (ways, lineOfSnapshot, trainer = '') =>
             helper: null,
             via: null,
             chanceText: '',
-            events: told.events
+            events: told.events,
+            rows: told.rows || null
           };
         })
       };

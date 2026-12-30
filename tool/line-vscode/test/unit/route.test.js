@@ -312,3 +312,32 @@ test('a route step shows the way that leads into the next step (the crit the dea
   // an older tree without ways: unchanged
   assert.equal(route.waysOf([{ edge: { text: 'x' } }, { edge: death }])[0].text, 'x');
 });
+
+test('route: a turn\'s chance is for the fight being told: what follows from the turn before is not counted twice', () => {
+  const { indexTree } = require('../../src/core/tree');
+  const { describeGoalRoutes } = require('../../src/core/route');
+  const us = hp => ({ mon: 0, name: 'Salamence', hp });
+  const foe = { mon: 1, name: 'Hariyama', hp: [300, 300] };
+  const way = (p, text, from, hp) => ({ p, text, from: [[0, ...from]], hp: [[0, ...hp]] });
+  // a crit (5%) leaves 40 HP; only from there does the next enemy differ
+  const hit = way(0.95, 'Hariyama Close Combat 10', [100, 100], [90, 90]);
+  const crit = way(0.05, 'Hariyama Close Combat 60 crit', [100, 100], [40, 40]);
+  const usual = way(0.95, 'Hariyama Close Combat 10', [90, 90], [80, 80]);
+  const other = way(0.05, 'Hariyama Close Combat 20', [40, 40], [20, 20]);
+  const index = indexTree({
+    schema: 'line-tree/1', names: ['Salamence', 'Hariyama'], ours: 1, maxhp: [100, 300], cases: [{ line: 2, text: 'x' }],
+    nodes: [
+      { id: 'a', step: 1, turn: 1, p: 1, case: 2, action: 'Fly', me: us([100, 100]), foe, out: ['ab'] },
+      { id: 'b', step: 2, turn: 2, p: 1, case: 2, action: 'Fly', me: us([40, 90]), foe, out: ['b1', 'b2'] },
+      { id: 'c', step: 3, turn: 3, p: 0.05, case: null, action: '', me: us([20, 20]), foe, goal: 'g1', out: [] }
+    ],
+    edges: [
+      { id: 'ab', from: 'a', to: 'b', end: 'turn', p: 1, share: 1, text: hit.text, deaths: [], paths: [hit, crit] },
+      { id: 'b1', from: 'b', to: null, end: 'win', p: 0.95, share: 0.95, text: usual.text, deaths: [], paths: [usual] },
+      { id: 'b2', from: 'b', to: 'c', end: 'turn', p: 0.05, share: 0.05, text: other.text, deaths: [], paths: [other] }
+    ],
+    goals: [{ id: 'g1', nodes: ['c'], p: 0.05, me: us([20, 20]), foe }]
+  });
+  const [main] = describeGoalRoutes(index, index.goals.get('g1'), line => line - 1);
+  assert.deepEqual(main.turns.slice(0, 2).map(turn => turn.chanceText), ['5%', ''], 'the crit is the unlucky turn; what comes of it is certain');
+});

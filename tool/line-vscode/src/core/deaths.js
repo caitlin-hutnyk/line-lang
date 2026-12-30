@@ -92,7 +92,7 @@ const routesOf = (index, row, lineOf) => {
   const lists = row.ends.map(({ id, edge, share }) => (maps.get(deathKey(id)) || []).map(entry => ({
     ...entry, mass: entry.mass * share, repMass: entry.repMass * share, rep: { ...entry.rep, edge }
   })));
-  return describeMergedRoutes(lists, lineOf, index.describeStep);
+  return describeMergedRoutes(lists, lineOf, index);
 };
 
 /** A row of the report and one of the tree are the same death: "Rotom Hex" is "Rotom-Fan Hex". */

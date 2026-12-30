@@ -189,26 +189,43 @@
     return `<a class="way-line" data-action="reveal" data-line="${turn.line}" tabindex="0"${title}>${label}line\u00a0${turn.line + 1}</a>`;
   };
 
+  /** A row of a turn: who on the left, what it did on the right. */
+  const turnRow = row => {
+    const cells = (who, what, tone = '') => `<div class="way-row${tone}"><span class="way-who">${nowrap(who)}</span><span class="way-what">${what}</span></div>`;
+    const soft = text => `<span class="way-soft">${nowrap(text)}</span>`;
+    if (row.kind === 'move') {
+      const what = [`<b>${nowrap(row.move)}</b>`];
+      if (row.failure) what.push(`<span class="way-failed">${escapeHtml(row.failure)}</span>`);
+      if (row.damage) what.push(nowrap(row.damage));
+      if (row.crit) what.push('<span class="way-crit">crit</span>');
+      if (row.changes) what.push(soft(row.changes));
+      if (row.odds) what.push(`<span class="way-soft" title="How likely the AI picks this move, and what else it could pick">(${nowrap(row.odds.replace('; ', ', else '))})</span>`);
+      return cells(row.who, what.join(' '));
+    }
+    if (row.kind === 'switch') return cells('You', `${row.sent ? 'send' : 'switch to'} <b>${nowrap(row.who)}</b>`);
+    if (row.kind === 'faint') return cells(row.who, `faints${row.next ? ` <span class="way-next">→ <b>${nowrap(row.next)}</b></span>` : ''}`, row.ours ? ' way-lost' : ' way-won');
+    if (row.kind === 'asides') return cells('', row.notes.map(note => `<span class="way-soft way-note">${escapeHtml(`${note.who} ${note.text}`.trim())}</span>`).join('<span class="way-soft"> · </span>'));
+    return row.who ? cells(row.who, nowrap(row.text)) : `<div class="way-row"><span class="way-what way-wide">${nowrap(row.text)}</span></div>`;
+  };
+
+  /** Under this chance a turn is an unlucky one, and its number stands out. */
+  const UNLIKELY = 0.1;
+
   /**
-   * One turn of a way in, as a block in the panel's own font: the turn number in a gutter, "Us vs Them" with their HP when it is not full and
-   * their states, the plan line that acted on the right, and under it one line for each thing that happened, in the order it happened
-   * (a faint in red). The chance of this outcome is at the end of the last line, when it is not nearly certain.
+   * One turn of a way in: the turn number in a gutter, "Us vs Them" with their HP when it is not full and their states, on the right how likely
+   * this outcome is (when it is not nearly certain) and the plan line that acted, and under it a row for each thing a mon did, in order.
    */
   const turnBlock = (turn, previous) => {
     const chance = turn.chanceText
-      ? `<span class="way-chance" title="How likely this outcome is at this point of the fight, given how the turn starts">${escapeHtml(turn.chanceText)}</span>`
+      ? `<span class="way-chance${turn.chance < UNLIKELY ? ' is-unlikely' : ''}" title="How likely this outcome is at this point of the fight, given how the turn starts">${escapeHtml(turn.chanceText)}</span>`
       : '';
-    const last = turn.events.length - 1;
-    const body = turn.events
-      .map((event, position) => {
-        const text = event.parts.map(part => `<span${part.tone === 'faint' ? ' class="way-faint"' : ''}>${nowrap(part.text)}</span>`).join('');
-        return `<div class="way-ev"><span class="way-ev-text">${text}</span>${position === last ? chance : ''}</div>`;
-      })
-      .join('');
-    const headChance = turn.events.length ? '' : chance;
+    // a double battle's turn has no rows: its events, as the checker words them
+    const body = turn.rows
+      ? turn.rows.map(turnRow).join('')
+      : turn.events.map(event => `<div>${event.parts.map(part => `<span${part.tone === 'faint' ? ' class="way-faint"' : ''}>${nowrap(part.text)}</span>`).join('')}</div>`).join('');
     // the send-in after a faint is the same game turn as the step before it: no second number, the block hangs under that turn
     const goesOn = Boolean(previous) && previous.turn === turn.turn;
-    return `<li class="way-turn${goesOn ? ' way-more' : ''}"><span class="way-no">${goesOn ? '' : escapeHtml(String(turn.turn))}</span><div class="way-head"><span class="way-matchup">${sideHtml(turn.us)} vs ${sideHtml(turn.them)}</span>${headChance}${turnLine(turn)}</div>${body ? `<div class="way-body">${body}</div>` : ''}</li>`;
+    return `<li class="way-turn${goesOn ? ' way-more' : ''}"><span class="way-no">${goesOn ? '' : escapeHtml(String(turn.turn))}</span><div class="way-head"><span class="way-matchup">${sideHtml(turn.us)} <span class="muted">vs</span> ${sideHtml(turn.them)}</span><span class="way-side">${chance}${turnLine(turn)}</span></div>${body ? `<div class="way-body">${body}</div>` : ''}</li>`;
   };
 
   /** A route as a list of turns; a route that has no turns (a reader without them) keeps its summary lines. */

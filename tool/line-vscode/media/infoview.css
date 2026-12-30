@@ -602,14 +602,19 @@ ul.way > li.way-turn {
   display: grid;
   grid-template-columns: 2.2em minmax(0, 1fr);
   column-gap: 8px;
-  margin: 0 0 9px;
-  line-height: 1.4;
+  margin: 0;
+  padding: 7px 0;
+  line-height: 1.5;
   font-family: inherit;
 }
 
 /* the send-in after a faint: the same turn, so it hangs under the step before it */
+ul.way > li.way-turn + li.way-turn:not(.way-more) {
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
 ul.way > li.way-turn.way-more {
-  margin-top: -4px;
+  padding-top: 0;
 }
 
 .way-no {
@@ -661,15 +666,62 @@ ul.way > li.way-turn.way-more {
   margin-top: 1px;
 }
 
-.way-ev {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
+.way-row {
+  display: grid;
+  grid-template-columns: 7.4em minmax(0, 1fr);
+  column-gap: 8px;
 }
 
-.way-ev-text {
-  min-width: 0;
+.way-who {
+  color: var(--vscode-descriptionForeground);
+}
+
+.way-what {
+  grid-column: 2;
+}
+
+.way-what.way-wide {
+  grid-column: 1 / -1;
+}
+
+.way-what b {
+  font-weight: 600;
+}
+
+.way-soft {
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.way-note {
+  display: inline-block;
+}
+
+.way-crit,
+.way-failed,
+.way-chance.is-unlikely {
+  color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.way-lost,
+.way-lost .way-who {
+  color: var(--vscode-editorError-foreground, #f85149);
+}
+
+.way-won,
+.way-won .way-who {
+  color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.way-next {
+  color: var(--vscode-foreground);
+}
+
+.way-side {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: baseline;
 }
 
 .way-faint {

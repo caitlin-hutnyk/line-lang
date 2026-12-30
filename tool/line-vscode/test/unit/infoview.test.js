@@ -148,15 +148,13 @@ test('infoview: how you get here is a dropdown that starts closed; inside, a blo
   // (an arrow or a hyphenated word is wrapped in a span so that it never breaks across lines; look at the text without those spans)
   const flat = inside.replace(/<span class="nowrap">(.*?)<\/span>/g, '$1');
   // the turn number in a gutter, "Us vs Them" with the names in semibold, the plan line that acted on the right as a small muted link
-  assert.ok(flat.includes(`<li class="way-turn"><span class="way-no">1</span><div class="way-head"><span class="way-matchup"><b>Masquerain</b> vs <b>Kubfu</b></span>${wayLink(12, 13)}</div>`));
-  // one line for each thing that happened, in the order it happened; the foe's pick with its odds when it was not certain
-  assert.ok(flat.includes('<div class="way-body"><div class="way-ev"><span class="way-ev-text"><span>Kubfu: Mega Punch (50%; Zen Headbutt 47%, Sucker Punch 3%), 17-21</span></span></div><div class="way-ev"><span class="way-ev-text"><span>Masquerain: Gust, 32-38</span></span>'));
-  // the chance of the outcome at the end of the last line, with what it is as its tooltip
-  assert.ok(/<span class="way-chance" title="How likely this outcome is at this point of the fight, given how the turn starts">46%<\/span><\/div><\/div><\/li>/.test(flat));
-  // a faint in red, joined with the send-in that follows it
-  assert.ok(flat.includes('<span class="way-faint">Kubfu faints.</span><span> Brawly sends Lopunny.</span>'));
-  assert.ok(flat.includes('<span>Masquerain eats its Oran Berry, +10 HP</span>'));
-  assert.ok(flat.includes('<span>Masquerain flinches (Zen Headbutt, 20%).</span>'));
+  assert.ok(flat.includes(`<li class="way-turn"><span class="way-no">1</span><div class="way-head"><span class="way-matchup"><b>Masquerain</b> <span class="muted">vs</span> <b>Kubfu</b></span><span class="way-side"><span class="way-chance" title="How likely this outcome is at this point of the fight, given how the turn starts">46%</span>${wayLink(12, 13)}</span></div>`));
+  // a row for each thing a mon did, in the order it happened; the foe's pick with its odds when it was not certain
+  assert.ok(flat.includes('<div class="way-body"><div class="way-row"><span class="way-who">Kubfu</span><span class="way-what"><b>Mega Punch</b> 17-21 <span class="way-soft" title="How likely the AI picks this move, and what else it could pick">(50%, else Zen Headbutt 47%, Sucker Punch 3%)</span></span></div><div class="way-row"><span class="way-who">Masquerain</span><span class="way-what"><b>Gust</b> 32-38</span></div>'));
+  // a faint of theirs is good news, with who comes in next; the small things are a muted line
+  assert.ok(flat.includes('<div class="way-row way-won"><span class="way-who">Kubfu</span><span class="way-what">faints <span class="way-next">→ <b>Lopunny</b></span></span></div>'));
+  assert.ok(flat.includes('<span class="way-soft way-note">Masquerain +10 HP (Oran Berry)</span>'));
+  assert.ok(flat.includes('<span class="way-who">Masquerain</span><span class="way-what">flinches (Zen Headbutt, 20%)</span>'));
   // the helper the route goes through is named in the link, with the line that called it as its tooltip
   assert.ok(flat.includes(wayLink(25, 26, ' title="early_poliwhirl, called by line 17"').replace('>line', '>early_poliwhirl, line')));
   // no monospace in the dropdown, and no "me first" jargon, no "AI picks:" tacked on the end
@@ -224,7 +222,7 @@ test('infoview: a death is a mon, and under it a closed drawer for each thing th
   const main = superpower.slice(superpower.indexOf('<ul class="way">'), superpower.includes('route-also') ? superpower.indexOf('<details class="route-also"') : undefined);
   assert.ok(main.split('<li class="way-turn').length > 3);
   const last = main.slice(main.lastIndexOf('<li class="way-turn'));
-  assert.match(plain(last), /Poliwhirl: Superpower.*Togedemaru faints\./);
+  assert.match(plain(last), /PoliwhirlSuperpower.*Togedemarufaints/);
   // none of the checker's shorthand
   assert.ok(!/replay|landed nothing|still frozen|likely causes|step \d/i.test(plain(deathsOf(html))));
 });
@@ -641,19 +639,19 @@ test('infoview: on her real plan every open situation has a closed "How you get 
   const sendIn = top.slice(top.lastIndexOf('<li class="way-turn'));
   assert.ok(sendIn.startsWith('<li class="way-turn way-more"><span class="way-no"></span><div class="way-head">'));
   assert.ok(sendIn.includes(wayLink(52, 53).replace('>line', '>send-in, line')));
-  assert.ok(sendIn.includes('<span>You send Hitmonlee.</span>'));
+  assert.ok(sendIn.includes('<span class="way-who">You</span><span class="way-what">send <b>Hitmonlee</b></span>'));
   assert.ok(!top.slice(0, top.lastIndexOf('<li class="way-turn')).includes('way-more'), 'no other step is a continuation');
   const flat = top.replace(/<span class="nowrap">(.*?)<\/span>/g, '$1');
-  assert.ok(flat.startsWith(`<ul class="way"><li class="way-turn"><span class="way-no">1</span><div class="way-head"><span class="way-matchup"><b>Hitmonlee</b> vs <b>Bisharp</b></span>${wayLink(26, 27)}</div>`));
-  assert.ok(flat.includes('<span>Hitmonlee: Double Kick, 48-60 x2</span>'));
-  assert.ok(flat.includes('<span class="way-faint">Bisharp faints.</span><span> Roxanne sends Solrock.</span>'));
-  assert.ok(flat.includes('<span>You switch to Linoone-Galar.</span>'));
-  assert.ok(flat.includes('<span>Solrock: Psycho Cut, fails</span>'));
+  assert.ok(flat.startsWith(`<ul class="way"><li class="way-turn"><span class="way-no">1</span><div class="way-head"><span class="way-matchup"><b>Hitmonlee</b> <span class="muted">vs</span> <b>Bisharp</b></span><span class="way-side">${wayLink(26, 27)}</span></div>`));
+  assert.ok(flat.includes('<b>Double Kick</b> 48-60 x2</span>'));
+  assert.ok(flat.includes('<span class="way-who">Bisharp</span><span class="way-what">faints <span class="way-next">→ <b>Solrock</b></span>'));
+  assert.ok(flat.includes('switch to <b>Linoone-Galar</b>'));
+  assert.ok(flat.includes('<b>Psycho Cut</b> <span class="way-failed">fails</span>'));
   // turn 4: HP when it is not full (muted), the foe's stat stage in muted parentheses, the stage a move leaves it at
-  assert.ok(flat.includes('<b>Linoone-Galar</b> <span class="muted nowrap">39-45 HP</span> vs <b>Solrock</b> <span class="muted nowrap">(Atk -1)</span>'));
-  assert.ok(flat.includes('<span>Linoone-Galar: Baby-Doll Eyes, Solrock Atk -2</span>'));
-  assert.ok(flat.includes('<span>Solrock: Rock Slide (84%; Psycho Cut 16%), 13-16</span>'));
-  assert.ok(!/AI picks|me first/.test(top));
+  assert.ok(flat.includes('<b>Linoone-Galar</b> <span class="muted nowrap">39-45 HP</span> <span class="muted">vs</span> <b>Solrock</b> <span class="muted nowrap">(Atk -1)</span>'));
+  assert.ok(flat.includes('<b>Baby-Doll Eyes</b> <span class="way-soft">Solrock Atk -2</span>'));
+  assert.ok(/<b>Rock Slide<\/b> 13-16 <span class="way-soft" title="[^"]+">\(84%, else Psycho Cut 16%\)</.test(flat));
+  assert.ok(!/AI picks|me first/.test(plain(top)));
 
   // a spot the tree does not reach has a line that says so and no dropdown
   const reduced = JSON.parse(JSON.stringify(tree));
@@ -669,11 +667,11 @@ test('infoview: sampled routes: a spot the tree follows too little of shows a sa
   const html = draw(reportModel({ planText, reportName: 'singles_ways.txt', treeStatus: 'none' })).html;
   const spot = plain(html.split('<li class="steer-item')[1]);
   assert.match(spot, /How you get herea sampled fight/);
-  assert.match(spot, /Houndoom: Foul Play, \d+/);
+  assert.match(spot, /HoundoomFoul Play \d+/);
   const salazzle = deathOf(html, 'Salazzle');
   const freeze = waysOf(salazzle).find(way => plain(way).includes('Glalie Freeze-Dry'));
   assert.match(freeze, /<summary title="One sampled fight/);
-  assert.match(plain(freeze), /Salazzle faints\./);
+  assert.match(plain(freeze), /Salazzlefaints/);
 });
 
 test('infoview: the tree\'s routes stay where it follows enough of a spot, a sampled one replaces them where it does not', () => {

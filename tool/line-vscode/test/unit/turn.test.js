@@ -232,3 +232,26 @@ test('turn: battle events in the game\'s words', () => {
   assert.deepEqual(say('Solrock hangs on (Focus Band); Solrock takes 0'), ['Solrock hangs on with 1 HP (Focus Band).']);
   assert.deepEqual(say('Solrock takes 12'), ['Solrock takes 12 damage.']);
 });
+
+/* ---------- the rows the panel lays a turn out in ---------- */
+
+const rowsOf = (text, { me = side('Hitmonlee'), foe = side('Solrock'), ai = [] } = {}) => describeTurn(tree, { me, foe, ai, p: 1 }, { text, events: [], p: 1 }).rows;
+
+test('rows: damage told apart from its move is the move\'s, and small things in a row are one line by mon', () => {
+  const rows = rowsOf("Solrock Reflect; Hitmonlee Brick Break; their Reflect ends; Solrock takes 60; Solrock -8 (Recoil); Solrock +5 (Leftovers); Hitmonlee -5 (brn)", { ai: [{ move: 'Reflect', p: 0.6 }, { move: 'Rock Slide', p: 0.4 }] });
+  assert.deepEqual(rows.map(row => row.kind), ['move', 'move', 'asides']);
+  assert.deepEqual([rows[0].who, rows[0].move, rows[0].damage, rows[0].odds], ['Solrock', 'Reflect', '', '60%; Rock Slide 40%']);
+  assert.deepEqual([rows[1].move, rows[1].damage], ['Brick Break', '60']);
+  assert.deepEqual(rows[2].notes, [{ who: '', text: 'their Reflect ends' }, { who: 'Solrock', text: '-8 HP (recoil), +5 HP (Leftovers)' }, { who: 'Hitmonlee', text: '-5 HP (burn)' }]);
+});
+
+test('rows: who comes in goes with the faint, also after a burn; our switch and the rest of the events keep their mon', () => {
+  const [faint, asides] = rowsOf('Bisharp faints; Hitmonlee -5 (brn); Solrock comes in', { foe: side('Bisharp') });
+  assert.deepEqual(faint, { kind: 'faint', who: 'Bisharp', ours: false, next: 'Solrock' });
+  assert.deepEqual(asides.notes, [{ who: 'Hitmonlee', text: '-5 HP (burn)' }]);
+  assert.deepEqual(rowsOf('Seadra comes in; Solrock Rock Slide 54-64 crit; Seadra flinches'), [
+    { kind: 'switch', who: 'Seadra', sent: false },
+    { kind: 'move', who: 'Solrock', move: 'Rock Slide', damage: '54-64', crit: true, failure: '', odds: '', changes: '' },
+    { kind: 'event', who: 'Seadra', text: 'flinches' }
+  ]);
+});

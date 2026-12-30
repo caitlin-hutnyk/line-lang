@@ -312,7 +312,29 @@ const waysOf = chain => {
   return out;
 };
 
-const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeStep = null) => {
+/** The HP the way an edge is told with leaves the mons at. */
+const endOf = edge => edge.hp || ((edge.paths || []).find(way => way.text === edge.text) || {}).hp || null;
+
+/**
+ * How likely an outcome is for the fight being told: among the ways out of the decision point that start where the turn before left the mons. A
+ * decision point also stands for fights that got there with other HP, and against all of them a turn would repeat the odds of the one before (the
+ * grunt sends Eelektross only after a crit: 5% of the fights at that point, and every one of those that took the crit).
+ * @returns {{all: number, this: number}|null}  null when the tree does not say where its ways start
+ */
+const chanceFrom = (outs, edge, chosen, starts) => {
+  if (!starts) return null;
+  const massOf = (out, only = null) =>
+    (out.paths || []).filter(way => way.from && (!only || way.text === only) && spansMeet(way.from, starts)).reduce((sum, way) => sum + way.p, 0);
+  const own = massOf(edge, chosen === edge ? null : chosen.text);
+  const met = outs.reduce((sum, out) => sum + massOf(out), 0);
+  // what the tree does not detail (rarer branches, rolled up) starts anywhere: the same part of it is taken as of the ways it does
+  const detailed = outs.reduce((sum, out) => sum + (out.paths || []).filter(way => way.from).reduce((total, way) => total + way.p, 0), 0);
+  const total = outs.reduce((sum, out) => sum + out.p, 0);
+  return own > 0 ? { all: (met * Math.max(total, detailed)) / detailed, this: own } : null;
+};
+
+const describeRoute = (route, share, lineOf, rep = null, repShare = 0, index = null) => {
+  const describeStep = index && index.describeStep;
   const segments = segmentsOf(route);
   const lines = segments.map((segment, position) => segmentPieces(segment, position === 0, lineOf));
   const percent = 100 * share;
@@ -332,7 +354,12 @@ const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeS
     };
     return { ...node, me: side(node.me), foe: side(node.foe) };
   };
-  const turns = describeStep ? chain.map((link, k) => describeStep(k > 0 && edges[k - 1] !== chain[k - 1].edge ? narrowed(link.node, edges[k - 1].hp) : link.node, edges[k], lineOf)) : [];
+  const told = (link, k) => {
+    const node = k > 0 && edges[k - 1] !== chain[k - 1].edge ? narrowed(link.node, edges[k - 1].hp) : link.node;
+    const odds = k > 0 ? chanceFrom((link.node.out || []).map(id => index.edges.get(id)).filter(Boolean), link.edge, edges[k], endOf(edges[k - 1])) : null;
+    return odds ? describeStep({ ...node, p: odds.all }, { ...edges[k], p: odds.this }, lineOf) : describeStep(node, edges[k], lineOf);
+  };
+  const turns = describeStep ? chain.map(told) : [];
   // a decision point stands for fights that reach it on different turns, and carries the commonest one's number; this is one fight, so its turns
   // are counted: a send-in is still the turn before it, and a gauntlet's next fight starts over
   for (let k = 1; k < turns.length; k++) if (chain[k].node.fight === chain[k - 1].node.fight) turns[k].turn = turns[k - 1].turn + (chain[k].node.forced ? 0 : 1);
@@ -352,7 +379,7 @@ const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeS
   };
 };
 
-const describeEntries = (entries, lineOf, describeStep = null) => {
+const describeEntries = (entries, lineOf, index = null) => {
   const total = entries.reduce((sum, entry) => sum + entry.mass, 0);
   if (!(total > 0)) return [];
   return entries
@@ -360,11 +387,11 @@ const describeEntries = (entries, lineOf, describeStep = null) => {
     .sort((left, right) => right.mass - left.mass)
     .slice(0, MAX_ROUTES_SHOWN)
     .filter((entry, position) => position === 0 || entry.mass / total >= MIN_ROUTE_SHARE)
-    .map(entry => describeRoute(entry.route, entry.mass / total, lineOf, entry.rep, entry.repMass / total, describeStep));
+    .map(entry => describeRoute(entry.route, entry.mass / total, lineOf, entry.rep, entry.repMass / total, index));
 };
 
 /** Several lists of ways (the nodes of a goal, the turns of a death) as one: the same way in two of them is counted together. */
-const describeMergedRoutes = (lists, lineOf, describeStep) => {
+const describeMergedRoutes = (lists, lineOf, index) => {
   const merged = new Map();
   for (const entry of lists.flat()) {
     const known = merged.get(entry.key);
@@ -377,14 +404,14 @@ const describeMergedRoutes = (lists, lineOf, describeStep) => {
       }
     }
   }
-  return describeEntries([...merged.values()], lineOf, describeStep);
+  return describeEntries([...merged.values()], lineOf, index);
 };
 
 
 /** How the fight gets to several goals together (the nodes of all of them): the likeliest routes with their share of those goals, up to three. */
 const describeGoalsRoutes = (index, goals, lineOf) => {
   const maps = computeRouteMaps(index);
-  return describeMergedRoutes(goals.flatMap(goal => (goal.nodes || []).map(id => maps.get(id) || [])), lineOf, index.describeStep);
+  return describeMergedRoutes(goals.flatMap(goal => (goal.nodes || []).map(id => maps.get(id) || [])), lineOf, index);
 };
 
 /** How the fight gets to a goal (all its nodes together): the likeliest routes with their share of the goal, up to three. */
