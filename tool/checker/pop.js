@@ -156,6 +156,9 @@ module.exports = x => {
       TOT.push({w: N / 1000, any, win}); return ''; };
     const bad = await passes(o, () => TOT, one); if (bad) return bad; const W = TOT.reduce((a, q) => a + q.w, 0);
     for (const g of G) { if (!g.F) break; const k = g.k; g.F.enter(); const f = g.F.ISL.reduce((a, q) => a + q.w, 0) / W, T = g.F.report();   // (f: a fight no pass reached counts as not reached)
+      // the AI's odds at the spots the report can show, now: they are looked up in this fight's native side, and after the loop the last fight's is
+      // in place (its ids there are other fights: 'popOdds: bad id' or another spot's odds; pyreb2b.line, 2026-12-29)
+      if (!o.json) for (const L of [T.rows.filter(r => r.planned), T.rows.filter(r => !r.planned)]) for (const r of L.slice(0, o.v ? 999 : 8)) { const ai = r.ai(); r.ai = () => ai; }
       for (const r of T.rows) r.p *= f; for (const [m, p] of Object.entries(T.deaths)) A.deaths[m] = (A.deaths[m] || 0) + p * f; for (const [kk, v] of Object.entries(T.causes)) { const e = A.causes[kk] = A.causes[kk] || {p: 0, n: 0, sack: v.sack, c: v.c}; e.p += v.p * f; e.n += v.n; e.ways = e.ways && e.ways.length ? e.ways : v.ways; }
       A.any += T.any * f; A.anyN += T.anyN; A.loss += T.loss * f; A.open += T.open * f; A.runs += T.runs; A.turns.push(...T.turns.map(t => Object.assign({fight: k}, t))); A.fights.push({trainer: F[k].trainer, line: F[k].line, won: T.win * f, names: x.NAMES.slice()}); PARTS.push({enter: g.F.enter, plan: g.plan.PLAN, T, f, S0: g.k ? g.S0 : null, at: g.at}); A.rows.push(...T.rows); if (!g.more) A.win = T.win * f; }
     A.rows.sort((a, b) => b.p - a.p); A.se = seOf(TOT, 'any'); A.any2 = A.se * A.se; A.islands = TOT.length; A.ms = Date.now() - T0; A.plan = P0; A.warn = [...warn]; A.lin = {seq: SEQ, parts: PARTS}; return A; }

@@ -311,6 +311,11 @@ for (const [n, sack] of [['vito', 'Zoroark-Hisui'], ['shannon', 'Basculegion']])
   // an open spot of a gauntlet (singles, no branch tree) says what the AI picks there (2026-12-24, pyreb2b.line: nothing was said)
   const ai = [...t.matchAll(/^ *[\d.>]+%  ERROR (?!.*send).* vs (\S+) .*\n {10}AI: (\S+): (.*)$/gm)], sum = q => q[3].split(', ').reduce((a, z) => a + +(/ (\d+)%$/.exec(z) || [0, 0])[1], 0);
   ok('gauntlet: open spots say what the AI picks', ai.length > 0 && ai.every(q => q[1] === q[2] && sum(q) >= 95 && sum(q) <= 103), ai.map(q => q[2] + ': ' + q[3]).join(' / '));
+  // the fight player too: an earlier fight's spots were looked up among the last fight's (pyreb2b.line, 2026-12-29: 'popOdds: bad id')
+  const fp = tmpLine('gzodds', require('fs').readFileSync(pl('winstrates_gauntlet.line'), 'utf8').replace(/^box: .*$/m, 'box: ' + path.join(__dirname, 'plans', 'winstrates_box.txt')).replace(/^Arcanine-Hisui vs Emolga.*\n/m, ''));   // an open spot in the first fight
+  const tp = cp.spawnSync(process.execPath, [path.join(__dirname, 'prove_client.js'), fp, '--pop', '-v'], {encoding: 'utf8', maxBuffer: 1e8, env: Object.assign({}, process.env, {RNB_ENGINE: '1'})}).stdout;
+  const ap = [...tp.matchAll(/^ *[\d.>]+%  ERROR (?!.*send).* vs (\S+) .*\n {10}AI: (\S+): (.*)$/gm)], foes = new Set(ap.map(q => q[1]));
+  ok('gauntlet on the engine: open spots of an earlier fight say what the AI picks', !/popOdds/.test(tp) && foes.has('Emolga') && ap.every(q => q[1] === q[2] && sum(q) >= 95 && sum(q) <= 103), ap.map(q => q[1] + ' ' + q[2] + ': ' + q[3]).join(' / ') || tp.slice(0, 400));
   // every move useless (Bewear's Normal and Fighting moves vs a Ghost): it switches out half the time
   const f = tmpLine('sgai', `trainer: Black Belt Kiyo\nbox: ${path.join(__dirname, 'plans', 'lv81_box.txt')}\nparty: Basculegion, Pidgeot\n\nBasculegion fainted vs any -> send Pidgeot\n`), b = cp.spawnSync(process.execPath, [P, f, '--sample', '--n', '50'], {encoding: 'utf8', maxBuffer: 1e8}).stdout;
   ok('singles steer: the AI switching out is one of its picks', /AI: Bewear: switches to Mienshao 50%, /.test(b), b.slice(0, 600));
