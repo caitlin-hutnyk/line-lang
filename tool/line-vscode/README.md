@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.39.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.41.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
