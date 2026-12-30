@@ -24,6 +24,7 @@ class Infoview {
     this.lastModel = undefined;
     this.messagesSent = 0;
     this.expanded = new Map();
+    this.flows = new Map();
   }
 
   /** Keys of the branch-tree nodes the user opened, per document (a node keeps its key across reruns). */
@@ -38,6 +39,15 @@ class Infoview {
     if (open.has(key)) open.delete(key);
     else open.add(key);
     this.refresh();
+  }
+
+  /** The branches the user took in the flowchart (keys from the first turn on); `likeliest`: go on from there to the end. */
+  followFlow(path, likeliest = false) {
+    if (!this.documentUri || !Array.isArray(path) || !path.every(key => typeof key === 'string')) return;
+    this.flows.set(this.documentUri, { path, likeliest: Boolean(likeliest) });
+    this.refresh();
+    // the way it found is a path like any other from here on
+    if (likeliest) this.flows.set(this.documentUri, { path: this.lastModel && this.lastModel.flow ? this.lastModel.flow.path : path });
   }
 
   get isOpen() {
@@ -94,7 +104,8 @@ class Infoview {
       documentVersion: document.version,
       state,
       cursorLine: this.cursorLine,
-      expanded: this.expandedFor(this.documentUri)
+      expanded: this.expandedFor(this.documentUri),
+      flow: this.flows.get(this.documentUri)
     });
   }
 
@@ -120,6 +131,9 @@ class Infoview {
         break;
       case 'toggle':
         this.toggleNode(message.key);
+        break;
+      case 'flow':
+        this.followFlow(message.path, message.likeliest);
         break;
       case 'moveCase':
         if (this.documentUri && Number.isInteger(message.from) && Number.isInteger(message.to)) {

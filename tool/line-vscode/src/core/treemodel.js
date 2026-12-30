@@ -3,6 +3,7 @@
 const { remapLine, normalizeLine, toId, logicalLines } = require('./lines');
 const tree = require('./tree');
 const route = require('./route');
+const { describeFlow, likeliestPath } = require('./flow');
 const { warningsFromTree, shadowedLines } = require('./report');
 const { readCaseBlocked, readCaughtBy } = require('./blocked');
 const { moveCaseAbove } = require('./move');
@@ -14,6 +15,12 @@ const { readSteerTotals, isSteerCase, plannedSteers } = require('./planned');
  * Everything here maps the checker's line numbers (lines of the checked snapshot) to lines of the document as it is
  * now, so clicking a branch or a lens goes to the right place even after the file was edited.
  */
+
+/** The flowchart along the path the user clicked, or, when asked for, on from there with the likeliest branch each time. */
+const flowOf = (index, context, ctx) => {
+  const { path = [], likeliest = false } = context.flow || {};
+  return describeFlow(index, likeliest ? likeliestPath(index, path) : path, ctx);
+};
 
 const BAR_FALLBACK = 0.001;
 /** The causes of death listed in the panel (the likeliest ones; the checker's list can run to dozens). */
@@ -250,6 +257,7 @@ const applyTree = (model, good, context) => {
   const current = model.cursorCase >= 0 ? model.cases[model.cursorCase] : null;
   model.branches = current ? tree.branchesForCase(index, current.snapshotLine, ctx) : [];
   model.fightTree = tree.fightTree(index, ctx);
+  model.flow = flowOf(index, context, ctx);
   return model;
 };
 
@@ -437,6 +445,7 @@ const applyTreeExtras = (model, source, context) => {
   const summary = treeJson.summary || {};
   model.bar = typeof treeJson.bar === 'number' ? treeJson.bar : BAR_FALLBACK;
   model.fightTree = relabelCuts(tree.fightTree(index, ctx));
+  model.flow = flowOf(index, context, ctx);
   const unaccounted = Math.abs(summary.unaccounted || 0);
   model.tree = {
     ...model.tree,

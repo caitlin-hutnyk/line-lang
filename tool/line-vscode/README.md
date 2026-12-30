@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.41.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.42.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
@@ -35,6 +35,7 @@ code --install-extension tool/line-vscode/line-vscode-0.2.41.vsix      # or: cur
   - deaths by mon, each cause with a one-line story of how it happens (the rolls, the hits taken)
   - a clickable fight tree from turn 1
   - a table of all cases. Click a row to jump to that line.
+  - a flowchart of the fight, one box per matchup and plan line. Click a branch to follow it, or a box above to go back.
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
 
   ![How you get here](https://raw.githubusercontent.com/caitlin-hutnyk/line-lang/main/docs/images/editor-how-you-get-here.webp)
