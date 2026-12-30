@@ -23,21 +23,6 @@ class Infoview {
     this.timer = undefined;
     this.lastModel = undefined;
     this.messagesSent = 0;
-    this.expanded = new Map();
-  }
-
-  /** Keys of the branch-tree nodes the user opened, per document (a node keeps its key across reruns). */
-  expandedFor(documentKey) {
-    if (!this.expanded.has(documentKey)) this.expanded.set(documentKey, new Set());
-    return this.expanded.get(documentKey);
-  }
-
-  toggleNode(key) {
-    if (!this.documentUri || typeof key !== 'string') return;
-    const open = this.expandedFor(this.documentUri);
-    if (open.has(key)) open.delete(key);
-    else open.add(key);
-    this.refresh();
   }
 
   get isOpen() {
@@ -93,8 +78,7 @@ class Infoview {
       lines: splitLines(document.getText()),
       documentVersion: document.version,
       state,
-      cursorLine: this.cursorLine,
-      expanded: this.expandedFor(this.documentUri)
+      cursorLine: this.cursorLine
     });
   }
 
@@ -117,9 +101,6 @@ class Infoview {
         break;
       case 'reveal':
         await this.revealLine(message.line);
-        break;
-      case 'toggle':
-        this.toggleNode(message.key);
         break;
       case 'moveCase':
         if (this.documentUri && Number.isInteger(message.from) && Number.isInteger(message.to)) {

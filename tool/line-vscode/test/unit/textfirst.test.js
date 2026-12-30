@@ -124,7 +124,6 @@ test('model of a sampled report: the totals, the paste lines, no sampled note in
   );
   assert.equal(model.summary.note, '', 'the error is a number of its own, not a note');
   assert.deepEqual(model.tree, { status: 'waiting', note: '', seconds: null, present: false, stale: false, finishedAt: null, startedAt: null, cut: null });
-  assert.equal(model.fightTree, null);
   // by line: the situations the report lists under it (it lists the biggest few, so line 51 is 15.8 + 0.63 + 0.38 of the 20.3% planned in all)
   assert.deepEqual(model.plannedSteers.map(entry => [entry.snapshotLine, entry.pText, entry.items]), [[51, '16.8%', [0, 2, 3]], [48, '3.4%', [1]]]);
   const first = model.steer[0];
@@ -139,7 +138,7 @@ test('model of a sampled report: the totals, the paste lines, no sampled note in
 test('model: what the tree is doing, as the panel is told', () => {
   const planText = pairPlan;
   const waiting = modelOf(stateOf({ planText, reportText: read('brawly_pair_prove.txt'), treeStatus: 'waiting' }), planText);
-  assert.deepEqual([waiting.tree.status, waiting.tree.present, waiting.fightTree], ['waiting', false, null]);
+  assert.deepEqual([waiting.tree.status, waiting.tree.present, waiting.overview], ['waiting', false, null]);
   const failed = modelOf(stateOf({ planText, reportText: read('brawly_pair_prove.txt'), treeStatus: 'failed', treeNote: 'the checker printed no tree' }), planText);
   assert.deepEqual([failed.tree.status, failed.tree.note], ['failed', 'the checker printed no tree']);
   // a status that belongs to a newer result is not this result's
@@ -160,10 +159,9 @@ test('model: the cases are on the checker\'s own lines, an if line too (its word
 
 /* ---------- the report and the branch tree together ---------- */
 
-test('model with the tree: the numbers are the report\'s, the tree adds routes, replays, the fight tree and what it leaves out', () => {
+test('model with the tree: the numbers are the report\'s, the tree adds routes, the ways into the deaths and what it leaves out', () => {
   const state = stateOf({ planText: pairPlan, reportText: read('brawly_pair_prove.txt'), tree: pairTree(), treeStatus: 'done' });
-  const tree = state.tree;
-  const model = modelOf(state, pairPlan, { cursorLine: 6, expanded: new Set(tree.nodes.map(node => node.key)) });
+  const model = modelOf(state, pairPlan, { cursorLine: 6 });
   assert.equal(model.mode, 'text');
   assert.deepEqual([model.summary.unplannedDeath, model.summary.win, model.summary.planned, model.summary.unplanned, model.summary.tooRare], ['1.1%', '0%', '93.7%', '0.65%', '5.6%']);
   assert.deepEqual([model.tree.status, model.tree.present, model.tree.seconds, model.tree.cut.text], ['done', true, '3.2', '5.6%']);
@@ -174,23 +172,15 @@ test('model with the tree: the numbers are the report\'s, the tree adds routes, 
   assert.equal(model.steer[0].paste, 'Masquerain 1-42 vs Lopunny full -> ');
   assert.deepEqual(model.steer.map(item => item.shareValue.toFixed(3)), ['0.792', '0.099', '0.029', '0.017', '0.007']);
 
-  // the replay of a death, under the cause of the report that has the same words
-  assert.equal(model.traces.length, 4);
-  assert.deepEqual(model.causes.map(entry => entry.trace), [0, 1, 2, 3]);
-  assert.equal(model.causes[0].text, 'Masquerain: Kubfu Mega Punch, step 4 (Masquerain in)');
+  // the deaths are the report's, each with the ways the tree has into it
+  assert.deepEqual(model.deaths.map(entry => entry.mon), ['Masquerain']);
+  assert.equal(model.deaths[0].ways[0].title, 'Kubfu Mega Punch');
+  assert.ok(model.deaths[0].ways.every(way => way.routes.length > 0));
 
-  // what comes next after a case (the lens), and the fight tree: the tree's cut is "not followed by the tree"
+  // what comes next after a case (the lens): the tree's cut is "not followed by the tree"
   assert.ok(model.cases[0].next.length > 0);
   assert.ok(model.cases.some(entry => entry.next.some(part => part.kind === 'cut' && part.label === NOT_FOLLOWED && part.notFollowed)));
   assert.ok(!model.cases.some(entry => entry.next.some(part => /too rare/.test(part.label))));
-  assert.ok(model.fightTree);
-  const edges = [];
-  const walk = node => node.edges.forEach(edge => (edges.push(edge), edge.next && walk(edge.next)));
-  walk({ edges: model.fightTree.edges });
-  const cuts = edges.filter(edge => edge.end === 'cut');
-  assert.ok(cuts.length > 0);
-  assert.ok(cuts.every(edge => edge.text === NOT_FOLLOWED && edge.notFollowed === true));
-  assert.ok(!JSON.stringify(model.fightTree).includes('too rare'));
 });
 
 test('model with the tree: an open situation the tree does not have keeps its row, without routes', () => {
@@ -225,11 +215,11 @@ test('model with a tree that cannot be read: the report stays, and the tree says
 test('model: a result that is the tree alone (an older state) reads as before, with the tree\'s own numbers and words', () => {
   const tree = pairTree();
   const state = { status: 'done', version: 1, text: pairPlan, mode: 'tree', good: { version: 1, text: pairPlan, tree, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  const model = modelOf(state, pairPlan, { expanded: new Set(tree.nodes.map(node => node.key)) });
+  const model = modelOf(state, pairPlan);
   assert.equal(model.mode, 'tree');
   assert.equal(model.tree, null);
   assert.equal(model.summary.tooRare, '5.6%');
-  assert.ok(JSON.stringify(model.fightTree).includes('too rare to follow'));
+  assert.ok(model.cases.some(entry => entry.next.some(part => part.label === 'too rare to follow')));
 });
 
 /* ---------- her plan against Roxanne: every open situation says how you get there ---------- */
@@ -296,14 +286,13 @@ test('real plan: until the tree of the new text is done, the last tree stays, an
   assert.ok(model.steer.every(item => item.routes.length > 0));
   // the lines of the old tree are told as the document has them now (one further down)
   assert.equal(model.steer[0].routes[0].turns[0].line, 27);
-  assert.ok(model.fightTree);
+  assert.ok(model.overview);
   // the cases are told apart by their line in the checked text, which the old tree does not share: no "next" from it
   assert.ok(model.cases.every(entry => entry.next.length === 0));
-  assert.deepEqual(model.branches, []);
 
   // and with no tree at all there is nothing to show but the report
   const none = modelOf(stateOf({ planText: edited, reportText: read('a4_roxanne_prove.txt'), treeStatus: 'onsave', version: 2 }), edited);
-  assert.deepEqual([none.tree.present, none.tree.stale, none.fightTree], [false, false, null]);
+  assert.deepEqual([none.tree.present, none.tree.stale, none.overview], [false, false, null]);
   assert.ok(none.steer.every(item => item.routes.length === 0));
 });
 

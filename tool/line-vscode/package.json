@@ -2,7 +2,7 @@
   "name": "line-vscode",
   "displayName": "Line (Run & Bun)",
   "description": "Language support and a live infoview for Run & Bun .line battle plans: syntax, completion, checker diagnostics, and per-case numbers.",
-  "version": "0.2.43",
+  "version": "0.2.44",
   "publisher": "rnb",
   "private": true,
   "license": "MIT",
@@ -167,11 +167,11 @@
             "off"
           ],
           "enumDescriptions": [
-            "The numbers are the CLI's own report (`prove <file>`), shown as soon as it is done. When you save (or open the file, or press Check) the branch tree (`prove --tree --json`) follows by itself, whatever the size of the plan, and fills in the fight tree and how you get to each open situation when it lands.",
+            "The numbers are the CLI's own report (`prove <file>`), shown as soon as it is done. When you save (or open the file, or press Check) the branch tree (`prove --tree --json`) follows by itself, whatever the size of the plan, and fills in the overview and the ways into each open situation and each death when it lands.",
             "Never build the branch tree: the report only."
           ],
           "default": "auto",
-          "markdownDescription": "The numbers in the panel are always the CLI's own report (`prove <file>`: exact for about half a minute, then sampled fights). `auto`: after a save (not while typing) the checker's branch tree (`prove --tree --json`) follows it by itself, however long it takes (minutes for a plan with long fights), and adds the fight tree and how you get to each open situation. `off`: the report only. (`always`, a value of 0.2.16, means `auto` now.)"
+          "markdownDescription": "The numbers in the panel are always the CLI's own report (`prove <file>`: exact for about half a minute, then sampled fights). `auto`: after a save (not while typing) the checker's branch tree (`prove --tree --json`) follows it by itself, however long it takes (minutes for a plan with long fights), and adds the overview and the ways into each open situation and each death. `off`: the report only. (`always`, a value of 0.2.16, means `auto` now.)"
         },
         "line.coverage.severity": {
           "type": "string",

@@ -11,10 +11,7 @@ body {
   line-height: 1.45;
 }
 
-.mono,
-.situation,
-.case-text,
-td.case {
+.mono {
   font-family: var(--vscode-editor-font-family);
   font-size: calc(var(--vscode-font-size) * 0.95);
 }
@@ -218,7 +215,6 @@ summary:focus-visible {
   border-left-color: var(--vscode-descriptionForeground);
 }
 
-section.card,
 details.section {
   margin: var(--gap) 0;
   border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
@@ -226,15 +222,6 @@ details.section {
   background: var(--vscode-editorWidget-background, transparent);
 }
 
-section.card {
-  padding: 8px 12px 10px;
-}
-
-section.card.current {
-  border-color: var(--vscode-focusBorder);
-}
-
-h2,
 details.section > summary {
   margin: 0;
   font-size: 0.8em;
@@ -258,33 +245,8 @@ details.section > .body {
   padding: 0 12px 10px;
 }
 
-.case-text {
-  margin: 6px 0 4px;
-  word-break: break-word;
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
-.facts .bad {
-  color: var(--vscode-editorError-foreground);
-}
-
-.facts .good {
-  color: var(--vscode-testing-iconPassed, inherit);
-}
-
-.ai {
-  margin-top: 4px;
-  color: var(--vscode-descriptionForeground);
-}
-
 .steer-list,
-.death-list,
-.cause-list {
+.death-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -292,10 +254,10 @@ details.section > .body {
 
 .steer-item {
   display: grid;
-  grid-template-columns: 74px 1fr;
-  gap: 4px 10px;
-  align-items: center;
-  padding: 6px 0;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 3px 10px;
+  align-items: baseline;
+  padding: 7px 0;
   border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
 }
 
@@ -303,37 +265,13 @@ details.section > .body {
   border-top: 0;
 }
 
-.share {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .pct {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-.bar {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.25));
-}
-
-.bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--vscode-textLink-foreground);
-}
-
-.bar.death > span {
-  background: var(--vscode-editorError-foreground);
-}
-
-.bar.planned > span {
-  background: var(--vscode-descriptionForeground);
+.situation {
+  font-weight: 600;
 }
 
 .what {
@@ -342,12 +280,18 @@ details.section > .body {
 
 .tag {
   display: inline-block;
-  margin-left: 6px;
   padding: 0 6px;
   border-radius: 8px;
   font-size: 0.82em;
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  margin-top: 3px;
 }
 
 .tag.warn {
@@ -372,81 +316,43 @@ details.section > .body {
   color: var(--vscode-descriptionForeground);
 }
 
-.death-list li,
-.cause-list > li {
+.death + .death {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.death-mon {
   display: grid;
-  grid-template-columns: 110px 1fr 64px;
-  gap: 8px;
-  align-items: center;
+  grid-template-columns: 56px auto 1fr;
+  gap: 0 10px;
+  align-items: baseline;
   padding: 2px 0;
 }
 
-.cause-list > li {
-  grid-template-columns: 64px 1fr;
-  align-items: baseline;
+.death ul.routes {
+  margin: 0;
+  padding: 0 0 0 12px;
+  list-style: none;
 }
 
-.cause-list a {
-  color: var(--vscode-textLink-foreground);
-  cursor: pointer;
-  margin-left: 6px;
-}
-
-h3 {
-  margin: 10px 0 4px;
-  font-size: 0.8em;
-  font-weight: 600;
+/* a way to die: its share in a column, so that the ways of a mon read as a list */
+.death .route-how > summary .pct,
+.death-row .pct {
+  display: inline-block;
+  min-width: 4.4em;
+  font-weight: 400;
   color: var(--vscode-descriptionForeground);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
+/* a row without a way there: level with the drawers, which start with their arrow */
+.death-row,
+.death-more {
+  padding: 2px 0 2px 1.1em;
 }
 
-th {
-  text-align: left;
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--vscode-descriptionForeground);
-  padding: 2px 6px 4px;
-}
-
-td {
-  padding: 3px 6px;
-  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
-  vertical-align: top;
-}
-
-td.num {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-tr.case-row {
-  cursor: pointer;
-}
-
-tr.case-row:hover td {
-  background: var(--vscode-list-hoverBackground);
-}
-
-tr.case-row.current td {
-  background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
-}
-
-tr.case-row.missing {
-  cursor: default;
-  opacity: 0.55;
-}
-
-tr.case-row.unused td.case {
-  text-decoration: line-through;
-  text-decoration-color: var(--vscode-descriptionForeground);
+.death-more {
+  font-size: 0.92em;
 }
 
 .hint {
@@ -466,120 +372,15 @@ tr.case-row.unused td.case {
   font-size: 0.85em;
 }
 
-/* ---------- branch tree ---------- */
-
-.tree {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tree.nested {
-  margin-left: 14px;
-  padding-left: 10px;
-  border-left: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
-}
-
-.node {
-  margin: 6px 0 2px;
-}
-
-.node-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: var(--vscode-textBlockQuote-background, rgba(128, 128, 128, 0.08));
-}
-
-.node-head .step {
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
-  white-space: nowrap;
-}
-
-.node-head .action {
-  font-weight: 600;
-}
-
-.node-head .action a,
-.dest a,
-.decider a,
-.steer-item a,
-.cause-list a,
-.next-chip {
+.steer-item a {
   color: var(--vscode-textLink-foreground);
   cursor: pointer;
   text-decoration: none;
   font-weight: normal;
 }
 
-.node-head .action a:hover,
-.dest a:hover,
-.decider a:hover,
-.steer-item a:hover,
-.next-chip:hover {
+.steer-item a:hover {
   text-decoration: underline;
-}
-
-.node-head .first,
-.node-head .ai-line {
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
-}
-
-.quiet {
-  color: var(--vscode-descriptionForeground);
-}
-
-/* a loop (a stall): the cycle and its rounds, then the ways out of it */
-.loop {
-  margin: 4px 0 2px;
-}
-
-.loop-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-}
-
-.loop-name {
-  font-weight: 600;
-}
-
-.loop-out {
-  margin: 6px 0 0 2px;
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
-}
-
-.loop-exit-head {
-  padding: 4px 0 0 26px;
-}
-
-.loop-when {
-  color: var(--vscode-descriptionForeground);
-}
-
-.loop-rounds {
-  margin: 4px 0 6px 24px;
-  border-collapse: collapse;
-  font-size: 0.92em;
-}
-
-.loop-rounds th,
-.loop-rounds td {
-  padding: 1px 10px 1px 0;
-  text-align: left;
-  vertical-align: baseline;
-}
-
-.loop-rounds th {
-  color: var(--vscode-descriptionForeground);
-  font-weight: normal;
 }
 
 ul.way > li.way-loop {
@@ -594,189 +395,10 @@ ul.way > li.way-loop > details > ul.way {
   margin: 6px 0 0 10px;
 }
 
-.edge {
-  margin: 0;
-}
-
-.edge-row {
-  display: grid;
-  grid-template-columns: 18px 58px 1fr;
-  gap: 2px 6px;
-  align-items: baseline;
-  padding: 3px 0 3px 2px;
-}
-
-.edge-row .dest,
-.edge-row .dest-line,
-.edge-row .events,
-.edge-row .tag {
-  grid-column: 3;
-  justify-self: start;
-  margin-left: 0;
-}
-
-.twisty {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  font-size: 1.05em;
-  line-height: 16px;
-  text-align: center;
-  background: transparent;
-  color: var(--vscode-foreground);
-  border: 0;
-}
-
-.twisty:hover:not([disabled]) {
-  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
-}
-
-.twisty-gap {
-  display: inline-block;
-  width: 18px;
-}
-
-.dest {
-  font-size: 0.92em;
-}
-
-/* the destination of an outcome and, next to it, the plan line that decides the step after */
-.dest-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 10px;
-}
-
-.decider {
-  font-size: 0.88em;
-  color: var(--vscode-descriptionForeground);
-}
-
-/* what decided an outcome besides plain hits: the AI's pick, a crit, a flinch, the send-in */
-.events {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 4px;
-  font-size: 0.85em;
-  color: var(--vscode-descriptionForeground);
-}
-
-.events .event:not(:last-child)::after {
-  content: ' ·';
-}
-
-.dest.good {
-  color: var(--vscode-testing-iconPassed, inherit);
-}
-
-.dest.bad {
-  color: var(--vscode-editorError-foreground);
-}
-
-.dest.goal {
-  color: var(--vscode-editorWarning-foreground);
-}
-
-.dest.case::before,
-.dest.goal::before {
-  content: '→ ';
-}
-
-.next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 8px 0 4px;
-}
-
-.next-label {
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--vscode-descriptionForeground);
-}
-
-.next-chip {
-  padding: 1px 8px;
-  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
-  border-radius: 10px;
-}
-
-.next-chip.goal {
-  color: var(--vscode-editorWarning-foreground);
-}
-
-.next-chip.good {
-  color: var(--vscode-testing-iconPassed, inherit);
-}
-
-.next-chip.bad {
-  color: var(--vscode-editorError-foreground);
-}
-
-.next-chip.quiet {
-  color: var(--vscode-descriptionForeground);
-}
-
-.next-chip .pct {
-  color: var(--vscode-foreground);
-}
-
 /* ---------- goals: levels ---------- */
-
 .steer-item.over-bar {
   box-shadow: inset 3px 0 0 var(--vscode-editorWarning-foreground, #d29922);
   padding-left: 8px;
-}
-
-details.replay {
-  margin: 1px 0 4px;
-}
-
-details.replay-loop > summary {
-  cursor: pointer;
-}
-
-details.replay-loop {
-  margin: 2px 0;
-}
-
-details.replay > summary {
-  cursor: pointer;
-  font-size: 0.85em;
-  color: var(--vscode-descriptionForeground);
-}
-
-/* how a death happens: the key line, then the replay one step per line, like a route */
-.cause-key {
-  margin: 1px 0 2px;
-  font-size: 0.9em;
-}
-
-.key-ledger,
-.key-note {
-  color: var(--vscode-descriptionForeground);
-}
-
-.replay-step {
-  padding: 1px 0 1px 14px;
-  font-size: 0.85em;
-  color: var(--vscode-descriptionForeground);
-}
-
-.cause-list .replay-step a {
-  margin-left: 0;
-}
-
-.cause-body {
-  min-width: 0;
-}
-
-.cause-more {
-  font-size: 0.9em;
 }
 
 .nowrap {
@@ -793,10 +415,6 @@ details.replay > summary {
 .steer-item > .routes {
   grid-column: 1 / -1;
   margin-top: 2px;
-}
-
-.node > .routes {
-  margin: 2px 0 2px 16px;
 }
 
 .route-label {
@@ -830,11 +448,6 @@ details.replay > summary {
   text-decoration: underline;
 }
 
-/* a case that never runs: the case above it matches first */
-.shadowed {
-  color: var(--vscode-editorWarning-foreground);
-}
-
 /* a spot where a case matches but cannot act: not an uncovered goal, a case in the wrong place */
 .steer-item.is-blocked {
   border-left-color: var(--vscode-charts-purple, #b180d7);
@@ -865,34 +478,9 @@ details.replay > summary {
 }
 
 .move-case {
-  margin-left: 6px;
+  margin-left: 0;
   padding: 0 8px;
   font-size: 0.9em;
-}
-
-.dest.blocked,
-.node-head .action.blocked {
-  color: var(--vscode-charts-purple, #b180d7);
-}
-
-.dest.blocked::before {
-  content: '→ ';
-}
-
-.blocked-note,
-.caught {
-  color: var(--vscode-charts-purple, #b180d7);
-}
-
-/* a planned steer: the plan stops here on purpose, so there is nothing to fix; quiet next to the unplanned ones */
-.dest.planned,
-.next-chip.planned,
-.planned-steer {
-  color: var(--vscode-descriptionForeground);
-}
-
-.dest.planned::before {
-  content: '→ ';
 }
 
 .planned-line {
@@ -918,7 +506,6 @@ details.replay > summary {
 }
 
 /* ---------- text report with the branch tree beside it ---------- */
-
 .chip-sub {
   display: block;
   margin-top: 1px;
@@ -954,20 +541,17 @@ details.replay > summary {
 }
 
 /* ---------- how you get here: a dropdown of turns, one block each, in the panel's own font ---------- */
-
-.routes details.route-how > summary {
+.route-how > summary {
+  padding: 2px 0;
   cursor: pointer;
+}
+
+.route-how[open] > summary {
+  margin-bottom: 2px;
 }
 
 .how-title {
   font-weight: 600;
-}
-
-.how-sub {
-  display: block;
-  margin-top: 1px;
-  font-size: 0.92em;
-  color: var(--vscode-descriptionForeground);
 }
 
 .route-body {

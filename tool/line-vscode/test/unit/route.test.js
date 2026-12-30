@@ -48,7 +48,7 @@ test('forward pass: every goal node gets exactly the mass the checker says reach
       assert.ok(Math.abs(mass - node.p) < 1e-9, `${id}: ${mass} vs ${node.p}`);
     }
   }
-  assert.equal(maps.size, tree.nodes.filter(node => node.goal).length);
+  assert.equal([...maps.keys()].filter(key => !key.startsWith('death:')).length, tree.nodes.filter(node => node.goal).length);
   assert.ok([...maps.values()].every(entries => entries.every(entry => entry.route !== null)), 'nothing was pruned on a plan this small');
 });
 
@@ -146,18 +146,6 @@ test('route pieces follow edits: lines move with the text, and a line that is go
   assert.ok(caller, 'the old number is still told');
   assert.equal(caller.line, undefined);
   assert.equal(lines.length > 20, true);
-});
-
-test('goal nodes of the tree carry the routes to that node', () => {
-  const { describeNode } = require('../../src/core/tree');
-  // g1 is two nodes: Combusken sent in straight after Kubfu, and Combusken sent in after Lopunny's Eject Button
-  const direct = describeNode(index, tree.nodes.find(node => node.id === 'n12'), new Set());
-  assert.equal(direct.expandable, true, 'a goal opens to show how you get there');
-  assert.equal(direct.routes[0].summary, 'line 13 Gust x2, Oran Berry -> Kubfu faints, Combusken in');
-  const ejected = describeNode(index, tree.nodes.find(node => node.id === 'n20'), new Set());
-  assert.equal(ejected.routes[0].summary, G1_MAIN);
-  const plainNode = tree.nodes.find(node => node.id === 'n1');
-  assert.deepEqual(describeNode(index, plainNode, new Set()).routes, []);
 });
 
 const stateFor = text => ({ status: 'done', version: 3, mode: 'tree', good: { version: 3, text, tree, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } });

@@ -36,7 +36,7 @@ const v2Scenario = (treeName, planName, cursorLine) => {
   const v2Lines = splitLines(v2Text);
   const state = { status: 'done', version: 3, text: v2Text, mode: 'tree', report: parseReport(''), tree: v2Tree, good: good({ text: v2Text, mode: 'tree', report: parseReport(''), tree: v2Tree }) };
   const model = extra => buildViewModel({ fileName: planName, lines: v2Lines, documentVersion: 3, state, cursorLine, ...extra });
-  return { closed: model({}), open: model({ expanded: new Set(v2Tree.nodes.slice(0, 40).map(node => node.key)) }) };
+  return { closed: model({}) };
 };
 
 /** A case that matches a spot but cannot act: the card, the table cells, the problems box. `contract` is the tree with the fields the checker adds. */
@@ -45,7 +45,7 @@ const blockedScenario = (contract, edit) => {
   const tree = contract ? fixture.contractTree() : fixture.realTree();
   const documentLines = edit ? edit(splitLines(fixture.planText)) : splitLines(fixture.planText);
   const model = extra => buildViewModel({ fileName: 'brawly2.line', lines: documentLines, documentVersion: 3, state: fixture.stateFor(tree), cursorLine: 0, ...extra });
-  return { closed: model({}), open: model({ expanded: new Set(tree.nodes.slice(0, 40).map(node => node.key)) }) };
+  return { closed: model({}) };
 };
 
 /** A plan whose only steer is a `-> steer` case (planned): the planned list under its line, nothing unplanned. */
@@ -73,7 +73,7 @@ const scenarios = {
   'v2 tree: her real line (routes to each goal)': v2Scenario('brawly_route_tree.json', 'brawly_route.line', 12),
   'v2 tree: sandbox plan (one if line)': v2Scenario('brawly_v2_tree.json', 'brawly_v2.line', 12),
   'v2 tree: rich plan (helper, events, steer)': v2Scenario('brawly_v2_rich_tree.json', 'brawly_v2_rich.line', 6),
-  'tree: cursor on case 13': { closed: buildViewModel({ ...base, state: treeState, cursorLine: 12 }), open: buildViewModel({ ...base, state: treeState, cursorLine: 12, expanded: new Set(['k2']) }) },
+  'tree: cursor on case 13': { closed: buildViewModel({ ...base, state: treeState, cursorLine: 12 }) },
   'tree: cursor elsewhere': { closed: buildViewModel({ ...base, state: treeState, cursorLine: 2 }) },
   'text report (older checker or doubles)': { closed: buildViewModel({ ...base, state: textState, cursorLine: 14 }) },
   'plan error while typing': { closed: buildViewModel({ ...base, lines: splitLines(typoText), documentVersion: 4, state: brokenState, cursorLine: 12 }) },
@@ -116,24 +116,23 @@ ${css}
 <script>
 const SCENARIOS = ${JSON.stringify(scenarios)};
 const sent = [];
-let current = null, opened = false;
+let current = null;
 window.acquireVsCodeApi = () => ({
   getState: () => null, setState: () => {},
   postMessage: message => {
     if (message.type === 'ready') return send();
     sent.push(message);
     document.getElementById('log').textContent = 'sent: ' + JSON.stringify(message);
-    if (message.type === 'toggle') { opened = !opened; send(); }
   }
 });
 function send() {
   const scenario = SCENARIOS[current];
-  const model = (opened && scenario.open) ? scenario.open : scenario.closed;
+  const model = scenario.closed;
   window.postMessage({ type: 'model', model }, '*');
 }
 const select = document.getElementById('scenario');
 for (const name of Object.keys(SCENARIOS)) select.add(new Option(name, name));
-select.onchange = () => { current = select.value; opened = false; send(); };
+select.onchange = () => { current = select.value; send(); };
 document.getElementById('theme').onchange = event => { document.body.className = event.target.checked ? 'light' : 'dark'; };
 current = select.value;
 </script>

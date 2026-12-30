@@ -7,13 +7,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 const tree = require('../../src/core/tree');
 const { loopFrom, foldList, foldTurns } = require('../../src/core/loops');
-const { applyTreeExtras } = require('../../src/core/treemodel');
-const { splitLines } = require('../../src/core/viewmodel');
 const { completionContext, completionItems } = require('../../src/core/completion');
 const { parseTrainer, foeMovesOf } = require('../../src/core/trainer');
 
@@ -91,47 +86,6 @@ test('loops: two rounds are not a loop, and neither is a cycle most fights leave
   assert.equal(loopFrom(leaky, leaky.nodes.get('c0s1')), null);
 });
 
-test('loops: the case shows the stall once, copies that differ on the bench together, with the rounds behind an arrow', () => {
-  const json = stall({ turns: 20, copies: [0.6, 0.4], leak: 0.01 });
-  const index = tree.indexTree(json);
-  const places = tree.branchesForCase(index, 3, new Set());
-  assert.equal(places.length, 1);
-  near(places[0].p, 1);
-  const { loop } = places[0];
-  assert.equal(`${loop.label} ×${loop.rounds}`, 'Prim ⇄ Tort ×10');
-  assert.equal(loop.turns, '1-20');
-  assert.deepEqual(loop.rows, []);
-  near(loop.exits.reduce((sum, exit) => sum + exit.p, 0), 1);
-  const [out, faint] = loop.exits;
-  assert.equal(out.when, 'after 10 rounds, turn 21');
-  assert.deepEqual(out.ranOut, [{ name: 'Zolt', move: 'Bolt Beak' }]);
-  assert.equal(out.count, 2, 'one situation per copy');
-  assert.equal(out.edges.length, 0, 'closed');
-  assert.equal(faint.count, 1);
-  assert.equal(faint.next.goal, 'g1');
-  const open = tree.branchesForCase(index, 3, new Set([loop.key, out.key]))[0].loop;
-  assert.equal(open.rows.length, 10);
-  assert.deepEqual(open.rows[1].hp.map(entry => `${entry.name} ${entry.hp}`), ['Prim 197', 'Tort full', 'Zolt full']);
-  assert.deepEqual(open.rows[0].picks.map(pick => pick.move).sort(), ['Bolt Beak', 'Draco Meteor']);
-  assert.equal(open.exits[0].edges.length, 2);
-  assert.equal(open.exits[0].edges[0].next.action, 'Kiss');
-});
-
-test('loops: the fight tree reaches past a stall of twenty turns', () => {
-  const index = tree.indexTree(stall({ turns: 20 }));
-  const closed = tree.fightTree(index, new Set());
-  assert.deepEqual(closed.edges[0].next.loops, { label: 'Prim ⇄ Tort', rounds: 10 });
-  const twins = tree.fightTree(tree.indexTree(stall({ turns: 20, copies: [0.6, 0.4] })), new Set(['c0s1']));
-  assert.equal(twins.edges.length, 1, 'two outcomes into the same loop are one row');
-  assert.equal(twins.edges[0].others, 1);
-  near(twins.edges[0].p, 1);
-  near(twins.edges[0].next.loop.exits[0].p, 1);
-  const fight = tree.fightTree(index, new Set(['c0s1', 'c0s21']));
-  const kiss = fight.edges[0].next.loop.exits[0].edges[0].next;
-  assert.equal(kiss.action, 'Kiss');
-  assert.equal(kiss.edges[0].end, 'win');
-});
-
 test('loops: foldList folds a cycle of three rounds and more, not a plain repeat and not two rounds', () => {
   const same = (left, right) => left === right;
   assert.deepEqual(foldList([...'xABABABABy'], same), [{ from: 1, to: 9, period: 2, rounds: 4 }]);
@@ -150,39 +104,6 @@ test('loops: "How you get here" folds the turns of the stall and the summary lin
   const turns = Array.from({ length: 8 }, (_, k) => (k % 2 ? turn(4, 'Tort', 'switch Prim') : turn(3, 'Prim', 'switch Tort')));
   assert.equal(foldTurns(turns)[0].label, 'Prim ⇄ Tort');
   assert.equal(foldTurns(turns)[0].rounds, 4);
-});
-
-test('loops: the panel draws the loop, its rounds and its ways out', () => {
-  const json = stall({ turns: 20, copies: [0.6, 0.4], leak: 0.01 });
-  const lines = splitLines(PLAN);
-  const model = { steer: [], causes: [], cases: [], cursorCase: -1, tree: {} };
-  const expanded = new Set(['c0s1', 'c0s1:rounds']);
-  applyTreeExtras(model, { tree: json, text: PLAN, sameText: true }, { lines, expanded, splitLines });
-  const app = { innerHTML: '', addEventListener: () => {} };
-  let onMessage = null;
-  const sandbox = {
-    acquireVsCodeApi: () => ({ getState: () => ({}), setState: () => {}, postMessage: () => {} }),
-    document: { getElementById: id => (id === 'app' ? app : null) },
-    window: { addEventListener: (type, handler) => { if (type === 'message') onMessage = handler; } }
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'infoview.js'), 'utf8'), sandbox);
-  const { buildViewModel } = require('../../src/core/viewmodel');
-  const state = { status: 'done', version: 1, mode: 'tree', good: { version: 1, text: PLAN, tree: json, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  onMessage({ data: { type: 'model', model: buildViewModel({ fileName: 'x.line', lines, documentVersion: 1, state, cursorLine: 2, expanded }) } });
-  const text = app.innerHTML.replace(/<[^>]+>/g, '');
-  assert.match(text, /Prim ⇄ Tort ×10/);
-  assert.match(text, /How it ends/);
-  assert.match(text, /Zolt is out of Bolt Beak/);
-  assert.equal((app.innerHTML.match(/<table class="loop-rounds">/g) || []).length, 1);
-});
-
-test('loops: the replay of a death folds the rounds of the stall', () => {
-  const { describeTrace } = require('../../src/core/trace');
-  const steps = Array.from({ length: 9 }, (_, k) => (k === 8 ? { step: 9, turn: 9, case: 2, text: 'Prim 129 vs Zolt 200, Kiss: Zolt Earthquake 129 crit (Prim 0); Prim faints' }
-    : { step: k + 1, turn: k + 1, case: k % 2 ? 4 : 3, text: k % 2 ? 'Tort 200 vs Zolt 200, switch Prim: Prim comes in; Zolt Draco Meteor fails' : `Prim ${200 - k} vs Zolt 200, switch Tort: Tort comes in; Zolt Bolt Beak fails` }));
-  const trace = describeTrace({ names: ['Prim', 'Tort', 'Zolt'] }, { cause: 'x', p: 0.1, mon: 'Prim', summary: '', events: [], steps }, line => line - 1, p => `${p}`);
-  assert.deepEqual(trace.folds, [{ from: 0, to: 8, period: 2, rounds: 4, label: 'Prim ⇄ Tort' }]);
 });
 
 test('completion: the foe\'s moves after "foe", then left and the counts', () => {

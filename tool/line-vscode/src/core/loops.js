@@ -4,7 +4,7 @@
  * Loops in the branch tree (2026-12-23, PP stalls). A stall is two cases that hand over to each other ("Primarina vs Dracozolt -> switch
  * Torterra", "Torterra vs Dracozolt -> switch Primarina") for ten rounds and more. The checker follows every turn of it, and keeps situations
  * apart that differ in things the stall does not care about (which mon on the bench used its berry), so the tree has dozens of near-identical
- * steps. Here they fold into one: the cycle, how often it runs, one row per round, and only the outcomes that leave it.
+ * steps. Here they fold into one: the cycle and how often it runs.
  *
  *   loopFrom(index, node)   the loop that starts at a decision point, or null
  *   foldList(items, same)   the same for a plain list (a route's runs, the turns of "How you get here")
@@ -17,10 +17,6 @@ const MIN_ROUNDS = 3;
 const MIN_STEPS = 4;
 /** ... in at least this part of the fights that start it. Two or three hits that knock a mon out are not a loop. */
 const MIN_STAY = 0.5;
-/** A move counts as run out for a way out when it is in this part of its fights, and for a round in nearly as many. */
-const MOSTLY = 0.99;
-const NEARLY = 0.95;
-
 const minSteps = period => Math.max(MIN_STEPS, MIN_ROUNDS * period);
 
 /** What makes two decision points the same turn of a loop: the case that acts, what it does, and the two mons. */
@@ -103,115 +99,12 @@ const loopFrom = (index, node) => {
   return loop;
 };
 
-/**
- * Several decision points where the same loop starts on the same step (they differ in what the loop does not care about: a berry used on the
- * bench, the AI's pick before) as one loop. `loops` come from loopFrom.
- */
-const mergeLoops = (index, loops) => {
-  if (loops.length < 2) return loops[0];
-  const nodes = loops.map(loop => loop.start);
-  const { layers, exits } = follow(index, nodes, loops[0].keys);
-  return loopOf(nodes, loops[0].keys, layers, exits);
-};
-
-/** The heaviest decision point of a layer. */
-const likeliestOf = (index, layer) => index.nodes.get([...layer].sort((left, right) => right[1] - left[1])[0][0]);
-
-/** The moves out of PP in (nearly) all these fights that were not out when the loop started: [{name, move}]; `entries` are [node, share] pairs. */
-const ranOut = (start, entries, least = MOSTLY) => {
-  const total = entries.reduce((sum, entry) => sum + entry[1], 0);
-  const out = [];
-  for (const side of ['foe', 'me']) {
-    const counts = new Map();
-    for (const [node, p] of entries) {
-      const mon = node && node[side];
-      if (mon) for (const move of mon.dry || []) add(counts, `${mon.mon}|${mon.name}|${move}`, p);
-    }
-    for (const [key, p] of counts) {
-      const [mon, name, move] = key.split('|');
-      const before = start[side] && String(start[side].mon) === mon ? start[side].dry || [] : [];
-      if (p >= least * total && !before.includes(move)) out.push({ name, move });
-    }
-  }
-  return out;
-};
-
-/** One row per round: its turns, how many fights are still in the loop, what the foe uses, the HP of the likeliest fight as the round starts. */
-const roundRows = (index, loop) => {
-  const rows = [];
-  const seen = new Set();
-  for (let first = 0; first < loop.layers.length; first += loop.period) {
-    const layers = loop.layers.slice(first, first + loop.period);
-    const picks = new Map();
-    let picked = 0;
-    for (const layer of layers) {
-      for (const [id, p] of layer) for (const pick of index.nodes.get(id).ai || []) {
-        add(picks, pick.move, p * pick.p);
-        picked += p * pick.p;
-      }
-    }
-    const from = likeliestOf(index, layers[0]);
-    const to = likeliestOf(index, layers[layers.length - 1]);
-    const dry = layers.flatMap(layer => ranOut(loop.start, [...layer].map(([id, p]) => [index.nodes.get(id), p]), NEARLY));
-    const news = dry.filter(entry => {
-      const key = `${entry.name}|${entry.move}`;
-      return !seen.has(key) && seen.add(key);
-    });
-    rows.push({
-      round: first / loop.period + 1,
-      turns: [from.turn, to.turn],
-      p: massOf(layers[0]),
-      node: from,
-      // a round's moves as shares of its turns: a two-turn round shows both ("Bolt Beak 50%, Draco Meteor 49%")
-      picks: [...picks].map(([move, p]) => ({ move, p: picked ? p / picked : 0 })).sort((left, right) => right.p - left.p),
-      ranOut: news
-    });
-  }
-  return rows;
-};
-
-/** The outcomes that leave a loop, together when the same case (or the same open spot, or the same end) comes next; likeliest first. */
-const exitGroups = (index, loop) => {
-  const groups = new Map();
-  for (const exit of loop.exits) {
-    const { target, edge } = exit;
-    let key = `end:${edge.end}`;
-    if (target) key = target.goal ? `goal:${target.goal}` : `case:${turnKey(target)}`;
-    if (!groups.has(key)) groups.set(key, { key, p: 0, steps: [Infinity, 0], turns: [Infinity, 0], targets: new Map() });
-    const group = groups.get(key);
-    group.p += exit.p;
-    group.steps = [Math.min(group.steps[0], exit.steps), Math.max(group.steps[1], exit.steps)];
-    const turn = target ? target.turn : index.nodes.get(edge.from).turn;
-    if (typeof turn === 'number') group.turns = [Math.min(group.turns[0], turn), Math.max(group.turns[1], turn)];
-    // outcomes into one situation are one row, told by the likeliest of them; ends of the fight are told apart by their words
-    const id = target ? target.id : `${edge.end}:${edge.text}`;
-    const known = group.targets.get(id);
-    if (!known) group.targets.set(id, { edge, target, p: exit.p, best: exit.p });
-    else {
-      known.p += exit.p;
-      if (exit.p > known.best) Object.assign(known, { edge, best: exit.p });
-    }
-  }
-  return [...groups.values()]
-    .map(group => {
-      const targets = [...group.targets.values()].sort((left, right) => right.p - left.p);
-      return { ...group, targets, ranOut: ranOut(loop.start, targets.filter(entry => entry.target).map(entry => [entry.target, entry.p])) };
-    })
-    .sort((left, right) => right.p - left.p);
-};
-
 /** "Primarina ⇄ Torterra" for mons that switch into each other, else what is done in turn ("Protect → Toxic"). */
 const cycleLabel = steps => {
   const names = steps.map(step => step.name);
   if (steps.length > 1 && steps.every(step => /^switch\s/i.test(step.action)) && new Set(names).size === names.length) return names.join(steps.length === 2 ? ' ⇄ ' : ' → ');
   return steps.map(step => step.action).join(' → ');
 };
-
-const loopLabel = (index, loop) =>
-  cycleLabel(loop.layers.slice(0, loop.period).map(layer => {
-    const node = likeliestOf(index, layer);
-    return { name: node.me.name, action: node.action || '' };
-  }));
 
 /**
  * Runs of a repeating cycle in a list: [{from, to, period, rounds}], the items [from, to) being `rounds` full rounds. The first cycle from the
@@ -245,4 +138,4 @@ const foldTurns = turns => {
   }));
 };
 
-module.exports = { loopFrom, mergeLoops, roundRows, exitGroups, loopLabel, cycleLabel, foldList, foldTurns, turnKey, MIN_ROUNDS, MIN_STEPS, MAX_PERIOD };
+module.exports = { loopFrom, cycleLabel, foldList, foldTurns, turnKey, MIN_ROUNDS, MIN_STEPS, MAX_PERIOD };

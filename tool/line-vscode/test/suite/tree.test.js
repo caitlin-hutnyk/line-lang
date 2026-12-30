@@ -89,7 +89,7 @@ esac
     assert.equal(marks[0].relatedInformation[0].location.range.start.line, lineStartingWith(document, 'Masquerain any vs Kubfu'));
   });
 
-  test('the infoview shows the branches of the case under the cursor and expands a branch', async () => {
+  test('the infoview shows the ways into each death', async () => {
     const editor = await vscode.window.showTextDocument(document);
     const line = lineStartingWith(document, 'Masquerain any vs Kubfu');
     editor.selection = new vscode.Selection(line, 0, line, 0);
@@ -98,14 +98,7 @@ esac
       const built = api.infoview.buildModel();
       return built && built.mode === 'tree' && built.cursorCase === 0 && built;
     }, { label: 'tree infoview model' });
-    assert.deepEqual(model.branches.map(node => node.id), ['n1', 'n2']);
-    assert.equal(model.branches[0].edges[0].next.expanded, false);
-
-    api.infoview.toggleNode('k2');
-    const opened = api.infoview.buildModel();
-    assert.equal(opened.branches[0].edges[0].next.expanded, true);
-    assert.equal(opened.branches[0].edges[0].next.edges.length, 3);
-    api.infoview.toggleNode('k2');
-    assert.equal(api.infoview.buildModel().branches[0].edges[0].next.expanded, false);
+    assert.deepEqual(model.deaths.map(entry => entry.mon), ['Masquerain', 'Buizel']);
+    assert.ok(model.deaths[0].ways[0].routes.length > 0);
   });
 });

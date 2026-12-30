@@ -33,7 +33,6 @@ const {
 const { moveCaseAbove, matchupOf, kindOf } = require('../../src/core/move');
 const { completionContext, completionItems } = require('../../src/core/completion');
 const { isSteerCase } = require('../../src/core/planned');
-const { pivotOf } = require('../../src/core/tree');
 const { makeVscode, installVscode, documentFor } = require('./vscode-stub');
 
 /* ---------- the colours ---------- */
@@ -308,11 +307,9 @@ test('quick fix: Delete this line is offered on an ELSE STEER line, in any case'
   }
 });
 
-test('the model readers: a steer or a pivot action in capitals', () => {
+test('the model readers: a steer action in capitals', () => {
   assert.equal(isSteerCase('Togedemaru vs Combusken if not first turn -> STEER'), true);
   assert.equal(isSteerCase('Togedemaru vs Combusken -> Steer # on purpose'), true);
-  assert.deepEqual(pivotOf('Togedemaru VS Solrock -> U-TURN TO Linoone-Galar'), { move: 'U-TURN', to: 'Linoone-Galar' });
-  assert.deepEqual(pivotOf('Togedemaru vs Solrock -> baton pass to Sealeo'), { move: 'baton pass', to: 'Sealeo' });
 });
 
 test('completion: after an HP word in capitals the next word is offered, as after the same word in lower case', () => {

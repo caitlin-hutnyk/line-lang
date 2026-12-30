@@ -1,5 +1,6 @@
 'use strict';
 
+const { describeDeaths } = require('./deaths');
 const { locateCases, trainersFromLines, remapLine, normalizeLine, logicalLines } = require('./lines');
 const { shadowedLines, shadowedMessage, saveSpendMessage, isSampledNote } = require('./report');
 const { locateProblems } = require('./problems');
@@ -131,9 +132,9 @@ const steerModel = (item, lineOfSnapshot = line => line - 1, lines = [], trainer
 };
 
 /**
- * @param {{fileName: string, lines: string[], documentVersion: number, state?: object, cursorLine?: number, expanded?: Set<string>}} input
+ * @param {{fileName: string, lines: string[], documentVersion: number, state?: object, cursorLine?: number}} input
  */
-const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = -1, expanded = new Set() }) => {
+const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = -1 }) => {
   const model = {
     fileName,
     mode: null,
@@ -142,11 +143,8 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
     // the branch tree next to the text report: {status, note, seconds, present, cut, ...}; null when the result is a tree alone
     tree: null,
     bar: 0.001,
-    branches: [],
-    fightTree: null,
     // the plan told as the fight goes, a block per enemy (overview.js)
     overview: null,
-    traces: [],
     // a gauntlet's trainers in order ("Winstrate Victor > Winstrate Victoria")
     trainer: trainersFromLines(lines).map(fight => fight.name).filter(Boolean).join(' > '),
     // a gauntlet's report: the share of all fights that won each fight, [{trainer, won, wonValue}]
@@ -168,7 +166,6 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
     steerMore: 0,
     deaths: [],
     causes: [],
-    causesMore: null,
     blockedCases: [],
     cursorCase: -1,
     showingLastGood: false
@@ -220,7 +217,7 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
   if (good.tree && !hasText) {
     // a result that is the branch tree alone
     try {
-      return applyTree(model, good, { lines, cursorLine, expanded, splitLines });
+      return applyTree(model, good, { lines, cursorLine, splitLines });
     } catch (error) {
       model.error = `could not read the checker's branch tree (${error.message}); set line.check.tree to off to use the text report`;
       return model;
@@ -238,7 +235,7 @@ const buildViewModel = ({ fileName, lines, documentVersion, state, cursorLine = 
   model.tree = treeInfo(state, good, source);
   if (source) {
     try {
-      applyTreeExtras(model, source, { lines, cursorLine, expanded, splitLines });
+      applyTreeExtras(model, source, { lines, cursorLine, splitLines });
     } catch (error) {
       model.tree = { ...model.tree, status: 'failed', present: false, stale: false, note: `could not read the checker's branch tree (${error.message})` };
     }
@@ -336,12 +333,13 @@ const applyText = (model, good, { lines, cursorLine }) => {
         loss: summary.loss ? summary.loss.text : null
       }
     : null;
-  model.deaths = report.deaths.map(entry => ({ mon: entry.mon, share: entry.share.text, value: entry.share.value, planned: entry.planned }));
+  const deaths = report.deaths.map(entry => ({ mon: entry.mon, share: entry.share.text, value: entry.share.value, planned: entry.planned }));
   model.causes = report.causes.map(entry => {
     const caseIndex = entry.line === null ? -1 : report.cases.findIndex(row => row.line === entry.line);
     const line = caseIndex >= 0 ? locations[caseIndex] : -1;
-    return { share: entry.share.text, text: entry.text, line: line >= 0 ? line : null, routes: waysToRoutes(entry.ways, lineOfSnapshot, trainer) };
+    return { share: entry.share.text, value: entry.share.value, text: entry.text, line: line >= 0 ? line : null, routes: waysToRoutes(entry.ways, lineOfSnapshot, trainer) };
   });
+  model.deaths = describeDeaths({ deaths, causes: model.causes });
 };
 
 module.exports = { buildViewModel, splitLines, usageText, formatSeconds };

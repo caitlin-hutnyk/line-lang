@@ -3,6 +3,7 @@
 const { remapLine, normalizeLine, toId, logicalLines } = require('./lines');
 const tree = require('./tree');
 const route = require('./route');
+const { describeDeaths } = require('./deaths');
 const { describeOverview } = require('./overview');
 const { warningsFromTree, shadowedLines } = require('./report');
 const { readCaseBlocked, readCaughtBy } = require('./blocked');
@@ -17,9 +18,6 @@ const { readSteerTotals, isSteerCase, plannedSteers } = require('./planned');
  */
 
 const BAR_FALLBACK = 0.001;
-/** The causes of death listed in the panel (the likeliest ones; the checker's list can run to dozens). */
-const MAX_CAUSE_ROWS = 8;
-
 const usageFromUses = uses => {
   if (uses >= 1.02) return { text: `${uses.toFixed(1)} turns per fight`, kind: 'turns' };
   if (uses > 0) return { text: `${tree.formatPercent(uses)} of fights`, kind: 'share' };
@@ -140,14 +138,14 @@ const blockedCaseWarnings = (cases, steer, lines) =>
 /**
  * @param {object} model  the model being built (mutated here: it is local to buildViewModel)
  * @param {{tree: object, text: string, version: number}} good
- * @param {{lines: string[], cursorLine: number, expanded: Set<string>, splitLines: (text: string) => string[]}} context
+ * @param {{lines: string[], cursorLine: number, splitLines: (text: string) => string[]}} context
  */
 const applyTree = (model, good, context) => {
   const treeJson = good.tree;
   const index = tree.indexTree(treeJson);
   const snapshotLines = context.splitLines(good.text);
   const lineOf = snapshotLine => remapLine(snapshotLines, context.lines, snapshotLine - 1);
-  const ctx = { open: context.expanded, lineOf };
+  const ctx = { lineOf };
 
   model.mode = 'tree';
   const shadows = shadowedLines(warningsFromTree(treeJson));
@@ -235,45 +233,19 @@ const applyTree = (model, good, context) => {
   model.steerMore = 0;
 
   const sacks = new Set(summary.sacks || []);
-  model.deaths = Object.entries(summary.deaths || {})
-    .sort((left, right) => right[1] - left[1])
-    .map(([mon, p]) => ({ mon, share: tree.formatPercent(p), value: p, planned: sacks.has(mon) }));
-
-  model.traces = tree.describeTraces(treeJson, ctx);
-  const causes = summary.causes || [];
-  model.causes = causes.slice(0, MAX_CAUSE_ROWS).map(entry => {
-    const traceIndex = model.traces.findIndex(trace => trace.cause === entry.what);
-    return { share: tree.formatPercent(entry.p), text: entry.what, line: null, trace: traceIndex >= 0 ? traceIndex : null };
+  model.deaths = describeDeaths({
+    deaths: Object.entries(summary.deaths || {})
+      .sort((left, right) => right[1] - left[1])
+      .map(([mon, p]) => ({ mon, share: tree.formatPercent(p), value: p, planned: sacks.has(mon) })),
+    index,
+    lineOf
   });
-  const rest = causes.slice(MAX_CAUSE_ROWS);
-  model.causesMore = rest.length ? { count: rest.length, share: tree.formatPercent(rest.reduce((sum, entry) => sum + entry.p, 0)) } : null;
-
-  const current = model.cursorCase >= 0 ? model.cases[model.cursorCase] : null;
-  model.branches = current ? tree.branchesForCase(index, current.snapshotLine, ctx) : [];
-  model.fightTree = tree.fightTree(index, ctx);
   model.overview = describeOverview(index, lineOf);
   return model;
 };
 
 /** What the tree calls "too rare to follow", in the panel that has the report's own numbers next to it: the tree just does not go there. */
 const NOT_FOLLOWED = 'not followed by the tree';
-
-/** The fight tree's cut edges say "not followed by the tree" (the report's numbers count those fights; the tree leaves them out), at every depth. */
-const relabelCuts = node => {
-  if (!node) return node;
-  for (const edge of node.edges || []) {
-    if (edge.end === 'cut') {
-      edge.text = NOT_FOLLOWED;
-      edge.notFollowed = true;
-    }
-    if (edge.next) relabelCuts(edge.next);
-  }
-  for (const exit of (node.loop && node.loop.exits) || []) {
-    if (exit.end === 'cut') exit.notFollowed = true;
-    relabelCuts(exit);
-  }
-  return node;
-};
 
 /** "What comes next" shares of a case, with the tree's cut shown as not followed. */
 const relabelNext = parts => parts.map(part => (part.kind === 'cut' ? { ...part, label: NOT_FOLLOWED, notFollowed: true } : part));
@@ -363,8 +335,7 @@ const percentOfFights = value => tree.formatPercent(value);
  *     are told apart by their line in it
  *   - steer[]: for every open situation, how you get there: the routes of the tree's goals for the same spot (the very goal when the report
  *     has its id or says the situation in the same words, else the goals the sampled engine's row covers) and the AI's picks there
- *   - deaths: the replay of the likeliest deaths, under the cause of the report that has the same words
- *   - fightTree: the branch tree from the first turn; what it leaves out is "not followed by the tree"
+ *   - deaths: the ways into each death
  * @param {object} model  the model of the text report (mutated: it is local to buildViewModel)
  * @param {{tree: object, text: string, sameText: boolean}} source
  */
@@ -373,7 +344,7 @@ const applyTreeExtras = (model, source, context) => {
   const index = tree.indexTree(treeJson);
   const snapshotLines = context.splitLines(source.text);
   const lineOf = snapshotLine => remapLine(snapshotLines, context.lines, snapshotLine - 1);
-  const ctx = { open: context.expanded, lineOf };
+  const ctx = { lineOf };
 
   if (source.sameText) for (const entry of model.cases) entry.next = relabelNext(tree.nextSummary(index, entry.snapshotLine, ctx));
 
@@ -430,15 +401,10 @@ const applyTreeExtras = (model, source, context) => {
     }
   }
 
-  model.traces = tree.describeTraces(treeJson, ctx);
-  model.causes = model.causes.map(entry => {
-    const traceIndex = model.traces.findIndex(trace => trace.cause === entry.text);
-    return traceIndex >= 0 ? { ...entry, trace: traceIndex } : entry;
-  });
+  model.deaths = describeDeaths({ deaths: model.deaths, causes: model.causes, index, sameText: source.sameText, lineOf });
 
   const summary = treeJson.summary || {};
   model.bar = typeof treeJson.bar === 'number' ? treeJson.bar : BAR_FALLBACK;
-  model.fightTree = relabelCuts(tree.fightTree(index, ctx));
   model.overview = describeOverview(index, lineOf);
   const unaccounted = Math.abs(summary.unaccounted || 0);
   model.tree = {
@@ -446,10 +412,6 @@ const applyTreeExtras = (model, source, context) => {
     cut: summary.cut ? { text: tree.formatPercent(summary.cut), value: summary.cut } : null,
     unaccounted: unaccounted > 0.01 ? tree.formatPercent(unaccounted) : null
   };
-  const current = model.cursorCase >= 0 ? model.cases[model.cursorCase] : null;
-  model.branches = source.sameText && current ? relabelNextBranches(tree.branchesForCase(index, current.snapshotLine, ctx)) : [];
 };
-
-const relabelNextBranches = nodes => nodes.map(relabelCuts);
 
 module.exports = { applyTree, applyTreeExtras, usageFromUses, caseAi, goalToSteer, mapBlockedWithMove, blockedCaseWarnings, steerShareOf, spotTags, NOT_FOLLOWED };

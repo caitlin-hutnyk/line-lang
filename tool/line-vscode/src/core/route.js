@@ -149,6 +149,9 @@ const CACHE = new WeakMap();
  * @param {{tree: object, nodes: Map, edges: Map}} index  from tree.indexTree
  * @returns {Map<string, {key: string, route: object[]|null, mass: number}[]>}
  */
+/** Where computeRouteMaps keeps the ways to a death: under its outcome (the turn it happens on is their last one). */
+const deathKey = edgeId => `death:${edgeId}`;
+
 const computeRouteMaps = index => {
   const cached = CACHE.get(index.tree);
   if (cached) return cached;
@@ -171,9 +174,19 @@ const computeRouteMaps = index => {
     if (node.goal) result.set(node.id, entries.sort((left, right) => right.mass - left.mass));
     for (const edgeId of node.out || []) {
       const edge = index.edges.get(edgeId);
-      if (!edge || edge.end !== 'turn' || !index.nodes.has(edge.to)) continue;
+      if (!edge) continue;
+      const goesOn = edge.end === 'turn' && index.nodes.has(edge.to);
+      const kills = Boolean(edge.deaths && edge.deaths.length);
+      if (!goesOn && !kills) continue;
       const fraction = node.p > 0 ? edge.p / node.p : 0;
       const step = stepFor(tree, node, edge);
+      if (kills) {
+        result.set(deathKey(edge.id), entries.filter(entry => entry.route !== null && entry.mass * fraction > 0).map(entry => {
+          const route = extendRoute(entry.route, step);
+          return { key: routeKey(route), route, mass: entry.mass * fraction, rep: { node, edge, prev: entry.rep }, repMass: entry.repMass * fraction };
+        }));
+      }
+      if (!goesOn) continue;
       if (!arriving.has(edge.to)) arriving.set(edge.to, new Map());
       const target = arriving.get(edge.to);
       for (const entry of entries) {
@@ -320,6 +333,9 @@ const describeRoute = (route, share, lineOf, rep = null, repShare = 0, describeS
     return { ...node, me: side(node.me), foe: side(node.foe) };
   };
   const turns = describeStep ? chain.map((link, k) => describeStep(k > 0 && edges[k - 1] !== chain[k - 1].edge ? narrowed(link.node, edges[k - 1].hp) : link.node, edges[k], lineOf)) : [];
+  // a decision point stands for fights that reach it on different turns, and carries the commonest one's number; this is one fight, so its turns
+  // are counted: a send-in is still the turn before it, and a gauntlet's next fight starts over
+  for (let k = 1; k < turns.length; k++) if (chain[k].node.fight === chain[k - 1].node.fight) turns[k].turn = turns[k - 1].turn + (chain[k].node.forced ? 0 : 1);
   // that path is then the one with those ways: its share shrinks by each way's part of its edge
   for (let k = 0; k < edges.length; k++) if (edges[k] !== chain[k].edge && chain[k].edge.p > 0) repShare *= edges[k].p / chain[k].edge.p;
   return {
@@ -347,32 +363,31 @@ const describeEntries = (entries, lineOf, describeStep = null) => {
     .map(entry => describeRoute(entry.route, entry.mass / total, lineOf, entry.rep, entry.repMass / total, describeStep));
 };
 
-/** How the fight gets to one goal node: its likeliest routes, up to three. */
-const describeNodeRoutes = (index, node, lineOf) => describeEntries(computeRouteMaps(index).get(node.id) || [], lineOf, index.describeStep);
+/** Several lists of ways (the nodes of a goal, the turns of a death) as one: the same way in two of them is counted together. */
+const describeMergedRoutes = (lists, lineOf, describeStep) => {
+  const merged = new Map();
+  for (const entry of lists.flat()) {
+    const known = merged.get(entry.key);
+    if (!known) merged.set(entry.key, { ...entry });
+    else {
+      known.mass += entry.mass;
+      if (entry.repMass > known.repMass) {
+        known.rep = entry.rep;
+        known.repMass = entry.repMass;
+      }
+    }
+  }
+  return describeEntries([...merged.values()], lineOf, describeStep);
+};
+
 
 /** How the fight gets to several goals together (the nodes of all of them): the likeliest routes with their share of those goals, up to three. */
 const describeGoalsRoutes = (index, goals, lineOf) => {
   const maps = computeRouteMaps(index);
-  const merged = new Map();
-  for (const goal of goals) {
-    for (const id of goal.nodes || []) {
-      for (const entry of maps.get(id) || []) {
-        const known = merged.get(entry.key);
-        if (!known) merged.set(entry.key, { ...entry });
-        else {
-          known.mass += entry.mass;
-          if (entry.repMass > known.repMass) {
-            known.rep = entry.rep;
-            known.repMass = entry.repMass;
-          }
-        }
-      }
-    }
-  }
-  return describeEntries([...merged.values()], lineOf, index.describeStep);
+  return describeMergedRoutes(goals.flatMap(goal => (goal.nodes || []).map(id => maps.get(id) || [])), lineOf, index.describeStep);
 };
 
 /** How the fight gets to a goal (all its nodes together): the likeliest routes with their share of the goal, up to three. */
 const describeGoalRoutes = (index, goal, lineOf) => describeGoalsRoutes(index, [goal], lineOf);
 
-module.exports = { computeRouteMaps, describeNodeRoutes, describeGoalRoutes, describeGoalsRoutes, describeRoute, keyEvents, stepFor, extendRoute, waysOf, spansMeet, MAX_ROUTES_PER_NODE };
+module.exports = { computeRouteMaps, describeMergedRoutes, deathKey, describeGoalRoutes, describeGoalsRoutes, describeRoute, keyEvents, stepFor, extendRoute, waysOf, spansMeet, MAX_ROUTES_PER_NODE };

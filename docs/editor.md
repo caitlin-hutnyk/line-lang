@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.43.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.44.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
@@ -31,15 +31,13 @@ code --install-extension tool/line-vscode/line-vscode-0.2.43.vsix      # or: cur
 - **Warnings.** A case that can never run, or one that switches a mon to itself, gets a yellow squiggle and a link to the case that gets there first.
 - **The infoview**, a panel beside the editor, with:
   - the report's totals (death, win, planned and unplanned steer)
-  - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter
   - every open spot, biggest first, each with **How you get here**: the likeliest route into it, turn by turn
-  - deaths by mon, each cause with a one-line story of how it happens (the rolls, the hits taken)
-  - a clickable fight tree from turn 1
-  - a table of all cases. Click a row to jump to that line.
+  - deaths by mon, each with what kills it: open one to see the fight that gets there, turn by turn
+  - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
   The tree is drawn from the fights the report was made of, for single, double and tag battles and gauntlets. Spots too rare to draw are one
   "cut" edge per node; they stay in every sum. Where the tree does not reach a spot, you see one of the checker's fights that did, the most common
-  way in, marked **One sampled fight**. Each death cause has one too, under **How it happens**.
+  way in, marked **a sampled fight**. Each way to die opens the same way.
   Each turn also says what the game says on screen besides the hits: Tailwind, screens, weather and terrain ending, confusion (and the
   self-hit), Encore, Taunt and Substitute starting and ending, Protect, Sturdy and Focus Band, a mega evolution, an item knocked off.
   When one turn's outcome has several ways (a plain hit and its crit) and only one of them leads into the next turn (the death needs the

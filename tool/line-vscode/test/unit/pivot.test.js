@@ -129,51 +129,12 @@ test('completion in doubles: a named mon takes stages and first turn, and its ow
 
 /* ---------- the tree: the send after a pivot, and a scope with negative entries ---------- */
 
-/** Her real v2 tree with line 13 turned into `U-turn to Fletchinder`: the step after its first edge is the send, decided by the same line. */
-const pivotTree = () => {
-  const copy = JSON.parse(fs.readFileSync(path.join(fixtures, 'brawly_v2_tree.json'), 'utf8'));
-  copy.cases.find(entry => entry.line === 13).text = 'Masquerain vs Kubfu -> U-turn to Fletchinder';
-  const edge = copy.edges.find(candidate => candidate.from === 'n1' && candidate.to);
-  const send = copy.nodes.find(node => node.id === edge.to);
-  Object.assign(send, { case: 13, action: 'send Fletchinder', forced: true, decided: { kind: 'if', line: 13, helper: null, via: null, goal: null, repeat: false }, scope: [-13] });
-  edge.decidedBy = { kind: 'if', line: 13, helper: null, via: null, goal: null, repeat: false };
-  return { copy, edgeId: edge.id, sendId: send.id };
-};
-
-test('decider: the send after a pivot is told as the send after the line that used the move', () => {
-  const { copy, edgeId, sendId } = pivotTree();
-  const index = tree.indexTree(copy);
-  const opened = tree.fightTree(index, new Set());
-  const edge = opened.edges.find(candidate => candidate.id === edgeId);
-  assert.equal(edge.decider.summary, 'send after line 13: U-turn to Fletchinder');
-  assert.equal(edge.decider.pivot, true);
-  assert.deepEqual(edge.decider.parts.map(part => part.text), ['send after ', 'line 13', ': U-turn to Fletchinder']);
-  assert.equal(edge.decider.parts[1].line, 12, 'the line is a link');
-  // the node of the send says the same
-  assert.equal(tree.describeNode(index, copy.nodes.find(node => node.id === sendId)).decider.summary, 'send after line 13: U-turn to Fletchinder');
-  // an edge that leads to another kind of step keeps its words, and an if line is still an if line
-  const others = opened.edges.filter(candidate => candidate.id !== edgeId && candidate.decider);
-  assert.ok(others.length > 0 && others.every(other => other.decider.pivot === false && !other.decider.summary.startsWith('send after')));
-  const plain = tree.describeDecider(index, { kind: 'if', line: 13 }, new Set(), { action: 'Gust', case: 13 });
-  assert.equal(plain.summary, 'if line 13: Masquerain vs Kubfu');
-  // a move that is not a switching one is never a pivot, even when its edge leads to a send
-  copy.cases.find(entry => entry.line === 13).text = 'Masquerain vs Kubfu -> Gust to Fletchinder';
-  const gust = tree.describeDecider(tree.indexTree(JSON.parse(JSON.stringify(copy))), { kind: 'if', line: 13 }, new Set(), { action: 'send Fletchinder', case: 13 });
-  assert.equal(gust.pivot, false);
-});
-
-test('pivotOf: the move and the mon of a case that ends in a pivot', () => {
-  assert.deepEqual(tree.pivotOf('Togedemaru vs Solrock -> U-turn to Linoone-Galar'), { move: 'U-turn', to: 'Linoone-Galar' });
-  assert.deepEqual(tree.pivotOf('Togedemaru vs Solrock if first turn -> Volt Switch to Masquerain  # why'), { move: 'Volt Switch', to: 'Masquerain' });
-  for (const text of ['A vs B -> Gust to Kubfu', 'A vs B -> switch Kubfu', 'A vs B -> U-turn', 'A vs B -> send Kubfu', '', undefined]) assert.equal(tree.pivotOf(text), null, String(text));
-});
-
 test('scope: negative entries (a pivot pending for the next decision) change nothing in the model: nothing reads node.scope', () => {
   const parsed = tree.parseTreeOutput(fs.readFileSync(path.join(fixtures, 'brawly_route_tree.json'), 'utf8')).tree;
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_route.line'), 'utf8');
   const modelOf = source => {
     const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree: source, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-    return JSON.parse(JSON.stringify(buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12, expanded: new Set() })));
+    return JSON.parse(JSON.stringify(buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12 })));
   };
   const negative = JSON.parse(JSON.stringify(parsed));
   // a pending pivot, a pivot with a then-scope, and a line that does not exist

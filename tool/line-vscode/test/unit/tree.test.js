@@ -87,46 +87,6 @@ test('nextSummary: where the branches of a case lead', () => {
   assert.deepEqual(last.map(entry => entry.kind), ['goal', 'win']);
 });
 
-test('branchesForCase: nodes sorted by probability, outcome branches, expansion by key', () => {
-  const index = tree.indexTree(fixture);
-  const closed = tree.branchesForCase(index, 13, new Set());
-  assert.deepEqual(closed.map(node => node.id), ['n1', 'n2']);
-  const first = closed[0];
-  assert.equal(first.action, 'Gust');
-  assert.equal(first.me, 'Masquerain full');
-  assert.equal(first.foe, 'Kubfu full');
-  assert.equal(first.first.who, 'foe');
-  assert.deepEqual(first.ai[0], { move: 'Zen Headbutt', percent: 49 });
-  assert.equal(first.edges.length, 4);
-
-  const toNext = first.edges[0];
-  assert.equal(toNext.pText, '55.0%');
-  assert.equal(toNext.next.id, 'n2');
-  assert.equal(toNext.next.expanded, false);
-  assert.equal(toNext.next.expandable, true);
-  assert.equal(toNext.hits[0].by, 'Kubfu');
-  assert.equal(toNext.hits[0].target, 'Masquerain');
-  assert.equal(toNext.hits[0].low, 17);
-
-  const toGoal = first.edges[1];
-  assert.equal(toGoal.next.goal, 'g1');
-  assert.equal(toGoal.next.goalText, 'Masquerain 1-42 vs Lopunny full');
-  assert.equal(toGoal.next.caseLine, null);
-  assert.equal(toGoal.sends[0].name, 'Lopunny');
-
-  const death = first.edges[2];
-  assert.equal(death.deaths[0].mon, 'Masquerain');
-  assert.equal(death.deaths[0].crit, true);
-  assert.equal(first.edges[3].end, 'cut');
-  assert.equal(first.edges[3].next, null);
-
-  const opened = tree.branchesForCase(index, 13, new Set(['k2']));
-  const expanded = opened[0].edges[0].next;
-  assert.equal(expanded.expanded, true);
-  assert.deepEqual(expanded.edges.map(edge => edge.id), ['e5', 'e6', 'e7']);
-  assert.equal(expanded.edges[1].next.caseLine, 14);
-});
-
 test('goals: situation, stub and the AI picks', () => {
   const index = tree.indexTree(fixture);
   const goals = fixture.goals.map((goal, position) => tree.describeGoal(index, goal, position));
@@ -148,18 +108,6 @@ test('goals: situation, stub and the AI picks', () => {
   assert.equal(boosted.turn, 'step 7');
 });
 
-test('fightTree and traces', () => {
-  const index = tree.indexTree(fixture);
-  const start = tree.fightTree(index, new Set());
-  assert.equal(start.id, 'n1');
-  assert.equal(start.edges.length, 4);
-  const traces = tree.describeTraces(fixture);
-  assert.equal(traces.length, 2);
-  assert.equal(traces[1].steps.length, 5);
-  assert.equal(traces[1].steps[4].caseLine, 16);
-  assert.equal(traces[0].pText, '5.0%');
-});
-
 test('unknown fields and missing optional fields do not break the readers', () => {
   const slim = JSON.parse(JSON.stringify(fixture));
   for (const node of slim.nodes) {
@@ -179,9 +127,7 @@ test('unknown fields and missing optional fields do not break the readers', () =
   }
   delete slim.traces;
   const index = tree.indexTree(slim);
-  assert.equal(tree.branchesForCase(index, 13, new Set())[0].edges.length, 4);
   assert.equal(tree.describeGoal(index, slim.goals[0], 0).ai, null);
-  assert.deepEqual(tree.describeTraces(slim), []);
 });
 
 test('an output whose skeleton we cannot read is rejected, so the extension uses the text report', () => {
@@ -195,14 +141,3 @@ test('an output whose skeleton we cannot read is rejected, so the extension uses
   assert.equal(tree.parseTreeOutput(broken({ edges: undefined, goals: undefined, traces: undefined })).ok, true, 'optional lists may be absent');
 });
 
-test('a node that lost probability is flagged (the checker README: above about 1% do not trust the odds)', () => {
-  const lossy = JSON.parse(JSON.stringify(fixture));
-  lossy.nodes.find(node => node.id === 'n2').lost = 0.05;
-  lossy.nodes.find(node => node.id === 'n5').lost = -0.0004;
-  const index = tree.indexTree(lossy);
-  const described = id => tree.describeNode(index, index.nodes.get(id));
-  assert.equal(described('n2').lostWarn, true);
-  assert.equal(described('n2').lostText, '5.0%');
-  assert.equal(described('n5').lostWarn, false, 'under the 0.1% coverage bar');
-  assert.equal(described('n1').lostWarn, false);
-});

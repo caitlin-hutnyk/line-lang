@@ -88,7 +88,7 @@ const treeState = (text = planText, version = 3) => ({
   good: { version, text, mode: 'tree', report: parseReport(''), tree: treeFixture, finishedAt: 1, seconds: 3.2, args: [] }
 });
 
-test('tree view model: cases, summary, goals, deaths linked to traces', () => {
+test('tree view model: cases, summary, goals, deaths', () => {
   const lines = splitLines(planText);
   const model = buildViewModel({ fileName: 'brawly.line', lines, documentVersion: 3, state: treeState(), cursorLine: 12 });
   assert.equal(model.mode, 'tree');
@@ -114,25 +114,7 @@ test('tree view model: cases, summary, goals, deaths linked to traces', () => {
   assert.equal(model.steer[0].parentLine, 12);
   assert.equal(model.steer[0].overBar, true);
   assert.deepEqual(model.deaths.map(entry => [entry.mon, entry.share]), [['Masquerain', '5.0%'], ['Buizel', '1.0%']]);
-  assert.equal(model.causes[1].trace, 1);
-  assert.equal(model.traces[1].steps[4].line, 15);
-});
-
-test('tree view model: the cursor case lists the places it acts and what each branch leads to', () => {
-  const lines = splitLines(planText);
-  const model = buildViewModel({ fileName: 'brawly.line', lines, documentVersion: 3, state: treeState(), cursorLine: 12, expanded: new Set(['k2']) });
-  assert.deepEqual(model.branches.map(node => node.id), ['n1', 'n2']);
-  const first = model.branches[0];
-  assert.equal(first.edges.length, 4);
-  assert.equal(first.edges[0].next.line, 12);
-  assert.equal(first.edges[0].next.expanded, true, 'k2 was expanded by the user');
-  assert.equal(first.edges[0].next.edges[1].next.line, 13);
-  assert.equal(first.edges[1].next.goal, 'g1');
-  assert.equal(model.fightTree.id, 'n1');
-
-  const elsewhere = buildViewModel({ fileName: 'brawly.line', lines, documentVersion: 3, state: treeState(), cursorLine: 2 });
-  assert.equal(elsewhere.cursorCase, -1);
-  assert.deepEqual(elsewhere.branches, []);
+  assert.equal(model.deaths[0].ways[0].title, 'Kubfu Mega Punch crit');
 });
 
 test('tree view model: line numbers follow edits made after the run', () => {
@@ -142,7 +124,6 @@ test('tree view model: line numbers follow edits made after the run', () => {
   assert.deepEqual(model.cases.map(entry => entry.line), [14, 15, 16, 17, 18]);
   assert.equal(model.cursorCase, 0);
   assert.equal(model.steer[0].parentLine, 14);
-  assert.equal(model.branches[0].line, 14);
 
   const editedCase = splitLines(planText).map(line => line.replace('-> Gust', '-> Gust again'));
   const edited = buildViewModel({ fileName: 'brawly.line', lines: editedCase, documentVersion: 4, state: treeState() });
@@ -153,7 +134,7 @@ test('tree view model: line numbers follow edits made after the run', () => {
 test('tree view model: a tree the reader chokes on becomes an error message, not an exception', () => {
   const lines = splitLines(planText);
   const hostile = JSON.parse(JSON.stringify(treeFixture));
-  hostile.cases[0].nodes = 'not a list';
+  hostile.nodes[0].out = 5;
   const state = { ...treeState(), tree: hostile, good: { ...treeState().good, tree: hostile } };
   const model = buildViewModel({ fileName: 'brawly.line', lines, documentVersion: 3, state, cursorLine: 12 });
   assert.match(model.error, /could not read the checker's branch tree/);

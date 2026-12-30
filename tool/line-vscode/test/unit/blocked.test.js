@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseReport, parseWarning, warningsFromTree } = require('../../src/core/report');
-const { parseTreeOutput, indexTree, describeGoal, describeNode, nextSummary, formatPercent } = require('../../src/core/tree');
+const { parseTreeOutput, indexTree, describeGoal, nextSummary, formatPercent } = require('../../src/core/tree');
 const { readBlocked, readCaseBlocked, readCaughtBy } = require('../../src/core/blocked');
 const { moveCaseAbove, matchupOf } = require('../../src/core/move');
 const { buildViewModel, splitLines } = require('../../src/core/viewmodel');
@@ -186,18 +186,13 @@ test('contract: one warning for the case that cannot act, naming both reasons an
   assert.equal(modelOf(tree).blockedCases[0].message, "can't act in 52.0% of fights: Paras is already in");
 });
 
-test('contract: a goal node knows it too, and where a case leads says so', () => {
+test('contract: where a case leads says so', () => {
   const tree = contractTree();
   const index = indexTree(tree);
-  const goalNode = tree.nodes.find(node => node.goal === 'g2');
-  const described = describeNode(index, goalNode, new Set());
-  assert.deepEqual(described.blocked, { line: 16, snapshotLine: 17, why: 'Paras has fainted', fits: { line: 20, snapshotLine: 21 }, fromChecker: true });
   assert.deepEqual(describeGoal(index, tree.goals[0], 0).blocked, { line: 17, why: 'Paras is already in', fits: 19, fromChecker: true });
   const next = nextSummary(index, 17, new Set());
   assert.deepEqual(next.filter(part => part.kind === 'blocked').map(part => part.label), ["can't act (Paras is already in)"]);
   assert.ok(next.every(part => part.kind !== 'goal'));
-  // a node that is not a goal has nothing blocked
-  assert.equal(describeNode(index, tree.nodes[0], new Set()).blocked, null);
 });
 
 test('a deliberate steer is not a blocked case, with or without the new fields', () => {

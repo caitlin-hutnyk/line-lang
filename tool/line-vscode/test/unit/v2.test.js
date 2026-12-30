@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseTreeOutput, indexTree, describeDecider, describeEdge, describeNode, fightTree } = require('../../src/core/tree');
+const { parseTreeOutput, indexTree } = require('../../src/core/tree');
 const { buildViewModel, splitLines } = require('../../src/core/viewmodel');
 const { helpersFromLines, inheritedOurNames } = require('../../src/core/lines');
 const { completionContext, completionItems } = require('../../src/core/completion');
@@ -28,7 +28,6 @@ const load = (treeName, planName) => {
 const simple = load('brawly_v2_tree.json', 'brawly_v2.line');
 const rich = load('brawly_v2_rich_tree.json', 'brawly_v2_rich.line');
 
-const edgeWhere = (tree, test) => tree.edges.find(test);
 
 test('v2 trees: the checker output parses, with helpers and a decidedBy on every edge that goes on', () => {
   assert.equal(simple.tree.schema, 'line-tree/1');
@@ -42,125 +41,10 @@ test('v2 trees: the checker output parses, with helpers and a decidedBy on every
   }
 });
 
-test('decider: an if line, a repeat and a goal on the real sandbox plan', () => {
-  const ifEdge = edgeWhere(simple.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'if');
-  const ifDecider = describeDecider(simple.index, ifEdge.decidedBy, new Set());
-  assert.equal(ifDecider.kind, 'if');
-  assert.equal(ifDecider.line, 13);
-  assert.equal(ifDecider.summary, 'if line 14: Masquerain vs Lopunny');
-  assert.deepEqual(ifDecider.parts.map(part => part.line), [undefined, 13, undefined]);
-  assert.equal(ifDecider.caseText, 'Masquerain vs Lopunny -> Quick Attack');
-
-  const repeatEdge = edgeWhere(simple.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'repeat');
-  const repeatDecider = describeDecider(simple.index, repeatEdge.decidedBy, new Set());
-  assert.equal(repeatDecider.summary, 'repeats line 13');
-  assert.equal(repeatDecider.repeat, true);
-
-  const goalEdge = edgeWhere(simple.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'goal');
-  const goalDecider = describeDecider(simple.index, goalEdge.decidedBy, new Set());
-  assert.equal(goalDecider.summary, 'goal');
-  assert.deepEqual(goalDecider.parts, []);
-  assert.equal(goalDecider.deliberate, false);
-  assert.equal(describeDecider(simple.index, null), null);
-});
-
-test('decider: a helper (with the line that called it), another case, an event if line and a deliberate steer', () => {
-  const called = edgeWhere(rich.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'helper' && edge.decidedBy.via);
-  const calledDecider = describeDecider(rich.index, called.decidedBy, new Set());
-  assert.equal(calledDecider.summary, 'helper lopunny_entry, line 19 (called by line 10): Masquerain vs Lopunny');
-  assert.equal(calledDecider.helper, 'lopunny_entry');
-  assert.equal(calledDecider.line, 18);
-  assert.equal(calledDecider.calledByLine, 9);
-  assert.deepEqual(calledDecider.parts.filter(part => part.line !== undefined).map(part => part.line), [18, 9]);
-
-  const already = edgeWhere(rich.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'helper' && !edge.decidedBy.via && edge.decidedBy.line === 22);
-  assert.equal(describeDecider(rich.index, already.decidedBy, new Set()).summary, 'helper lopunny_entry, line 22: Togedemaru vs Lopunny');
-
-  const other = edgeWhere(rich.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'case');
-  assert.equal(describeDecider(rich.index, other.decidedBy, new Set()).summary, 'line 14: Togedemaru vs Combusken');
-
-  const flinch = edgeWhere(rich.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'if' && edge.decidedBy.line === 8);
-  assert.equal(describeDecider(rich.index, flinch.decidedBy, new Set()).summary, 'if line 8: Masquerain vs Kubfu if flinched');
-
-  const steer = edgeWhere(rich.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'goal' && edge.decidedBy.line);
-  const steerDecider = describeDecider(rich.index, steer.decidedBy, new Set());
-  assert.equal(steerDecider.deliberate, true);
-  assert.equal(steerDecider.summary, 'planned steer, line 15');
-  assert.equal(steerDecider.line, 14);
-});
-
-test('decider: a line the checker names that is no longer in the document is plain text, not a link', () => {
-  const ifEdge = edgeWhere(simple.tree, edge => edge.decidedBy && edge.decidedBy.kind === 'if');
-  const gone = describeDecider(simple.index, ifEdge.decidedBy, { open: new Set(), lineOf: () => -1 });
-  assert.equal(gone.line, null);
-  assert.ok(gone.parts.every(part => part.line === undefined));
-  assert.equal(gone.summary, 'if line 14: Masquerain vs Lopunny');
-
-  const moved = describeDecider(simple.index, ifEdge.decidedBy, { open: new Set(), lineOf: line => line - 1 + 3 });
-  assert.equal(moved.line, 16);
-  assert.equal(moved.summary, 'if line 17: Masquerain vs Lopunny');
-});
-
-test('decider: an unknown kind from a newer checker still reads', () => {
-  const decider = describeDecider(simple.index, { kind: 'macro', line: 14, repeat: false }, new Set());
-  assert.equal(decider.summary, 'macro line 14');
-  assert.equal(decider.parts.find(part => part.line !== undefined).line, 13);
-});
-
-test('edges carry their events and their decider; nodes carry the events that held', () => {
-  const fight = fightTree(simple.index, new Set());
-  assert.ok(fight.edges.length > 0);
-  const first = fight.edges[0];
-  assert.ok(first.events.length > 0);
-  assert.ok(first.events.includes('Kubfu Mega Punch') || first.events.some(Boolean));
-  assert.equal(first.decider.kind, 'repeat');
-  assert.equal(first.next.line, 12);
-
-  const withEvents = rich.tree.nodes.find(node => node.id === 'n26');
-  assert.deepEqual(describeNode(rich.index, withEvents).events, ['Lopunny came in']);
-  const flinched = rich.tree.nodes.find(node => node.id === 'n27');
-  assert.deepEqual(describeNode(rich.index, flinched).events, ['flinched']);
-  const quiet = rich.tree.nodes.find(node => node.id === 'n1');
-  assert.deepEqual(describeNode(rich.index, quiet).events, []);
-
-  const sendEdge = edgeWhere(rich.tree, edge => (edge.events || []).includes('Brawly sends Lopunny'));
-  assert.deepEqual(describeEdge(rich.index, sendEdge, new Set(), 0).events, sendEdge.events);
-});
-
-test('an edge without decidedBy (a v1 tree) has no decider and nothing breaks', () => {
-  const old = JSON.parse(JSON.stringify(simple.tree));
-  for (const edge of old.edges) delete edge.decidedBy;
-  const index = indexTree(old);
-  const first = fightTree(index, new Set()).edges[0];
-  assert.equal(first.decider, null);
-  assert.ok(first.next);
-});
-
 const planFor = ({ tree, planText }) => ({ version: 3, text: planText, tree, mode: 'tree', finishedAt: 1, seconds: 1, args: [] });
 const modelFor = (fixture, lines, extra = {}) => buildViewModel({ fileName: 'x.line', lines, documentVersion: 3, state: { status: 'done', good: planFor(fixture), version: 3, mode: 'tree' }, cursorLine: 0, ...extra });
 
 /** Every outcome row under a node, however deep the user opened the tree. */
-const rowsUnder = node => node.edges.flatMap(edge => [edge, ...(edge.next && edge.next.expanded ? rowsUnder(edge.next) : [])]);
-
-test('view model: the fight tree rows say what decides next, and edits above move the line numbers', () => {
-  const lines = splitLines(simple.planText);
-  const everyNodeOpen = new Set(simple.tree.nodes.map(node => node.key));
-  const model = modelFor(simple, lines, { expanded: everyNodeOpen });
-  assert.equal(model.mode, 'tree');
-  const rows = rowsUnder(model.fightTree);
-  assert.ok(rows.length > 50, 'the whole tree is open');
-  const ifRow = rows.find(edge => edge.decider && edge.decider.kind === 'if');
-  assert.ok(ifRow, 'some outcomes are decided by the if line');
-  assert.equal(ifRow.decider.line, 13);
-  assert.equal(ifRow.next.line, 13);
-  assert.ok(rows.every(edge => (edge.end === 'turn') === Boolean(edge.decider)), 'a row that goes on says what decides next; one that ends the fight does not');
-
-  const shifted = modelFor(simple, ['# one', '# two', ...lines], { expanded: everyNodeOpen });
-  const movedRow = rowsUnder(shifted.fightTree).find(edge => edge.decider && edge.decider.kind === 'if');
-  assert.equal(movedRow.decider.line, 15);
-  assert.equal(movedRow.decider.summary, 'if line 16: Masquerain vs Lopunny');
-});
-
 test('view model: cases know how they hang (if / then, or a helper)', () => {
   const model = modelFor(rich, splitLines(rich.planText));
   const byLine = line => model.cases.find(entry => entry.line === line - 1);
@@ -393,16 +277,3 @@ test('goal rows: a deliberate steer knows its line', () => {
   assert.ok(edited.steer.filter(item => item.deliberate).every(item => item.steerLine === null), 'the line was deleted since the run: no link');
 });
 
-test('a goal node says what decides there: a deliberate steer names its line, an open goal names none', () => {
-  const steerGoal = rich.tree.goals.find(goal => goal.reason === 'steer by line 15');
-  const steerNode = rich.tree.nodes.find(node => node.id === steerGoal.nodes[0]);
-  const described = describeNode(rich.index, steerNode, new Set());
-  assert.equal(described.decider.deliberate, true);
-  assert.equal(described.decider.summary, 'planned steer, line 15');
-  const openGoal = rich.tree.goals.find(goal => !goal.reason);
-  const openNode = rich.tree.nodes.find(node => node.id === openGoal.nodes[0]);
-  assert.equal(describeNode(rich.index, openNode, new Set()).decider.deliberate, false);
-  assert.equal(describeNode(rich.index, openNode, new Set()).decider.summary, 'goal');
-  const caseNode = rich.tree.nodes.find(node => node.id === 'n1');
-  assert.equal(describeNode(rich.index, caseNode, new Set()).decider.kind, 'case');
-});

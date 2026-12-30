@@ -97,7 +97,7 @@ class LineCodeLenses {
             title: nextTitle(entry),
             command: 'line.revealCase',
             arguments: [document.uri, entry.index],
-            tooltip: 'Where the branches after this case lead. Open the infoview for the full tree.'
+            tooltip: 'Where the branches after this case lead.'
           })
         );
       }

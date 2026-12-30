@@ -51,7 +51,7 @@ const richModel = (mutate = tree => tree) => {
   const tree = mutate(parsed.tree);
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_v2_rich.line'), 'utf8');
   const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  return buildViewModel({ fileName: 'brawly_v2_rich.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 6, expanded: new Set(tree.nodes.map(node => node.key)) });
+  return buildViewModel({ fileName: 'brawly_v2_rich.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 6 });
 };
 
 test('infoview: the "At the cursor" card is gone, whatever the cursor is on', () => {
@@ -66,40 +66,8 @@ test('infoview: the "At the cursor" card is gone, whatever the cursor is on', ()
   assert.ok(!noCursor.html.includes('At the cursor'));
 });
 
-test('infoview: outcome rows say what decides the next turn, as links to the line', () => {
-  const { html, click, posted } = draw(richModel());
-  // an if line, with its condition
-  assert.match(html, /<span class="decider if"[^>]*>next: if <a data-action="reveal" data-line="7" tabindex="0">line\u00a08<\/a>: Masquerain vs Kubfu if flinched<\/span>/);
-  // a repeat
-  assert.match(html, /<span class="decider repeat"[^>]*>next: repeats <a data-action="reveal" data-line="6" tabindex="0">line\u00a07<\/a><\/span>/);
-  // a helper, and the line that called it
-  assert.match(html, /next: helper lopunny_entry, <a data-action="reveal" data-line="18" tabindex="0">line\u00a019<\/a> \(called by <a data-action="reveal" data-line="9" tabindex="0">line\u00a010<\/a>\)/);
-  // another top-level case
-  assert.match(html, /<span class="decider case"[^>]*>next: <a data-action="reveal" data-line="13" tabindex="0">line\u00a014<\/a>: Togedemaru vs Combusken<\/span>/);
-  // a deliberate steer
-  assert.match(html, /<span class="decider goal"[^>]*>next: planned steer, <a data-action="reveal" data-line="14" tabindex="0">line\u00a015<\/a><\/span>/);
-  // the case text is the tooltip
-  assert.match(html, /class="decider if" title="Masquerain vs Kubfu if flinched -&gt; Bubble Beam"/);
-
-  click({ action: 'reveal', line: '7' });
-  // (through JSON: the vm has its own Object, so a deep comparison would see another prototype)
-  assert.deepEqual(JSON.parse(JSON.stringify(posted.filter(message => message.type === 'reveal'))), [{ type: 'reveal', line: 7 }]);
-});
-
-test('infoview: edge events and the events that held at a step', () => {
+test('infoview: goal rows (the two steer lists) tell a planned steer from an unplanned one', () => {
   const { html } = draw(richModel());
-  assert.match(html, /<span class="events" title="What decided this outcome besides plain hits"><span class="event">Kubfu Mega Punch<\/span><span class="event">Brawly sends Lopunny<\/span><\/span>/);
-  assert.match(html, /<span class="tag event" title="[^"]*">Lopunny came in<\/span>/);
-  assert.match(html, /<span class="tag event" title="[^"]*">flinched<\/span>/);
-});
-
-test('infoview: goal rows (a goal node in the tree, and the two steer lists) tell a planned steer from an unplanned one', () => {
-  const { html } = draw(richModel());
-  // the head of a goal node whose steer is planned (a `-> steer` case)
-  assert.match(html, /<span class="action" title="A planned steer: the plan stops here on purpose">planned steer, <a data-action="reveal" data-line="14" tabindex="0">line\u00a015<\/a><\/span>/);
-  // an ordinary goal node still says no case
-  assert.match(html, /<span class="action quiet">no case<\/span>/);
-
   // a planned steer is under its line in the planned list, with no raw reason; an unplanned one is in the other list
   const plannedList = html.slice(html.indexOf('data-section="planned"'));
   const unplannedList = html.slice(html.indexOf('data-section="unplanned"'), html.indexOf('data-section="planned"'));
@@ -132,29 +100,16 @@ test('infoview: a reason that is not a deliberate steer says a case matches but 
 test('infoview: every piece of text from the checker is escaped', () => {
   const model = richModel(tree => {
     const copy = JSON.parse(JSON.stringify(tree));
-    for (const entry of copy.cases) if (entry.line === 8) entry.text = 'Masquerain vs <img src=x onerror=alert(1)> & Co if flinched -> Gust';
-    for (const edge of copy.edges) if (edge.events && edge.events.length) edge.events[0] = '<script>boom()</script>';
-    for (const node of copy.nodes) if (node.events && node.events.length) node.events[0] = '"><b>x</b>';
+    for (const entry of copy.cases) if (entry.line === 15) entry.text = 'Masquerain vs <img src=x onerror=alert(1)> & Co -> steer';
+    // the words of a turn, which the drawers tell
+    for (const edge of copy.edges) for (const way of [edge, ...(edge.paths || [])]) if (way.text) way.text = way.text.replace(/Kubfu Mega Punch/, 'Kubfu <script>boom()</script>');
     return copy;
   });
   const { html } = draw(model);
   assert.ok(!html.includes('<img src=x'), 'case text');
-  assert.ok(!html.includes('<script>boom'), 'edge events');
-  assert.ok(!html.includes('"><b>x'), 'node events');
+  assert.ok(!html.includes('<script>boom'), 'the turns');
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt; &amp; Co'));
   assert.ok(html.includes('&lt;script&gt;boom()&lt;/script&gt;'));
-});
-
-test('infoview: a v1 tree (no decidedBy) still links the case that acts at the next step', () => {
-  const model = richModel(tree => {
-    const copy = JSON.parse(JSON.stringify(tree));
-    for (const edge of copy.edges) delete edge.decidedBy;
-    for (const node of copy.nodes) delete node.decided;
-    return copy;
-  });
-  const { html } = draw(model);
-  assert.ok(!html.includes('class="decider'));
-  assert.match(html, /<span class="dest case">step \d+: [^<]*<a data-action="reveal" data-line="\d+" tabindex="0">line\u00a0\d+<\/a><\/span>/);
 });
 
 /* ---------- routes: how you get to an open situation ---------- */
@@ -163,7 +118,7 @@ const routeFixture = () => {
   const parsed = parseTreeOutput(fs.readFileSync(path.join(fixtures, 'brawly_route_tree.json'), 'utf8'));
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_route.line'), 'utf8');
   const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree: parsed.tree, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  return { tree: parsed.tree, model: expanded => buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12, expanded }) };
+  return { tree: parsed.tree, model: () => buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12 }) };
 };
 
 const NBSP = '\u00a0';
@@ -173,16 +128,16 @@ const itemFor = (html, situation) => html.split('<li class="steer-item').slice(1
 const wayLink = (line, number, label = '') => `<a class="way-line" data-action="reveal" data-line="${line}" tabindex="0"${label}>line${NBSP}${number}</a>`;
 
 test('infoview: how you get here is a dropdown that starts closed; inside, a block for every turn in the panel\'s own font', () => {
-  const { html } = draw(routeFixture().model(new Set()));
+  const { html } = draw(routeFixture().model());
   const g2 = itemFor(html, 'Togedemaru 50-56 vs Hitmontop full');
   assert.ok(g2);
   // a dropdown that a click opens: closed to begin with; under its title one muted line says which route this is
-  const how = /<details class="route-how" data-how="([^"]*)"( open)?><summary><span class="how-title">(.*?)<\/span><span class="how-sub"([^>]*)>(.*?)<\/span><\/summary>/.exec(g2);
+  const how = /<details class="route-how" data-how="([^"]*)"( open)?><summary([^>]*)><span class="how-title">(.*?)<\/span><span class="turn">(.*?)<\/span><\/summary>/.exec(g2);
   assert.ok(how);
   assert.equal(how[2], undefined, 'it starts closed');
-  assert.equal(how[3], 'How you get here');
-  assert.equal(how[5], 'Most likely route, 51% of the ways in.');
-  assert.match(how[4], /^ title="This exact sequence is [<>\d.%]+ of the ways in: the others differ in what the AI picks and how the rolls go\."$/);
+  assert.equal(how[4], 'How you get here');
+  assert.equal(how[5], 'likeliest way, 51%');
+  assert.match(how[3], /^ title="The likeliest way, 51% of the ways in\. This exact sequence is [&lt;\d.%]+: the others differ in the AI&#39;s picks and the rolls\."$/);
   assert.ok(!/class="route-line"/.test(g2), 'the compressed chain of steps is gone');
   assert.ok(!/class="route-note/.test(g2), 'and so is the sentence under the list');
 
@@ -212,12 +167,12 @@ test('infoview: how you get here is a dropdown that starts closed; inside, a blo
   const also = g2.match(/<details class="route-also"[^>]*>/g);
   assert.equal(also.length, 2);
   assert.ok(also.every(tag => !tag.includes(' open')));
-  assert.ok(g2.includes('<summary>also (35%)</summary>'));
-  assert.ok(g2.includes('<summary>also (12%)</summary>'));
+  assert.ok(g2.includes('<summary>another way, 35%</summary>'));
+  assert.ok(g2.includes('<summary>another way, 12%</summary>'));
   assert.equal((g2.match(/<ul class="way">/g) || []).length, 3);
 });
 test('infoview: the dropdowns a user opened stay open when the panel redraws, and the choice is remembered', () => {
-  const model = routeFixture().model(new Set());
+  const model = routeFixture().model();
   const g2 = model.steer.find(item => item.situation === 'Togedemaru 50-56 vs Hitmontop full');
   const key = `goal:${g2.situation}|${g2.routes[1].summary}`;
   const howKey = `goal:${g2.situation}|how`;
@@ -225,7 +180,7 @@ test('infoview: the dropdowns a user opened stay open when the panel redraws, an
   const fresh = draw(model);
   const opened = fresh.toggle({ also: key }, true);
   assert.equal(opened, undefined);
-  assert.deepEqual(fresh.states[fresh.states.length - 1], { closed: [], alsoOpen: [key], howOpen: [], replay: {} });
+  assert.deepEqual(fresh.states[fresh.states.length - 1], { closed: [], alsoOpen: [key], howOpen: [] });
   fresh.toggle({ also: key }, false);
   assert.deepEqual(fresh.states[fresh.states.length - 1].alsoOpen, []);
   fresh.toggle({ how: howKey }, true);
@@ -246,116 +201,59 @@ test('infoview: the dropdowns a user opened stay open when the panel redraws, an
   // folding a section keeps the opened routes in the saved state
   const both = draw(model, { alsoOpen: [key], howOpen: [howKey] });
   both.toggle({ section: 'deaths' }, false);
-  assert.deepEqual(both.states[both.states.length - 1], { closed: ['deaths'], alsoOpen: [key], howOpen: [howKey], replay: {} });
+  assert.deepEqual(both.states[both.states.length - 1], { closed: ['deaths'], alsoOpen: [key], howOpen: [howKey] });
 });
-test('infoview: a goal in the fight tree opens to show how you get there', () => {
-  const { tree, model } = routeFixture();
-  const closed = draw(model(new Set()));
-  // under the start only the first outcomes show; make the first goal edge visible by opening what leads to it
-  const route = [];
-  const nodes = new Map(tree.nodes.map(node => [node.id, node]));
-  const edges = new Map(tree.edges.map(edge => [edge.id, edge]));
-  let current = nodes.get('n1');
-  while (!current.goal) {
-    route.push(current.key);
-    const next = edges.get(current.out.find(id => edges.get(id).end === 'turn' && edges.get(id).to));
-    current = nodes.get(next.to);
-  }
-  assert.ok(route.length >= 2);
-  const shut = draw(model(new Set(route)));
-  const goalRows = shut.html.split('<div class="edge-row">').slice(1).filter(row => row.includes('class="dest goal"') || row.includes('class="dest planned"'));
-  assert.ok(goalRows.length > 0, 'a row that leads to a goal is visible');
-  assert.ok(goalRows.every(row => row.includes(`<button class="twisty" data-action="toggle" data-key="${current.key}"`) || row.includes('<button class="twisty"')), 'and it can be opened');
-  assert.ok(goalRows.some(row => row.includes('aria-expanded="false"')));
-  const fightOnly = html => html.slice(html.indexOf('data-section="fight"'));
-  assert.ok(!fightOnly(shut.html).includes('How you get here'), 'a goal in the tree starts closed');
-  assert.ok(!fightOnly(closed.html).includes('How you get here'));
-
-  const open = draw(model(new Set([...route, current.key])));
-  assert.match(open.html, /<li class="node"><div class="node-head">[\s\S]*?<\/div><div class="routes"><details class="route-how" data-how="[^"]*"><summary><span class="how-title">How you get here<\/span><span class="how-sub"[^>]*>Most likely route, \d+% of the ways in\.<\/span><\/summary>/);
-});
-
 /* ---------- deaths: how each one happens ---------- */
 
 /** The words of some html: tags gone, entities back to characters. */
 const words = html => plain(html).replace(/&#39;/g, "'").replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
 
-const deathsOf = html => html.slice(html.indexOf('data-section="deaths"'), html.indexOf('data-section="fight"'));
-const causeRows = html => deathsOf(html).split('<li class="cause">').slice(1).map(row => row.split('</li>')[0]);
-const TOGEDEMARU_CAUSE = 'Togedemaru: Poliwhirl Superpower, step 7 (Togedemaru in)';
+const deathsOf = html => html.slice(html.indexOf('data-section="deaths"'), html.indexOf('data-section="overview"') > 0 ? html.indexOf('data-section="overview"') : undefined);
+const deathOf = (html, mon) => deathsOf(html).split('<li class="death">').slice(1).find(item => plain(item.split('</div>')[0]).includes(mon));
+/** The rows under a mon: each way to die. */
+const waysOf = death => death.slice(death.indexOf('<ul class="routes">')).split(/<li>(?=<details class="route-how"|<div class="death-row")/).slice(1);
 
-test('infoview: each death cause says how it happens, and shows the replay of it with the two likeliest open', () => {
-  const { html } = draw(routeFixture().model(new Set()));
-  const rows = causeRows(html);
-  assert.equal(rows.length, 8, 'the likeliest causes, not dozens');
-
-  // the likeliest death: Togedemaru, frozen on the switch-in
-  const first = rows[0];
-  assert.equal(plain(first).includes(TOGEDEMARU_CAUSE), true);
-  assert.ok(first.includes('<div class="cause-key"><span class="key-events">'));
-  assert.ok(words(first).includes("frozen at step 5 by Poliwhirl's Ice Beam as it switched in, still frozen steps 6-7; Masquerain flinched at step 2 · took Ice Beam 6, Superpower 50, Superpower 14 (healed 10), landed nothing"));
-  assert.ok(first.includes(`<details class="replay" data-replay="${TOGEDEMARU_CAUSE}" data-default-open="true" open>`));
-  assert.ok(first.includes('<summary>replay (7 steps)</summary>'));
-  const steps = first.split('<div class="replay-step">').slice(1);
-  assert.equal(steps.length, 7);
-  // one step per line, the plan line that decided it first, as a link
-  assert.ok(steps[4].startsWith(`${linkTo(25, 26)} <span class="muted">step 5</span> `));
-  assert.ok(words(steps[4]).includes('Masquerain 19 vs Poliwhirl 59, switch Togedemaru: Togedemaru comes in; Poliwhirl Ice Beam 6 (Togedemaru 54); Togedemaru frozen'));
-  assert.ok(steps[6].startsWith(`${linkTo(27, 28)} <span class="muted">step 7</span> `));
-
-  // the second is open too, the third and fourth have their replay closed; the rest have no replay at all
-  assert.ok(rows[1].includes('data-default-open="true" open>'));
-  for (const row of [rows[2], rows[3]]) {
-    assert.ok(row.includes('<details class="replay"'));
-    assert.ok(row.includes('data-default-open="false">'));
-    assert.ok(!row.includes(' open>'));
-    assert.ok(row.includes('<div class="cause-key">'), 'the key line is there even when the replay is closed');
-  }
-  for (const row of rows.slice(4)) {
-    assert.ok(!row.includes('<details'));
-    assert.ok(!row.includes('cause-key'));
-  }
-  assert.ok(deathsOf(html).includes('<li class="cause-more"><span></span><span class="muted">18 more causes, '));
+test('infoview: a death is a mon, and under it a closed drawer for each thing that kills it, told like an open situation', () => {
+  const { html } = draw(routeFixture().model());
+  const togedemaru = deathOf(html, 'Togedemaru');
+  const ways = waysOf(togedemaru);
+  assert.ok(ways.length >= 1 && ways.length <= 3, 'the likeliest ways, not dozens');
+  const superpower = ways.find(way => plain(way).includes('Poliwhirl Superpower'));
+  assert.match(superpower, /^<details class="route-how" data-how="death:Togedemaru:Poliwhirl Superpower\|how"><summary title="[^"]+"><span class="pct">[\d.]+%<\/span><span><span class="how-title">Poliwhirl Superpower<\/span><span class="turn">turns? [\d-]+<\/span><\/span><\/summary>/);
+  // the same blocks as "How you get here", down to the hit that kills
+  const main = superpower.slice(superpower.indexOf('<ul class="way">'), superpower.includes('route-also') ? superpower.indexOf('<details class="route-also"') : undefined);
+  assert.ok(main.split('<li class="way-turn').length > 3);
+  const last = main.slice(main.lastIndexOf('<li class="way-turn'));
+  assert.match(plain(last), /Poliwhirl: Superpower.*Togedemaru faints\./);
+  // none of the checker's shorthand
+  assert.ok(!/replay|landed nothing|still frozen|likely causes|step \d/i.test(plain(deathsOf(html))));
 });
 
-test('infoview: a replay the user opened or closed stays that way when the panel redraws', () => {
-  const model = routeFixture().model(new Set());
-  const [likeliest, , third] = model.traces;
+test('infoview: a death drawer the user opened stays open when the panel redraws', () => {
+  const model = routeFixture().model();
+  const key = `death:Togedemaru:${model.deaths.find(entry => entry.mon === 'Togedemaru').ways[0].title}|how`;
   const fresh = draw(model);
-
-  fresh.toggle({ replay: likeliest.cause, defaultOpen: 'true' }, false);
-  assert.deepEqual(fresh.states[fresh.states.length - 1].replay, { [likeliest.cause]: false });
-  fresh.toggle({ replay: third.cause, defaultOpen: 'false' }, true);
-  assert.deepEqual(fresh.states[fresh.states.length - 1].replay, { [likeliest.cause]: false, [third.cause]: true });
-  // back to what it would be anyway: nothing to remember
-  fresh.toggle({ replay: likeliest.cause, defaultOpen: 'true' }, true);
-  assert.deepEqual(fresh.states[fresh.states.length - 1].replay, { [third.cause]: true });
-
-  const restored = causeRows(draw(model, { replay: { [likeliest.cause]: false, [third.cause]: true } }).html);
-  assert.ok(restored[0].includes('data-default-open="true">'), 'the likeliest death was closed');
-  assert.ok(!restored[0].includes(' open>'));
-  assert.ok(restored[1].includes(' open>'), 'the second is as it was');
-  assert.ok(restored[2].includes('data-default-open="false" open>'), 'the third was opened');
+  fresh.toggle({ how: key }, true);
+  assert.deepEqual(fresh.states[fresh.states.length - 1].howOpen, [key]);
+  const again = deathsOf(draw(model, { howOpen: [key] }).html);
+  assert.equal((again.match(/<details class="route-how"[^>]* open>/g) || []).length, 1);
 });
 
-test('infoview: what the checker says about a death is escaped', () => {
-  const model = routeFixture().model(new Set());
-  model.traces[0].key = { events: '<img src=x onerror=alert(1)>', ledger: '<script>boom()</script>', note: '"><b>x</b>', text: 'x' };
-  model.traces[0].steps[0].text = '<i>step</i> & more';
-  const { html } = draw(model);
-  assert.ok(!html.includes('<img src=x'));
-  assert.ok(!html.includes('<script>boom'));
-  assert.ok(!html.includes('"><b>x'));
-  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  assert.ok(html.includes('&lt;i&gt;step&lt;/i&gt; &amp; more'));
+test('infoview: a way to die nothing tells is a row with its line, and its words are escaped', () => {
+  const model = routeFixture().model();
+  model.deaths = [{ mon: '<i>Mon</i>', share: '2.0%', value: 0.02, planned: true, more: 1, ways: [{ title: '<b>Foe</b> Move', share: '1.0%', turns: 'turn 4', line: 6, sampled: false, routes: [] }] }];
+  const deaths = deathsOf(draw(model).html);
+  assert.ok(!deaths.includes('<b>Foe') && !deaths.includes('<i>Mon'));
+  assert.ok(deaths.includes(linkTo(6, 7)));
+  assert.ok(!deaths.includes('<details class="route-how"'));
+  assert.match(plain(deaths), /planned.*\+ 1 rarer way/s);
 });
 
-test('infoview: a death without an exact replay says so in the key line', () => {
-  const model = routeFixture().model(new Set());
-  model.traces[1].key = { events: '', ledger: '', note: 'no exact replay of the dice: these steps follow the tree path, with HP ranges', text: 'no exact replay' };
-  const rows = causeRows(draw(model).html);
-  assert.ok(rows[1].includes('<span class="key-note">no exact replay of the dice: these steps follow the tree path, with HP ranges</span>'));
-  assert.ok(!rows[1].includes('key-events'));
+test('infoview: open cases, then deaths, then the overview, and nothing after it', () => {
+  const { html } = draw(richModel());
+  assert.deepEqual([...html.matchAll(/data-section="(\w+)"/g)].map(match => match[1]), ['unplanned', 'planned', 'deaths', 'overview']);
+  // the panel's content security policy drops inline styles, so anything drawn with one is wrong on screen
+  assert.ok(!/ style="/.test(html));
 });
 
 /* ---------- the checker's warnings: a case that never runs ---------- */
@@ -374,22 +272,8 @@ const warnedModel = () => {
     report: { ...parseReport(''), warnings: warningsFromTree(tree) },
     good: { version: 3, text: planText, tree, mode: 'tree', report: parseReport(''), finishedAt: 1, seconds: 1, args: [] }
   };
-  return buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12, expanded: new Set() });
+  return buildViewModel({ fileName: 'brawly_route.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12 });
 };
-
-test('infoview: a case that never runs says which case matches first, as a link, instead of "never used"', () => {
-  const { html } = draw(warnedModel());
-  const rows = html.split('<tr class="case-row').slice(1);
-  const row = line => rows.find(entry => entry.includes(`<td class="num">${line}</td>`));
-  const shadowed = row(15);
-  assert.ok(shadowed.startsWith(' unused'), 'it is drawn as a case nothing reaches');
-  assert.ok(shadowed.includes(`<span class="shadowed" title="A case above it matches whatever reaches it, so this one never runs: put the narrower case above it">never runs (${linkTo(13, 14)} first)</span>`));
-  assert.ok(!shadowed.includes('never used'));
-  assert.ok(row(17).includes(`never runs (${linkTo(12, 13)} first)`));
-  // the cases that run are as before
-  assert.ok(!row(13).includes('shadowed'));
-  assert.ok(row(13).includes('turns per fight'));
-});
 
 test('infoview: the problems box tells a warning once, with the case that matches first as a link', () => {
   const { html } = draw(warnedModel());
@@ -420,8 +304,8 @@ test('infoview: the problems box lists the errors first and does not run on', ()
 
 const { realTree: blockedRealTree, contractTree: blockedContractTree, stateFor: blockedStateFor, planText: blockedPlan } = require('./blocked-fixture');
 
-const blockedModel = (tree, documentLines = splitLines(blockedPlan), expanded = new Set()) =>
-  buildViewModel({ fileName: 'brawly2.line', lines: documentLines, documentVersion: 3, state: blockedStateFor(tree), cursorLine: 0, expanded });
+const blockedModel = (tree, documentLines = splitLines(blockedPlan)) =>
+  buildViewModel({ fileName: 'brawly2.line', lines: documentLines, documentVersion: 3, state: blockedStateFor(tree), cursorLine: 0 });
 /** A link whose text starts a sentence: "Line 17". */
 const linkToCapital = (line, number) => `<a data-action="reveal" data-line="${line}" tabindex="0">Line${NBSP}${number}</a>`;
 const goalItem = (html, situation) => html.split('<li class="steer-item').slice(1).find(item => plain(item).includes(situation));
@@ -474,56 +358,10 @@ test('infoview: a checker that only has the reason still says a case matches but
   assert.ok(!first.includes('move-case'));
   assert.ok(!first.includes('class="tag warn">Paras is already in'));
   // an ordinary goal has no card
-  const route = routeFixture().model(new Set());
+  const route = routeFixture().model();
   const ordinary = draw(route).html.split('<li class="steer-item').slice(1);
   assert.ok(ordinary.some(item => item.startsWith(' over-bar">')), 'an uncovered goal keeps its own look');
   assert.ok(ordinary.every(item => !item.includes('class="blocked"')));
-});
-
-test('infoview: the cases table says who caught a case, and how often a case could not act', () => {
-  const contract = draw(blockedModel(blockedContractTree())).html;
-  const rows = contract.split('<tr class="case-row').slice(1);
-  const row = line => rows.find(entry => entry.includes(`<td class="num">${line}</td>`));
-  assert.ok(row(19).includes(`<span class="caught" title="The spots this case fits are matched first by another case, which cannot act in them: put this case above it">caught by ${linkTo(16, 17)} first (58.0%)</span>`));
-  assert.ok(row(21).includes(`caught by ${linkTo(16, 17)} first (38.9%)`));
-  assert.ok(row(17).includes('<span class="blocked-note" title="matches but cannot act: Paras is already in (58.0%), Paras has fainted (38.9%)">can\'t act 96.9%</span>'));
-  assert.ok(row(17).includes('98.5% of fights'), 'its own numbers are still there');
-  assert.ok(row(18).includes('never used'), 'a case nobody caught is just unused');
-  // today's checker does not say
-  const real = draw(blockedModel(blockedRealTree())).html;
-  assert.ok(!real.includes('class="caught"'));
-  assert.ok(!real.includes('blocked-note'));
-});
-
-test('infoview: in the fight tree a goal where a case cannot act says so, with the line when the checker gave it', () => {
-  const lookFor = tree => {
-    const probe = blockedModel(tree);
-    // open the nodes on the way to the first goal
-    const index = new Map(tree.nodes.map(node => [node.id, node]));
-    const edges = new Map(tree.edges.map(edge => [edge.id, edge]));
-    const open = new Set();
-    let node = tree.nodes[0];
-    while (!node.goal) {
-      open.add(node.key);
-      node = index.get(edges.get(node.out.find(id => edges.get(id).end === 'turn' && edges.get(id).to)).to);
-    }
-    const model = blockedModel(tree, splitLines(blockedPlan), new Set([...open, node.key]));
-    assert.ok(probe);
-    // the first goal the fight reaches ("Paras has fainted" here): its reason is what the row has to say
-    return { html: draw(model).html, why: tree.goals.find(goal => goal.id === node.goal).reason };
-  };
-  const fight = html => html.slice(html.indexOf('data-section="fight"'));
-
-  const contract = lookFor(blockedContractTree());
-  const contractFight = fight(contract.html);
-  assert.ok(contractFight.includes(`<span class="dest blocked" title="A case matches here but cannot act">${linkTo(16, 17)} can't act (${contract.why}): `), 'the row that leads to it');
-  assert.ok(contractFight.includes(`<span class="action blocked" title="A case matches here but cannot act">${linkTo(16, 17)} can't act (${contract.why})</span>`), 'its node');
-  assert.ok(!contractFight.includes('class="dest goal"'), 'not an ordinary uncovered goal');
-
-  const real = lookFor(blockedRealTree());
-  const realFight = fight(real.html);
-  assert.ok(realFight.includes(`<span class="dest blocked" title="A case matches here but cannot act">can't act (${real.why}): `));
-  assert.ok(realFight.includes(`<span class="action blocked" title="A case matches here but cannot act">can't act (${real.why})</span>`));
 });
 
 test('infoview: the reason a case cannot act is escaped', () => {
@@ -541,7 +379,7 @@ test('infoview: the reason a case cannot act is escaped', () => {
 const { planText: plannedPlan, plannedContractTree, movedTree: plannedMovedTree } = require('./planned-fixture');
 
 const plannedModel = (tree = plannedContractTree()) =>
-  buildViewModel({ fileName: 'brawly2.line', lines: splitLines(plannedPlan), documentVersion: 3, state: blockedStateFor(tree, plannedPlan), cursorLine: 0, expanded: new Set() });
+  buildViewModel({ fileName: 'brawly2.line', lines: splitLines(plannedPlan), documentVersion: 3, state: blockedStateFor(tree, plannedPlan), cursorLine: 0 });
 
 const chipsOf = html => [...html.matchAll(/<div class="chip ([a-z]*)"><span class="chip-label">([^<]*)<\/span><span class="chip-value">([^<]*)<\/span><\/div>/g)].map(match => [match[2], match[3], match[1]]);
 
@@ -560,14 +398,14 @@ test('infoview: the tiles are planned steer and unplanned steer, and there is no
   assert.ok(!none.some(chip => chip[0] === 'Steer'));
 
   // both
-  const both = chipsOf(draw(routeFixture().model(new Set())).html);
+  const both = chipsOf(draw(routeFixture().model()).html);
   assert.ok(both.some(chip => chip[0] === 'Planned steer') && both.some(chip => chip[0] === 'Unplanned steer'));
 });
 
 test('infoview: the planned steers are a list of their own, by line; the unplanned ones are the open situations; else steer is never said', () => {
   const { html } = draw(plannedModel());
   const planned = html.slice(html.indexOf('data-section="planned"'), html.indexOf('data-section="deaths"'));
-  assert.ok(html.includes('Planned steer <span class="count">1 line</span> <span class="muted">· 12.6% of fights</span>'));
+  assert.ok(html.includes('Planned steer <span class="count">1 line</span>'));
   // by line: the share, the line (a link), the case without its action
   assert.ok(planned.includes(`<div class="planned-line"><span class="pct">12.6%</span><span><a data-action="reveal" data-line="23" tabindex="0">line${NBSP}24</a></span><span class="mono">Togedemaru vs Combusken if not first turn</span></div>`));
   // the situations that steer there, with no Fill and no raw reason
@@ -584,11 +422,11 @@ test('infoview: the planned steers are a list of their own, by line; the unplann
 
   // an unplanned list says how many and how much, and no planned list when nothing steers on purpose
   const unplanned = draw(blockedModel(blockedContractTree())).html;
-  assert.ok(unplanned.includes('Unplanned steer <span class="count">3 open situations</span> <span class="muted">· 96.9% of fights</span>'));
+  assert.ok(unplanned.includes('Unplanned steer <span class="count">3 open situations</span>'));
   assert.ok(!unplanned.includes('data-section="planned"'));
 
   // never else steer, in any wording, whatever the model
-  for (const drawn of [html, unplanned, draw(routeFixture().model(new Set())).html, draw(blockedModel(blockedRealTree())).html]) assert.ok(!/else steer/i.test(drawn));
+  for (const drawn of [html, unplanned, draw(routeFixture().model()).html, draw(blockedModel(blockedRealTree())).html]) assert.ok(!/else steer/i.test(drawn));
   assert.ok(!/reach else steer/.test(html));
 });
 
@@ -600,21 +438,6 @@ test('infoview: the sections are remembered under their new names, and folding t
   const reopened = draw(model, { closed: ['planned'] });
   assert.ok(!reopened.html.includes('data-section="planned" open'));
   assert.ok(reopened.html.includes('data-section="unplanned" open'));
-});
-
-test('infoview: the cases table says planned steer and how often for a `-> steer` case', () => {
-  const { html } = draw(plannedModel());
-  const rows = html.split('<tr class="case-row').slice(1);
-  const row = rows.find(entry => entry.includes('<td class="num">24</td>'));
-  assert.ok(row.includes('<span class="planned-steer" title="A planned steer: the plan stops here on purpose and you play it by hand">planned steer 12.6%</span>'));
-  assert.ok(!row.includes('never used'));
-  assert.ok(!row.includes(' unused'), 'it runs: the plan stops there');
-  // without the share it still says what it is
-  const bare = plannedContractTree();
-  bare.summary.plannedBy = [];
-  bare.cases.find(entry => entry.line === 24).uses = 0;
-  const noShare = draw(plannedModel(bare)).html.split('<tr class="case-row').slice(1).find(entry => entry.includes('<td class="num">24</td>'));
-  assert.ok(noShare.includes('>planned steer</span>'));
 });
 
 test('infoview: a checker without the planned fields gives the same lists, from the reasons of its goals', () => {
@@ -629,8 +452,8 @@ test('infoview: the real output of the checker with the split, both lists side b
   const chips = chipsOf(html);
   assert.deepEqual(chips.find(chip => chip[0] === 'Planned steer').slice(1), ['13.0%', 'quiet']);
   assert.deepEqual(chips.find(chip => chip[0] === 'Unplanned steer').slice(1), ['74.5%', 'open']);
-  assert.ok(html.includes('Unplanned steer <span class="count">8 open situations</span> <span class="muted">· 74.5% of fights</span>'));
-  assert.ok(html.includes('Planned steer <span class="count">1 line</span> <span class="muted">· 13.0% of fights</span>'));
+  assert.ok(html.includes('Unplanned steer <span class="count">8 open situations</span>'));
+  assert.ok(html.includes('Planned steer <span class="count">1 line</span>'));
   const planned = html.slice(html.indexOf('data-section="planned"'), html.indexOf('data-section="deaths"'));
   const unplanned = html.slice(html.indexOf('data-section="unplanned"'), html.indexOf('data-section="planned"'));
   assert.equal(planned.split('<li class="steer-item').length - 1, 2);
@@ -655,21 +478,6 @@ test('infoview: a save-spend warning is a problem with a link to its line and on
   assert.ok(box.includes(`${linkTo(9, 10)} never runs`));
 });
 
-test('infoview: the step after a pivot says it is the send after the line that used the move, with a link', () => {
-  const copy = JSON.parse(fs.readFileSync(path.join(fixtures, 'brawly_v2_tree.json'), 'utf8'));
-  copy.cases.find(entry => entry.line === 13).text = 'Masquerain vs Kubfu -> U-turn to Fletchinder';
-  const edge = copy.edges.find(candidate => candidate.from === 'n1' && candidate.to);
-  const send = copy.nodes.find(node => node.id === edge.to);
-  Object.assign(send, { case: 13, action: 'send Fletchinder', forced: true, decided: { kind: 'if', line: 13 }, scope: [-13] });
-  edge.decidedBy = { kind: 'if', line: 13 };
-  const planText = fs.readFileSync(path.join(fixtures, 'brawly_v2.line'), 'utf8');
-  const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree: copy, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  const { html } = draw(buildViewModel({ fileName: 'brawly_v2.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 12, expanded: new Set() }));
-  // (a hyphenated word is wrapped in a span so that it never breaks across lines; look at the text without those spans)
-  const flat = html.replace(/<span class="nowrap">(.*?)<\/span>/g, '$1');
-  assert.match(flat, /<span class="decider if"[^>]*>next: send after <a data-action="reveal" data-line="12" tabindex="0">line 13<\/a>: U-turn to Fletchinder<\/span>/);
-});
-
 test('infoview: a spot where our mon fainted says it needs a send-in, once, with the line to start from as its tooltip', () => {
   const { parseReport } = require('../../src/core/report');
   const { copy } = (() => {
@@ -681,7 +489,7 @@ test('infoview: a spot where our mon fainted says it needs a send-in, once, with
   })();
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_v2_rich.line'), 'utf8');
   const state = { status: 'done', version: 3, mode: 'tree', good: { version: 3, text: planText, tree: copy, mode: 'tree', finishedAt: 1, seconds: 1, args: [] } };
-  const { html } = draw(buildViewModel({ fileName: 'x.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 0, expanded: new Set() }));
+  const { html } = draw(buildViewModel({ fileName: 'x.line', lines: splitLines(planText), documentVersion: 3, state, cursorLine: 0 }));
   const row = html.split('<li class="steer-item').slice(1).find(item => plain(item).includes('Linoone-Galar fainted vs Solrock'));
   assert.ok(row.includes('<span class="tag" title="Needs a send case: Linoone-Galar fainted vs Solrock -&gt; send &lt;mon&gt;">needs a send-in</span>'), row.slice(0, 600));
   assert.equal((row.match(/needs a send-in/g) || []).length, 1);
@@ -701,7 +509,7 @@ test('infoview: a spot where our mon fainted says it needs a send-in, once, with
 
 const { parseReport } = require('../../src/core/report');
 
-const reportModel = ({ planText = '', reportName, tree = null, treeStatus = 'none', treeNote = '', expandAll = false }) => {
+const reportModel = ({ planText = '', reportName, tree = null, treeStatus = 'none', treeNote = '' }) => {
   const report = parseReport(fs.readFileSync(path.join(fixtures, reportName), 'utf8'));
   const state = {
     status: 'done',
@@ -714,8 +522,7 @@ const reportModel = ({ planText = '', reportName, tree = null, treeStatus = 'non
     treeNote,
     good: { version: 1, text: planText, mode: 'text', report, tree, treeSeconds: tree ? 3.2 : null, finishedAt: 1, seconds: 44, args: [] }
   };
-  const expanded = expandAll && tree ? new Set(tree.nodes.map(node => node.key)) : new Set();
-  return buildViewModel({ fileName: 'plan.line', lines: splitLines(planText), documentVersion: 1, state, expanded });
+  return buildViewModel({ fileName: 'plan.line', lines: splitLines(planText), documentVersion: 1, state });
 };
 
 test('infoview: the tiles of a sampled report are the CLI\'s numbers, the death with its error and the unplanned steer with its split', () => {
@@ -727,7 +534,7 @@ test('infoview: the tiles of a sampled report are the CLI\'s numbers, the death 
   assert.match(text, /Unplanned steer17\.9%11\.5% \+ 6\.4% after a death/);
   assert.ok(!/Open after a death/.test(text), 'the unplanned steer after a death is part of the unplanned steer, not a tile of its own');
   assert.ok(!/\+-1\.6/.test(text), 'the error is told as ±');
-  assert.match(text, /Sampled fights: the plan has too many branches to enumerate, so these numbers are estimates/);
+  assert.match(text, /Estimates from sampled fights\. Final samples more\./);
   assert.ok(!/too many branches to enumerate: sampled fights instead/.test(text), 'the checker\'s own first line is not repeated in the footer');
   assert.match(text, /sampled fights/);
 });
@@ -735,8 +542,7 @@ test('infoview: the tiles of a sampled report are the CLI\'s numbers, the death 
 test('infoview: a sampled plan says the tree is on its way (no button): the numbers are complete without it', () => {
   const view = draw(reportModel({ reportName: 'roxanne_sampled_prove.txt', treeStatus: 'waiting' }));
   assert.ok(!/data-action="build-tree"/.test(view.html), 'nobody has to click to get the tree');
-  assert.match(plain(view.html), /The branch tree follows in a moment\. The numbers above are complete without it\./);
-  assert.ok(!/Fight tree/.test(view.html), 'no tree section until there is a tree');
+  assert.match(plain(view.html), /The branch tree follows in a moment\./);
   // the open situations, the planned ones with the case to paste, are there without the tree
   assert.match(plain(view.html), /Planned steer 2 lines/);
   assert.match(plain(view.html), /paste:\s*Togedemaru 5-57 vs Lunatone 2-87 -&gt;/);
@@ -758,13 +564,13 @@ test('infoview: a paste line has a Copy button that sends the line, trailing spa
 test('infoview: while the tree is being built the panel counts the time; a failed tree can be tried again; a tree of an older text stays until the new one is there', () => {
   const planText = fs.readFileSync(path.join(fixtures, 'brawly_pair.line'), 'utf8');
   const waiting = draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'waiting' })).html;
-  assert.match(plain(waiting), /The branch tree follows in a moment\. The numbers above are complete without it\./);
+  assert.match(plain(waiting), /The branch tree follows in a moment\./);
   assert.ok(/class="spinner"/.test(waiting));
 
   const model = reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'running' });
   model.tree.startedAt = Date.now() - 83000;
   const running = draw(model).html;
-  assert.match(plain(running), /Building the branch tree 1 min 2\d s\. How you get to each open situation and the fight tree fill in when it is done; the numbers above are complete without it\./);
+  assert.match(plain(running), /Building the branch tree 1 min 2\d s\. The ways in and the overview come with it\./);
   assert.match(running, /<span class="elapsed" data-since="\d+">1 min 2\d s<\/span>/);
   assert.ok(!/data-action="build-tree"/.test(running));
 
@@ -775,23 +581,7 @@ test('infoview: while the tree is being built the panel counts the time; a faile
   assert.match(plain(none.html).replace(/&#39;/g, "'"), /No branch tree:\s*this checkout's checker has no branch tree yet/);
   assert.ok(!/data-action="build-tree"/.test(none.html));
   // the tree off in the settings says nothing
-  assert.ok(!/branch tree/i.test(plain(draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'none' })).html).replace(/Fight tree/g, '')));
-});
-
-test('infoview: next to the report\'s numbers the tree says "not followed by the tree", never "too rare to follow"', () => {
-  const planText = fs.readFileSync(path.join(fixtures, 'brawly_pair.line'), 'utf8');
-  const tree = parseTreeOutput(fs.readFileSync(path.join(fixtures, 'brawly_pair_tree.json'), 'utf8')).tree;
-  const { html } = draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt', tree, treeStatus: 'done', expandAll: true }));
-  const text = plain(html);
-  assert.match(text, /Fight tree\s*from the first turn\s*3\.2 s/);
-  assert.match(text, /5\.6% is not followed by the tree; the numbers above count those fights/);
-  assert.ok(text.includes('not followed by the tree'));
-  // the report's own tile is the checker's wording for its own cut; the tree's rows never say it
-  const treePart = html.slice(html.indexOf('data-section="fight"'), html.indexOf('data-section="cases"'));
-  assert.ok(!/too rare/.test(plain(treePart)), 'no "too rare" in the tree');
-  assert.ok(!/class="tree-status/.test(html), 'a tree that is there needs no status');
-  // the tree's numbers are not tiles: the tiles are the report's
-  assert.match(text, /Unplanned death1\.1%/);
+  assert.ok(!/branch tree/i.test(plain(draw(reportModel({ planText, reportName: 'brawly_pair_prove.txt', treeStatus: 'none' })).html)));
 });
 
 test('infoview host: the build-tree button asks the service for the tree of the document, and Copy puts the line on the clipboard', async () => {
@@ -835,11 +625,12 @@ test('infoview: on her real plan every open situation has a closed "How you get 
   const rows = html.split('<li class="steer-item').slice(1);
   assert.equal(rows.length, 4);
   for (const row of rows) {
-    assert.match(row, /<details class="route-how" data-how="[^"]*"><summary><span class="how-title">How you get here<\/span><span class="how-sub"[^>]*>[^<]+<\/span><\/summary>/, plain(row).slice(0, 60));
+    assert.match(row, /<details class="route-how" data-how="[^"]*"><summary title="[^"]+"><span class="how-title">How you get here<\/span>/, plain(row).slice(0, 60));
   }
-  assert.match(plain(rows[0]), /How you get hereMost likely route, 26% of the ways in\. The tree follows 5\.0% of fights here \(the report counts 18\.7%\)\./);
-  assert.match(plain(rows[1]), /How you get hereMost likely route, 92% of the ways in\. The tree follows 1\.3% of fights here \(the report counts 18\.1%\)\./);
-  assert.match(plain(rows[3]), /How you get hereThe only route\./, 'the spot whose words are the tree\'s own needs no coverage');
+  assert.match(rows[0], /title="The likeliest way, 26% of the ways in\.[^"]* The tree follows 5\.0% of fights here \(the report counts 18\.7%\)\."/);
+  assert.match(plain(rows[0]), /How you get herelikeliest way, 26%/);
+  assert.match(rows[1], /title="The likeliest way, 92% of the ways in\.[^"]* The tree follows 1\.3% of fights here \(the report counts 18\.1%\)\."/);
+  assert.match(rows[3], /title="The only way in\.[^"]*"/, 'the spot whose words are the tree\'s own needs no coverage');
   // the spot's chips: the boost of every stat is one
   assert.match(plain(rows[0]), /Carracosta \+1 all stats/);
   assert.ok(!/atk \+1/.test(plain(rows[0])));
@@ -879,11 +670,12 @@ test('infoview: sampled routes: a spot the tree follows too little of shows a sa
   const planText = fs.readFileSync(path.join(fixtures, 'singles_ways.line'), 'utf8');
   const html = draw(reportModel({ planText, reportName: 'singles_ways.txt', treeStatus: 'none' })).html;
   const spot = plain(html.split('<li class="steer-item')[1]);
-  assert.match(spot, /How you get hereOne sampled fight, the most common way \([\d.]+% of them\)\./);
+  assert.match(spot, /How you get herea sampled fight/);
   assert.match(spot, /Houndoom: Foul Play, \d+/);
-  const causes = html.slice(html.indexOf('Most likely causes'));
-  assert.match(plain(causes).replace(/\u00a0/g, ' '), /Salazzle: Glalie Freeze-Dry, turn \d+line 19How it happensOne sampled fight/);
-  assert.match(plain(causes), /Salazzle faints\./);
+  const salazzle = deathOf(html, 'Salazzle');
+  const freeze = waysOf(salazzle).find(way => plain(way).includes('Glalie Freeze-Dry'));
+  assert.match(freeze, /<summary title="One sampled fight/);
+  assert.match(plain(freeze), /Salazzle faints\./);
 });
 
 test('infoview: the tree\'s routes stay where it follows enough of a spot, a sampled one replaces them where it does not', () => {
@@ -930,13 +722,10 @@ test('infoview: a gauntlet shows one chip per fight under the summary, and every
   assert.ok(!plain(html).includes('gauntlet: Winstrate'), 'the raw line is not a footer note');
 });
 
-test('infoview: the overview is the first section, reads without a click, and its actions go to their line', () => {
+test('infoview: the overview reads without a click, and its actions go to their line', () => {
   const { html } = draw(richModel());
-  const at = html.indexOf('data-section="overview"');
-  assert.ok(at > 0 && at < html.indexOf('data-section="unplanned"'));
-  const overview = html.slice(at, html.indexOf('data-section="unplanned"'));
+  const overview = html.slice(html.indexOf('data-section="overview"'));
   assert.match(overview, / open>/);
   assert.match(plain(overview), /Kubfu.*Masquerain, Gust.*no plan yet.*Lopunny/s);
   assert.match(overview, /data-action="reveal" data-line="6"[^>]*>Gust/);
-  assert.ok(!html.includes('data-section="flow"'));
 });
