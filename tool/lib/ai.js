@@ -2756,6 +2756,9 @@ function scoreMovesDoubles(ai, partner, targets, state = {}) {
       }
       if (['shadowsneak', 'aquajet', 'iceshard'].includes(id) && partner.hasItem('Weakness Policy') && effectiveness(D.moveInfo(m.name), partner) > 1)
         allyCands.push({name: m.name, sc: 12, why: 'priority SE hit into Weakness-Policy partner'});
+      // ROM cmp_doubles M12: +9 at a partner with one of these abilities when the AI has none of them; -20 (never) otherwise
+      if (id === 'roleplay') { const copy = ['Huge Power', 'Pure Power', 'Protean', 'Tough Claws'];
+        if (partner.hasAbility(...copy) && !ai.hasAbility(...copy)) allyCands.push({name: m.name, sc: 9, why: `Role Play -> partner's ${partner.ability}`}); }
       if (id === 'psychup') {
         // ROM cmp_doubles M7 + l.26: the ally target gets only AI_DoubleBattle (no BadMove/Viability): 100 + 8 (partner Atk or SpA stage
         // above ours and > 0) or + 6 (Spe branch, SpA-read bug). Foe targets get the same +8 on top of their -14 (see scoreMove) = 94.

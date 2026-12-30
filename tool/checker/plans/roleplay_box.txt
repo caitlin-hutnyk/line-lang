@@ -1,0 +1,19 @@
+Dragapult
+Ability: Infiltrator
+Level: 81
+Calm Nature
+IVs: 18 HP / 10 Atk / 19 Def / 7 SpA / 14 SpD / 20 Spe
+- Draco Meteor
+- Sucker Punch
+- Will-O-Wisp
+- Phantom Force
+
+Electrode-Hisui
+Ability: Static
+Level: 81
+Modest Nature
+IVs: 10 HP / 21 Atk / 15 Def / 5 SpA / 0 SpD / 15 Spe
+- Volt Switch
+- Giga Drain
+- Thunderbolt
+- Energy Ball

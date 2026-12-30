@@ -290,11 +290,12 @@ bool scoreMovesDoublesExact(Bail& b, const DScoreIn& in, DScoreOut& out) {
       const int o1 = aiSlot == 1 ? 1 : 0; if (!W.live[o1]) { b.set("U-turn with the foe across fainted (ai.js: the exact odds are NaN)"); return false; }
       HsOpts ho; ho.movedFirst = W.ai.meta.movedFirst; ho.playerVol = in.st[o1].plVol; HsOut hs; if (!hardSwitchTargetExact(b, *base.bench, &W.t[o1], f, ho, hs)) return false; distNone[ti] = hs.distNone; haveNone[ti] = true; }
   }
-  // the ally as a target (Fling, a priority hit into Weakness Policy, Psych Up)
+  // the ally as a target (Fling, a priority hit into Weakness Policy, Role Play, Psych Up)
   struct Ally { int mv, sc; }; std::vector<Ally> ally;
   if (pAlive && W.pmE != E_PROTECT) for (int i = 0; i < W.ai.nmoves; i++) { const int mv = W.ai.moves[i].calc; auto se = [&]() { return aiEffectiveness(mvT(mv).info->type, W.partner, nullptr) > 1; };
     if (mv == MV("Fling")) ally.push_back({mv, hasIt(W.ai, {IT("Salac Berry")}) && (hasIt(partner, {IT("Weakness Policy")}) || se()) ? 12 : 9});
     if ((mv == MV("Shadow Sneak") || mv == MV("Aqua Jet") || mv == MV("Ice Shard")) && hasIt(partner, {IT("Weakness Policy")}) && se()) ally.push_back({mv, 12});
+    if (mv == MV("Role Play") && hasAb(partner, {AB("Huge Power"), AB("Pure Power"), AB("Protean"), AB("Tough Claws")}) && !hasAb(W.ai, {AB("Huge Power"), AB("Pure Power"), AB("Protean"), AB("Tough Claws")})) ally.push_back({mv, 9});   // ROM cmp_doubles M12
     if (mv == MV("Psych Up")) { const int *pb = partner.c.boosts, *mb = W.ai.c.boosts; if ((pb[B_ATK] > mb[B_ATK] && pb[B_ATK] > 0) || (pb[B_SPA] > mb[B_SPA] && pb[B_SPA] > 0)) ally.push_back({mv, 8}); else if (pb[B_SPE] > mb[B_SPE] && pb[B_SPA] > 0) ally.push_back({mv, 6}); } }
   struct Key { int move, target, score; double p; }; using Keys = std::vector<Key>; long leaves = 0; const int nm = W.ai.nmoves;
   struct Out1 { int i, sc; int s[4]; }; struct TD { std::vector<Out1> v; std::vector<double> w; };

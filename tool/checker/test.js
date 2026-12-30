@@ -265,6 +265,10 @@ const tmpLine = (tag, text) => { const f = path.join(require('os').tmpdir(), `rn
   // --ways: how the fight gets there, turn by turn (each turn: both sides with HP, the plan line and its action, then what happened)
   const way = (/UNPLANNED STEERS[^]*?\n {10}way ([\d.]+)%:\n((?: {12}T\d+ .*\n(?: {16}.*\n)?)+)/.exec(t) || []), turns = (way[2] || '').split('\n').filter(l => /^ {12}T\d+ /.test(l));
   ok('doubles steer: --ways tells how the fight gets there', turns.length >= 1 && /^ {12}T1  Medicham full \+ Golisopod full vs Perrserker full \+ Meowstic full  \[line 6\] Fake Out > Perrserker \| First Impression > Meowstic$/.test(turns[0]) && /Meowstic fainted|Perrserker/.test(way[2]), turns.join(' / ')); }
+// doubles: the AI's Role Play is scored on its partner (Mossdeep gym, Clifford & Macey, 2026-12-29; ROM cmp_doubles M12): Tauros copies Passimian's ability
+{ const f = tmpLine('roleplay', `trainer: Gentleman Clifford & Macey\nbox: ${path.join(__dirname, 'plans', 'roleplay_box.txt')}\nparty: Dragapult@Dragon Fang, Electrode-Hisui@Life Orb\nedit: Electrode-Hisui lvl: 82\nturns: 3\n
+Dragapult + Electrode-Hisui vs Passimian + Marill -> Sucker Punch > Marill | Thunderbolt > Passimian\n`);
+  for (const e of ['1', '0']) { const t = cp.spawnSync(process.execPath, [P, f], {encoding: 'utf8', maxBuffer: 1e8, env: {...process.env, RNB_ENGINE: e}}).stdout; ok(`doubles: Role Play on the partner (engine ${e})`, /Tauros: Role Play[^;]* (9\d|100)%/.test(t), (/Tauros: [^;\n]*/.exec(t) || [t.slice(0, 300)])[0]); } }
 // Truant (user's Tammy & Cale, 2026-12-22; every turn order below played on the ROM): the loafing counter flips at each END of a turn on which Truant is
 // active, so also on the turn the first Neutralizing Gas mon faints. The second one KO'd before Slaking moves: Slaking loafs on turn 2, acts on turn 3.
 // "Weezing=1" is the plain Weezing, not the Weezing-Galar in the same party. An open spot where it loafs says so in place of the AI's pick.
