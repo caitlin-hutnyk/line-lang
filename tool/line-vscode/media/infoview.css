@@ -364,6 +364,7 @@ details.section > .body {
 .death-row .pct {
   display: inline-block;
   min-width: 4.4em;
+  padding-right: 6px;
   font-weight: 400;
   color: var(--vscode-descriptionForeground);
 }
@@ -829,4 +830,17 @@ a.ov-do:hover {
 .rare > summary {
   color: var(--vscode-descriptionForeground);
   cursor: pointer;
+}
+
+.ov-order {
+  margin-bottom: 8px;
+}
+
+.ov-turns {
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.ov-until {
+  color: var(--vscode-editorWarning-foreground, #d29922);
 }

@@ -287,10 +287,14 @@
 
   const overviewPiece = (entry, position) => {
     const before = position === 0 ? '' : entry.kind === 'in' ? ' <span class="muted">→</span> ' : ', ';
+    // how long it goes on, and what it waits for: "×8 until Blizzard runs out", "10 turns until Focus Blast runs out"
+    const count = entry.turns ? ` <span class="ov-turns" title="How many turns this mostly takes">${entry.swap ? `${escapeHtml(entry.turns)} turns` : `×${escapeHtml(entry.turns)}`}</span>` : '';
+    const long = `${count}${entry.until ? ` <span class="ov-until">${escapeHtml(entry.until)}</span>` : ''}`;
+    if (entry.swap) return `${before}<b>${overviewDo(entry, 'span')}</b>${long}`;
     if (entry.kind === 'mon') return `${before}<b>${nowrap(entry.text)}</b>`;
     if (entry.kind === 'faint') return `${before}<span class="ov-death">${nowrap(entry.text)}</span>`;
     const again = entry.again ? ' <span class="muted">(repeat)</span>' : '';
-    return `${before}${entry.kind === 'in' ? `<b>${overviewDo(entry, 'span')}</b>` : overviewDo(entry, 'span')}${again}`;
+    return `${before}${entry.kind === 'in' ? `<b>${overviewDo(entry, 'span')}</b>` : overviewDo(entry, 'span')}${again}${long}`;
   };
 
   /** One thing that can go differently: how often, what, why, and what the plan does then. */
@@ -313,7 +317,8 @@
       })
       .join('');
     const rare = m.overview.rare ? `<p class="hint">+ ${m.overview.rare} rarer case${m.overview.rare === 1 ? '' : 's'}</p>` : '';
-    const order = m.overview.orderText ? `<p class="hint">Most common order, ${escapeHtml(m.overview.orderText)} of fights.</p>` : '';
+    const others = m.overview.orders.map(other => `<li><span class="ov-pct">${escapeHtml(other.pText)}</span><span>${other.foes.map(nowrap).join(' → ')}</span></li>`).join('');
+    const order = m.overview.orderText ? `<div class="ov-order"><span class="hint">Enemies in their most common order, ${escapeHtml(m.overview.orderText)} of fights.${others ? ' Otherwise:' : ''}</span>${others ? `<ul class="ov-lines">${others}</ul>` : ''}</div>` : '';
     const old = m.tree && m.tree.stale ? ' <span class="muted">before your last edit</span>' : '';
     return `<details class="section" data-section="overview" ${sectionOpen('overview') ? 'open' : ''}><summary title="What the plan normally does against each enemy, in the order they come in, and what can go differently">Overview${old}</summary><div class="body">${order}${blocks}${rare}</div></details>`;
   };

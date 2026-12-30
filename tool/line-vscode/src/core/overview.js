@@ -43,6 +43,10 @@ const leaveBox = (index, entries) => {
   const loop = loopFrom(index, start);
   const keys = new Set(loop && loop.period > 1 ? loop.keys : [turnKey(start)]);
   const inside = new Map(entries);
+  // how many turns the fights at a node have been in the box, and those that leave it (a send-in is not a turn of its own)
+  const turnOf = node => (node.forced ? 0 : 1);
+  const spent = new Map([...entries].map(([id, p]) => [id, new Map([[turnOf(index.nodes.get(id)), p]])]));
+  const stayed = new Map();
   const waiting = new Set(entries.keys());
   const exits = [];
   while (waiting.size) {
@@ -56,13 +60,55 @@ const leaveBox = (index, entries) => {
       if (target && !target.goal && target.step > node.step && keys.has(turnKey(target))) {
         add(inside, target.id, p);
         waiting.add(target.id);
-      } else exits.push({ edge, target, p });
+        if (!spent.has(target.id)) spent.set(target.id, new Map());
+        for (const [turns, mass] of spent.get(id)) add(spent.get(target.id), turns + turnOf(target), (mass * edge.p) / node.p);
+      } else {
+        exits.push({ edge, target, p });
+        for (const [turns, mass] of spent.get(id)) add(stayed, turns, node.p > 0 ? (mass * edge.p) / node.p : 0);
+      }
     }
   }
-  return { start, cycle: loop && loop.period > 1 ? loop : null, inside, exits };
+  return { start, cycle: loop && loop.period > 1 ? loop : null, inside, exits, stayed };
 };
 
-/** What the plan normally does while an enemy is in: the nodes of the cases that act, along the likeliest way. */
+/** "8", "2-4": how many turns a stay mostly takes (without the tenth at either end); null for one that is mostly over in one turn. */
+const turnsText = stayed => {
+  const total = sum(stayed.values());
+  const at = part => {
+    let seen = 0;
+    for (const [turns, p] of [...stayed].sort((left, right) => left[0] - right[0])) if ((seen += p) >= part * total - 1e-12) return turns;
+    return 0;
+  };
+  if (!(total > 0) || at(0.5) < 2) return null;
+  const [low, high] = [at(0.1), at(0.9)];
+  return low === high ? String(low) : `${low}-${high}`;
+};
+
+/**
+ * What a stay waits for, when that is a move of the foe running out of PP: the case that repeats asks for it ("if foe Blizzard left", "foe
+ * Blizzard 3+ left"), or the case that ends it asks for its end ("if no foe Blizzard left").
+ */
+const untilText = (index, nodes, next) => {
+  const conditionOf = node => {
+    const text = (index.casesByLine.get(node.case) || {}).text;
+    // a foe the case names can stand for `foe`
+    return whenOf(text, node.me.name, node.foe.name).condition.split(/\s*,\s*|\s+and\s+/).map(part => part.replace(new RegExp(`^(no )?${node.foe.name.replace(/[^\w ]/g, '\\$&')} `, 'i'), '$1foe '));
+  };
+  for (const part of nodes.flatMap(conditionOf)) {
+    const match = /^foe (.+?)(?: (\d+)\+)? left$/i.exec(part);
+    if (match && !/ \d+(-\d+)?$/.test(match[1])) return Number(match[2]) > 1 ? `until ${match[1]} has ${match[2] - 1} PP left` : `until ${match[1]} runs out`;
+  }
+  for (const part of next ? conditionOf(next) : []) {
+    const match = /^no foe (.+) left$/i.exec(part) || /^foe (.+) 0 left$/i.exec(part);
+    if (match) return `until ${match[1]} runs out`;
+  }
+  return '';
+};
+
+/**
+ * What the plan normally does while an enemy is in, along the likeliest way: {nodes, turns, until, swap}, a node per case that acts. `swap`: the
+ * nodes take turns switching into each other (a stall), one entry for all of them.
+ */
 const mainSteps = (index, foe, entering) => {
   const steps = [];
   let entries = null;
@@ -74,9 +120,11 @@ const mainSteps = (index, foe, entering) => {
     const start = index.nodes.get(largest(entries)[0]);
     if (start.goal) break;
     const box = leaveBox(index, entries);
-    if (box.cycle) for (const key of box.cycle.keys) steps.push(index.nodes.get([...box.inside.keys()].find(id => turnKey(index.nodes.get(id)) === key)));
-    else steps.push(box.start);
-    if (box.cycle) steps.push(box.start);
+    const turning = box.cycle ? box.cycle.keys.map(key => index.nodes.get([...box.inside.keys()].find(id => turnKey(index.nodes.get(id)) === key))) : [];
+    const own = { turns: turnsText(box.stayed), until: '', swap: false };
+    if (turning.length && turning.every(node => bringsIn(node.action) && !node.forced)) steps.push({ ...own, nodes: turning, swap: true });
+    else if (turning.length) for (const node of [...turning, box.start]) steps.push({ nodes: [node], turns: null, until: '', swap: false });
+    else steps.push({ ...own, nodes: [box.start] });
     const groups = new Map();
     for (const { target, edge, p } of box.exits) {
       const stays = target && !target.goal && target.foe.mon === foe;
@@ -88,6 +136,8 @@ const mainSteps = (index, foe, entering) => {
     }
     const best = [...groups.values()].sort((left, right) => right.p - left.p)[0];
     entries = best ? best.entries : null;
+    const last = steps[steps.length - 1];
+    if (last.turns) last.until = untilText(index, last.nodes, entries && index.nodes.get(largest(entries)[0]));
   }
   return steps;
 };
@@ -179,12 +229,22 @@ const tellSteps = (index, steps) => {
   const pieces = [];
   const rules = [];
   if (!steps.length) return { pieces, rules };
-  if (!steps[0].forced) pieces.push({ kind: 'mon', text: steps[0].me.name });
+  const firstOf = step => step.nodes[0];
+  if (!firstOf(steps[0]).forced) pieces.push({ kind: 'mon', text: firstOf(steps[0]).me.name });
   for (let from = 0; from < steps.length; ) {
+    if (steps[from].swap) {
+      // "Ursaluna ⇄ Basculegion", in place of the mon that is already said to be in, and then the one that stays
+      const { nodes, turns, until } = steps[from++];
+      const before = pieces.pop();
+      pieces.push({ kind: before.kind, text: nodes.map(node => node.me.name).join(' ⇄ '), snapshotLine: before.snapshotLine || nodes[0].case, swap: true, turns, until });
+      const stays = steps[from] && firstOf(steps[from]).me.name;
+      if (stays) pieces.push({ kind: 'in', text: stays, snapshotLine: (nodes.find(node => bringsIn(node.action) === stays) || nodes[0]).case });
+      continue;
+    }
     // one mon's stay
     let to = from + 1;
-    while (to < steps.length && steps[to].me.mon === steps[from].me.mon && !steps[to].forced) to++;
-    const stay = steps.slice(from, to);
+    while (to < steps.length && !steps[to].swap && firstOf(steps[to]).me.mon === firstOf(steps[from]).me.mon && !firstOf(steps[to]).forced) to++;
+    const stay = steps.slice(from, to).map(firstOf);
     const seen = new Set();
     const cases = new Map();
     for (const node of stay) add(cases, node.case, 1);
@@ -194,7 +254,7 @@ const tellSteps = (index, steps) => {
       seen.add(node.case);
       // a case between two runs of a repeated one is a rule of it
       const last = stay.map(other => other.case).lastIndexOf(stay[Math.max(firstAgain, 0)].case);
-      if (firstAgain >= 0 && at > firstAgain && (at < last || cases.get(node.case) > 1) && !bringsIn(node.action)) rules.push({ text: node.action, when: whenText(index, node), snapshotLine: node.case });
+      if (firstAgain >= 0 && at > firstAgain && (at < last || cases.get(node.case) > 1) && !bringsIn(node.action)) rules.push({ text: node.action, when: whenText(index, node).replace(new RegExp(`^(?=${node.foe.name.replace(/[^\w ]/g, '\\$&')} at )`), 'vs '), snapshotLine: node.case });
       else {
         const repeats = at === firstAgain;
         // a mon that fainted on the main line is said before the one that comes in for it
@@ -203,7 +263,8 @@ const tellSteps = (index, steps) => {
         const before = pieces[pieces.length - 1];
         // "U-turn", then "send Slowbro": the send is the arrow
         if (said.kind === 'do' && before && before.kind === 'do' && before.text === said.text) continue;
-        pieces.push({ ...said, again: repeats });
+        const { turns, until } = steps[from + at];
+        pieces.push({ ...said, again: repeats, ...(turns && !repeats && said.kind === 'do' ? { turns, until } : {}) });
       }
     }
     from = to;
@@ -263,6 +324,9 @@ const openLines = (index, nodes, foeName) => {
   return [...spots.values()];
 };
 
+/** Another order of the enemies is told from this part of the fights on. */
+const MIN_ORDER = 0.05;
+
 /** Orders kept apart at one node: more than this many different ones are the rarest of the rare. */
 const MAX_ORDERS = 12;
 
@@ -307,7 +371,20 @@ const orderOfFoes = (index, order) => {
     const known = [...before].filter(([other]) => all.includes(other)).sort((left, right) => right[1] - left[1])[0];
     all.splice(known ? all.indexOf(known[0]) + 1 : all.length, 0, mon);
   }
-  return { main, all, share: keeping / (sum(sequences.map(entry => entry.p)) || 1) };
+  // the other orders, told from the last enemy they share with the main one; one that ends early is part of the likeliest that goes on
+  const total = sum(sequences.map(entry => entry.p)) || 1;
+  const others = [];
+  for (const { mons, p } of sequences.filter(entry => !entry.mons.every((mon, position) => main[position] === mon)).sort((left, right) => right.mons.length - left.mons.length || right.p - left.p)) {
+    const longer = others.filter(other => mons.every((mon, position) => other.mons[position] === mon)).sort((left, right) => right.p - left.p)[0];
+    if (longer) longer.p += p;
+    else others.push({ mons, p });
+  }
+  const orders = others
+    .map(({ mons, p }) => ({ p: p / total, mons: mons.slice(Math.max(0, mons.findIndex((mon, position) => mon !== main[position]) - 1)) }))
+    .filter(entry => entry.p >= MIN_ORDER)
+    .sort((left, right) => right.p - left.p)
+    .slice(0, 2);
+  return { main, all, orders, share: keeping / (sum(sequences.map(entry => entry.p)) || 1) };
 };
 
 /** The order is worth a word when fewer fights than this keep to it. */
@@ -353,8 +430,9 @@ const buildOverview = index => {
     const following = position > 0 ? playable(foe.from.get(sequence.main[position - 1])) : new Map();
     const entering = following.size ? following : playable(foe.entering);
     if (!entering.size) continue;
-    const steps = mainSteps(index, mon, entering);
-    const { pieces, rules } = tellSteps(index, steps);
+    const plan = mainSteps(index, mon, entering);
+    const { pieces, rules } = tellSteps(index, plan);
+    const steps = plan.flatMap(step => step.nodes);
     const main = new Set(steps.map(node => node.case));
     for (const line of main) told.add(line);
     const mainMons = new Set(steps.map(node => node.me.mon));
@@ -367,7 +445,9 @@ const buildOverview = index => {
       const node = acting.filter(other => other.case === line).sort((left, right) => right.p - left.p)[0];
       told.add(line);
       const when = whenText(index, node);
-      lines.push({ kind: 'case', p, step: node.step, text: !when ? `${node.me.name} is in` : !mainMons.has(node.me.mon) ? `${node.me.name} is in, ${when}` : when.startsWith(`${node.foe.name} at `) ? `${node.me.name} vs ${when}` : `${node.me.name} ${when}`, why: reasonOf(index, arrivals), then: { kind: 'case', text: node.action, snapshotLine: line } });
+      // the enemy meets another mon than on the main line: that is all there is to say (what the enemy before did is not the reason)
+      const comesIn = !mainMons.has(node.me.mon) && sum(arrivals.filter(arrival => arrival.from.foe.mon !== mon).map(arrival => arrival.p)) > p / 2;
+      lines.push({ kind: 'case', p, step: node.step, text: comesIn ? `Comes in on ${node.me.name}${when ? `, ${when}` : ''}` : !when ? `${node.me.name} is in` : !mainMons.has(node.me.mon) ? `${node.me.name} is in, ${when}` : when.startsWith(`${node.foe.name} at `) ? `${node.me.name} vs ${when}` : `${node.me.name} ${when}`, why: comesIn ? '' : reasonOf(index, arrivals), then: { kind: 'case', text: node.action, snapshotLine: line } });
     }
     const deaths = deathLines(index, nodes, sacks).filter(line => line.p >= MIN_DEATH);
     for (const line of deaths) if (line.then && line.then.kind === 'case') told.add(line.then.snapshotLine);
@@ -376,19 +456,20 @@ const buildOverview = index => {
     blocks.push({ foe: foe.name, p: reached, always: reached + undrawn > 0.995, pieces, rules, lines: [...byShare(lines), ...byShare(open), ...byShare(deaths)] });
   }
   const used = new Set(order.filter(node => node.case && !node.goal).map(node => node.case));
-  return { blocks, orderShare: sequence.share, rare: [...used].filter(line => !told.has(line)).length };
+  const orders = sequence.orders.map(({ p, mons }) => ({ p, foes: mons.map(mon => (order.find(node => node.foe.mon === mon) || { foe: {} }).foe.name || '') }));
+  return { blocks, orderShare: sequence.share, orders, rare: [...used].filter(line => !told.has(line)).length };
 };
 
 /**
  * @param {object} index  indexTree(tree)
  * @param {(snapshotLine: number) => number} lineOf  line of the checked text -> 0-based line of the document now (-1: gone)
- * @returns {{blocks: object[], rare: number, orderText: string}|null}  blocks: per enemy {foe, pText (empty: every fight), pieces, rules, lines}; rare: the
+ * @returns {{blocks: object[], rare: number, orderText: string, orders: {pText: string, foes: string[]}[]}|null}  blocks: per enemy {foe, pText (empty: every fight), pieces, rules, lines}; rare: the
  *   cases that act somewhere and are not told
  */
 const describeOverview = (index, lineOf) => {
   if (!index.root) return null;
   if (!CACHE.has(index)) CACHE.set(index, buildOverview(index));
-  const { blocks, rare, orderShare } = CACHE.get(index);
+  const { blocks, rare, orderShare, orders } = CACHE.get(index);
   const placed = entry => {
     if (!entry) return null;
     const { snapshotLine, ...rest } = entry;
@@ -399,6 +480,7 @@ const describeOverview = (index, lineOf) => {
     rare,
     // how many fights keep to the order of the blocks, when that is not nearly all of them
     orderText: orderShare < SAME_ORDER ? shortPercent(orderShare) : '',
+    orders: orderShare < SAME_ORDER ? orders.map(({ p, foes }) => ({ pText: shortPercent(p), foes })) : [],
     blocks: blocks.map(block => ({
       foe: block.foe,
       pText: block.always ? '' : shortPercent(block.p),

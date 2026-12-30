@@ -757,3 +757,17 @@ test('infoview: each death has a bar that grows with its share, drawn without in
   assert.deepEqual([...html.matchAll(/class="fill" width="([\d.]+)%"/g)].map(match => Number(match[1])), [100, 20, 2]);
   assert.ok(!html.includes('style='));
 });
+
+test('infoview: the overview says how long a stall goes on and until what, and the other order of the enemies', () => {
+  const model = richModel(tree => tree);
+  model.overview = {
+    rare: 0, orderText: '81%', orders: [{ pText: '19%', foes: ['Clefable', 'Walrein'] }],
+    blocks: [{ foe: 'Walrein', pText: '', rules: [], lines: [], pieces: [
+      { kind: 'mon', text: 'Slowbro' }, { kind: 'do', text: 'Slack Off', line: 3, turns: '8', until: 'until Blizzard runs out' },
+      { kind: 'in', text: 'Ursaluna ⇄ Basculegion', line: 4, swap: true, turns: '10', until: '' }
+    ] }]
+  };
+  const text = plain(draw(model).html);
+  assert.match(text, /Slowbro, Slack Off ×8 until Blizzard runs out → Ursaluna ⇄ Basculegion 10 turns/);
+  assert.match(text, /81% of fights\. Otherwise:19%Clefable → Walrein/);
+});

@@ -72,7 +72,8 @@ test('overview: when the order of the enemies varies, the most common one is tol
   );
   assert.deepEqual(overview.blocks.map(block => [block.foe, said(block)]), [['X', 'A, Hit'], ['Y', 'A, -> B, Kick'], ['Z', 'B, Bite']]);
   assert.equal(overview.orderText, '60%');
-  assert.deepEqual(overview.blocks[2].lines.map(line => [line.pText, line.text, line.then.text]), [['40%', 'A is in', 'Hit']]);
+  assert.deepEqual(overview.blocks[2].lines.map(line => [line.pText, line.text, line.then.text]), [['40%', 'Comes in on A', 'Hit']]);
+  assert.deepEqual(overview.orders, [{ pText: '40%', foes: ['X', 'Z', 'Y'] }]);
 });
 
 test('overview: the real trees', () => {
@@ -91,4 +92,31 @@ test('overview: when a case acts, read from its text; percentages never round to
   assert.deepEqual(whenOf('Slowbro 1-135 vs Celesteela 1-70 if first turn -> Slack Off', 'Slowbro', 'Celesteela'), { me: '1-135', foe: '1-70', condition: 'first turn' });
   assert.deepEqual(whenOf('any vs Bewear -> switch Primarina', 'Roserade', 'Bewear'), { me: '', foe: '', condition: '' });
   assert.deepEqual([1, 0.9999, 0.996, 0.75, 0.066, 0.0004, 0].map(shortPercent), ['100%', '>99.9%', '99.6%', '75%', '6.6%', '<0.1%', '0%']);
+});
+
+/** `count` turns of A (and B, when `swap`) against X, then B's Kick; each turn goes on for certain. */
+const stall = (count, swap, cases) => {
+  const nodes = [];
+  for (let k = 1; k <= count; k++) nodes.push([`n${k}`, k, swap && k % 2 === 0 ? 'B' : 'A', 'X', swap && k % 2 === 0 ? 2 : 1, swap ? (k % 2 ? 'switch B' : 'switch A') : 'Rest']);
+  nodes.push(['last', count + 1, swap && count % 2 ? 'B' : 'A', 'X', 3, 'Kick']);
+  const edges = nodes.slice(1).map((node, k) => [nodes[k][0], node[0], 1]);
+  return small(nodes, [...edges, ['last', 'win', 1]], cases);
+};
+const stalled = overview => overview.blocks[0].pieces.map(({ text, turns, until, swap }) => [text, turns, until, swap].filter(Boolean).join(' | '));
+
+test('overview: a move that is repeated says for how many turns, and what PP it waits for', () => {
+  assert.deepEqual(stalled(stall(8, false, { 1: 'A vs X if foe Big Hit left -> Rest', 3: 'A vs X -> Kick' })), ['A', 'Rest | 8 | until Big Hit runs out', 'Kick']);
+  // the end of it in the case above, a foe named instead of `foe`, a count, and among other conditions
+  assert.deepEqual(stalled(stall(4, false, { 1: 'A vs X -> Rest', 3: 'A vs X if no foe Big Hit left -> Kick' }))[1], 'Rest | 4 | until Big Hit runs out');
+  assert.deepEqual(stalled(stall(4, false, { 1: 'A vs X if B alive, X Big Hit left -> Rest' }))[1], 'Rest | 4 | until Big Hit runs out');
+  assert.deepEqual(stalled(stall(4, false, { 1: 'A vs X if foe Big Hit 3+ left -> Rest' }))[1], 'Rest | 4 | until Big Hit has 2 PP left');
+  // our own PP is not what it waits for, and one turn is not a stay
+  assert.deepEqual(stalled(stall(4, false, { 1: 'A vs X if Rest left -> Rest' }))[1], 'Rest | 4');
+  assert.deepEqual(stalled(stall(1, false, { 1: 'A vs X if foe Big Hit left -> Rest' }))[1], 'Rest');
+});
+
+test('overview: two mons that switch into each other are one step, then the one that stays', () => {
+  const overview = stall(10, true, { 1: 'A vs X if foe Big Hit left -> switch B', 2: 'B vs X -> switch A', 3: 'A vs X -> Kick' });
+  assert.deepEqual(stalled(overview), ['A ⇄ B | 10 | until Big Hit runs out | true', 'A', 'Kick']);
+  assert.deepEqual(overview.blocks[0].lines, []);
 });
