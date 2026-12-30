@@ -20,7 +20,7 @@ npm run install-editor -- code    # VS Code
 To install a ready-made build instead (from the repository root; `npm run package` makes it, or take it from a release):
 
 ```sh
-code --install-extension tool/line-vscode/line-vscode-0.2.47.vsix      # or: cursor --install-extension ...
+code --install-extension tool/line-vscode/line-vscode-0.2.48.vsix      # or: cursor --install-extension ...
 ```
 
 ## What you get
@@ -33,7 +33,7 @@ code --install-extension tool/line-vscode/line-vscode-0.2.47.vsix      # or: cur
   - the report's totals (death, win, planned and unplanned steer)
   - every open spot, biggest first, each with **How you get here**: the likeliest route into it, turn by turn
   - deaths by mon, each with what kills it: open one to see the fight that gets there, turn by turn
-  - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter
+  - an overview of the plan in the order the fight goes: what you normally do against each enemy, and the branches and deaths that matter (a double battle: turn by turn)
 - **How you get here.** Under each open spot, the likeliest route into it, turn by turn, with the AI's picks and the rolls that matter.
   The tree is drawn from the fights the report was made of, for single, double and tag battles and gauntlets. Spots too rare to draw are one
   "cut" edge per node; they stay in every sum. Where the tree does not reach a spot, you see one of the checker's fights that did, the most common

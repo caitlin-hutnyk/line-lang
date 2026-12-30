@@ -306,8 +306,27 @@
     return `<li><span class="ov-pct">${escapeHtml(line.pText)}</span><span>${text}${planned}${why}${then}</span></li>`;
   };
 
+  /** A turn of a double battle: the board most fights are on, a row per mon of ours, and under it what can be different. */
+  const overviewTurn = turn => {
+    const boards = turn.main.map(board => {
+      const target = board.line === null || board.line === undefined ? '' : ` data-action="reveal" data-line="${board.line}" tabindex="0" title="line ${board.line + 1}"`;
+      const mons = board.mons
+        .map(mon => `<div class="ov-mon"><b>${nowrap(mon.name)}</b><span>${mon.action ? (target ? `<a class="ov-do"${target}>${nowrap(mon.action)}</a>` : nowrap(mon.action)) : ''}</span></div>`)
+        .join('');
+      const open = board.text ? `<div>${board.kind === 'open' ? `<span class="ov-open">${escapeHtml(board.text)}</span>` : overviewDo(board, 'span')}</div>` : '';
+      return `<div class="ov-board"><div class="ov-vs">vs ${escapeHtml(board.foes)}${board.pText ? ` <span class="ov-share" title="The share of fights that are on this board">${escapeHtml(board.pText)}</span>` : ''}</div>${mons}${open}</div>`;
+    });
+    const more = turn.more ? `<li><span class="ov-pct"></span><span class="muted">+ ${turn.more} rarer board${turn.more === 1 ? '' : 's'}</span></li>` : '';
+    const lines = turn.lines.length || more ? `<ul class="ov-lines">${turn.lines.map(overviewLine).join('')}${more}</ul>` : '';
+    const tail = turn.main.length || !turn.pText ? '' : `<div class="hint">${escapeHtml(turn.pText)} of fights get here</div>`;
+    const number = turn.to === null ? `Turn ${turn.from}+` : turn.to > turn.from ? `Turns ${turn.from}-${turn.to}` : `Turn ${turn.from}`;
+    const stall = turn.main.length > 1 ? '<div class="hint">in turn, over and over:</div>' : '';
+    return `${turn.fight ? `<div class="ov-fight">${escapeHtml(turn.fight)}</div>` : ''}<div class="ov-block ov-turn"><div class="ov-foe">${nowrap(number)}</div><div>${stall}${boards.join('')}${tail}${lines}</div></div>`;
+  };
+
   const overviewSection = m => {
-    if (!m.overview || !m.overview.blocks.length) return '';
+    const turns = (m.overview && m.overview.turns) || [];
+    if (!m.overview || !(m.overview.blocks.length || turns.length)) return '';
     const blocks = m.overview.blocks
       .map(block => {
         const share = block.pText ? ` <span class="muted" title="The share of fights that get to this enemy">${escapeHtml(block.pText)}</span>` : '';
@@ -315,12 +334,13 @@
         const lines = [...rules, ...block.lines.map(overviewLine)];
         return `<div class="ov-block"><div class="ov-foe">${nowrap(block.foe)}${share}</div><div><div>${block.pieces.map(overviewPiece).join('')}</div>${lines.length ? `<ul class="ov-lines">${lines.join('')}</ul>` : ''}</div></div>`;
       })
-      .join('');
+      .join('') + turns.map(overviewTurn).join('');
     const rare = m.overview.rare ? `<p class="hint">+ ${m.overview.rare} rarer case${m.overview.rare === 1 ? '' : 's'}</p>` : '';
     const others = m.overview.orders.map(other => `<li><span class="ov-pct">${escapeHtml(other.pText)}</span><span>${other.foes.map(nowrap).join(' → ')}</span></li>`).join('');
     const order = m.overview.orderText ? `<div class="ov-order"><span class="hint">Enemies in their most common order, ${escapeHtml(m.overview.orderText)} of fights.${others ? ' Otherwise:' : ''}</span>${others ? `<ul class="ov-lines">${others}</ul>` : ''}</div>` : '';
+    const partly = m.overview.followedText ? `<p class="hint">This fight branches a lot: only ${escapeHtml(m.overview.followedText)} of fights are drawn to their end, so the later turns show less than there is. Deaths above has the full numbers.</p>` : '';
     const old = m.tree && m.tree.stale ? ' <span class="muted">before your last edit</span>' : '';
-    return `<details class="section" data-section="overview" ${sectionOpen('overview') ? 'open' : ''}><summary title="What the plan normally does against each enemy, in the order they come in, and what can go differently">Overview${old}</summary><div class="body">${order}${blocks}${rare}</div></details>`;
+    return `<details class="section" data-section="overview" ${sectionOpen('overview') ? 'open' : ''}><summary title="${turns.length ? 'What the plan normally does on each turn, and what can go differently' : 'What the plan normally does against each enemy, in the order they come in, and what can go differently'}">Overview${old}</summary><div class="body">${partly}${order}${blocks}${rare}</div></details>`;
   };
 
   /* ---------- sections ---------- */

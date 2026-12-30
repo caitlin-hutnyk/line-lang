@@ -4,38 +4,18 @@
  * The overview of a plan: the branch tree told as the fight goes, one block per enemy mon in the order they mostly come in, with nothing to open.
  * A block has what the plan normally does (the likeliest way through that enemy, over every way the fight gets to it), and one line for each
  * thing that can go differently and matters: another case that acts in enough fights, a death, a spot without a plan. The rest is a count.
+ * A double battle has two enemies in at a time, so it is told turn by turn instead (overview-turns.js).
  */
 
 const { loopFrom, turnKey } = require('./loops');
+const { buildTurns, isDoubles } = require('./overview-turns');
+const { MIN_CASE, MIN_DEATH, shortPercent, add, sum, largest, outcomesOf, targetOf, everReached, reasonOf, hpWords, thenOf } = require('./overview-parts');
 
-/** A case off the main line, and a spot without a plan, get a line from this part of all fights on; a death from a smaller one. */
-const MIN_CASE = 0.01;
-const MIN_DEATH = 0.001;
 /** An enemy that comes in in fewer fights than this is part of the rest. */
 const MIN_FOE = 0.01;
 /** The tree does not draw the rarest ways on; an enemy says its share of fights only when it is short by more than those (up to this part). */
 const MAX_UNDRAWN = 0.05;
-/** An event is the reason for a line when most of its fights have it and most of the others do not. */
-const TELLING = 0.8;
-const ELSEWHERE = 0.4;
 const MAX_STEPS = 60;
-
-/** A percentage as short as it can be ("75%", "6.6%", "<0.1%"), never rounded to a certainty that is not one. */
-const shortPercent = p => {
-  if (p >= 1 - 1e-6) return '100%';
-  if (p >= 0.9995) return '>99.9%';
-  if (p >= 0.995) return `${(100 * p).toFixed(1)}%`;
-  if (p >= 0.0995) return `${Math.round(100 * p)}%`;
-  if (p >= 0.00095) return `${(100 * p).toFixed(1)}%`;
-  return p > 0 ? '<0.1%' : '0%';
-};
-
-const add = (map, key, value) => map.set(key, (map.get(key) || 0) + value);
-const sum = values => [...values].reduce((total, value) => total + value, 0);
-const largest = map => [...map].sort((left, right) => right[1] - left[1])[0];
-
-const outcomesOf = (index, node) => (node.out || []).map(id => index.edges.get(id)).filter(Boolean);
-const targetOf = (index, edge) => (edge.end === 'turn' && edge.to ? index.nodes.get(edge.to) || null : null);
 
 /** The fights that enter a box (a case that acts, its repeats folded in) followed to the outcomes that leave it. */
 const leaveBox = (index, entries) => {
@@ -142,53 +122,6 @@ const mainSteps = (index, foe, entering) => {
   return steps;
 };
 
-/** The part of all fights in which a node that `wanted` picks comes up at least once, and the outcomes that lead to the first one. */
-const everReached = (index, order, wanted) => {
-  const arrivals = [];
-  const mass = new Map([[index.root.id, index.root.p]]);
-  let p = 0;
-  for (const node of order) {
-    const here = mass.get(node.id) || 0;
-    if (!(here > 0)) continue;
-    if (wanted(node)) {
-      p += here;
-      continue;
-    }
-    for (const edge of outcomesOf(index, node)) {
-      const target = targetOf(index, edge);
-      if (!target || !(node.p > 0)) continue;
-      const share = (here * edge.p) / node.p;
-      add(mass, target.id, share);
-      if (wanted(target)) arrivals.push({ from: node, edge, p: share });
-    }
-  }
-  return { p, arrivals };
-};
-
-const eventsOf = edge => new Set((edge.events || []).map(String).filter(event => !/ sends? /.test(event)));
-
-/** "Volcarona Quiver Dance": what the outcomes that lead somewhere have in common and the others of the same turns have not. */
-const reasonOf = (index, arrivals) => {
-  const own = new Map();
-  const others = new Map();
-  let total = 0;
-  let rest = 0;
-  const taken = new Set(arrivals.map(arrival => arrival.edge.id));
-  for (const { edge, p } of arrivals) {
-    total += p;
-    for (const event of eventsOf(edge)) add(own, event, p);
-  }
-  for (const from of new Set(arrivals.map(arrival => arrival.from))) {
-    for (const edge of outcomesOf(index, from)) {
-      if (taken.has(edge.id)) continue;
-      rest += edge.p;
-      for (const event of eventsOf(edge)) add(others, event, edge.p);
-    }
-  }
-  const found = [...own].filter(([event, p]) => p >= TELLING * total && rest > 0 && (others.get(event) || 0) < ELSEWHERE * rest).sort((left, right) => right[1] - left[1])[0];
-  return found ? found[0] : '';
-};
-
 /** "Slowbro 1-135 vs Celesteela 1-70 if first turn -> Slack Off": when the case acts, without the names: {me, foe, condition}. */
 const whenOf = (text, meName, foeName) => {
   const match = String(text || '').split(/\s*->/)[0];
@@ -200,8 +133,6 @@ const whenOf = (text, meName, foeName) => {
   };
   return { me: hp(left, meName), foe: hp(right, foeName), condition: condition.trim() };
 };
-
-const hpWords = range => (range === 'full' ? 'full HP' : range.startsWith('1-') ? `${range.slice(2)} HP or less` : range.endsWith('+') ? `${range.slice(0, -1)} HP or more` : `${range} HP`);
 
 /** When a case acts, in words: "at 135 HP or less", "at 186 HP or less, Celesteela at 70 HP or less", "if first turn". */
 const whenText = (index, node) => {
@@ -270,15 +201,6 @@ const tellSteps = (index, steps) => {
     from = to;
   }
   return { pieces, rules };
-};
-
-const thenOf = (target, end) => {
-  if (!target) return { kind: end, text: end === 'win' ? 'the fight is won' : end === 'loss' ? 'the fight is lost' : '', snapshotLine: null };
-  if (target.goal) {
-    const planned = target.decided && target.decided.line;
-    return planned ? { kind: 'planned', text: 'you play it by hand', snapshotLine: planned } : { kind: 'open', text: 'no plan yet', snapshotLine: null };
-  }
-  return { kind: 'case', text: target.action, snapshotLine: target.case };
 };
 
 /** The deaths while an enemy is in: per mon the share of fights, how it mostly happens, and what the plan does then. */
@@ -464,18 +386,23 @@ const buildOverview = index => {
  * @param {object} index  indexTree(tree)
  * @param {(snapshotLine: number) => number} lineOf  line of the checked text -> 0-based line of the document now (-1: gone)
  * @returns {{blocks: object[], rare: number, orderText: string, orders: {pText: string, foes: string[]}[]}|null}  blocks: per enemy {foe, pText (empty: every fight), pieces, rules, lines}; rare: the
- *   cases that act somewhere and are not told
+ *   cases that act somewhere and are not told. A double battle has no blocks but `turns` (overview-turns.js).
  */
 const describeOverview = (index, lineOf) => {
   if (!index.root) return null;
-  if (!CACHE.has(index)) CACHE.set(index, buildOverview(index));
-  const { blocks, rare, orderShare, orders } = CACHE.get(index);
+  if (!CACHE.has(index)) CACHE.set(index, isDoubles(index) ? buildTurns(index) : buildOverview(index));
   const placed = entry => {
     if (!entry) return null;
     const { snapshotLine, ...rest } = entry;
     const line = snapshotLine ? lineOf(snapshotLine) : -1;
     return { ...rest, line: line >= 0 ? line : null };
   };
+  const lineTold = ({ kind, p, text, why, sack, then }) => ({ kind, pText: shortPercent(p), text, why, sack: Boolean(sack), then: placed(then) });
+  if (CACHE.get(index).turns) {
+    const { turns, rare, followed } = CACHE.get(index);
+    return { rare, followedText: followed === null ? '' : shortPercent(followed), orderText: '', orders: [], blocks: [], turns: turns.map(({ main, lines, p: part, ...turn }) => ({ ...turn, pText: part ? shortPercent(part) : '', main: main.map(({ p, ...board }) => ({ ...placed(board), pText: p > 0.995 ? '' : shortPercent(p) })), lines: lines.map(lineTold) })) };
+  }
+  const { blocks, rare, orderShare, orders } = CACHE.get(index);
   return {
     rare,
     // how many fights keep to the order of the blocks, when that is not nearly all of them
@@ -486,7 +413,7 @@ const describeOverview = (index, lineOf) => {
       pText: block.always ? '' : shortPercent(block.p),
       pieces: block.pieces.map(placed),
       rules: block.rules.map(placed),
-      lines: block.lines.map(({ kind, p, text, why, sack, then }) => ({ kind, pText: shortPercent(p), text, why, sack: Boolean(sack), then: placed(then) }))
+      lines: block.lines.map(lineTold)
     }))
   };
 };

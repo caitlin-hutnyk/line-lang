@@ -771,3 +771,14 @@ test('infoview: the overview says how long a stall goes on and until what, and t
   assert.match(text, /Slowbro, Slack Off ×8 until Blizzard runs out → Ursaluna ⇄ Basculegion 10 turns/);
   assert.match(text, /81% of fights\. Otherwise:19%Clefable → Walrein/);
 });
+
+test('infoview: the overview of a double battle has a turn per block and a row per mon, each action a link to its line', () => {
+  const model = richModel();
+  const main = [{ kind: 'case', mons: [{ name: 'Weavile', action: 'Fake Out > Gengar' }, { name: 'Latios', action: '' }], foes: 'Gengar + Lunala', text: '', line: 17, pText: '82%' }];
+  const lines = [{ kind: 'death', pText: '1.1%', text: 'Latios dies', why: 'burn', sack: false, then: { kind: 'case', text: 'send Primarina', line: 20 } }];
+  model.overview = { rare: 0, followedText: '8.4%', orderText: '', orders: [], blocks: [], turns: [{ from: 1, to: 1, fight: '', pText: '', main, lines, more: 2 }, { from: 2, to: null, fight: '', pText: '3.2%', main: [], lines: [], more: 0 }] };
+  const { html } = draw(model);
+  const overview = html.slice(html.indexOf('data-section="overview"'));
+  assert.match(plain(overview), /only 8\.4% of fights are drawn.*Turn 1vs Gengar \+ Lunala 82%WeavileFake Out &gt; GengarLatios1\.1%Latios dies \(burn\): send Primarina\+ 2 rarer boardsTurn 2\+3\.2% of fights get here/s);
+  assert.match(overview, /data-line="17"[^>]*>Fake Out/);
+});

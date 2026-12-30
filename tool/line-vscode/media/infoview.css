@@ -794,6 +794,35 @@ a.ov-do:hover {
   color: var(--vscode-editorWarning-foreground);
 }
 
+/* a double battle: the turn on the left, the board and a row per mon of ours on the right */
+.ov-turn {
+  grid-template-columns: 5em minmax(0, 1fr);
+}
+
+.ov-board + .ov-board {
+  margin-top: 5px;
+}
+
+.ov-vs {
+  color: var(--vscode-descriptionForeground);
+}
+
+.ov-share {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-mon {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr);
+  gap: 0 8px;
+}
+
+.ov-fight {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
 @media (max-width: 420px) {
   .ov-block {
     grid-template-columns: minmax(0, 1fr);
