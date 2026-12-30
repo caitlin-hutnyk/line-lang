@@ -46,7 +46,7 @@ int getStatSpe(Battle& b, int r) {   // rnbmod getStat('spe') replacement
       case I_CHOICESCARF: sp = (int)std::floor(sp * 150 / 100.0); break; default: break; }
   }
   if (hasSideCond(b, r / 6, (Vid)(VMOVE | M_TAILWIND))) sp *= 2;
-  if (hasVol(b, r, C_UNBURDEN)) sp *= 2;
+  if (hasVol(b, r, C_UNBURDEN) && !m.item) sp *= 2;   // ROM StealTargetItem / Trick / Bestow: gaining an item clears the flag
   if (m.status == C_PAR && m.ability != A_QUICKFEET) sp = sp / 4;
   return sp;
 }

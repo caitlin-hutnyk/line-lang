@@ -1,0 +1,319 @@
+Urshifu-Rapid-Strike
+Ability: Unseen Fist
+Level: 95
+Mild Nature
+IVs: 21 HP / 18 Atk / 13 Def / 31 SpA / 31 SpD / 31 Spe
+- Close Combat
+- Surging Strikes
+- Brick Break
+- Aqua Jet
+
+Golisopod
+Ability: Emergency Exit
+Level: 95
+Adamant Nature
+IVs: 29 HP / 0 Atk / 4 Def / 21 SpA / 27 SpD / 3 Spe
+- First Impression
+- Sucker Punch
+- Liquidation
+- Leech Life
+
+Dragapult
+Ability: Infiltrator
+Level: 95
+Calm Nature
+IVs: 18 HP / 10 Atk / 19 Def / 7 SpA / 14 SpD / 31 Spe
+- Draco Meteor
+- Sucker Punch
+- Flamethrower
+- Phantom Force
+
+Weavile
+Ability: Inner Focus
+Level: 72
+Mild Nature
+IVs: 7 HP / 21 Atk / 8 Def / 0 SpA / 9 SpD / 17 Spe
+- Icicle Crash
+- Knock Off
+- Ice Shard
+- Triple Axel
+
+Primarina
+Ability: Torrent
+Level: 95
+Serious Nature
+IVs: 28 HP / 10 Atk / 28 Def / 12 SpA / 27 SpD / 25 Spe
+- Moonblast
+- Draining Kiss
+- Flip Turn
+- Encore
+
+Latios
+Ability: Levitate
+Level: 95
+Calm Nature
+IVs: 17 HP / 22 Atk / 31 Def / 31 SpA / 31 SpD / 22 Spe
+- Draco Meteor
+- Aura Sphere
+- Psychic
+- Thunder
+
+Beedrill
+Ability: Sniper
+Level: 95
+Adamant Nature
+IVs: 24 HP / 31 Atk / 5 Def / 12 SpA / 4 SpD / 31 Spe
+- U-turn
+- Poison Jab
+- Brick Break
+- Leech Life
+
+Conkeldurr
+Ability: Guts
+Level: 91
+Brave Nature
+IVs: 12 HP / 17 Atk / 27 Def / 20 SpA / 25 SpD / 5 Spe
+- Hammer Arm
+- Rock Slide
+- Mach Punch
+- Brick Break
+
+Sceptile
+Ability: Overgrow
+Level: 91
+Adamant Nature
+IVs: 2 HP / 5 Atk / 19 Def / 12 SpA / 20 SpD / 14 Spe
+- Energy Ball
+- Detect
+- Giga Drain
+- Magical Leaf
+
+Thundurus
+Ability: Prankster
+Level: 90
+Naive Nature
+IVs: 2 HP / 31 Atk / 26 Def / 31 SpA / 13 SpD / 31 Spe
+- Acrobatics
+- U-turn
+- Focus Blast
+- Thunder
+
+Slowbro
+Ability: Own Tempo
+Level: 79
+Timid Nature
+IVs: 0 HP / 21 Atk / 15 Def / 9 SpA / 22 SpD / 9 Spe
+- Psychic
+- Slack Off
+- Surf
+- Future Sight
+
+Barraskewda
+Ability: Swift Swim
+Level: 91
+Rash Nature
+IVs: 28 HP / 28 Atk / 0 Def / 24 SpA / 21 SpD / 11 Spe
+- Liquidation
+- Close Combat
+- Flip Turn
+- Crunch
+
+Flygon
+Ability: Levitate
+Level: 95
+Rash Nature
+IVs: 15 HP / 17 Atk / 15 Def / 3 SpA / 0 SpD / 2 Spe
+- Earthquake
+- Draco Meteor
+- Outrage
+- U-turn
+
+Grimmsnarl
+Ability: Prankster
+Level: 95
+Calm Nature
+IVs: 16 HP / 9 Atk / 5 Def / 28 SpA / 12 SpD / 30 Spe
+- Spirit Break
+- Play Rough
+- Foul Play
+- Hammer Arm
+
+Krookodile
+Ability: Intimidate
+Level: 95
+Lax Nature
+IVs: 27 HP / 24 Atk / 4 Def / 12 SpA / 26 SpD / 31 Spe
+- Knock Off
+- Rock Slide
+- Bulldoze
+- Earthquake
+
+Aggron
+Ability: Rock Head
+Level: 95
+Mild Nature
+IVs: 31 HP / 31 Atk / 11 Def / 7 SpA / 29 SpD / 27 Spe
+- Heavy Slam
+- Head Smash
+- Rock Slide
+- Body Press
+
+Medicham
+Ability: Pure Power
+Level: 95
+Docile Nature
+IVs: 16 HP / 14 Atk / 10 Def / 4 SpA / 13 SpD / 3 Spe
+- Close Combat
+- Zen Headbutt
+- Fake Out
+- Detect
+
+Corviknight
+Ability: Unnerve
+Level: 95
+Jolly Nature
+IVs: 13 HP / 10 Atk / 17 Def / 13 SpA / 13 SpD / 14 Spe
+- Smart Strike
+- Defog
+- Roost
+- Brave Bird
+
+Electrode-Hisui
+Ability: Static
+Level: 95
+Modest Nature
+IVs: 10 HP / 21 Atk / 15 Def / 5 SpA / 0 SpD / 15 Spe
+- Volt Switch
+- Giga Drain
+- Thunderbolt
+- Energy Ball
+
+Torterra
+Ability: Shell Armor
+Level: 91
+Bashful Nature
+IVs: 23 HP / 30 Atk / 31 Def / 31 SpA / 8 SpD / 31 Spe
+- Earthquake
+- Synthesis
+- Giga Drain
+- Wood Hammer
+
+Zoroark-Hisui
+Ability: Illusion
+Level: 91
+Quiet Nature
+IVs: 12 HP / 0 Atk / 19 Def / 25 SpA / 29 SpD / 29 Spe
+- Shadow Ball
+- Bestow
+- Hyper Voice
+- Phantom Force
+
+Basculegion
+Ability: Swift Swim
+Level: 81
+Naive Nature
+IVs: 29 HP / 7 Atk / 22 Def / 2 SpA / 8 SpD / 16 Spe
+- Liquidation
+- Spirit Shackle
+- Psychic Fangs
+- Scary Face
+
+Masquerain
+Ability: Intimidate
+Level: 76
+Timid Nature
+IVs: 6 HP / 23 Atk / 22 Def / 14 SpA / 1 SpD / 28 Spe
+- Air Slash
+- Bug Buzz
+- Scary Face
+- Scald
+
+Mudsdale
+Ability: Inner Focus
+Level: 79
+Serious Nature
+IVs: 13 HP / 0 Atk / 29 Def / 27 SpA / 13 SpD / 18 Spe
+- Earthquake
+- Smack Down
+- Low Kick
+- Bulldoze
+
+Altaria
+Ability: Natural Cure
+Level: 81
+Careful Nature
+IVs: 20 HP / 10 Atk / 20 Def / 1 SpA / 4 SpD / 5 Spe
+- Moonblast
+- Dual Wingbeat
+- Dragon Pulse
+- Roost
+
+Pidgeot
+Ability: Keen Eye
+Level: 89
+Adamant Nature
+IVs: 9 HP / 8 Atk / 30 Def / 23 SpA / 24 SpD / 25 Spe
+- Hurricane
+- Roost
+- Dual Wingbeat
+- Double-Edge
+
+Donphan
+Ability: Sturdy
+Level: 88
+Rash Nature
+IVs: 10 HP / 30 Atk / 0 Def / 14 SpA / 22 SpD / 17 Spe
+- Earthquake
+- Knock Off
+- Bulldoze
+- Rapid Spin
+
+Araquanid
+Ability: Water Bubble
+Level: 81
+Modest Nature
+IVs: 27 HP / 15 Atk / 13 Def / 15 SpA / 25 SpD / 10 Spe
+- Liquidation
+- Sticky Web
+- Lunge
+- Soak
+
+Gyarados
+Ability: Intimidate
+Level: 85
+Serious Nature
+IVs: 0 HP / 12 Atk / 10 Def / 8 SpA / 20 SpD / 5 Spe
+- Waterfall
+- Bounce
+- Outrage
+- Crunch
+
+Escavalier
+Ability: Overcoat
+Level: 95
+Calm Nature
+IVs: 21 HP / 5 Atk / 31 Def / 21 SpA / 14 SpD / 13 Spe
+- X-Scissor
+- Night Slash
+- Iron Head
+- Drill Run
+
+Armaldo
+Ability: Battle Armor
+Level: 75
+Gentle Nature
+IVs: 8 HP / 10 Atk / 6 Def / 17 SpA / 9 SpD / 5 Spe
+- Rapid Spin
+- Leech Life
+- Rock Blast
+- Stone Edge
+
+Cradily
+Ability: Suction Cups
+Level: 75
+Naive Nature
+IVs: 12 HP / 25 Atk / 2 Def / 14 SpA / 26 SpD / 0 Spe
+- Mirror Coat
+- Power Gem
+- Energy Ball
+- Power Whip

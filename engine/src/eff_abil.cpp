@@ -184,6 +184,12 @@ static Relay dazzlingFoeTryMove(Battle& b, HCtx& c) {   // onFoeTryMove(target =
   if (m.target == TG_FOESIDE || (m.target == TG_ALL && m.id != M_PERISHSONG && m.id != M_FLOWERSHIELD && m.id != M_ROTOTILLER)) return U();
   if (((c.source >= 0 && c.source / 6 == h / 6) || m.target == TG_ALL) && m.priority > 0.1) { lxAttr(b, LA_STILL); b.logCant++; hkLogX(b, LX_CANT, hkRef(b, h), LC_DAZZLING, m.id, hkRef(b, c.target)); return Relay::f(); }
   return U(); }
+// Damp: Explosion and its kin fail before the user faints; no Aftermath
+static Relay dampAnyTryMove(Battle& b, HCtx& c) {
+  if (!b.hasActiveMove) return U(); const MoveId m = b.activeMove.id;
+  if (m != M_EXPLOSION && m != M_SELFDESTRUCT && m != M_MISTYEXPLOSION && m != M_MINDBLOWN) return U();
+  lxAttr(b, LA_STILL); b.logCant++; hkLogX(b, LX_CANT, hkRef(b, c.holder), LC_DAMP, m, hkRef(b, c.target)); return Relay::f(); }
+static Relay dampAnyDamage(Battle& b, HCtx& c) { (void)b; return c.srcEff.k == EK_ABILITY && c.srcEff.id == A_AFTERMATH ? Relay::f() : U(); }
 // status guards
 static void immuneIfStatus(Battle& b, HCtx& c) { if (effStatus(c.srcEff)) immuneFrom(b, c.target); }
 static Relay immunityUpdate(Battle& b, HCtx& c) { if (poisonSt(T(b, c).status)) cureStatus(b, c.target); return U(); }                                             // Immunity, Pastel Veil
@@ -625,6 +631,7 @@ void registerAbilities2() {
   A(A_SANDSPIT, E_DamagingHit, sandSpitDamagingHit); A(A_INNARDSOUT, E_DamagingHit, innardsOutDamagingHit); A(A_STEADFAST, E_Flinch, steadfastFlinch);
   A(A_SAPSIPPER, E_TryHit, sapSipperTryHit); X(A_SAPSIPPER, E_TryHitSide, PRE_ALLY, sapSipperAllyTryHitSide); A(A_SOUNDPROOF, E_TryHit, soundproofTryHit); X(A_SOUNDPROOF, E_TryHitSide, PRE_ALLY, soundproofAllyTryHitSide);
   A(A_BULLETPROOF, E_TryHit, bulletproofTryHit); A(A_WONDERGUARD, E_TryHit, wonderGuardTryHit); X(A_DAZZLING, E_TryMove, PRE_FOE, dazzlingFoeTryMove);
+  X(A_DAMP, E_TryMove, PRE_ANY, dampAnyTryMove); X(A_DAMP, E_Damage, PRE_ANY, dampAnyDamage);
   A(A_IMMUNITY, E_Update, immunityUpdate); A(A_IMMUNITY, E_SetStatus, immunitySetStatus);
   A(A_PASTELVEIL, E_Start, pastelStart); X(A_PASTELVEIL, E_SwitchIn, PRE_ANY, pastelAnySwitchIn); A(A_PASTELVEIL, E_Update, immunityUpdate); A(A_PASTELVEIL, E_SetStatus, immunitySetStatus); X(A_PASTELVEIL, E_SetStatus, PRE_ALLY, pastelAllySetStatus);
   A(A_MAGMAARMOR, E_Update, magmaArmorUpdate); A(A_MAGMAARMOR, E_Immunity, weatherImmune<2>); A(A_LEAFGUARD, E_SetStatus, leafGuardSetStatus); A(A_LEAFGUARD, E_TryAddVolatile, leafGuardTryAddVolatile);

@@ -1,0 +1,72 @@
+trainer: Winstrate Vito VR
+box: tool/checker/plans/vr_box.txt
+party: Weavile@Assault Vest, Dragapult@Choice Scarf,
+    Aggron@Sitrus Berry, Barraskewda@Sitrus Berry,
+    Slowbro@Sticky Barb, Zoroark-Hisui@Lum Berry
+edit: Weavile lvl: 95, Barraskewda lvl: 95, Slowbro lvl: 95,
+    Zoroark-Hisui lvl: 95
+start: Barraskewda 222
+sacks: Zoroark-Hisui
+
+###
+Indeedee - Weavile
+Pheromosa - Dragapult, free on Close Combat
+Aggron - our Aggron, never mega
+Cloyster - Hydro Pump into Barraskewda, Freeze-Dry into Zoroark
+Hawlucha - Slowbro hands it the Sticky Barb and heals until 107
+Alakazam - Dragapult: Phantom Force dodges, then kills
+
+Barraskewda's Flip Turn on Hawlucha takes the barb back
+###
+
+Weavile vs Indeedee -> Knock Off
+
+Weavile vs Pheromosa if Dragapult alive -> switch Dragapult
+Dragapult vs Pheromosa -> Draco Meteor
+
+Dragapult vs Aggron -> switch Aggron
+Aggron vs Aggron if Rock Slide 9+ left -> Rock Slide
+Aggron vs Aggron -> Body Press
+
+Aggron vs Cloyster -> switch Barraskewda
+Barraskewda vs Cloyster -> Flip Turn to Zoroark-Hisui
+Zoroark-Hisui vs Cloyster -> Hyper Voice
+
+Zoroark-Hisui vs Hawlucha full -> switch Aggron
+Aggron vs Hawlucha if Slowbro alive -> switch Slowbro
+Slowbro vs Hawlucha 108+ if Zoroark-Hisui alive -> Slack Off
+Slowbro vs Hawlucha if Zoroark-Hisui alive -> switch Zoroark-Hisui
+Zoroark-Hisui vs Hawlucha -> Bestow
+Zoroark-Hisui fainted vs Hawlucha -> send Barraskewda
+Barraskewda vs Hawlucha -> Flip Turn to Dragapult
+
+Dragapult vs Alakazam-Mega -> Phantom Force
+
+# zoroark fell to cloyster
+Zoroark-Hisui fainted vs Cloyster -> send Dragapult
+Dragapult vs Cloyster -> Draco Meteor
+Dragapult vs Hawlucha -> switch Aggron
+Slowbro vs Hawlucha -> Psychic
+Slowbro vs Alakazam-Mega if Barraskewda alive
+    -> switch Barraskewda
+Barraskewda fainted vs Alakazam-Mega if Dragapult alive
+    -> send Dragapult
+
+# alakazam early
+Barraskewda vs Alakazam-Mega if Dragapult alive
+    -> Flip Turn to Dragapult
+Zoroark-Hisui vs Alakazam-Mega -> Phantom Force
+Zoroark-Hisui fainted vs Alakazam-Mega -> send Dragapult
+
+# someone died (not on the card)
+Dragapult fainted vs any fainted -> send Weavile
+any fainted vs any if Aggron alive -> send Aggron
+any fainted vs any if Barraskewda alive -> send Barraskewda
+any fainted vs any if Zoroark-Hisui alive -> send Zoroark-Hisui
+any fainted vs any if Weavile alive -> send Weavile
+any fainted vs any if Slowbro alive -> send Slowbro
+Aggron vs any -> Heavy Slam
+Barraskewda vs any -> Liquidation
+Zoroark-Hisui vs any -> Hyper Voice
+Weavile vs any -> Knock Off
+Slowbro vs any -> Psychic

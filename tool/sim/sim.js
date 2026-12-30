@@ -88,7 +88,7 @@ const NOJSON = () => undefined;   // the native AI's view sources (the battle it
 // Same tests as rnbmod.js getStat. engine/js/aifast.js keys its templates on it.
 function abilityLive(p) {
   const id = p.getAbility().id, v = p.volatiles || {}, as = p.abilityState || {};
-  if (id === 'unburden') return !!(v.unburden || as.unburden);
+  if (id === 'unburden') return !p.item && !!(v.unburden || as.unburden);
   if (id === 'flashfire') return !!v.flashfire;
   if (id === 'slowstart') return !!(v.slowstart || as.counter);
   return false;

@@ -1,0 +1,50 @@
+trainer: Cool Trainer Shannon
+box: tool/checker/plans/vr_box.txt
+party: Latios, Primarina@Persim Berry,
+    Urshifu-Rapid-Strike@Sitrus Berry, Basculegion@Leftovers,
+    Beedrill@Beedrillite, Electrode-Hisui@Choice Specs
+edit: Basculegion lvl: 95
+start: Latios 256, Beedrill full:brn
+sacks: Basculegion
+
+Latios vs Pelipper -> Thunder
+
+Latios vs Dragonite full -> switch Primarina
+Primarina vs Dragonite -> Flip Turn to Latios
+Latios vs Dragonite -> Draco Meteor
+
+Latios vs Scizor if Primarina 119+ -> switch Primarina
+Primarina vs Scizor -> switch Urshifu-Rapid-Strike
+Urshifu-Rapid-Strike vs Scizor full -> Surging Strikes
+Urshifu-Rapid-Strike vs Scizor -> switch Basculegion
+Basculegion vs Scizor -> Liquidation
+
+Basculegion vs Whimsicott -> switch Beedrill
+Beedrill vs Whimsicott -> Poison Jab mega
+
+Beedrill vs Gorebyss -> switch Electrode-Hisui
+Electrode-Hisui vs Gorebyss -> Thunderbolt
+
+Electrode-Hisui vs Swampert-Mega full if Basculegion alive
+    -> switch Latios
+Latios vs Swampert-Mega if Basculegion alive -> switch Basculegion
+Basculegion vs Swampert-Mega if foe spe 0 -> Scary Face
+Basculegion vs Swampert-Mega -> Liquidation
+Basculegion fainted vs Swampert-Mega -> send Electrode-Hisui
+Electrode-Hisui vs Swampert-Mega -> Energy Ball
+
+# primarina too low
+Latios vs Scizor -> switch Urshifu-Rapid-Strike
+
+# gorebyss in on basculegion
+Basculegion vs Gorebyss -> switch Electrode-Hisui
+
+# someone died (not on the card)
+Electrode-Hisui fainted vs any -> send Primarina
+Primarina vs any -> Moonblast
+Primarina fainted vs any -> send Beedrill
+Beedrill vs any -> Leech Life
+Beedrill fainted vs any -> send Urshifu-Rapid-Strike
+Urshifu-Rapid-Strike vs any -> Close Combat
+Urshifu-Rapid-Strike fainted vs any -> send Latios
+Latios vs Swampert-Mega -> Draco Meteor

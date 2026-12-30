@@ -1915,7 +1915,7 @@ function apply() {
     else if (it.id === 'choicescarf') sp = Math.floor(sp * 150 / 100);
     else if (it.id === 'quickpowder' && this.species.name === 'Ditto' && !this.transformed) sp *= 2;
     if (this.side.sideConditions['tailwind']) sp *= 2;
-    if (this.volatiles['unburden'] || (ab === 'unburden' && this.abilityState && this.abilityState.unburden)) sp *= 2;
+    if (!this.item && (this.volatiles['unburden'] || (ab === 'unburden' && this.abilityState && this.abilityState.unburden))) sp *= 2;   // ROM StealTargetItem / Trick / Bestow: gaining an item clears the flag (Vito's Hawlucha given a Sticky Barb)
     if (this.status === 'par' && ab !== 'quickfeet') sp = Math.floor(sp / 4);
     return sp;
   };

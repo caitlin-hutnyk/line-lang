@@ -266,9 +266,12 @@ const tmpLine = (tag, text) => { const f = path.join(require('os').tmpdir(), `rn
   const way = (/UNPLANNED STEERS[^]*?\n {10}way ([\d.]+)%:\n((?: {12}T\d+ .*\n(?: {16}.*\n)?)+)/.exec(t) || []), turns = (way[2] || '').split('\n').filter(l => /^ {12}T\d+ /.test(l));
   ok('doubles steer: --ways tells how the fight gets there', turns.length >= 1 && /^ {12}T1  Medicham full \+ Golisopod full vs Perrserker full \+ Meowstic full  \[line 6\] Fake Out > Perrserker \| First Impression > Meowstic$/.test(turns[0]) && /Meowstic fainted|Perrserker/.test(way[2]), turns.join(' / ')); }
 // doubles: the AI's Role Play is scored on its partner (Mossdeep gym, Clifford & Macey, 2026-12-29; ROM cmp_doubles M12): Tauros copies Passimian's ability
-{ const f = tmpLine('roleplay', `trainer: Gentleman Clifford & Macey\nbox: ${path.join(__dirname, 'plans', 'roleplay_box.txt')}\nparty: Dragapult@Dragon Fang, Electrode-Hisui@Life Orb\nedit: Electrode-Hisui lvl: 82\nturns: 3\n
-Dragapult + Electrode-Hisui vs Passimian + Marill -> Sucker Punch > Marill | Thunderbolt > Passimian\n`);
+{ const f = tmpLine('roleplay', `trainer: Gentleman Clifford & Macey\nbox: ${path.join(__dirname, 'plans', 'roleplay_box.txt')}\nparty: Dragapult@Dragon Fang, Electrode-Hisui@Life Orb\nedit: Electrode-Hisui lvl: 82\nturns: 3\n\nDragapult + Electrode-Hisui vs Passimian + Marill -> Sucker Punch > Marill | Thunderbolt > Passimian\n`);
   for (const e of ['1', '0']) { const t = cp.spawnSync(process.execPath, [P, f], {encoding: 'utf8', maxBuffer: 1e8, env: {...process.env, RNB_ENGINE: e}}).stdout; ok(`doubles: Role Play on the partner (engine ${e})`, /Tauros: Role Play[^;]* (9\d|100)%/.test(t), (/Tauros: [^;\n]*/.exec(t) || [t.slice(0, 300)])[0]); } }
+// Victory Road, 2026-12-29: an item gained ends Unburden (Bestow gives Hawlucha the Sticky Barb: Barraskewda outspeeds it; was 95.6% dead), and Damp
+// (base Swampert) runs on the engine (it was on JS, and the check never ended)
+for (const [n, sack] of [['vito', 'Zoroark-Hisui'], ['shannon', 'Basculegion']]) { const t = cp.spawnSync(process.execPath, [path.join(__dirname, 'prove_client.js'), pl(n + '.line')], {encoding: 'utf8', maxBuffer: 1e8}).stdout, w = +(/win >?([\d.]+)%/.exec(t) || [0, 0])[1], d = +(/unplanned death ([\d.]+)%/.exec(t) || [0, 99])[1];
+  ok('Unburden / Damp: ' + n, w > 97 && d < 3 && !/not ported/.test(t), `win ${w}%, unplanned death ${d}%`); }
 // Truant (user's Tammy & Cale, 2026-12-22; every turn order below played on the ROM): the loafing counter flips at each END of a turn on which Truant is
 // active, so also on the turn the first Neutralizing Gas mon faints. The second one KO'd before Slaking moves: Slaking loafs on turn 2, acts on turn 3.
 // "Weezing=1" is the plain Weezing, not the Weezing-Galar in the same party. An open spot where it loafs says so in place of the AI's pick.
@@ -656,7 +659,7 @@ Obstagoon vs Chimecho -> Night Slash\n  if Swoobat came in -> swoobat_plan\nObst
     ok('AI sees Unburden (engine ' + e + ')', /vs Kingler full/.test(a) && !/vs Ambipom/.test(a) && /vs Ambipom full/.test(b) && !/vs Kingler/.test(b), [a, b].map(t => (/Hawlucha \S+ vs \w+ full/.exec(t) || [t.slice(0, 200)])[0]).join(' | ')); }
   fs.unlinkSync(box);
   const {abilityLive} = require('../sim/sim'), m = (id, v = {}, as = {}) => abilityLive({getAbility: () => ({id}), volatiles: v, abilityState: as});
-  ok('abilityLive', m('unburden', {unburden: {}}) && !m('unburden') && m('flashfire', {flashfire: {}}) && !m('flashfire') && m('slowstart', {}, {counter: 5}) && !m('slowstart', {}, {counter: 0}) && !m('intimidate', {unburden: {}}), ''); }
+  ok('abilityLive', m('unburden', {unburden: {}}) && !m('unburden') && !abilityLive({item: 'stickybarb', getAbility: () => ({id: 'unburden'}), volatiles: {unburden: {}}}) && m('flashfire', {flashfire: {}}) && !m('flashfire') && m('slowstart', {}, {counter: 5}) && !m('slowstart', {}, {counter: 0}) && !m('intimidate', {unburden: {}}), ''); }
 // doubles has what singles has: pivots with a target, a mon named
 // in stages / first turn / PP, steer, phases and trust blocks for the whole turn, a lone send, the warning for a move without its target
 // a pinch ability splits its holder's range at 1/3 (2026-12-18):

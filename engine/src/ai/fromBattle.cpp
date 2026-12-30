@@ -76,7 +76,7 @@ bool monView(const Battle& b, int ref, int side, const AiExtra& x, AMon& out, co
   c.ntypes = out.nsTypes; c.types[0] = out.sTypes[0]; c.types[1] = out.nsTypes > 1 ? out.sTypes[1] : 0;
   c.level = m.level; const char g = m.gender == 'M' || m.gender == 'F' ? m.gender : 0; c.gender = g ? g : d.gender ? d.gender : 'M';
   c.ability = M.ab[m.ability]; if (c.ability < 0) NO("an ability the AI's dex does not have"); if (!c.ability) c.ability = out.sAb0 > 0 ? out.sAb0 : 0;
-  c.abilityOn = m.ability == rnb::A_UNBURDEN ? volOf(m, rnb::C_UNBURDEN) != nullptr : m.ability == rnb::A_FLASHFIRE ? volOf(m, rnb::C_FLASHFIRE) != nullptr :
+  c.abilityOn = m.ability == rnb::A_UNBURDEN ? !m.item && volOf(m, rnb::C_UNBURDEN) != nullptr : m.ability == rnb::A_FLASHFIRE ? volOf(m, rnb::C_FLASHFIRE) != nullptr :
     m.ability == rnb::A_SLOWSTART ? (m.abilityState.hasCounter && m.abilityState.counter != 0) : false;
   c.item = M.it[m.item]; if (c.item < 0) NO("an item the AI's dex does not have");
   c.nature = M.na[m.nature]; if (c.nature <= 0) NO("nature");
